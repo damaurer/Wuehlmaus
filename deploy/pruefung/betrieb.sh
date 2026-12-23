@@ -16,6 +16,7 @@ echo 'erfundener Vertrag' >"$WUEHLMAUS_BESTAND/Verträge/Müller.txt"
 echo 'erfundene Rechnung' >"$WUEHLMAUS_BESTAND/Rechnung.txt"
 cp "$WUEHLMAUS_BESTAND/Rechnung.txt" "$WUEHLMAUS_BESTAND/Verträge/Kopie.txt"
 cp ../backend/src/test/resources/dokumente/brief.pdf "$WUEHLMAUS_BESTAND/Bescheid.pdf"
+cp ../backend/src/test/resources/dokumente/beleg.{tif,heic,jp2} "$WUEHLMAUS_BESTAND"
 chmod 755 "$WUEHLMAUS_SCHLUESSEL"
 chmod -R u=rwX,go=rX "$WUEHLMAUS_BESTAND"
 cookies=$(mktemp)
@@ -138,21 +139,28 @@ if compose exec -T backend bash -c 'echo x >bestand/neu.txt || rm bestand/Rechnu
   fehler 'Das Backend kann den Bestand ändern.'
 fi
 for _ in {1..120}; do
-  [ "$(sql 'SELECT count(*) FROM datei')" = 4 ] && break
+  [ "$(sql 'SELECT count(*) FROM datei')" = 7 ] && break
   sleep 1
 done
-[ "$(sql 'SELECT count(*), count(DISTINCT dokument_id) FROM datei')" = '4|3' ] ||
+[ "$(sql 'SELECT count(*), count(DISTINCT dokument_id) FROM datei')" = '7|6' ] ||
   fehler 'Die vorhandenen Dokumente werden nicht vollständig eingelesen.'
 for _ in {1..60}; do
-  [ "$(sql 'SELECT count(*) FROM textstand')" = 3 ] && break
+  [ "$(sql 'SELECT count(*) FROM textstand')" = 6 ] && break
   sleep 1
 done
 bescheid="JOIN datei USING (dokument_id) WHERE pfad = 'Bescheid.pdf'"
 [ "$(sql "SELECT count(*) FROM seite $bescheid AND text LIKE '%Gebührenbescheid für Grundstück%'")" = 1 ] ||
   fehler 'Der Text eines PDF fehlt.'
 [ "$(sql "SELECT count(*) FROM vorschau $bescheid")" = 1 ] || fehler 'Das Vorschaubild eines PDF fehlt.'
+for _ in {1..60}; do
+  [ "$(sql 'SELECT count(*) FROM seite WHERE gewinnung IS NULL')" = 0 ] && break
+  sleep 1
+done
+[ "$(sql "SELECT count(*) FROM seite JOIN datei USING (dokument_id)
+           WHERE pfad LIKE 'beleg.%' AND text LIKE '%Rechnung Nummer 471%' AND NOT unsicher")" = 4 ] ||
+  fehler 'Der Text von Scans und Fotos wird nicht erkannt.'
 [ "$(bestand_stand)" = "$bestand_vorher" ] || fehler 'Das Einlesen hat den Bestand verändert.'
-echo 'Vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, ihr Ordner bleibt unverändert.'
+echo 'Vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, ihr Ordner bleibt unverändert.'
 
 kopfzeilen() { curl -fsS -o /dev/null -D - "$adresse$1" | tr -d '\r'; }
 kopfzeilen /api/zustand | grep -qix 'cache-control: no-store' || fehler 'Geräte dürfen API-Antworten aufheben.'

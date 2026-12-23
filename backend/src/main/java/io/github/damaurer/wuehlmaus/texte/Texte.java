@@ -2,11 +2,14 @@ package io.github.damaurer.wuehlmaus.texte;
 
 import io.github.damaurer.wuehlmaus.ablage.Pruefsumme;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumentaufnahme;
+import io.github.damaurer.wuehlmaus.texte.Erkennung.Wortlage;
 import io.github.damaurer.wuehlmaus.texte.Lesung.Seite;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -39,11 +42,7 @@ class Texte {
     /** Ersetzt, was es vorher gab. Hat das Dokument inzwischen einen anderen Inhalt, ändert sich nichts. */
     @Transactional(propagation = Propagation.MANDATORY)
     void speichere(UUID dokument, Pruefsumme inhalt, Lesung lesung) {
-        // Die Sperre hält zwei Lesungen desselben Dokuments auseinander, sonst könnte die ältere gewinnen.
-        jdbc.sql("select from dokument where id = ? for no key update")
-                .param(dokument)
-                .query((satz, zeile) -> true)
-                .optional();
+        sperre(dokument);
         boolean gilt = jdbc.sql("select exists (select from datei where dokument_id = ? and sha256 = decode(?, 'hex'))")
                 .params(dokument, inhalt.sha256())
                 .query(Boolean.class)
@@ -70,6 +69,59 @@ class Texte {
         if (lesung.mime() != null) {
             aufnahme.setzeMime(dokument, inhalt, lesung.mime());
         }
+    }
+
+    /** Seiten, die ein Bild sind und deren Text noch niemand erkannt hat, der Reihe nach. */
+    List<Integer> wartendeSeiten(UUID dokument) {
+        return jdbc.sql("select nr from seite where dokument_id = ? and gewinnung is null order by nr")
+                .param(dokument)
+                .query(Integer.class)
+                .list();
+    }
+
+    /** Trägt den Text wartender Seiten nach. Ist das Dokument inzwischen neu gelesen, ändert sich nichts. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    void speichereErkannte(UUID dokument, Pruefsumme inhalt, Map<Integer, Erkennung> seiten) {
+        sperre(dokument);
+        boolean gilt = jdbc.sql(
+                        "select exists (select from textstand where dokument_id = ? and sha256 = decode(?, 'hex'))")
+                .params(dokument, inhalt.sha256())
+                .query(Boolean.class)
+                .single();
+        if (!gilt) {
+            return;
+        }
+        List<Object[]> zeilen = new ArrayList<>();
+        seiten.forEach((nr, erkannt) -> zeilen.add(new Object[] {
+            erkannt.text(),
+            erkannt.guete(),
+            erkannt.unsicher(),
+            erkannt.drehung(),
+            json(erkannt.woerter()),
+            dokument,
+            nr
+        }));
+        schuebe.batchUpdate("""
+                update seite set gewinnung = 'texterkennung', text = ?, guete = ?, unsicher = ?, drehung = ?,
+                                 woerter = ?::jsonb
+                 where dokument_id = ? and nr = ? and gewinnung is null
+                """, zeilen);
+    }
+
+    /** Hält zwei Lesungen desselben Dokuments auseinander, sonst könnte die ältere gewinnen. */
+    private void sperre(UUID dokument) {
+        jdbc.sql("select from dokument where id = ? for no key update")
+                .param(dokument)
+                .query((satz, zeile) -> true)
+                .optional();
+    }
+
+    /** Nur Zahlen, deshalb ohne Bibliothek */
+    private static String json(List<Wortlage> woerter) {
+        return woerter.stream()
+                .map(w -> "[%d,%d,%d,%d,%d,%d,%d]"
+                        .formatted(w.anfang(), w.ende(), w.links(), w.oben(), w.rechts(), w.unten(), w.sicherheit()))
+                .collect(Collectors.joining(",", "[", "]"));
     }
 
     private void ersetzeSeiten(UUID dokument, List<Seite> seiten) {

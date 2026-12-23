@@ -12,10 +12,13 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Läuft in einem eigenen Prozess, den {@link Leseprozesse} startet, und liest dort eine Datei nach der
- * anderen. Bekommt über die Eingabe Pfad und Namen und antwortet über die Ausgabe mit einer {@link
- * Lesung}. Schließt das Backend die Eingabe oder endet es, endet auch dieser Prozess.
+ * anderen. Bekommt über die Eingabe Pfad, Namen und Seite und antwortet über die Ausgabe mit einer
+ * {@link Lesung} oder, wenn eine Seite genannt ist, mit deren {@link Erkennung}. Schließt das Backend die Eingabe oder endet es, endet auch dieser Prozess.
  */
 final class Leseprogramm {
+
+    /** Statt einer Seite: den Text der ganzen Datei lesen, ohne Texterkennung. */
+    static final int ALLE_SEITEN = 0;
 
     private Leseprogramm() {}
 
@@ -35,7 +38,13 @@ final class Leseprogramm {
             } catch (EOFException e) {
                 return;
             }
-            leser.lies(datei, ein.readUTF()).schreibe(aus);
+            String name = ein.readUTF();
+            int seite = ein.readInt();
+            if (seite == ALLE_SEITEN) {
+                leser.lies(datei, name).schreibe(aus);
+            } else {
+                leser.erkenne(datei, name, seite).schreibe(aus);
+            }
         }
     }
 }

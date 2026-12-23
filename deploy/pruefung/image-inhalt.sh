@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Prüft, dass die gebauten Images außer ihrem Basis-Image nur die fertige Anwendung enthalten.
+# Prüft, dass die gebauten Images außer ihrem Basis-Image nur die fertige Anwendung enthalten, dazu
+# Programme aus Paketen der Distribution.
 # Kommt eine neue Art von Datei absichtlich hinzu, wird sie unten in die Muster aufgenommen.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -12,6 +13,18 @@ dateien_im_image() { # Image; alles außer Verzeichnissen
   container=$(docker create "$1")
   docker export "$container" | tar -t | grep -v '/$' | LC_ALL=C sort
   docker rm "$container" >/dev/null
+}
+
+dateien_aus_paketen() { # Image; was laut dpkg zu einem Paket gehört, dazu dessen eigene Verwaltung
+  local container
+  container=$(docker create "$1")
+  docker export "$container" | tar -x -C "$arbeit" --wildcards 'var/lib/dpkg/info/*.list' 2>/dev/null || true
+  docker rm "$container" >/dev/null
+  if [ -d "$arbeit/var" ]; then
+    # Manche Pakete nennen noch /lib statt /usr/lib.
+    find "$arbeit/var/lib/dpkg/info" -name '*.list' -exec cat {} + | sed -E 's#^/((s?bin|lib|lib64)/)?#\1#; s#^(s?bin|lib|lib64)/#usr/&#'
+    rm -r "$arbeit/var"
+  fi | LC_ALL=C sort -u
 }
 
 pruefe_liste() { # Name, Datei mit der Liste, erlaubtes Muster, Datei, die vorhanden sein muss
@@ -33,7 +46,9 @@ pruefe_image() { # Image, Dockerfile, erlaubtes Muster, Datei, die vorhanden sei
   docker image inspect "$basis" >/dev/null 2>&1 || docker pull --quiet "$basis" >/dev/null
   dateien_im_image "$basis" >"$arbeit/basis"
   dateien_im_image "$1" >"$arbeit/image"
-  LC_ALL=C comm -13 "$arbeit/basis" "$arbeit/image" >"$arbeit/zusatz"
+  LC_ALL=C comm -13 "$arbeit/basis" "$arbeit/image" | grep -v '^var/lib/dpkg/info/' >"$arbeit/ohne-verwaltung"
+  dateien_aus_paketen "$1" >"$arbeit/pakete"
+  LC_ALL=C comm -13 "$arbeit/pakete" "$arbeit/ohne-verwaltung" >"$arbeit/zusatz"
   pruefe_liste "$1" "$arbeit/zusatz" "$3" "$4"
 }
 

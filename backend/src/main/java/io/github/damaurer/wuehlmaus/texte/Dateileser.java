@@ -1,9 +1,8 @@
 package io.github.damaurer.wuehlmaus.texte;
 
 import io.github.damaurer.wuehlmaus.texte.Lesung.Ergebnis;
-import io.github.damaurer.wuehlmaus.texte.Lesung.Seite;
+import java.io.IOException;
 import java.nio.file.Path;
-import java.util.List;
 import java.util.Set;
 import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
 import org.apache.poi.EncryptedDocumentException;
@@ -23,9 +22,17 @@ final class Dateileser {
 
     private static final MediaType PDF = MediaType.application("pdf");
 
+    private static final MediaType TIFF = MediaType.image("tiff");
+
     private final AutoDetectParser parser = new AutoDetectParser();
     private final MediaTypeRegistry formate = parser.getMediaTypeRegistry();
     private final Set<MediaType> lesbare = parser.getSupportedTypes(new ParseContext());
+
+    private final Seitenerkennung seitenerkennung = new Seitenerkennung(new Tesseract());
+
+    Dateileser() {
+        Umwandler.melde();
+    }
 
     /** @param name hilft beim Erkennen, wenn der Inhalt allein nicht eindeutig ist */
     Lesung lies(Path datei, String name) {
@@ -33,16 +40,14 @@ final class Dateileser {
         Metadata angaben = new Metadata();
         angaben.set(TikaCoreProperties.RESOURCE_NAME_KEY, name);
         try (TikaInputStream inhalt = TikaInputStream.get(datei, angaben)) {
-            MediaType format = parser.getDetector()
-                    .detect(inhalt, angaben, new ParseContext())
-                    .getBaseType();
+            MediaType format = format(inhalt, angaben);
             mime = format.toString();
             Textsammler sammler = new Textsammler();
             byte[] vorschau = null;
             if (formate.isInstanceOf(format, PDF)) {
                 vorschau = PdfLeser.lies(datei, sammler);
             } else if (format.getType().equals("image")) {
-                return new Lesung(Ergebnis.GELESEN, mime, false, List.of(Seite.BILD), null);
+                nimmBilder(format.equals(TIFF) ? Seitenbild.zaehleSeiten(datei) : 1, sammler);
             } else if (lesbar(format)) {
                 StrukturLeser.lies(inhalt, angaben, parser, sammler);
             } else {
@@ -51,6 +56,37 @@ final class Dateileser {
             return new Lesung(Ergebnis.GELESEN, mime, sammler.unvollstaendig(), sammler.seiten(), vorschau);
         } catch (Exception | StackOverflowError e) {
             return Lesung.ohneText(geschuetzt(e) ? Ergebnis.PASSWORT : Ergebnis.BESCHAEDIGT, mime);
+        }
+    }
+
+    /**
+     * Erkennt den Text auf dem Bild einer Seite.
+     *
+     * @param nr so, wie {@link #lies} die Seiten gezählt hat
+     */
+    Erkennung erkenne(Path datei, String name, int nr) {
+        Metadata angaben = new Metadata();
+        angaben.set(TikaCoreProperties.RESOURCE_NAME_KEY, name);
+        try (TikaInputStream inhalt = TikaInputStream.get(datei, angaben)) {
+            boolean pdf = formate.isInstanceOf(format(inhalt, angaben), PDF);
+            return seitenerkennung.erkenne(pdf ? Seitenbild.ausPdf(datei, nr) : Seitenbild.ausBild(datei, nr));
+        } catch (Exception | StackOverflowError e) {
+            // Eine beschädigte Seite hält die übrigen nicht auf.
+            return Erkennung.UNLESBAR;
+        }
+    }
+
+    private MediaType format(TikaInputStream inhalt, Metadata angaben) throws IOException {
+        return parser.getDetector().detect(inhalt, angaben, new ParseContext()).getBaseType();
+    }
+
+    private static void nimmBilder(int anzahl, Textsammler sammler) {
+        try {
+            for (int i = 0; i < anzahl; i++) {
+                sammler.nimm("", null);
+            }
+        } catch (Textsammler.GrenzeErreicht e) {
+            // Was bis hierher gezählt ist, bleibt.
         }
     }
 

@@ -39,7 +39,9 @@ record Lesung(
         /** Aus einer PDF-Datei, deren Seiten Text enthalten */
         TEXTEBENE,
         /** Aus einem Format, das Text statt fertiger Seiten speichert, etwa Word */
-        STRUKTUR
+        STRUKTUR,
+        /** Von einem Bild abgelesen, siehe {@link Erkennung} */
+        TEXTERKENNUNG
     }
 
     /** @param gewinnung fehlt, wenn die Seite ein Bild ohne brauchbaren Text ist. Dann ist der Text leer. */
