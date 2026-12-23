@@ -1,0 +1,26 @@
+# Bisher nur die Datenbank. Backend und Frontend folgen als eigene Container.
+name: wuehlmaus
+
+services:
+  datenbank:
+    image: pgvector/pgvector:1.0.0-pg18
+    environment:
+      POSTGRES_DB: wuehlmaus
+      POSTGRES_USER: wuehlmaus
+      POSTGRES_PASSWORD: ${DATENBANK_PASSWORT:?Bitte in deploy/.env setzen, Vorlage ist .env.example}
+    volumes:
+      - datenbank:/var/lib/postgresql
+    networks:
+      - intern
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U wuehlmaus -d wuehlmaus']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+networks:
+  intern:
+    internal: true
+
+volumes:
+  datenbank:
