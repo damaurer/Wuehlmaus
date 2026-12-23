@@ -11,12 +11,14 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Objects;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.ai.openai.OpenAiChatOptions;
 
 /**
- * Führt den Testsatz gegen einen echten Server aus, siehe docs/entwicklung.md. Der Name endet nicht auf
- * „Test“, damit er nur läuft, wenn man ihn nennt.
+ * Führt den Testsatz gegen einen echten Server aus, siehe docs/entwicklung.md. Läuft nur, wenn man ihn
+ * mit {@code -Dtest} nennt.
  */
+@EnabledIfSystemProperty(named = "test", matches = "TestsatzLauf")
 class TestsatzLauf {
 
     private static final int ANTWORT_TOKEN = 2000;

@@ -4,8 +4,10 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
-/** Schreibt alle Testdokumente als Dateien, zum Ansehen und Ausprobieren. Läuft nur, wenn man ihn nennt. */
+/** Schreibt alle Testdokumente als Dateien, zum Ansehen und Ausprobieren. Läuft nur, wenn man ihn mit {@code -Dtest} nennt. */
+@EnabledIfSystemProperty(named = "test", matches = "TestdateienSchreiben")
 class TestdateienSchreiben {
 
     @Test
