@@ -181,6 +181,10 @@ done
            WHERE pfad = 'Bescheid.pdf' AND volltext @@ websearch_to_tsquery('deutsch', 'Grundstücke')")" -gt 0 ] ||
   fehler 'Der Volltext eines Abschnitts fehlt.'
 echo 'Jeder Abschnitt hat Volltext und Vektor.'
+# Im Bescheid kommt keines dieser Wörter vor, nur die Bedeutung führt dorthin.
+gefunden=$(angemeldet -f --get --data-urlencode 'frage=Was kosten Müllabfuhr und Kehrdienst?' "$adresse/api/suche")
+grep -q '"nurWortlaut":false,"treffer":\[{"dokument":{[^}]*"titel":"Bescheid"' <<<"$gefunden" || fehler 'Die Suche nach Bedeutung findet ein Dokument nicht.'
+echo 'Die Suche findet Dokumente nach ihrer Bedeutung.'
 [ "$(bestand_stand)" = "$bestand_vorher" ] || fehler 'Das Einlesen hat den Bestand verändert.'
 echo 'Vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, ihr Ordner bleibt unverändert.'
 

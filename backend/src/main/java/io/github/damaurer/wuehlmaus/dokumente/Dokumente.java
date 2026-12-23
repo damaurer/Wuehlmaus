@@ -5,6 +5,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -82,6 +83,15 @@ public class Dokumente {
                 .query(Dokumente::lies)
                 .optional()
                 .orElseThrow(NichtGefunden::new);
+    }
+
+    /** Die sichtbaren unter diesen Dokumenten, in beliebiger Reihenfolge. */
+    public List<Dokument> finde(UUID ich, Collection<UUID> ids) {
+        return jdbc.sql("select d.* from dokument d where d.id = any (:ids) and " + SICHTBAR)
+                .param("ich", ich)
+                .param("ids", ids.toArray(UUID[]::new))
+                .query(Dokumente::lies)
+                .list();
     }
 
     private static Dokument lies(ResultSet satz, int zeile) throws SQLException {

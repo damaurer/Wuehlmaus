@@ -136,7 +136,7 @@ Jedes Paket direkt unter `io.github.damaurer.wuehlmaus` ist ein Modul. Wofür es
 | `ablage` | Wo die Dateien liegen: auflisten, lesen, schreiben, verschieben |
 | `einlesen` | Dateien in Quellen finden und zu Dokumenten machen |
 | `texte` | Text je Seite und Vorschaubild aus den Dateien gewinnen |
-| `suche` | Suchindex: Text in Abschnitten, je Abschnitt Volltext und Vektor |
+| `suche` | Suchindex, also Text in Abschnitten mit Volltext und Vektor, und die Suche darin |
 | `betrieb` | Zustand der Anwendung und Protokolldateien |
 | `datenbank`, `api` | Grundlage für alle anderen |
 
@@ -333,10 +333,27 @@ Hat ein Dokument neuen Text, meldet das Modul `texte` das Ereignis `TextGelesen`
 
 - **Was fehlt, steht in der Tabelle:** Ist `vektor_modell` leer oder ein anderer Name als der des laufenden Modells, ist der Vektor noch zu berechnen. `Modellwaechter` sieht alle 30 Sekunden nach. Deshalb scheitert nichts, solange das Modell nicht bereit ist.
 - **Neu gelesene Seiten** verlieren ihre Abschnitte von selbst, dafür sorgt der Fremdschlüssel auf `seite`.
-- **Suchen** vergleicht nur Vektoren desselben Modells. Den der Frage liefert `EingebautesModell.berechne`, und die Abfrage braucht die Bedingung `vektor_modell = …` mit dem Namen daraus.
 - **Ohne Vektor, aber mit Modellname** steht ein Abschnitt da, den das Modell zweimal abgelehnt hat. Der Volltext findet ihn trotzdem.
 - **Anderes Modell:** In `deploy/compose.yaml` Dateiname, Adresse, Prüfsumme und `--alias` ändern. Der Index baut sich danach im Hintergrund neu auf, bis dahin findet die Suche nach Bedeutung weniger. Liefert das Modell nicht 1.024 Werte, braucht es eine neue Spalte, und bis dahin gilt es als nicht bereit.
 - **Beim Entwickeln** fehlt das Modell, es gibt dann nur den Volltext. Mit einem eigenen llama.cpp: `llama-server --model bge-m3-q8_0.gguf --alias bge-m3-q8_0 --embeddings --pooling cls --ubatch-size 2048 --port 8090`, dann `WUEHLMAUS_EINGEBAUTES_MODELL_ADRESSE=http://localhost:8090/v1 ./mvnw spring-boot:test-run`.
+
+## Suche
+
+`Suche.suche` findet Dokumente zu einer Frage oder zu Stichwörtern, von außen über `GET /api/suche`. Dahinter stehen zwei Funktionen in der Datenbank (`V13__suche.sql`):
+
+| Funktion | Findet | Stark bei |
+| --- | --- | --- |
+| `suche_wortlaut` | Abschnitte mit möglichst vielen Wörtern der Frage, in jeder Beugung | Nummern, Namen |
+| `suche_bedeutung` | Abschnitte, deren Vektor dem der Frage ähnlich ist | Umschreibungen |
+
+- **Rangfolge:** Punkte eines Abschnitts sind die Ähnlichkeit (1 heißt gleich) plus 0,3 mal der Anteil der Wörter, die darin stehen. Ein Dokument zählt so viel wie sein bester Abschnitt. Es kommen höchstens 20 Dokumente mit je drei Stellen.
+- **Treffer gibt es fast immer,** denn irgendein Vektor ist immer der ähnlichste. Ob die Antwort darin steht, sagt die Suche nicht.
+- **Rechte:** Beide Funktionen umgehen den Zeilenschutz, weil er den Index für den Volltext abschaltet. Sie prüfen selbst, und zwar für die Person der Verbindung. Dokumente lesen sie nur über `suchbare_dokumente`, dort stehen auch die Filter. Neue Bedingungen, etwa für den Papierkorb, gehören dorthin.
+- **Filter:** Besitzer, Jahr, Art und Absender. Jahr, Art und Absender bekommt ein Dokument erst mit der Einordnung (#35), bis dahin finden diese Filter nichts. `dokument.jahr` ist das Jahr, dem es zugeordnet ist, beim Steuerbescheid für 2023 also 2023.
+- **Enger Filter:** Bleiben höchstens 5.000 Abschnitte übrig, vergleicht `suche_bedeutung` alle. Sonst sucht sie im Vektorindex schrittweise weiter (`hnsw.iterative_scan`), bis genug Treffer den Filter überstehen.
+- **Ohne eingebautes Modell,** oder wenn es nicht in fünf Sekunden rechnet, zählt nur der Wortlaut. Im Ergebnis steht dann `nurWortlaut`.
+- **Messen:** `SuchgueteTest` prüft jeden Pull Request mit dem Testsatz, `VieleDokumenteTest` mit 20.000 Dokumenten. Die Bewertung steht in [messungen/suche.md](messungen/suche.md).
+- **Testvektoren:** `SuchgueteTest` braucht das Modell nicht, seine Vektoren sind aufgezeichnet. Ändern sich Testdokumente, Fragen, die Zerlegung oder das Modell, zeichnet dieser Befehl sie neu auf, mit einem eigenen llama.cpp wie oben: `WUEHLMAUS_TEST_EINGEBAUTES_MODELL=http://localhost:8090/v1 ./mvnw test -Dtest=TestvektorenSchreiben`
 
 ## Hintergrundarbeit
 
@@ -418,7 +435,7 @@ Für Docker gibt es zwei Skripte. Sie prüfen die Images, die `docker compose bu
 | Skript | Prüft |
 | --- | --- |
 | `deploy/pruefung/image-inhalt.sh` | In den Images liegen nur die fertige Anwendung und Pakete der Distribution, kein Quelltext, kein README, kein Wiki |
-| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel, ohne Dateiablage oder mit einem ausgeschalteten LLM läuft die Anwendung mit einem Hinweis weiter, das Backend erreicht das eigene Gerät und sonst nur eingestellte Ziele, das eingebaute Modell wird einmal geladen und hat keinen Weg ins Internet, jeder Abschnitt hat Volltext und Vektor, vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, und bleiben unverändert, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
+| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel, ohne Dateiablage oder mit einem ausgeschalteten LLM läuft die Anwendung mit einem Hinweis weiter, das Backend erreicht das eigene Gerät und sonst nur eingestellte Ziele, das eingebaute Modell wird einmal geladen und hat keinen Weg ins Internet, jeder Abschnitt hat Volltext und Vektor, die Suche findet ein Dokument nach seiner Bedeutung, vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, und bleiben unverändert, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
 
 `betrieb.sh` startet ein eigenes Compose-Projekt auf Port 18080 und räumt es wieder ab. Eine laufende Installation bleibt unberührt.
 

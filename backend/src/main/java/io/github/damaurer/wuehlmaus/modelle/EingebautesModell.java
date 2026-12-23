@@ -5,6 +5,7 @@ import java.net.URI;
 import java.text.Normalizer;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -81,7 +82,7 @@ public class EingebautesModell {
         try {
             List<String> modelle = verbindung.modelle();
             if (modelle.size() == 1) {
-                rechne("Probe");
+                rechne("Probe", verbindung::vektor);
                 neu = modelle.getFirst();
             }
         } catch (RuntimeException e) {
@@ -103,13 +104,27 @@ public class EingebautesModell {
         if (bekannt == null) {
             throw new Gescheitert("Das eingebaute Modell ist nicht bereit", null);
         }
-        return new Vektor(bekannt, rechne(text));
+        return new Vektor(bekannt, rechne(text, verbindung::vektor));
     }
 
-    private float[] rechne(String text) {
+    /** Für eine Frage, auf deren Antwort jemand wartet. Leer, wenn das Modell nicht in wenigen Sekunden rechnet. */
+    public Optional<Vektor> berechneFrage(String frage) {
+        String bekannt = name;
+        if (bekannt == null) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(new Vektor(bekannt, rechne(frage, verbindung::vektorSchnell)));
+        } catch (Gescheitert e) {
+            LOG.warn("Das eingebaute Modell hat eine Frage nicht rechtzeitig verarbeitet", e);
+            return Optional.empty();
+        }
+    }
+
+    private static float[] rechne(String text, Function<String, float[]> modell) {
         float[] werte;
         try {
-            werte = verbindung.vektor(kuerze(text));
+            werte = modell.apply(kuerze(text));
         } catch (RuntimeException e) {
             throw new Gescheitert("Das eingebaute Modell hat keinen Vektor geliefert", e);
         }

@@ -59,8 +59,13 @@ class RechteTest {
             "POST /api/llm/test",
             "GET /api/ziele/ausserhalb");
 
+    /** Dieses Wort und dieses Jahr gibt es nur beim geheimen Dokument. */
+    private static final String INHALT = "Zaunkönigsteuer";
+
+    private static final int JAHR = 1923;
+
     /** Das geheime Dokument samt Besitzerin. Vor dem Anlegen stehen hier Werte, die es nicht gibt. */
-    private record Geheim(UUID besitzerin, UUID id, long nummer) {}
+    private record Geheim(UUID besitzerin, UUID id, long nummer, UUID art, UUID absender) {}
 
     /** Je Adresse alle Aufrufe, über die das Dokument zu finden sein könnte, auch Filter und Zähler. */
     private static final Map<String, List<Function<Geheim, MockHttpServletRequestBuilder>>> MIT_DOKUMENTEN = Map.of(
@@ -68,7 +73,14 @@ class RechteTest {
                     List.of(
                             geheim -> get("/api/dokumente?alle=true"),
                             geheim -> get("/api/dokumente?besitzer=" + geheim.besitzerin())),
-            "GET /api/dokumente/{nummer}", List.of(geheim -> get("/api/dokumente/" + geheim.nummer())));
+            "GET /api/dokumente/{nummer}", List.of(geheim -> get("/api/dokumente/" + geheim.nummer())),
+            "GET /api/suche",
+                    List.of(
+                            geheim -> get("/api/suche?alle=true&frage=" + INHALT),
+                            geheim -> get("/api/suche?frage=" + INHALT + "&besitzer=" + geheim.besitzerin()),
+                            geheim -> get("/api/suche?alle=true&frage=" + INHALT + "&jahr=" + JAHR),
+                            geheim -> get("/api/suche?alle=true&frage=" + INHALT + "&art=" + geheim.art()),
+                            geheim -> get("/api/suche?alle=true&frage=" + INHALT + "&absender=" + geheim.absender())));
 
     @Autowired
     private MockMvc mockMvc;
@@ -109,7 +121,7 @@ class RechteTest {
 
     @Test
     void fuerUnbefugteAntwortetJedeAdresseAlsGaebeEsDasDokumentNicht() throws Exception {
-        Geheim ohne = new Geheim(besitzerin, UUID.randomUUID(), 999_999_999);
+        Geheim ohne = new Geheim(besitzerin, UUID.randomUUID(), 999_999_999, UUID.randomUUID(), UUID.randomUUID());
         Map<String, String> unbefugtVorher = antworten(unbefugt, ohne);
         Map<String, String> besitzerinVorher = antworten(besitzerin, ohne);
 
@@ -138,10 +150,6 @@ class RechteTest {
         daten.aendere(
                 "insert into textstand (dokument_id, sha256, ergebnis, unvollstaendig) values (?, sha256('a'), 'gelesen', false)",
                 geheim.id());
-        daten.aendere(
-                "insert into seite (dokument_id, nr, text, gewinnung) values (?, 1, 'geheim', 'struktur')",
-                geheim.id());
-        daten.aendere("insert into abschnitt (dokument_id, seite, nr, text) values (?, 1, 1, 'geheim')", geheim.id());
         daten.aendere("insert into vorschau (dokument_id, jpeg) values (?, 'x')", geheim.id());
 
         // Eine Tabelle betrifft Dokumente, wenn sie so heißt oder auf Dokument oder Ordner verweist.
@@ -167,10 +175,10 @@ class RechteTest {
         }
     }
 
-    /** Solche Funktionen umgehen den Zeilenschutz und müssen die Rechte selbst prüfen. */
+    /** Solche Funktionen umgehen den Zeilenschutz und müssen die Rechte selbst prüfen. Das zeigt SucheTest. */
     @Test
     void funktionenOhneZeilenschutzSindAufgenommen() {
-        Set<String> geprueft = Set.of();
+        Set<String> geprueft = Set.of("suche_wortlaut", "suche_bedeutung");
         assertThat(Zugriff.alsDienst(() -> jdbc.sql("""
                                 select p.proname from pg_proc p
                                  where p.pronamespace = 'public'::regnamespace and p.prosecdef
@@ -200,7 +208,18 @@ class RechteTest {
 
     private Geheim geheim(UUID dokument) {
         daten.aendere("insert into dokument_besitzer values (?, ?)", dokument, besitzerin);
-        return new Geheim(besitzerin, dokument, daten.nummer(dokument));
+        UUID art = daten.neu("insert into dokumenttyp (name) values (gen_random_uuid()::text) returning id");
+        UUID absender = daten.neu("insert into absender (name) values (gen_random_uuid()::text) returning id");
+        daten.aendere(
+                "update dokument set jahr = ?, dokumenttyp_id = ?, absender_id = ? where id = ?",
+                JAHR,
+                art,
+                absender,
+                dokument);
+        daten.aendere(
+                "insert into seite (dokument_id, nr, text, gewinnung) values (?, 1, ?, 'struktur')", dokument, INHALT);
+        daten.aendere("insert into abschnitt (dokument_id, seite, nr, text) values (?, 1, 1, ?)", dokument, INHALT);
+        return new Geheim(besitzerin, dokument, daten.nummer(dokument), art, absender);
     }
 
     private Map<String, String> antworten(UUID person, Geheim geheim) throws Exception {

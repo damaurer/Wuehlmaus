@@ -7,13 +7,18 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Random;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
 import java.util.stream.DoubleStream;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Ein eingebautes Modell zum Einstellen. Gleicher Text und gleiches Modell ergeben denselben Vektor. */
+/**
+ * Ein eingebautes Modell zum Einstellen. Gleicher Text und gleiches Modell ergeben denselben Vektor,
+ * mit der Bedeutung hat er aber nur bei aufgezeichneten Texten etwas zu tun.
+ */
 final class ModellAttrappe implements AutoCloseable {
 
     private static final JsonMapper JSON = new JsonMapper();
@@ -25,6 +30,9 @@ final class ModellAttrappe implements AutoCloseable {
     volatile boolean laedtNoch;
     /** Texte mit diesem Wort lehnt es ab. */
     volatile String abgelehnt = "unverdaulich";
+
+    /** Welche Texte einen vorgegebenen Vektor haben. */
+    volatile Function<String, Optional<double[]>> aufgezeichnet = text -> Optional.empty();
 
     final AtomicInteger berechnet = new AtomicInteger();
 
@@ -56,7 +64,10 @@ final class ModellAttrappe implements AutoCloseable {
             return;
         }
         berechnet.incrementAndGet();
-        double[] vektor = new Random((modell + text).hashCode()).doubles(werte).toArray();
+        double[] vektor = aufgezeichnet
+                .apply(text)
+                .orElseGet(() ->
+                        new Random((modell + text).hashCode()).doubles(werte).toArray());
         antworte(
                 aufruf,
                 200,
