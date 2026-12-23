@@ -66,6 +66,8 @@ Du bekommst die Information selbst, das passende Dokument zum Öffnen und den Or
 
 Eine Anleitung folgt mit der ersten lauffähigen Version.
 
+Benutzung und Einstellungen beschreibt das [Wiki](https://damaurer.github.io/Wuehlmaus/), das mit der App wächst.
+
 ## Mitverfolgen
 
 Aufgaben und Ideen stehen in den [Issues](https://github.com/damaurer/Wuehlmaus/issues). Bitte lade dort keine echten Dokumente oder persönlichen Daten hoch, denn die Issues sind öffentlich.
