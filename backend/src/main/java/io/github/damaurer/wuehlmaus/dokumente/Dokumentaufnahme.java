@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -44,9 +45,11 @@ public class Dokumentaufnahme {
     private record Vorhandene(UUID dokument, String sha256) {}
 
     private final JdbcClient jdbc;
+    private final ApplicationEventPublisher ereignisse;
 
-    Dokumentaufnahme(JdbcClient jdbc) {
+    Dokumentaufnahme(JdbcClient jdbc, ApplicationEventPublisher ereignisse) {
         this.jdbc = jdbc;
+        this.ereignisse = ereignisse;
     }
 
     /** Die Quelle für den Bestandsordner. Es gibt sie nur einmal, auch wenn der Ordner umzieht. */
@@ -84,7 +87,7 @@ public class Dokumentaufnahme {
     /**
      * Darf beliebig oft mit derselben Datei laufen. Hat eine bekannte Datei neuen Inhalt, bekommt ihr
      * Dokument ihn. Gibt es den bisherigen Inhalt noch an einem anderen Ort, bleibt er dort das
-     * bisherige Dokument, und der neue wird ein eigenes.
+     * bisherige Dokument, und der neue wird ein eigenes. Danach kommt {@link DateiAufgenommen}.
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void nimmAuf(NeueDatei neu) {
@@ -104,7 +107,9 @@ public class Dokumentaufnahme {
                 .orElseGet(() -> legeAn(neu));
         jdbc.sql("""
                         insert into datei (dokument_id, quelle_id, pfad, sha256, groesse, geaendert_am, mime)
-                        values (:dokument, :quelle, :pfad, decode(:sha256, 'hex'), :groesse, :geaendertAm, :mime)
+                        values (:dokument, :quelle, :pfad, decode(:sha256, 'hex'), :groesse, :geaendertAm,
+                                -- Hat schon jemand in denselben Inhalt gesehen, zählt das mehr als die Endung.
+                                coalesce((select mime from datei where sha256 = decode(:sha256, 'hex') limit 1), :mime))
                         on conflict (ablage_id, quelle_id, pfad) do update
                           set dokument_id = excluded.dokument_id, sha256 = excluded.sha256, groesse = excluded.groesse,
                               geaendert_am = excluded.geaendert_am, mime = excluded.mime, vermisst_seit = null
@@ -123,6 +128,7 @@ public class Dokumentaufnahme {
                           set dokument_id = excluded.dokument_id, eingegangen_am = now()
                           where herkunft.dokument_id <> excluded.dokument_id
                         """).params(dokument, neu.quelleId(), pfad).update();
+        ereignisse.publishEvent(new DateiAufgenommen(dokument));
     }
 
     /**
@@ -141,10 +147,17 @@ public class Dokumentaufnahme {
                 .list();
     }
 
+    /** Merkt sich, was der Inhalt über das Format verrät. Gilt, solange der Inhalt derselbe bleibt. */
+    public void setzeMime(UUID dokument, Pruefsumme inhalt, String mime) {
+        jdbc.sql("update datei set mime = ? where dokument_id = ? and sha256 = decode(?, 'hex')")
+                .params(mime, dokument, inhalt.sha256())
+                .update();
+    }
+
     /** Das Dokument bleibt. Taucht die Datei wieder auf, nimmt {@link #nimmAuf} den Vermerk zurück. */
-    public void vermisse(BekannteDatei datei) {
+    public void vermisse(UUID datei) {
         jdbc.sql("update datei set vermisst_seit = now() where id = ?")
-                .param(datei.id())
+                .param(datei)
                 .update();
     }
 

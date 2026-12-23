@@ -21,7 +21,7 @@ public record Pruefsumme(String sha256) {
     }
 
     /** Liest bis zum Ende und gibt alles an das Ziel weiter. Schließt keinen der beiden. */
-    static Pruefsumme uebertrage(InputStream inhalt, OutputStream ziel) throws IOException {
+    public static Pruefsumme uebertrage(InputStream inhalt, OutputStream ziel) throws IOException {
         MessageDigest rechner;
         try {
             rechner = MessageDigest.getInstance("SHA-256");

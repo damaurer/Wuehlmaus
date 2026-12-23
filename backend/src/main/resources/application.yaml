@@ -35,6 +35,9 @@ wuehlmaus:
     durchsicht: 5m
     # So lange muss eine neue Datei unverändert bleiben, bis sie als vollständig gilt.
     ruhe: 30s
+  # So lange darf es dauern, den Text aus einer Datei zu lesen.
+  texte:
+    hoechstdauer: 5m
   # Gilt für Uhrzeiten und Tage, die Uhr im Container läuft in UTC.
   zeitzone: Europe/Berlin
   auftraege:

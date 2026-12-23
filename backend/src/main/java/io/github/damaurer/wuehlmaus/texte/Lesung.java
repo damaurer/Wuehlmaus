@@ -1,0 +1,103 @@
+package io.github.damaurer.wuehlmaus.texte;
+
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Was beim Lesen einer Datei herauskam. Geht als Folge von Bytes vom {@link Leseprogramm} ans Backend.
+ *
+ * @param mime am Inhalt erkannt, fehlt, wenn niemand hineingesehen hat
+ * @param unvollstaendig eine Grenze war erreicht, oder ein Anhang ließ sich nicht lesen
+ * @param vorschau erste Seite als JPEG, wenn das Format feste Seiten hat
+ */
+record Lesung(
+        Ergebnis ergebnis,
+        @Nullable String mime,
+        boolean unvollstaendig,
+        List<Seite> seiten,
+        byte @Nullable [] vorschau) {
+
+    /** Steht kleingeschrieben in der Datenbank. */
+    enum Ergebnis {
+        GELESEN,
+        PASSWORT,
+        BESCHAEDIGT,
+        /** Ein Format, aus dem sich kein Text lesen lässt. */
+        UNBEKANNT,
+        ZU_GROSS,
+        /** Auch beim zweiten Mal hat es zu lange gedauert oder zu viel Speicher gebraucht. */
+        ABGEBROCHEN
+    }
+
+    /** Woher der Text einer Seite stammt. Steht kleingeschrieben in der Datenbank. */
+    enum Gewinnung {
+        /** Aus einer PDF-Datei, deren Seiten Text enthalten */
+        TEXTEBENE,
+        /** Aus einem Format, das Text statt fertiger Seiten speichert, etwa Word */
+        STRUKTUR
+    }
+
+    /** @param gewinnung fehlt, wenn die Seite ein Bild ohne brauchbaren Text ist. Dann ist der Text leer. */
+    record Seite(String text, @Nullable Gewinnung gewinnung) {
+
+        static final Seite BILD = new Seite("", null);
+    }
+
+    static Lesung ohneText(Ergebnis ergebnis, @Nullable String mime) {
+        return new Lesung(ergebnis, mime, false, List.of(), null);
+    }
+
+    void schreibe(DataOutputStream ziel) throws IOException {
+        ziel.writeByte(ergebnis.ordinal());
+        schreibe(ziel, mime == null ? null : mime.getBytes(StandardCharsets.UTF_8));
+        ziel.writeBoolean(unvollstaendig);
+        ziel.writeInt(seiten.size());
+        for (Seite seite : seiten) {
+            ziel.writeByte(seite.gewinnung() == null ? -1 : seite.gewinnung().ordinal());
+            schreibe(ziel, seite.text().getBytes(StandardCharsets.UTF_8));
+        }
+        schreibe(ziel, vorschau);
+        ziel.flush();
+    }
+
+    static Lesung lies(DataInputStream quelle) throws IOException {
+        Ergebnis ergebnis = Ergebnis.values()[quelle.readByte()];
+        byte[] mime = liesBytes(quelle);
+        boolean unvollstaendig = quelle.readBoolean();
+        int anzahl = quelle.readInt();
+        List<Seite> seiten = new ArrayList<>();
+        for (int i = 0; i < anzahl; i++) {
+            int gewinnung = quelle.readByte();
+            String text = new String(liesBytes(quelle), StandardCharsets.UTF_8);
+            seiten.add(new Seite(text, gewinnung < 0 ? null : Gewinnung.values()[gewinnung]));
+        }
+        return new Lesung(
+                ergebnis,
+                mime == null ? null : new String(mime, StandardCharsets.UTF_8),
+                unvollstaendig,
+                seiten,
+                liesBytes(quelle));
+    }
+
+    private static void schreibe(DataOutputStream ziel, byte @Nullable [] inhalt) throws IOException {
+        ziel.writeInt(inhalt == null ? -1 : inhalt.length);
+        if (inhalt != null) {
+            ziel.write(inhalt);
+        }
+    }
+
+    private static byte @Nullable [] liesBytes(DataInputStream quelle) throws IOException {
+        int laenge = quelle.readInt();
+        if (laenge < 0) {
+            return null;
+        }
+        byte[] inhalt = new byte[laenge];
+        quelle.readFully(inhalt);
+        return inhalt;
+    }
+}
