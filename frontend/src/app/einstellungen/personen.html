@@ -1,0 +1,84 @@
+<h2>Personen</h2>
+<p class="neben">
+  Lege Konten nur für Menschen an, die deine Dokumente sehen dürfen. Ein zweiter Verwalter kann dir
+  helfen, falls du dein Passwort vergisst.
+</p>
+<p role="status" [class.hinweis]="meldung()">{{ meldung() }}</p>
+@if (konten.error()) {
+  <p>Die Konten lassen sich gerade nicht laden.</p>
+}
+@if (konten.hasValue()) {
+  <ul class="personen">
+    @for (konto of konten.value(); track konto.id) {
+      <li>
+        <div>
+          <p class="name">{{ konto.name }}{{ konto.id === ich()?.id ? ' (du)' : '' }}</p>
+          <p class="neben">
+            {{ konto.anmeldename }}, {{ konto.rolle === 'VERWALTER' ? 'Verwalter' : 'Nutzer'
+            }}{{ konto.aktiv ? '' : ', gesperrt' }}
+          </p>
+        </div>
+        @if (konto.id !== ich()?.id) {
+          <div class="knoepfe">
+            <button
+              type="button"
+              app-knopf
+              [attr.aria-label]="konto.name + (konto.aktiv ? ' sperren' : ' entsperren')"
+              (click)="sperre(konto)"
+            >
+              {{ konto.aktiv ? 'Sperren' : 'Entsperren' }}
+            </button>
+            <button
+              type="button"
+              app-knopf
+              [attr.aria-label]="'Passwort zurücksetzen für ' + konto.name"
+              [attr.aria-expanded]="offen() === konto.id"
+              (click)="oeffne(konto.id)"
+            >
+              Passwort zurücksetzen
+            </button>
+          </div>
+        }
+        @if (offen() === konto.id) {
+          <form [app-formular]="setzeZurueck(konto)">
+            <app-eingabe
+              titel="Vorläufiges Passwort"
+              feld="passwort"
+              [passwort]="true"
+              autocomplete="new-password"
+              [mindestens]="10"
+              hilfe="Mindestens 10 Zeichen. Gib es weiter, beim Anmelden muss ein eigenes festgelegt werden."
+            />
+            <button type="submit" app-knopf>Zurücksetzen</button>
+          </form>
+        }
+      </li>
+    }
+  </ul>
+}
+<button type="button" app-knopf [attr.aria-expanded]="offen() === 'neu'" (click)="oeffne('neu')">
+  Person anlegen
+</button>
+@if (offen() === 'neu') {
+  <form [app-formular]="legeAn">
+    <app-eingabe titel="Name" feld="name" />
+    <app-eingabe titel="Anmeldename" feld="anmeldename" />
+    <app-eingabe
+      titel="Vorläufiges Passwort"
+      feld="passwort"
+      [passwort]="true"
+      autocomplete="new-password"
+      [mindestens]="10"
+      hilfe="Mindestens 10 Zeichen. Gib es weiter, beim Anmelden muss ein eigenes festgelegt werden."
+    />
+    <fieldset>
+      <legend>Rolle</legend>
+      <label><input type="radio" name="rolle" value="NUTZER" checked /> Nutzer</label>
+      <label
+        ><input type="radio" name="rolle" value="VERWALTER" /> Verwalter, darf auch Konten
+        ändern</label
+      >
+    </fieldset>
+    <button type="submit" app-knopf>Konto anlegen</button>
+  </form>
+}

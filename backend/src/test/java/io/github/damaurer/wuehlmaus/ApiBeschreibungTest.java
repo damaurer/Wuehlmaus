@@ -1,5 +1,6 @@
 package io.github.damaurer.wuehlmaus;
 
+import static io.github.damaurer.wuehlmaus.personen.Testanmeldung.angemeldet;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
@@ -63,7 +64,7 @@ class ApiBeschreibungTest {
 
     @Test
     void beschreibungImFrontendIstAktuell() throws Exception {
-        String aktuell = mockMvc.perform(get("/v3/api-docs"))
+        String aktuell = mockMvc.perform(get("/v3/api-docs").with(angemeldet()))
                         .andReturn()
                         .getResponse()
                         .getContentAsString(StandardCharsets.UTF_8)

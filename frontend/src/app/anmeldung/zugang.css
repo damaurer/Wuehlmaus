@@ -1,0 +1,32 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+  max-width: 26rem;
+  margin: 0 auto;
+  padding: 32px var(--seitenrand);
+}
+
+.marke {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 1.1875rem;
+  font-weight: 600;
+}
+
+h1:focus {
+  outline: none;
+}
+
+.neben {
+  color: var(--farbe-nebentext);
+}
+
+.hinweis {
+  padding: 10px 12px;
+  color: var(--farbe-warnung);
+  background: var(--farbe-warnung-flaeche);
+  border-radius: var(--rundung);
+}

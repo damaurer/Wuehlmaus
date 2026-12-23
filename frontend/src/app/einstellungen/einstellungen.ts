@@ -1,16 +1,20 @@
 import { Component, computed, inject } from '@angular/core';
+import { Anmeldung } from '../anmeldung/anmeldung';
 import { lies } from '../api/api';
 import { Knopf } from '../bausteine/knopf';
 import { Seite } from '../bausteine/seite';
 import { Installation } from '../rahmen/installation';
+import { MeinKonto } from './mein-konto';
+import { Personen } from './personen';
 
 @Component({
   selector: 'app-einstellungen',
-  imports: [Knopf, Seite],
+  imports: [Knopf, MeinKonto, Personen, Seite],
   templateUrl: './einstellungen.html',
   styleUrl: './einstellungen.css',
 })
 export class Einstellungen {
+  protected readonly anmeldung = inject(Anmeldung);
   protected readonly installation = inject(Installation);
   protected readonly zustand = lies('/api/zustand');
 

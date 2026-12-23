@@ -1,0 +1,54 @@
+import { Component, computed, input, signal } from '@angular/core';
+
+let anzahl = 0;
+
+/** Beschriftetes Eingabefeld für `app-formular`. Passwörter lassen sich zum Prüfen anzeigen. */
+@Component({
+  selector: 'app-eingabe',
+  template: `
+    <label [for]="id">{{ titel() }}</label>
+    <div class="zeile">
+      <input
+        [id]="id"
+        [name]="feld()"
+        [type]="art()"
+        [attr.autocomplete]="autocomplete()"
+        [attr.minlength]="mindestens() || null"
+        [attr.maxlength]="passwort() ? 200 : 100"
+        [attr.aria-describedby]="hilfe() ? id + '-hilfe' : null"
+        [attr.autocapitalize]="passwort() || feld() === 'anmeldename' ? 'none' : null"
+        [attr.spellcheck]="false"
+        required
+      />
+      @if (passwort()) {
+        <button
+          type="button"
+          [attr.aria-label]="titel() + (sichtbar() ? ' verbergen' : ' anzeigen')"
+          (click)="sichtbar.set(!sichtbar())"
+        >
+          {{ sichtbar() ? 'Verbergen' : 'Anzeigen' }}
+        </button>
+      }
+    </div>
+    @if (hilfe()) {
+      <p [id]="id + '-hilfe'">{{ hilfe() }}</p>
+    }
+  `,
+  styleUrl: './eingabe.css',
+})
+export class Eingabe {
+  readonly titel = input.required<string>();
+  /** Unter diesem Namen bekommt `app-formular` den Wert. */
+  readonly feld = input.required<string>();
+  readonly passwort = input(false);
+  /** Sagt dem Passwortmanager, was hier hineingehört. */
+  readonly autocomplete = input('off');
+  readonly mindestens = input(0);
+  readonly hilfe = input('');
+
+  protected readonly id = `eingabe-${++anzahl}`;
+  protected readonly sichtbar = signal(false);
+  protected readonly art = computed(() =>
+    this.passwort() && !this.sichtbar() ? 'password' : 'text',
+  );
+}

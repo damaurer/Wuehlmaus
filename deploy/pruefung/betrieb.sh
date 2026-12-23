@@ -10,10 +10,16 @@ WUEHLMAUS_SCHLUESSEL=$(mktemp -d)
 export WUEHLMAUS_SCHLUESSEL
 export WUEHLMAUS_ABLAGE=ablage # das Volume, auch wenn die .env einen echten Ordner nennt
 chmod 755 "$WUEHLMAUS_SCHLUESSEL"
+cookies=$(mktemp)
 adresse="http://127.0.0.1:$WUEHLMAUS_PORT"
 
 compose() { docker compose --project-name wuehlmaus-pruefung "$@"; }
 sql() { compose exec -T datenbank psql -U wuehlmaus -d wuehlmaus -v ON_ERROR_STOP=1 -qtAc "$1"; }
+angemeldet() { curl -sS --cookie "$cookies" --cookie-jar "$cookies" "$@"; }
+sende() { # Methode, Adresse, Inhalt; gibt den Status aus
+  angemeldet -o /dev/null -w '%{http_code}' -X "$1" -H 'Content-Type: application/json' --data "$3" \
+    -H "X-XSRF-TOKEN: $(awk '$6 == "XSRF-TOKEN" { print $7 }' "$cookies")" "$adresse$2"
+}
 fehler() {
   echo "FEHLER: $1" >&2
   compose ps --all >&2
@@ -21,7 +27,7 @@ fehler() {
   exit 1
 }
 
-trap 'compose down --volumes >/dev/null 2>&1; rm -rf "$WUEHLMAUS_SCHLUESSEL"' EXIT
+trap 'compose down --volumes >/dev/null 2>&1; rm -rf "$WUEHLMAUS_SCHLUESSEL" "$cookies"' EXIT
 compose down --volumes >/dev/null 2>&1
 compose up --no-build --wait || fehler 'Die Container werden nicht bereit.'
 
@@ -32,18 +38,29 @@ if curl -sS "$adresse/actuator/health" | grep -q '"status"'; then
 fi
 echo 'Startseite und Zustand des Backends sind erreichbar.'
 
-curl -fsS "$adresse/api/zustand" | grep -q 'Der Hauptschlüssel fehlt' ||
+[ "$(curl -sS -o /dev/null -w '%{http_code}' "$adresse/api/personen")" = 401 ] ||
+  fehler 'Ohne Anmeldung ist mehr als die Anmeldung erreichbar.'
+curl -fsS "$adresse/api/zustand" | grep -q '"hinweise":\[\]' || fehler 'Hinweise erscheinen auch ohne Anmeldung.'
+konto='{"name": "Prüfung", "anmeldename": "pruefung", "passwort": "nur-fuer-die-pruefung"}'
+[ "$(sende POST /api/anmeldung/ersteinrichtung "$konto")" = 403 ] ||
+  fehler 'Eine Änderung geht ohne Schutz gegen fremde Seiten.'
+[ "$(sende POST /api/anmeldung/ersteinrichtung "$konto")" = 204 ] || fehler 'Das erste Konto lässt sich nicht anlegen.'
+[ "$(sende POST /api/anmeldung/ersteinrichtung "$konto")" = 409 ] || fehler 'Die Ersteinrichtung geht mehrmals.'
+angemeldet -f "$adresse/api/personen" | grep -q '"rolle":"VERWALTER"' || fehler 'Die Anmeldung gilt nicht.'
+echo 'Ohne Anmeldung sind nur Anmeldung und Zustand erreichbar, das erste Konto lässt sich einmal anlegen.'
+
+angemeldet -f "$adresse/api/zustand" | grep -q 'Der Hauptschlüssel fehlt' ||
   fehler 'Ohne Hauptschlüssel fehlt der Hinweis darauf.'
 echo "1:$(openssl rand -base64 32)" >"$WUEHLMAUS_SCHLUESSEL/hauptschluessel"
 chmod 644 "$WUEHLMAUS_SCHLUESSEL/hauptschluessel"
 compose restart backend
 compose up --no-build --wait || fehler 'Mit Hauptschlüssel wird das Backend nicht bereit.'
-curl -fsS "$adresse/api/zustand" | grep -q '"hinweise":\[\]' || fehler 'Der Hauptschlüssel wird nicht angenommen.'
+angemeldet -f "$adresse/api/zustand" | grep -q '"hinweise":\[\]' || fehler 'Der Hauptschlüssel wird nicht angenommen.'
 echo 'Ohne Hauptschlüssel startet die Anwendung mit einem Hinweis, mit ihm ohne.'
 
 warte_auf_hinweise() { # Muster; die Ablage wird alle 10 Sekunden geprüft
   for _ in {1..30}; do
-    if curl -fsS "$adresse/api/zustand" | grep -q "$1"; then return; fi
+    if angemeldet -f "$adresse/api/zustand" | grep -q "$1"; then return; fi
     sleep 1
   done
   fehler "$2"
@@ -69,15 +86,17 @@ if curl -fsS "$adresse/" "$adresse/$stile" | grep -E '(src|href)="(https?:)?//|(
 fi
 echo 'Die Oberfläche lädt nichts von fremden Servern, Geräte speichern keine API-Antworten.'
 
-curl -sS "$adresse/api/gibt-es-nicht?suche=geheim-eins" | grep -q '"title":"Nicht gefunden"' ||
+angemeldet "$adresse/api/gibt-es-nicht?suche=geheim-eins" | grep -q '"title":"Nicht gefunden"' ||
   fehler 'Eine unbekannte Adresse bekommt nicht die einheitliche Fehlerantwort.'
+[ "$(sende POST /api/anmeldung '{"anmeldename": "geheim-vier", "passwort": "geheim-fuenf"}')" = 400 ] ||
+  fehler 'Eine falsche Anmeldung wird nicht abgelehnt.'
 if sql "SELECT 'geheim-zwei'::int" 2>/dev/null; then fehler 'Der falsche Befehl wurde angenommen.'; fi
 compose stop backend
 curl -sS "$adresse/api/zustand?suche=geheim-drei" >/dev/null
 compose up --no-build --wait || fehler 'Das Backend wird nicht wieder bereit.'
 protokoll=$(compose logs)
 grep -q '/api/gibt-es-nicht' <<<"$protokoll" || fehler 'nginx schreibt keine Aufrufe ins Protokoll.'
-if grep -E 'geheim-(eins|zwei|drei)' <<<"$protokoll"; then fehler 'Im Protokoll stehen Inhalte.'; fi
+if grep -E 'geheim-(eins|zwei|drei|vier|fuenf)' <<<"$protokoll"; then fehler 'Im Protokoll stehen Inhalte.'; fi
 echo 'Fehlerantworten sind einheitlich, das Protokoll enthält keine Inhalte.'
 
 for dienst in datenbank backend frontend; do
@@ -101,4 +120,5 @@ compose down
 compose up --no-build --wait || fehler 'Die Container werden nach dem Neustart nicht bereit.'
 [ "$(sql 'SELECT inhalt FROM neustart_pruefung')" = 'noch da' ] || fehler 'Der Neustart hat Daten verloren.'
 warte_auf_hinweise '"hinweise":\[\]' 'Die Dateiablage wird nach dem Neustart nicht erkannt.'
-echo 'Die Daten sind nach dem Neustart noch da.'
+angemeldet -f "$adresse/api/personen" >/dev/null || fehler 'Der Neustart hat Geräte abgemeldet.'
+echo 'Die Daten sind nach dem Neustart noch da, Geräte bleiben angemeldet.'

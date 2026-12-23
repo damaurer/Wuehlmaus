@@ -9,6 +9,202 @@
     "url" : "http://localhost"
   } ],
   "paths" : {
+    "/api/anmeldung" : {
+      "delete" : {
+        "operationId" : "meldeAb",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "anmeldung-controller" ]
+      },
+      "get" : {
+        "operationId" : "stand",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Anmeldestand"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "anmeldung-controller" ]
+      },
+      "post" : {
+        "operationId" : "meldeAn",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Anmeldedaten"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "anmeldung-controller" ]
+      }
+    },
+    "/api/anmeldung/ersteinrichtung" : {
+      "post" : {
+        "operationId" : "richteEin",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ErstesKonto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "anmeldung-controller" ]
+      }
+    },
+    "/api/ich/passwort" : {
+      "put" : {
+        "operationId" : "aenderePasswort",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Passwortwechsel"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "anmeldung-controller" ]
+      }
+    },
+    "/api/personen" : {
+      "get" : {
+        "operationId" : "alle",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Konto"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "personen-controller" ]
+      },
+      "post" : {
+        "operationId" : "legeAn",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NeuesKonto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "personen-controller" ]
+      }
+    },
+    "/api/personen/{id}/passwort" : {
+      "put" : {
+        "operationId" : "setzePasswortZurueck",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NeuesPasswort"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "personen-controller" ]
+      }
+    },
+    "/api/personen/{id}/sperre" : {
+      "delete" : {
+        "operationId" : "entsperre",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "personen-controller" ]
+      },
+      "put" : {
+        "operationId" : "sperre",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "personen-controller" ]
+      }
+    },
     "/api/zustand" : {
       "get" : {
         "operationId" : "zustand",
@@ -30,6 +226,147 @@
   },
   "components" : {
     "schemas" : {
+      "Anmeldedaten" : {
+        "type" : "object",
+        "properties" : {
+          "anmeldename" : {
+            "type" : "string"
+          },
+          "passwort" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "anmeldename", "passwort" ]
+      },
+      "Anmeldestand" : {
+        "type" : "object",
+        "properties" : {
+          "eingerichtet" : {
+            "type" : "boolean"
+          },
+          "person" : {
+            "$ref" : "#/components/schemas/EigenesKonto"
+          }
+        },
+        "required" : [ "eingerichtet" ]
+      },
+      "EigenesKonto" : {
+        "type" : "object",
+        "properties" : {
+          "anmeldename" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "passwortVorlaeufig" : {
+            "type" : "boolean"
+          },
+          "passwortZurueckgesetzt" : {
+            "$ref" : "#/components/schemas/Zuruecksetzung"
+          },
+          "rolle" : {
+            "type" : "string",
+            "enum" : [ "VERWALTER", "NUTZER" ]
+          }
+        },
+        "required" : [ "anmeldename", "id", "name", "passwortVorlaeufig", "rolle" ]
+      },
+      "ErstesKonto" : {
+        "type" : "object",
+        "properties" : {
+          "anmeldename" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "passwort" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "anmeldename", "name", "passwort" ]
+      },
+      "Konto" : {
+        "type" : "object",
+        "properties" : {
+          "aktiv" : {
+            "type" : "boolean"
+          },
+          "anmeldename" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "rolle" : {
+            "type" : "string",
+            "enum" : [ "VERWALTER", "NUTZER" ]
+          }
+        },
+        "required" : [ "aktiv", "anmeldename", "id", "name", "rolle" ]
+      },
+      "NeuesKonto" : {
+        "type" : "object",
+        "properties" : {
+          "anmeldename" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "passwort" : {
+            "type" : "string"
+          },
+          "rolle" : {
+            "type" : "string",
+            "enum" : [ "VERWALTER", "NUTZER" ]
+          }
+        },
+        "required" : [ "anmeldename", "name", "passwort", "rolle" ]
+      },
+      "NeuesPasswort" : {
+        "type" : "object",
+        "properties" : {
+          "passwort" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "passwort" ]
+      },
+      "Passwortwechsel" : {
+        "type" : "object",
+        "properties" : {
+          "bisher" : {
+            "type" : "string"
+          },
+          "neu" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "bisher", "neu" ]
+      },
+      "Zuruecksetzung" : {
+        "type" : "object",
+        "properties" : {
+          "am" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "von" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "am", "von" ]
+      },
       "Zustand" : {
         "type" : "object",
         "properties" : {

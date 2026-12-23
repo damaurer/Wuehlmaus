@@ -15,7 +15,7 @@ describe('Einstellungen', () => {
       ansicht,
       seite,
       http: TestBed.inject(HttpTestingController),
-      meldung: () => seite.querySelector('[role=status]')?.textContent,
+      meldung: () => seite.querySelector('app-seite section [role=status]')?.textContent,
     };
   }
 
@@ -43,7 +43,7 @@ describe('Einstellungen', () => {
     await ansicht.whenStable();
 
     expect(meldung()).toBe('Das Backend ist bereit.');
-    expect(seite.querySelector('.hinweis')?.textContent).toBe('Der Hauptschlüssel fehlt.');
+    expect(seite.querySelector('section .hinweis')?.textContent).toBe('Der Hauptschlüssel fehlt.');
   });
 
   it('zeigt einen Ausfall und prüft auf Wunsch erneut', async () => {

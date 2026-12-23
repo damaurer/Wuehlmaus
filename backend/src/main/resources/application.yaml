@@ -1,6 +1,9 @@
 spring:
   application:
     name: wuehlmaus
+  # Konten stehen in der Tabelle person, der Standardnutzer von Spring Security entfällt.
+  autoconfigure:
+    exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
   # Besitzer der Datenbank. Mit diesen Angaben laufen nur die Migrationen, die Anwendung selbst
   # meldet sich mit den Rollen wm_person und wm_dienst an (siehe Paket datenbank).
   datasource:
@@ -13,6 +16,10 @@ spring:
     url: ${spring.datasource.url}
     user: ${spring.datasource.username}
     password: ${spring.datasource.password}
+
+# nginx sagt, ob der Browser über HTTPS kommt. Nur dann bekommt das Sitzungscookie die Angabe Secure.
+server:
+  forward-headers-strategy: native
 
 # Datei mit dem Hauptschlüssel für gespeicherte Zugangsdaten, siehe docs/entwicklung.md
 wuehlmaus:

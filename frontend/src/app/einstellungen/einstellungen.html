@@ -1,4 +1,10 @@
 <app-seite titel="Einstellungen">
+  <app-mein-konto />
+
+  @if (anmeldung.person()?.rolle === 'VERWALTER') {
+    <app-personen />
+  }
+
   <section>
     <h2>App auf diesem Gerät</h2>
     @switch (installation.stand()) {
