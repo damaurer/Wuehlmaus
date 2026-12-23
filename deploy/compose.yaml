@@ -44,6 +44,8 @@ services:
     volumes:
       # Bewusst kein Volume wie die Datenbank: Der Schlüssel gehört nicht in deren Sicherung.
       - ${WUEHLMAUS_SCHLUESSEL:-./schluessel}:/opt/wuehlmaus/schluessel:ro
+      # Name des Volumes unten oder ein Pfad auf dem Gerät
+      - ${WUEHLMAUS_ABLAGE:-ablage}:/opt/wuehlmaus/ablage
     tmpfs:
       - /tmp
     networks:
@@ -95,3 +97,4 @@ networks:
 
 volumes:
   datenbank:
+  ablage:

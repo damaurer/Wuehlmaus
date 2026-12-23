@@ -1,0 +1,137 @@
+package io.github.damaurer.wuehlmaus.ablage;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import io.github.damaurer.wuehlmaus.Datenbankcontainer;
+import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
+
+@SpringBootTest
+@Import(Datenbankcontainer.class)
+class DateiablageTest {
+
+    @Autowired
+    private JdbcClient jdbc;
+
+    @TempDir
+    private Path ordner;
+
+    @BeforeEach
+    void vergissDieAblage() {
+        Zugriff.alsDienst(() -> jdbc.sql("delete from ablage").update());
+    }
+
+    @Test
+    void richtetSichEinUndErkenntSichNachDemNeustartWieder() throws IOException {
+        Dateiablage erste = pruefe(ordner);
+        assertThat(erste.hinweis()).isEmpty();
+        erste.ablage().schreibe(new Ablagepfad("a.txt"), new ByteArrayInputStream(new byte[] {1}));
+
+        Dateiablage zweite = pruefe(ordner);
+        assertThat(zweite.hinweis()).isEmpty();
+        assertThat(zweite.ablage().pruefsumme(new Ablagepfad("a.txt"))).isNotNull();
+        assertThat(kennungen()).hasSize(1);
+    }
+
+    @Test
+    void uebernimmtEineVorhandeneAblageNachEinerNeuinstallation() throws IOException {
+        UUID kennung = UUID.randomUUID();
+        OrdnerAblage.schreibeKennzeichen(ordner, kennung);
+
+        assertThat(pruefe(ordner).hinweis()).isEmpty();
+
+        assertThat(kennungen()).containsExactly(kennung);
+    }
+
+    @Test
+    void derLeereOrdnerEinerFehlendenFreigabeWirdNichtBenutzt(@TempDir Path leer) throws IOException {
+        pruefe(ordner);
+
+        Dateiablage ohneFreigabe = pruefe(leer);
+
+        assertThat(ohneFreigabe.hinweis())
+                .hasValueSatisfying(text -> assertThat(text)
+                        .contains(
+                                "Freigabe nicht eingehängt",
+                                kennungen().getFirst().toString()));
+        assertThatThrownBy(() -> ohneFreigabe.ablage().listeAuf(Ablagepfad.WURZEL))
+                .isInstanceOf(AblageNichtErreichbar.class);
+        assertThat(leer).isEmptyDirectory();
+    }
+
+    @Test
+    void faelltDieAblageWegUndKommtWiederVerschwindetDerHinweis() throws IOException {
+        Dateiablage dateiablage = pruefe(ordner);
+        Path anderswo = ordner.resolveSibling(ordner.getFileName() + "-weg");
+
+        Files.move(ordner, anderswo);
+        dateiablage.pruefe();
+        assertThat(dateiablage.hinweis())
+                .hasValueSatisfying(text -> assertThat(text).contains("fehlt", "alles andere läuft weiter"));
+
+        Files.move(anderswo, ordner);
+        dateiablage.pruefe();
+        assertThat(dateiablage.hinweis()).isEmpty();
+    }
+
+    @Test
+    void ohneOrdnerIstNichtsEingerichtet() {
+        Dateiablage dateiablage = pruefe(ordner.resolve("fehlt"));
+
+        assertThat(dateiablage.hinweis())
+                .hasValueSatisfying(text -> assertThat(text).startsWith("Der Ordner der Dateiablage fehlt."));
+        assertThatThrownBy(dateiablage::ablage).isInstanceOf(AblageNichtErreichbar.class);
+        assertThat(kennungen()).isEmpty();
+    }
+
+    /** Beim Lesen aus einer Pipe ohne Gegenstelle hängt der Thread wie bei einer Freigabe ohne Server. */
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    void haengtDieAblageAntwortetDerHinweisTrotzdem() throws Exception {
+        Path pipe = ordner.resolve(OrdnerAblage.KENNZEICHEN);
+        assertThat(new ProcessBuilder("mkfifo", pipe.toString()).start().waitFor())
+                .isZero();
+        Dateiablage dateiablage = new Dateiablage(jdbc, ordner, Duration.ofMillis(200));
+
+        dateiablage.start();
+        try {
+            Instant ende = Instant.now().plusSeconds(20);
+            while (dateiablage.hinweis().isEmpty() && Instant.now().isBefore(ende)) {
+                Thread.sleep(50);
+            }
+            assertThat(dateiablage.hinweis())
+                    .hasValueSatisfying(text -> assertThat(text).contains("antwortet nicht"));
+        } finally {
+            dateiablage.stop();
+            Files.writeString(pipe, "");
+        }
+    }
+
+    private Dateiablage pruefe(Path wurzel) {
+        Dateiablage dateiablage = new Dateiablage(jdbc, wurzel, Duration.ofSeconds(10));
+        dateiablage.pruefe();
+        return dateiablage;
+    }
+
+    private List<UUID> kennungen() {
+        return Zugriff.alsDienst(
+                () -> jdbc.sql("select id from ablage").query(UUID.class).list());
+    }
+}

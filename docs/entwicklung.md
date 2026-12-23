@@ -56,6 +56,16 @@ Danach ist die Wühlmaus unter <http://localhost:8080> und im Heimnetz unter der
 - Das Datenbank-Passwort gilt ab dem ersten Start. Wird es später nur in der `.env` geändert, kann sich das Backend nicht mehr anmelden.
 - Unter Windows laufen die Befehle in Git Bash.
 
+### Dateiablage wählen
+
+Ohne weitere Angabe liegen die Dokumente im Volume `wuehlmaus_ablage`. Auch dieses löscht `docker compose down --volumes`. Einen eigenen Ordner legt `WUEHLMAUS_ABLAGE` in der `.env` fest, zum Beispiel `/mnt/nas/wuehlmaus`:
+
+- **Rechte:** Unter Linux läuft das Backend mit der Kennung 10001 und muss den Ordner beschreiben dürfen, zum Beispiel nach `sudo chown 10001 /mnt/nas/wuehlmaus`. Bei einer Windows-Freigabe (SMB) legen das die Optionen `uid=10001,gid=10001` beim Einhängen fest.
+- **Reihenfolge:** Hänge eine Freigabe ein, bevor die Container starten. Kommt sie erst später dazu, sieht das Backend sie nach `docker compose restart backend`.
+- **Umzug:** Halte die Container an und kopiere den ganzen Inhalt samt der versteckten Datei `.wuehlmaus-ablage` in den neuen Ordner. Ändere erst dann die `.env`.
+
+An der Datei `.wuehlmaus-ablage` erkennt die Wühlmaus ihre Ablage wieder. Fehlt sie, ist meistens die Freigabe nicht eingehängt. Dann schreibt und liest die Wühlmaus dort nichts und zeigt unter „Einstellungen“ einen Hinweis. Alles, was in der Datenbank steht, bleibt nutzbar.
+
 ### Hauptschlüssel aufbewahren
 
 Passwörter und Schlüssel für fremde Dienste (LLM, Postfächer, Speicher) stehen verschlüsselt in der Datenbank. Lesen lassen sie sich nur zusammen mit der Datei `deploy/schluessel/hauptschluessel`. Einen anderen Ordner legt `WUEHLMAUS_SCHLUESSEL` in der `.env` fest.
@@ -81,6 +91,7 @@ Jedes Paket direkt unter `io.github.damaurer.wuehlmaus` ist ein Modul. Wofür es
 | `zugaenge` | Verschlüsselte Zugangsdaten für fremde Dienste, später auch erlaubte Ziele |
 | `modelle` | Eingestelltes LLM und Ersatzmodell, noch leer |
 | `auftraege` | Warteschlange für Hintergrundarbeit und tägliche Aufgaben |
+| `ablage` | Wo die Dateien liegen: auflisten, lesen, schreiben, verschieben |
 | `betrieb` | Zustand der Anwendung und Protokolldateien |
 | `datenbank`, `api` | Grundlage für alle anderen |
 
@@ -149,6 +160,17 @@ Passwörter und Schlüssel für fremde Dienste speichert nur die Klasse `Zugaeng
 - **Verwenden:** `Zugaenge.lies` ruft nur der Code auf, der sich beim fremden Dienst anmeldet, und immer in `Zugriff.alsDienst`.
 - **Beim Entwickeln** erzeugt `spring-boot:test-run` einen Wegwerf-Schlüssel, in den Tests fehlt er.
 
+## Dateiablage
+
+Dateien liest und schreibt nur das Modul `ablage`. `Dateiablage.ablage()` liefert die eingestellte Ablage, andere Module kennen nur die Schnittstelle `Ablage` und Pfade vom Typ `Ablagepfad`. Bisher gibt es eine Umsetzung, `OrdnerAblage`, für Ordner, Volumes und eingehängte Freigaben.
+
+- **Nichts wird ersetzt oder gelöscht:** `schreibe` und `verschiebe` werfen `FileAlreadyExistsException`, wenn es das Ziel schon gibt, auch wenn mehrere gleichzeitig dasselbe Ziel wollen.
+- **Nach einem Absturz** ist eine Datei beim Wiederholen womöglich schon da. Ob es dieselbe ist, zeigt der Vergleich mit `pruefsumme`.
+- **Nicht erreichbar ist nicht gelöscht:** Fehlt die Ablage als Ganzes, werfen alle Methoden `AblageNichtErreichbar`. `NoSuchFileException` heißt dagegen, dass die Ablage da ist und die Datei darin fehlt.
+- **Nicht in Anfragen warten:** Eine Freigabe ohne Gegenstelle kann einen Zugriff minutenlang anhalten. Was ohne die Datei auskommt, fragt die Ablage nicht.
+- **Änderungen bemerken:** `beobachte` meldet Änderungen schnell, aber nicht verlässlich. Sicher ist nur regelmäßiges Auflisten und der Vergleich von Größe und Zeitpunkt.
+- **Neue Art von Ablage:** Ihr Test erbt von `AblageTestsatz` und muss ihn vollständig bestehen.
+
 ## Hintergrundarbeit
 
 Was länger dauert oder einen Neustart überstehen muss, läuft als Auftrag aus der Tabelle `auftrag`. Eine Art von Aufträgen ist eine Bean vom Typ `Auftragsart`, eingestellt wird mit `Auftraege.stelleEin` in `Zugriff.alsDienst`:
@@ -176,12 +198,14 @@ Diese Befehle laufen auch bei jedem Pull Request. Schlägt einer fehl, wird der 
 | `backend/` | `./mvnw verify` | in `verify` enthalten | `./mvnw spotless:apply` |
 | `frontend/` | `npm run test:einmal` und `npm run build` | `npm run format:pruefen` | `npm run format` |
 
+Den Testsatz der Dateiablage gegen eine echte Netzwerkfreigabe startet `deploy/pruefung/netzwerkfreigabe.sh`. Es braucht Linux mit `cifs-utils`, Docker und `sudo`. Ohne das Skript wird dieser Test übersprungen.
+
 Für Docker gibt es zwei Skripte. Sie prüfen die Images, die `docker compose build` in `deploy/` gebaut hat:
 
 | Skript | Prüft |
 | --- | --- |
 | `deploy/pruefung/image-inhalt.sh` | In den Images liegt nur die fertige Anwendung, kein Quelltext, kein README, kein Wiki |
-| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel erscheint ein Hinweis, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
+| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel oder Dateiablage erscheint ein Hinweis, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
 
 `betrieb.sh` startet ein eigenes Compose-Projekt auf Port 18080 und räumt es wieder ab. Eine laufende Installation bleibt unberührt.
 

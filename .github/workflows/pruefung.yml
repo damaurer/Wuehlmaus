@@ -29,6 +29,9 @@ jobs:
           cache: maven
       - name: Bauen, Tests und Formatprüfung
         run: ./mvnw --batch-mode --no-transfer-progress verify
+      - name: Dateiablage auf einer Netzwerkfreigabe
+        working-directory: .
+        run: deploy/pruefung/netzwerkfreigabe.sh
 
   frontend:
     name: Frontend
