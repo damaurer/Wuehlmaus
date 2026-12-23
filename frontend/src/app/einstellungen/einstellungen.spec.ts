@@ -1,14 +1,14 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { Startseite } from './startseite';
+import { Einstellungen } from './einstellungen';
 
-describe('Startseite', () => {
+describe('Einstellungen', () => {
   function starte() {
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting()],
     });
-    const ansicht = TestBed.createComponent(Startseite);
+    const ansicht = TestBed.createComponent(Einstellungen);
     const seite = ansicht.nativeElement as HTMLElement;
     ansicht.detectChanges();
     return {
@@ -43,7 +43,7 @@ describe('Startseite', () => {
     await ansicht.whenStable();
     expect(meldung()).toBe('Das Backend ist nicht bereit.');
 
-    seite.querySelector('button')?.click();
+    [...seite.querySelectorAll('button')].at(-1)?.click();
     ansicht.detectChanges();
     http.expectOne('/api/zustand').flush({ bereit: true });
     await ansicht.whenStable();

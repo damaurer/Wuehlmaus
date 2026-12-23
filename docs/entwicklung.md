@@ -35,7 +35,7 @@ npm ci
 npm start
 ```
 
-Läuft das Backend, zeigt die Startseite dessen Zustand an. `npm start` leitet dafür `/api` an `localhost:8080` weiter.
+Läuft das Backend, steht dessen Zustand unter „Einstellungen“. `npm start` leitet dafür `/api` an `localhost:8080` weiter.
 
 ## Alles in Docker starten
 
@@ -75,6 +75,23 @@ Jedes Paket direkt unter `io.github.damaurer.wuehlmaus` ist ein Modul. Wofür es
 - **Typen im Frontend:** `npm start`, `npm run build` und die Tests erzeugen daraus `src/app/api/beschreibung.ts`. Gelesen wird mit `lies('/api/…')`. Passt der Aufruf nicht mehr zur API, scheitert der Build.
 - **Leere Angaben** fehlen in der Antwort. Im Record sind sie mit `@Nullable` (JSpecify) gekennzeichnet, alle anderen gelten als immer vorhanden.
 - **Fehler** haben immer die Form von RFC 9457 mit deutschem `title` und `detail`. Fehlt etwas oder ist es für die Person gesperrt, wirft das Backend in beiden Fällen `NichtGefunden`. Die Antwort verrät den Unterschied nicht.
+
+## Oberfläche
+
+| Ort in `frontend/src/` | Inhalt |
+| --- | --- |
+| `styles.css` | Farben, Schrift und Maße als Variablen. Ansichten nennen keine eigenen Farben |
+| `app/bausteine/` | Wiederverwendbare Teile: `app-seite` (Überschrift und Inhalt), `app-knopf`, `app-symbol` |
+| `app/rahmen/` | Menü, Hinweis ohne Heimnetz, Installation als App, neue Version |
+
+- **Neuer Bereich:** `app/rahmen/bereiche.ts` nennt alle Bereiche des Menüs. Fehlt `laden`, ist der Bereich noch leer und bleibt ausgeblendet. Mit `laden` erscheint er in Menü und Leiste und bekommt seine Adresse.
+- **Bausteine:** Was Tastatur und Vorleseprogramm betrifft, kommt aus `@angular/aria` und `@angular/cdk`, zum Beispiel das Menü oben rechts am Handy. Jede Ansicht beginnt mit `app-seite`, denn nach einem Wechsel springt der Fokus auf deren Überschrift.
+- **Breite:** Ab 800 Pixeln steht das Menü an der Seite, darunter am unteren Rand. Alles muss bei 360 Pixeln bedienbar sein.
+- **Nichts von fremden Servern:** Schriften und Bilder liegen in der Anwendung. `betrieb.sh` prüft Startseite und Stile darauf.
+- **Nichts auf dem Gerät:** Der Service Worker (`ngsw-config.json`) speichert nur die Oberfläche. Aufrufe an `/api` gehen an ihm vorbei, und nginx verbietet dem Browser, Antworten aufzuheben. Daten gehören deshalb auch nicht in `localStorage` oder ähnliche Speicher.
+- **Ohne Heimnetz** erscheint der Hinweis von selbst, sobald ein Aufruf keine Antwort bekommt. Was mit `lies()` geladen wurde, lädt nach der Rückkehr neu.
+- **Als App installieren** lässt der Browser nur über HTTPS oder `localhost` zu. Unter `npm start` ist der Service Worker aus, zum Ausprobieren dient die Fassung in Docker.
+- **Logo:** `public/logo.svg` und die Bilder in `public/symbole/` sind vorläufig.
 
 ## Protokolldateien
 
@@ -118,7 +135,7 @@ Für Docker gibt es zwei Skripte. Sie prüfen die Images, die `docker compose bu
 | Skript | Prüft |
 | --- | --- |
 | `deploy/pruefung/image-inhalt.sh` | In den Images liegt nur die fertige Anwendung, kein Quelltext, kein README, kein Wiki |
-| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, nur das Frontend hat einen Port, kein Container läuft als root, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
+| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
 
 `betrieb.sh` startet ein eigenes Compose-Projekt auf Port 18080 und räumt es wieder ab. Eine laufende Installation bleibt unberührt.
 

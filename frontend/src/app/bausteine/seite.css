@@ -1,0 +1,28 @@
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  padding: 16px var(--seitenrand);
+  border-bottom: 1px solid var(--farbe-linie);
+}
+
+h1 {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+/* Die Überschrift bekommt den Fokus nur, damit das Vorleseprogramm sie nach einem Wechsel vorliest. */
+h1:focus {
+  outline: none;
+}
+
+.inhalt {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 24px;
+  max-width: 48rem;
+  padding: 24px var(--seitenrand);
+}

@@ -1,0 +1,45 @@
+import { Component, input } from '@angular/core';
+
+const LINIEN = {
+  assistent: 'M4 5h16v11H11l-4 4v-4H4z',
+  dokumente: 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6',
+  erfassen: 'M4 8h4l2-3h4l2 3h4v11H4zM8.5 13a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0',
+  eingang: 'M4 13l3-8h10l3 8v6H4zM4 13h5l1 3h4l1-3h5',
+  ueberblick: 'M4 5h16v15H4zM4 10h16M8 3v4M16 3v4M8 14h3M14 14h2',
+  ablageorte:
+    'M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21zM9.6 9.5a2.4 2.4 0 1 0 4.8 0a2.4 2.4 0 1 0-4.8 0',
+  quellen: 'M12 3v10M8 9l4 4 4-4M4 15v5h16v-5',
+  einstellungen:
+    'M4 7h9M17 7h3M4 17h3M11 17h9M13 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
+  menue: 'M4 7h16M4 12h16M4 17h16',
+  warnung: 'M12 4l9 16H3zM12 10v4M12 17v.5',
+} as const;
+
+export type SymbolName = keyof typeof LINIEN;
+
+/** Liniensymbol in der Farbe des Textes. Es ist nur Zierde, der Name steht immer daneben. */
+@Component({
+  selector: 'app-symbol',
+  template: `
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+      <path [attr.d]="linien[name()]" />
+    </svg>
+  `,
+  styles: `
+    :host {
+      display: inline-flex;
+      flex: none;
+    }
+    path {
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+  `,
+})
+export class Symbolbild {
+  readonly name = input.required<SymbolName>();
+  protected readonly linien = LINIEN;
+}

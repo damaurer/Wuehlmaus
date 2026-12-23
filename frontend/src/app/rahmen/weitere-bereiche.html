@@ -1,0 +1,20 @@
+<button type="button" ngMenuTrigger [menu]="menue" aria-label="Weitere Bereiche">
+  <app-symbol name="menue" />
+</button>
+<div
+  ngMenu
+  #menue="ngMenu"
+  class="menue"
+  aria-label="Weitere Bereiche"
+  [hidden]="!menue.visible()"
+  (itemSelected)="oeffne($event)"
+>
+  <ng-template ngMenuContent>
+    @for (bereich of bereiche(); track bereich.adresse) {
+      <div ngMenuItem class="eintrag" [value]="bereich.adresse" [searchTerm]="bereich.name">
+        <app-symbol [name]="bereich.adresse" />
+        {{ bereich.name }}
+      </div>
+    }
+  </ng-template>
+</div>

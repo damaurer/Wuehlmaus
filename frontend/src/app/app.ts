@@ -1,10 +1,44 @@
-import { Component } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { Component, DOCUMENT, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
+import { filter, skip } from 'rxjs';
+import { Knopf } from './bausteine/knopf';
+import { Symbolbild } from './bausteine/symbol';
+import { Aktualisierung } from './rahmen/aktualisierung';
+import { BEREICHE, menueAus } from './rahmen/bereiche';
+import { Heimnetz } from './rahmen/heimnetz';
+import { Installation } from './rahmen/installation';
+import { Navigation } from './rahmen/navigation';
+import { WeitereBereiche } from './rahmen/weitere-bereiche';
 
 @Component({
-  imports: [RouterOutlet],
+  imports: [Knopf, Navigation, RouterLink, RouterOutlet, Symbolbild, WeitereBereiche],
   selector: 'app-root',
   styleUrl: './app.css',
   templateUrl: './app.html',
 })
-export class App {}
+export class App {
+  private readonly dokument = inject(DOCUMENT);
+  protected readonly heimnetz = inject(Heimnetz);
+  protected readonly aktualisierung = inject(Aktualisierung);
+  protected readonly menue = menueAus(BEREICHE);
+
+  constructor() {
+    this.heimnetz.beobachte();
+    this.aktualisierung.beobachte();
+    inject(Installation).beobachte();
+
+    // Nach einem Wechsel liest das Vorleseprogramm die neue Überschrift, beim ersten Laden die Seite.
+    inject(Router)
+      .events.pipe(
+        filter((ereignis) => ereignis instanceof NavigationEnd),
+        skip(1),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => setTimeout(() => this.zumInhalt()));
+  }
+
+  protected zumInhalt() {
+    this.dokument.querySelector<HTMLElement>('main h1')?.focus();
+  }
+}
