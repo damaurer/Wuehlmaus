@@ -1,0 +1,100 @@
+<app-seite titel="Dokumente">
+  <form role="search" (submit)="sucheNach($event, feld.value)">
+    <label for="dokumente-frage">Wonach suchst du?</label>
+    <div class="zeile">
+      <input
+        #feld
+        id="dokumente-frage"
+        type="search"
+        maxlength="500"
+        enterkeyhint="search"
+        autocomplete="off"
+        placeholder="Stichwort, Nummer oder Frage"
+        [value]="frage()"
+      />
+      <button type="submit" app-knopf art="haupt">Suchen</button>
+    </div>
+  </form>
+
+  <div class="wahl" role="group" aria-label="Wessen Dokumente">
+    <button type="button" [attr.aria-pressed]="!wer()" (click)="waehle({ wer: null })">
+      Meine
+    </button>
+    @for (person of andere(); track person.id) {
+      <button
+        type="button"
+        [attr.aria-pressed]="wer() === person.id"
+        (click)="waehle({ wer: person.id })"
+      >
+        {{ person.name }}
+      </button>
+    }
+    <button type="button" [attr.aria-pressed]="wer() === alle" (click)="waehle({ wer: alle })">
+      Alle
+    </button>
+  </div>
+
+  <div class="ergebnis">
+    <p role="status" class="neben">{{ meldung() }}</p>
+    @if (quelle().error(); as fehler) {
+      <p role="alert">{{ fehlertext(fehler) }}</p>
+    }
+    @if (nurWortlaut()) {
+      <p class="hinweis">
+        Gerade findet die Suche nur Wörter, die genau so im Dokument stehen. Das eingebaute Modell
+        für Umschreibungen ist noch nicht bereit.
+      </p>
+    }
+
+    @if (zeilen().length) {
+      <ul [attr.aria-label]="frage() ? 'Gefundene Dokumente' : 'Dokumente'">
+        @for (zeile of zeilen(); track zeile.dokument.id) {
+          <li>
+            <app-vorschaubild [nummer]="zeile.dokument.nummer" />
+            <div class="text">
+              <h2>
+                <a
+                  [routerLink]="['/dokumente', zeile.dokument.nummer]"
+                  [queryParams]="{ frage: frage() || null, wer: wer(), seite: zeile.seite }"
+                  >{{ zeile.dokument.titel }}</a
+                >
+              </h2>
+              @if (zeile.auszug; as auszug) {
+                <p class="auszug">
+                  <app-markierter-text [text]="auszug.text" [marken]="auszug.marken" />
+                </p>
+              }
+              <p class="neben">
+                Aufgenommen am {{ tag(zeile.dokument.erstelltAm)
+                }}{{ zeile.seite ? ', Fundstelle auf Seite ' + zeile.seite : '' }}
+              </p>
+              <p class="neben pfad">
+                {{ zeile.dokument.pfad ?? 'Die Datei liegt nicht mehr an ihrem Platz' }}
+              </p>
+            </div>
+          </li>
+        }
+      </ul>
+    } @else if (bereit() && wer() !== alle) {
+      <button type="button" app-knopf (click)="waehle({ wer: alle })">
+        {{ frage() ? 'In allen Dokumenten suchen' : 'Alle Dokumente zeigen' }}
+      </button>
+    }
+  </div>
+
+  @if (teile() > 1) {
+    <nav aria-label="Teile der Liste">
+      @if (teil() > 1) {
+        <a app-knopf routerLink="." queryParamsHandling="merge" [queryParams]="{ teil: teil() - 1 }"
+          >Neuere</a
+        >
+      }
+      <span>Teil {{ teil() }} von {{ teile() }}</span>
+      @if (teil() < teile()) {
+        <a app-knopf routerLink="." queryParamsHandling="merge" [queryParams]="{ teil: teil() + 1 }"
+          >Ältere</a
+        >
+      }
+    </nav>
+  }
+</app-seite>

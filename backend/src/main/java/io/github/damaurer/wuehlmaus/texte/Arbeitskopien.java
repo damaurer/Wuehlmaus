@@ -54,8 +54,7 @@ class Arbeitskopien {
             Path kopie = Files.createTempFile("wuehlmaus-text", null);
             try {
                 hole(original, kopie);
-                String pfad = original.pfad().wert();
-                return arbeit.erledige(kopie, pfad.substring(pfad.lastIndexOf('/') + 1));
+                return arbeit.erledige(kopie, original.name());
             } catch (AblageNichtErreichbar e) {
                 // Kein Fehler dieses Dokuments. Den Hinweis dazu geben Dateiablage und Bestand.
                 return () ->
@@ -70,7 +69,8 @@ class Arbeitskopien {
         return Abschluss.NICHTS;
     }
 
-    private void hole(Original original, Path kopie) throws IOException {
+    /** Schlägt fehl, wenn die Datei nicht mehr den Inhalt hat, der gelesen wurde. */
+    void hole(Original original, Path kopie) throws IOException {
         Pruefsumme gelesen;
         try (InputStream inhalt = originale.oeffne(original);
                 OutputStream ziel = Files.newOutputStream(kopie)) {

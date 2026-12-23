@@ -2,11 +2,14 @@ package io.github.damaurer.wuehlmaus.suche;
 
 import io.github.damaurer.wuehlmaus.personen.Angemeldet;
 import io.github.damaurer.wuehlmaus.suche.Suche.Filter;
+import io.github.damaurer.wuehlmaus.suche.Suche.Fundstelle;
 import io.github.damaurer.wuehlmaus.suche.Suche.Suchergebnis;
+import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -33,5 +36,12 @@ class SucheController {
             @RequestParam(required = false) @Nullable UUID absender) {
         UUID vonWem = alle ? null : besitzer == null ? ich.id() : besitzer;
         return suche.suche(ich.id(), frage, new Filter(vonWem, jahr, art, absender));
+    }
+
+    /** Wo die Antwort in diesem Dokument stehen könnte, zum Hinspringen und Markieren. */
+    @GetMapping("/{nummer}")
+    List<Fundstelle> fundstellen(
+            @AuthenticationPrincipal Angemeldet ich, @PathVariable long nummer, @RequestParam String frage) {
+        return suche.fundstellen(ich.id(), nummer, frage);
     }
 }

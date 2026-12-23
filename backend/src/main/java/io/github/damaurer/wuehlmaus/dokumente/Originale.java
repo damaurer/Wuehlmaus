@@ -18,7 +18,13 @@ import org.springframework.stereotype.Component;
 public class Originale {
 
     /** @param eigene ob die Datei in der eigenen Ablage liegt */
-    public record Original(UUID id, Ablagepfad pfad, Pruefsumme pruefsumme, long groesse, boolean eigene) {}
+    public record Original(UUID id, Ablagepfad pfad, Pruefsumme pruefsumme, long groesse, boolean eigene) {
+
+        /** Der Name der Datei ohne die Ordner davor. */
+        public String name() {
+            return pfad.wert().substring(pfad.wert().lastIndexOf('/') + 1);
+        }
+    }
 
     private final JdbcClient jdbc;
     private final Dateiablage ablage;

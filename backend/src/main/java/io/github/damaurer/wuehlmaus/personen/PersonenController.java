@@ -1,6 +1,7 @@
 package io.github.damaurer.wuehlmaus.personen;
 
 import io.github.damaurer.wuehlmaus.personen.Konten.Konto;
+import io.github.damaurer.wuehlmaus.personen.Konten.Mitglied;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -15,7 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Konten verwalten. Dass das nur der Verwalter darf, prüft {@link Konten}. */
+/** Wer zum Haushalt gehört, und Konten verwalten. Dass Letzteres nur der Verwalter darf, prüft {@link Konten}. */
 @RestController
 @RequestMapping("/personen")
 class PersonenController {
@@ -33,6 +34,11 @@ class PersonenController {
     @GetMapping
     List<Konto> alle() {
         return konten.alle();
+    }
+
+    @GetMapping("/namen")
+    List<Mitglied> namen() {
+        return konten.mitglieder();
     }
 
     @PostMapping

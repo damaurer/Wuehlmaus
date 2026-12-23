@@ -1,5 +1,6 @@
 package io.github.damaurer.wuehlmaus.texte;
 
+import io.github.damaurer.wuehlmaus.texte.Erkennung.Wortlage;
 import io.github.damaurer.wuehlmaus.texte.Lesung.Gewinnung;
 import io.github.damaurer.wuehlmaus.texte.Lesung.Seite;
 import java.text.Normalizer;
@@ -24,6 +25,16 @@ final class Textsammler {
         }
     }
 
+    /** So weit hinter dem vorigen Wort wird das nächste noch gesucht. */
+    private static final int SUCHWEITE = 200;
+
+    /**
+     * Ein Wort, wie es auf der Seite steht, noch nicht aufgeräumt.
+     *
+     * @param lage links, oben, rechts, unten in Zehntausendsteln der Seite
+     */
+    record Rohwort(String text, int[] lage) {}
+
     private static final Pattern TRENNSTELLE = Pattern.compile("\u00ad(\\h*\\R\\h*)?");
     private static final Pattern STEUERZEICHEN = Pattern.compile("[\\p{Cc}&&[^\\n\\t]]");
     private static final Pattern LEERZEICHEN = Pattern.compile("[\\h&&[^\\t]]");
@@ -37,6 +48,11 @@ final class Textsammler {
     private boolean unvollstaendig;
 
     void nimm(String text, @Nullable Gewinnung gewinnung) {
+        nimm(text, gewinnung, List.of());
+    }
+
+    /** @param woerter in der Reihenfolge des Textes */
+    void nimm(String text, @Nullable Gewinnung gewinnung, List<Rohwort> woerter) {
         if (seiten.size() == SEITEN_HOECHSTENS) {
             unvollstaendig = true;
             throw new GrenzeErreicht();
@@ -48,7 +64,7 @@ final class Textsammler {
             sauber = sauber.substring(0, frei);
         }
         zeichen += sauber.length();
-        seiten.add(new Seite(sauber, gewinnung));
+        seiten.add(new Seite(sauber, gewinnung, lagen(sauber, woerter)));
         if (zuLang) {
             unvollstaendig = true;
             throw new GrenzeErreicht();
@@ -65,6 +81,24 @@ final class Textsammler {
 
     List<Seite> seiten() {
         return List.copyOf(seiten);
+    }
+
+    /** Findet die Wörter im aufgeräumten Text wieder. Eines, das dort anders aussieht, fehlt. */
+    private static List<Wortlage> lagen(String text, List<Rohwort> woerter) {
+        List<Wortlage> ergebnis = new ArrayList<>();
+        int bisher = 0;
+        for (Rohwort roh : woerter) {
+            String wort = raeumeAuf(roh.text());
+            int anfang = wort.isEmpty()
+                    ? -1
+                    : text.indexOf(wort, bisher, Math.min(text.length(), bisher + SUCHWEITE + wort.length()));
+            if (anfang >= 0) {
+                int[] lage = roh.lage();
+                bisher = anfang + wort.length();
+                ergebnis.add(new Wortlage(anfang, bisher, lage[0], lage[1], lage[2], lage[3], 100));
+            }
+        }
+        return ergebnis;
     }
 
     /**

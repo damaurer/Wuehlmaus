@@ -12,6 +12,8 @@ export interface Bereich {
   readonly leiste: boolean;
   /** Lädt die Ansicht bei Bedarf. Solange die Angabe fehlt, ist der Bereich leer und bleibt ausgeblendet. */
   readonly laden?: () => Promise<Type<unknown>>;
+  /** Weitere Adressen, die mit der des Bereichs beginnen. */
+  readonly unterseiten?: Routes;
 }
 
 /** Alle Bereiche in der Reihenfolge des Menüs. */
@@ -23,7 +25,20 @@ export const BEREICHE: readonly Bereich[] = [
     leiste: true,
     laden: () => import('../assistent/assistent').then((m) => m.Assistent),
   },
-  { adresse: 'dokumente', name: 'Dokumente', menue: true, leiste: true },
+  {
+    adresse: 'dokumente',
+    name: 'Dokumente',
+    menue: true,
+    leiste: true,
+    laden: () => import('../dokumente/dokumente').then((m) => m.Dokumente),
+    unterseiten: [
+      {
+        path: ':nummer',
+        title: 'Dokument',
+        loadComponent: () => import('../dokumente/dokument').then((m) => m.Dokumentseite),
+      },
+    ],
+  },
   { adresse: 'erfassen', name: 'Erfassen', menue: false, leiste: true },
   { adresse: 'eingang', name: 'Eingang', menue: true, leiste: true },
   { adresse: 'ueberblick', name: 'Überblick', menue: true, leiste: true },
@@ -49,7 +64,12 @@ export function menueAus(bereiche: readonly Bereich[]) {
 }
 
 export function routenAus(bereiche: readonly Bereich[]): Routes {
-  return bereiche.flatMap(({ adresse, name, laden }) =>
-    laden ? [{ path: adresse, title: name, loadComponent: laden }] : [],
+  return bereiche.flatMap(({ adresse, name, laden, unterseiten = [] }) =>
+    laden
+      ? [
+          { path: adresse, title: name, loadComponent: laden },
+          ...unterseiten.map((seite) => ({ ...seite, path: `${adresse}/${seite.path}` })),
+        ]
+      : [],
   );
 }

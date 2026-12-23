@@ -15,16 +15,45 @@ type Lesbar = {
   [Adresse in keyof paths]: AntwortVon<paths[Adresse]> extends never ? never : Adresse;
 }[keyof paths];
 
+/** Werte für `{…}` in der Adresse und für das, was hinter dem Fragezeichen steht. */
+type Leseangaben<Eintrag> = Eintrag extends { get: { parameters: infer Teile } }
+  ? (Teile extends { path: infer Pfad } ? { pfad: Pfad } : unknown) &
+      (Teile extends { query: infer Suche }
+        ? { suche: Suche }
+        : Teile extends { query?: infer Suche }
+          ? { suche?: Suche }
+          : unknown)
+  : never;
+
+type Werte = Record<string, string | number | boolean | undefined>;
+
 /**
- * Liest eine Adresse der API. Adresse und Antwort prüft der Build gegen `api/openapi.json`.
- * Kommt die Verbindung zum Heimnetz zurück, wird neu geladen.
+ * Liest eine Adresse der API. Adresse, Angaben und Antwort prüft der Build gegen `api/openapi.json`.
+ * Neu geladen wird, wenn sich ein Signal in `angaben` ändert oder die Verbindung zum Heimnetz
+ * zurückkommt. Liefert `angaben` nichts, gibt es keinen Aufruf.
  */
-export function lies<Adresse extends Lesbar>(adresse: Adresse) {
+export function lies<Adresse extends Lesbar>(
+  adresse: Adresse,
+  angaben?: () => Leseangaben<paths[Adresse]> | undefined,
+) {
   const heimnetz = inject(Heimnetz);
   return httpResource<AntwortVon<paths[Adresse]>>(() => {
     heimnetz.rueckkehren();
-    return adresse;
+    const werte = angaben ? angaben() : {};
+    if (!werte) {
+      return undefined;
+    }
+    const { pfad = {}, suche = {} } = werte as { pfad?: Werte; suche?: Werte };
+    const params = Object.entries(suche).filter(([, wert]) => wert !== undefined);
+    return {
+      url: mitWerten(adresse, pfad),
+      params: Object.fromEntries(params) as Record<string, string | number | boolean>,
+    };
   });
+}
+
+function mitWerten(adresse: string, pfad: Werte) {
+  return adresse.replace(/{(\w+)}/g, (_, name: string) => encodeURIComponent(String(pfad[name])));
 }
 
 type Methode = 'post' | 'put' | 'delete';
@@ -55,8 +84,7 @@ export class Aenderung {
     angaben: Angaben<Vorgang<M, Adresse>>,
   ): Promise<void> {
     const { pfad = {}, inhalt } = angaben as { pfad?: Record<string, string>; inhalt?: unknown };
-    const ziel = adresse.replace(/{(\w+)}/g, (_, name: string) => encodeURIComponent(pfad[name]));
-    await firstValueFrom(this.http.request(methode, ziel, { body: inhalt }));
+    await firstValueFrom(this.http.request(methode, mitWerten(adresse, pfad), { body: inhalt }));
   }
 }
 

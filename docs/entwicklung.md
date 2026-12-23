@@ -135,7 +135,7 @@ Jedes Paket direkt unter `io.github.damaurer.wuehlmaus` ist ein Modul. Wofür es
 | `auftraege` | Warteschlange für Hintergrundarbeit und tägliche Aufgaben |
 | `ablage` | Wo die Dateien liegen: auflisten, lesen, schreiben, verschieben |
 | `einlesen` | Dateien in Quellen finden und zu Dokumenten machen |
-| `texte` | Text je Seite und Vorschaubild aus den Dateien gewinnen |
+| `texte` | Text je Seite und Vorschaubild aus den Dateien gewinnen, Seiten als Bild zeigen |
 | `suche` | Suchindex, also Text in Abschnitten mit Volltext und Vektor, und die Suche darin |
 | `betrieb` | Zustand der Anwendung und Protokolldateien |
 | `datenbank`, `api` | Grundlage für alle anderen |
@@ -147,7 +147,7 @@ Jedes Paket direkt unter `io.github.damaurer.wuehlmaus` ist ein Modul. Wofür es
 
 - **Adressen:** Alle Controller liegen automatisch unter `/api`. Im Code steht nur der Rest, zum Beispiel `@GetMapping("/zustand")`.
 - **Beschreibung:** `frontend/api/openapi.json` beschreibt die API. Ändert sie sich, schreibt `ApiBeschreibungTest` die Datei neu und schlägt einmal fehl. Die neue Datei gehört in denselben Commit: `./mvnw test -Dtest=ApiBeschreibungTest`.
-- **Typen im Frontend:** `npm start`, `npm run build` und die Tests erzeugen daraus `src/app/api/beschreibung.ts`. Gelesen wird mit `lies('/api/…')`, geändert mit `Aenderung.sende('put', '/api/…', …)`. Passt der Aufruf nicht mehr zur API, scheitert der Build.
+- **Typen im Frontend:** `npm start`, `npm run build` und die Tests erzeugen daraus `src/app/api/beschreibung.ts`. Gelesen wird mit `lies('/api/…')`, bei Adressen mit Werten mit `lies('/api/…/{nummer}', () => ({ pfad: { nummer: … } }))`, geändert mit `Aenderung.sende('put', '/api/…', …)`. Passt der Aufruf nicht mehr zur API, scheitert der Build.
 - **Leere Angaben** fehlen in der Antwort. Im Record sind sie mit `@Nullable` (JSpecify) gekennzeichnet, alle anderen gelten als immer vorhanden.
 - **Fehler** haben immer die Form von RFC 9457 mit deutschem `title` und `detail`. Fehlt etwas oder ist es für die Person gesperrt, wirft das Backend in beiden Fällen `NichtGefunden`. Die Antwort verrät den Unterschied nicht. Mit `Abgelehnt` bekommt die Person einen eigenen Text, etwa zu einer ungültigen Eingabe.
 
@@ -188,15 +188,18 @@ Was daraus folgt, rechnen Trigger bei jeder Änderung aus. Das Ergebnis steht in
 | `styles.css` | Farben, Schrift und Maße als Variablen. Ansichten nennen keine eigenen Farben |
 | `app/bausteine/` | Wiederverwendbare Teile: `app-seite` (Überschrift und Inhalt), `app-knopf`, `app-symbol`, `app-formular` und `app-eingabe` |
 | `app/anmeldung/` | Wer angemeldet ist, und alles, was vor dem Menü steht |
+| `app/dokumente/` | Suche, Trefferliste, Betrachter und die Seite eines Dokuments |
 | `app/rahmen/` | Menü, Hinweis ohne Heimnetz, Installation als App, neue Version |
 
-- **Neuer Bereich:** `app/rahmen/bereiche.ts` nennt alle Bereiche des Menüs. Fehlt `laden`, ist der Bereich noch leer und bleibt ausgeblendet. Mit `laden` erscheint er in Menü und Leiste und bekommt seine Adresse.
-- **Bausteine:** Was Tastatur und Vorleseprogramm betrifft, kommt aus `@angular/aria` und `@angular/cdk`, zum Beispiel das Menü oben rechts am Handy. Jede Ansicht beginnt mit `app-seite`, denn nach einem Wechsel springt der Fokus auf deren Überschrift.
+- **Neuer Bereich:** `app/rahmen/bereiche.ts` nennt alle Bereiche des Menüs. Fehlt `laden`, ist der Bereich noch leer und bleibt ausgeblendet. Mit `laden` erscheint er in Menü und Leiste und bekommt seine Adresse, `unterseiten` ergänzt weitere.
+- **Bausteine:** Was Tastatur und Vorleseprogramm betrifft, kommt aus `@angular/aria` und `@angular/cdk`, zum Beispiel das Menü oben rechts am Handy. Jede Ansicht beginnt mit `app-seite`, denn nach einem Wechsel springt der Fokus auf deren Überschrift. Ändert sich nur der Teil hinter dem Fragezeichen, bleibt er, wo er ist.
 - **Formulare:** `app-formular` sammelt die Werte seiner Felder ein, zeigt den Grund einer Ablehnung und verhindert doppeltes Abschicken.
 - **Ohne Anmeldung** zeigt die Oberfläche nur den Zugang. Endet eine Sitzung, erscheint er von selbst, und die Ansicht verschwindet samt Inhalt.
 - **Breite:** Ab 800 Pixeln steht das Menü an der Seite, darunter am unteren Rand. Alles muss bei 360 Pixeln bedienbar sein.
 - **Nichts von fremden Servern:** Schriften und Bilder liegen in der Anwendung. `betrieb.sh` prüft Startseite und Stile darauf.
 - **Nichts auf dem Gerät:** Der Service Worker (`ngsw-config.json`) speichert nur die Oberfläche. Aufrufe an `/api` gehen an ihm vorbei, und nginx verbietet dem Browser, Antworten aufzuheben. Daten gehören deshalb auch nicht in `localStorage` oder ähnliche Speicher.
+- **Zustand in der Adresse:** Frage, Vorfilter und Seite der Dokumente stehen hinter dem Fragezeichen. So führt „Zurück“ dorthin, wo man war.
+- **Bilder und Dateien aus der API** holt der Browser selbst, ohne `lies()`. Ihre Adressen brauchen `?ngsw-bypass`, sonst nimmt der Service Worker sie an.
 - **Ohne Heimnetz** erscheint der Hinweis von selbst, sobald ein Aufruf keine Antwort bekommt. Was mit `lies()` geladen wurde, lädt nach der Rückkehr neu.
 - **Als App installieren** lässt der Browser nur über HTTPS oder `localhost` zu. Unter `npm start` ist der Service Worker aus, zum Ausprobieren dient die Fassung in Docker.
 - **Logo:** `public/logo.svg` und die Bilder in `public/symbole/` sind vorläufig.
@@ -290,7 +293,7 @@ Nach jeder Aufnahme stellt das Modul `texte` den Auftrag `text_gewinnen` ein, we
 | --- | --- |
 | `textstand` | Ergebnis des letzten Lesens und die Prüfsumme des gelesenen Inhalts |
 | `seite` | Text je Seite und wie er gewonnen wurde |
-| `vorschau` | Erste Seite als JPEG, bisher nur bei PDF |
+| `vorschau` | Erste Seite als JPEG, bei PDF und Bildern |
 
 - **Unlesbar ist ein Ergebnis, kein Fehler:** Dateien mit Passwort, beschädigte, zu große und solche ohne Text stehen mit ihrem Grund in `textstand.ergebnis`. Der Auftrag gilt als fertig. `gescheitert` heißt dagegen, dass sich die Datei nicht holen ließ.
 - **`unvollstaendig`** heißt: Es gibt Text, aber eine Grenze war erreicht, oder ein Anhang ließ sich nicht lesen.
@@ -317,12 +320,28 @@ Hat ein Dokument Seiten, die nur ein Bild sind, folgt der Auftrag `text_erkennen
 | `drehung` | So viel Grad im Uhrzeigersinn ist die Seite zu drehen, damit die Schrift aufrecht steht |
 | `woerter` | Je Wort eine Liste: Anfang und Ende in `text`, dann links, oben, rechts, unten, dann seine Güte |
 
+- **`woerter` gibt es auch bei PDF mit Text,** dort ist die Güte immer 100.
 - **Lage der Wörter:** in Zehntausendsteln der Breite und Höhe der Seite, nachdem sie um `drehung` gedreht ist. Bei Fotos gilt sie nach der Drehung aus EXIF, die ein Browser von selbst anwendet.
 - **Lange Dokumente:** Nach 3 Minuten speichert der Auftrag, was er hat, und stellt den Rest neu ein.
 - **Bricht eine Seite zweimal ab,** gilt sie als unlesbar, mit Güte 0. Die übrigen gehen weiter.
 - **Kein Text:** Bei einer Güte unter 30 wird nichts gespeichert, etwa bei einem Landschaftsfoto. Handschrift wird nicht erkannt.
 - **HEIC und JPEG 2000** wandelt `Umwandler` mit kleinen Programmen aus dem Image um. Danach lesen sie auch `ImageIO` und PDFBox.
 - **Ergebnis messen:** `TestsatzErkennungTest` prüft alle Scans und Fotos des Testsatzes. Die Bewertung steht in [messungen/texterkennung.md](messungen/texterkennung.md). Wer etwas an der Vorbereitung ändert, misst neu und passt sie an.
+
+### Seiten ansehen
+
+Der Browser bekommt nie die Datei selbst zu sehen, sondern Seiten als JPEG, die der eigene Prozess zeichnet (`Seitenansicht`). So sehen PDF, Scans, HEIC und TIFF überall gleich aus, und nichts aus einer fremden Datei läuft im Browser.
+
+| Adresse unter `/api/dokumente/{nummer}` | Antwort |
+| --- | --- |
+| `/inhalt` | Ergebnis des Lesens, Zahl der Seiten und ob es Bilder davon gibt |
+| `/vorschau` | Erste Seite in klein |
+| `/seiten/{nr}` | Text und Lage der Wörter |
+| `/seiten/{nr}/bild` | Die Seite als JPEG, aufrecht gedreht. Es werden höchstens zwei gleichzeitig gezeichnet, weitere warten bis zu einer Minute, dann kommt 503 |
+| `/datei` | Das Original, immer als Download |
+
+- **Text auf dem Bild:** Der Betrachter legt jedes Wort unsichtbar an seine Lage aus `seite.woerter`. So lässt sich Text auswählen, kopieren und markieren, auch auf Scans.
+- **Ohne Bild** bleiben Office-Dateien, E-Mails und Textdateien. Von ihnen zeigt der Betrachter den Text.
 
 ## Suchindex
 
@@ -348,6 +367,7 @@ Hat ein Dokument neuen Text, meldet das Modul `texte` das Ereignis `TextGelesen`
 
 - **Rangfolge:** Punkte eines Abschnitts sind die Ähnlichkeit (1 heißt gleich) plus 0,3 mal der Anteil der Wörter, die darin stehen. Ein Dokument zählt so viel wie sein bester Abschnitt. Es kommen höchstens 20 Dokumente mit je drei Stellen.
 - **Treffer gibt es fast immer,** denn irgendein Vektor ist immer der ähnlichste. Ob die Antwort darin steht, sagt die Suche nicht.
+- **Fundstellen:** `Suche.fundstellen` (`GET /api/suche/{nummer}`) nennt bis zu drei Stellen in einem Dokument. `marken` sind die Wörter der Frage, in jeder Beugung. Passt nur die Bedeutung, fehlen sie, und der Betrachter hebt die ganze Stelle blasser hervor.
 - **Rechte:** Beide Funktionen umgehen den Zeilenschutz, weil er den Index für den Volltext abschaltet. Sie prüfen selbst, und zwar für die Person der Verbindung. Dokumente lesen sie nur über `suchbare_dokumente`, dort stehen auch die Filter. Neue Bedingungen, etwa für den Papierkorb, gehören dorthin.
 - **Filter:** Besitzer, Jahr, Art und Absender. Jahr, Art und Absender bekommt ein Dokument erst mit der Einordnung (#35), bis dahin finden diese Filter nichts. `dokument.jahr` ist das Jahr, dem es zugeordnet ist, beim Steuerbescheid für 2023 also 2023.
 - **Enger Filter:** Bleiben höchstens 5.000 Abschnitte übrig, vergleicht `suche_bedeutung` alle. Sonst sucht sie im Vektorindex schrittweise weiter (`hnsw.iterative_scan`), bis genug Treffer den Filter überstehen.
@@ -435,9 +455,11 @@ Für Docker gibt es zwei Skripte. Sie prüfen die Images, die `docker compose bu
 | Skript | Prüft |
 | --- | --- |
 | `deploy/pruefung/image-inhalt.sh` | In den Images liegen nur die fertige Anwendung und Pakete der Distribution, kein Quelltext, kein README, kein Wiki |
-| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel, ohne Dateiablage oder mit einem ausgeschalteten LLM läuft die Anwendung mit einem Hinweis weiter, das Backend erreicht das eigene Gerät und sonst nur eingestellte Ziele, das eingebaute Modell wird einmal geladen und hat keinen Weg ins Internet, jeder Abschnitt hat Volltext und Vektor, die Suche findet ein Dokument nach seiner Bedeutung, vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, und bleiben unverändert, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
+| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel, ohne Dateiablage oder mit einem ausgeschalteten LLM läuft die Anwendung mit einem Hinweis weiter, das Backend erreicht das eigene Gerät und sonst nur eingestellte Ziele, das eingebaute Modell wird einmal geladen und hat keinen Weg ins Internet, jeder Abschnitt hat Volltext und Vektor, die Suche findet ein Dokument nach seiner Bedeutung, vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, und bleiben unverändert, im Browser lassen sie sich suchen, öffnen und herunterladen, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
 
-`betrieb.sh` startet ein eigenes Compose-Projekt auf Port 18080 und räumt es wieder ab. Eine laufende Installation bleibt unberührt.
+`betrieb.sh` startet ein eigenes Compose-Projekt auf Port 18080 und räumt es wieder ab. Eine laufende Installation bleibt unberührt. Es braucht Node.js, `npm ci` in `frontend/` und einmal `npx playwright install chromium`.
+
+**Browsertest:** `frontend/browsertest/` bedient die laufende Anwendung in PC- und Handybreite. `betrieb.sh` startet ihn mit seinem Konto und seinen Dokumenten. Mit `WUEHLMAUS_ADRESSE=http://localhost:4200 npm run test:browser` geht er auch gegen `npm start`, wenn dort dasselbe angelegt ist.
 
 `npm test` im Frontend lässt die Tests bei jeder Änderung neu laufen.
 

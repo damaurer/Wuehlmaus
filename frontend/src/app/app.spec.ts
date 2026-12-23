@@ -61,8 +61,8 @@ describe('App', () => {
     const namen = (form: string) =>
       [...seite.querySelectorAll(`app-navigation.${form} a`)].map((a) => a.textContent?.trim());
 
-    expect(namen('liste')).toEqual(['Assistent', 'Einstellungen']);
-    expect(namen('leiste')).toEqual(['Assistent']);
+    expect(namen('liste')).toEqual(['Assistent', 'Dokumente', 'Einstellungen']);
+    expect(namen('leiste')).toEqual(['Assistent', 'Dokumente']);
   });
 
   it('zeigt ohne Anmeldung weder Menü noch Ansicht', async () => {

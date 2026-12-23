@@ -1,0 +1,107 @@
+<app-seite [titel]="titel()" [breit]="true">
+  <a
+    aktionen
+    app-knopf
+    routerLink="/dokumente"
+    [queryParams]="{ frage: frage() || null, wer: wer() }"
+    >Zurück zur Liste</a
+  >
+  @if (einzelheiten.hasValue() && einzelheiten.value().dokument.pfad) {
+    <a
+      aktionen
+      app-knopf
+      art="haupt"
+      download
+      [href]="'/api/dokumente/' + nummer() + '/datei?ngsw-bypass'"
+      >Herunterladen</a
+    >
+  }
+
+  @if (fehlt()) {
+    <p>Das gibt es nicht, oder du hast keinen Zugriff darauf.</p>
+  } @else if (einzelheiten.error()) {
+    <p role="alert">{{ fehlertext(einzelheiten.error()) }}</p>
+  } @else if (einzelheiten.hasValue()) {
+    <div class="spalten">
+      <section class="ansicht" aria-label="Inhalt">
+        @if (inhalt.hasValue()) {
+          @if (unlesbar(); as grund) {
+            <p class="hinweis">{{ grund }}</p>
+          } @else if (!inhalt.value().ergebnis) {
+            <p class="hinweis">Das Dokument wird noch gelesen.</p>
+            <button type="button" app-knopf (click)="inhalt.reload()">Erneut nachsehen</button>
+          }
+          @if (inhalt.value().unvollstaendig) {
+            <p class="hinweis">
+              Das Dokument ist nicht vollständig gelesen. Hier und in der Suche fehlt ein Teil, das
+              Original enthält alles.
+            </p>
+          }
+          @if (inhalt.value().seiten) {
+            <app-betrachter
+              [nummer]="nummer()!"
+              [seiten]="inhalt.value().seiten"
+              [alsBild]="inhalt.value().alsBild"
+              [frage]="frage()"
+              [startseite]="startseite()"
+            />
+          }
+        } @else if (inhalt.error()) {
+          <p role="alert">{{ fehlertext(inhalt.error()) }}</p>
+        }
+      </section>
+
+      <div class="angaben">
+        <section>
+          <h2>Ort der Datei</h2>
+          <ul>
+            @for (datei of einzelheiten.value().dateien; track datei.pfad + datei.eigene) {
+              <li>
+                <p class="pfad">{{ datei.pfad }}</p>
+                <p class="neben">
+                  {{ datei.eigene ? 'In der Ablage der Wühlmaus' : quellen.BESTAND }},
+                  {{ groesse(datei.groesse) }}
+                </p>
+                @if (datei.vermisstSeit) {
+                  <p class="hinweis">Die Datei liegt nicht mehr dort.</p>
+                }
+              </li>
+            }
+          </ul>
+        </section>
+        <section>
+          <h2>Angaben</h2>
+          <dl>
+            <div>
+              <dt>Besitzer</dt>
+              <dd>{{ besitzer() }}</dd>
+            </div>
+            @if (einzelheiten.value().eingaenge.at(0); as eingang) {
+              <div>
+                <dt>Herkunft</dt>
+                <dd>{{ quellen[eingang.quelle] }}</dd>
+              </div>
+            }
+            @if (einzelheiten.value().eingeliefertVon; as name) {
+              <div>
+                <dt>Eingeliefert von</dt>
+                <dd>{{ name }}</dd>
+              </div>
+            }
+          </dl>
+        </section>
+        <section>
+          <h2>Verlauf</h2>
+          <ol>
+            @for (eintrag of verlauf(); track $index) {
+              <li>
+                <p>{{ eintrag.was }}</p>
+                <p class="neben">{{ eintrag.am }}</p>
+              </li>
+            }
+          </ol>
+        </section>
+      </div>
+    </div>
+  }
+</app-seite>

@@ -185,6 +185,12 @@ echo 'Jeder Abschnitt hat Volltext und Vektor.'
 gefunden=$(angemeldet -f --get --data-urlencode 'frage=Was kosten Müllabfuhr und Kehrdienst?' "$adresse/api/suche")
 grep -q '"nurWortlaut":false,"treffer":\[{"dokument":{[^}]*"titel":"Bescheid"' <<<"$gefunden" || fehler 'Die Suche nach Bedeutung findet ein Dokument nicht.'
 echo 'Die Suche findet Dokumente nach ihrer Bedeutung.'
+sql "UPDATE dokument SET beschraenkt_selbst = true
+       WHERE id = (SELECT dokument_id FROM datei WHERE pfad = 'Verträge/Müller.txt')"
+verborgen=$(sql "SELECT nummer FROM dokument WHERE beschraenkt_selbst")
+(cd ../frontend && WUEHLMAUS_ADRESSE=$adresse WUEHLMAUS_VERBORGEN=$verborgen npm run test:browser) ||
+  fehler 'Im Browser lassen sich Dokumente nicht wie erwartet suchen, öffnen und herunterladen.'
+echo 'Im Browser lassen sich Dokumente suchen, öffnen und herunterladen, auch in Handybreite.'
 [ "$(bestand_stand)" = "$bestand_vorher" ] || fehler 'Das Einlesen hat den Bestand verändert.'
 echo 'Vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, ihr Ordner bleibt unverändert.'
 

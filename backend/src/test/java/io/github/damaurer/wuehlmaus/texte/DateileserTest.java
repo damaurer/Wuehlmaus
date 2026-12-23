@@ -2,6 +2,7 @@ package io.github.damaurer.wuehlmaus.texte;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.damaurer.wuehlmaus.texte.Erkennung.Wortlage;
 import io.github.damaurer.wuehlmaus.texte.Lesung.Ergebnis;
 import io.github.damaurer.wuehlmaus.texte.Lesung.Gewinnung;
 import io.github.damaurer.wuehlmaus.texte.Lesung.Seite;
@@ -10,6 +11,7 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import javax.imageio.ImageIO;
@@ -25,6 +27,7 @@ import org.apache.pdfbox.pdmodel.font.Standard14Fonts.FontName;
 import org.apache.pdfbox.pdmodel.graphics.image.LosslessFactory;
 import org.apache.pdfbox.pdmodel.interactive.form.PDAcroForm;
 import org.apache.pdfbox.pdmodel.interactive.form.PDTextField;
+import org.apache.pdfbox.util.Matrix;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -73,6 +76,48 @@ class DateileserTest {
         BufferedImage bild = ImageIO.read(new ByteArrayInputStream(lesung.vorschau()));
         assertThat(bild.getHeight()).isBetween(799, 801);
         assertThat(dunkle(bild)).isPositive();
+    }
+
+    /** Querformat aus Scannern und Druckprogrammen ist oft eine gedrehte Seite mit gedrehter Schrift. */
+    @ParameterizedTest
+    @CsvSource({"0, 1000, 5000", "90, 5000, 1000", "180, 9000, 5000", "270, 5000, 9000"})
+    void weissWoJedesWortAufDerSeiteSteht(int drehung, int links, int grundlinie) throws IOException {
+        Lesung lesung = pdf(pdf -> {
+            PDPage seite = new PDPage(new PDRectangle(1000, 1000));
+            seite.setRotation(drehung);
+            pdf.addPage(seite);
+            try (var inhalt = new PDPageContentStream(pdf, seite)) {
+                inhalt.beginText();
+                inhalt.setFont(SCHRIFT, 20);
+                inhalt.setTextMatrix(Matrix.getRotateInstance(Math.toRadians(drehung), 100, 500));
+                inhalt.showText("Kunde 4711");
+                inhalt.endText();
+            }
+        });
+
+        Seite seite = lesung.seiten().getFirst();
+        assertThat(seite.woerter())
+                .extracting(wort -> seite.text().substring(wort.anfang(), wort.ende()))
+                .containsExactly("Kunde", "4711");
+        Wortlage erstes = seite.woerter().getFirst();
+        Wortlage zweites = seite.woerter().getLast();
+        assertThat(erstes.links()).isEqualTo(links);
+        assertThat(erstes.rechts()).isBetween(links + 500, links + 620);
+        assertThat(erstes.oben()).isEqualTo(grundlinie - 160);
+        assertThat(erstes.unten()).isEqualTo(grundlinie + 44);
+        assertThat(zweites.links()).isBetween(erstes.rechts() + 50, erstes.rechts() + 60);
+        assertThat(zweites.oben()).isEqualTo(erstes.oben());
+    }
+
+    @Test
+    void fastJedesWortEinesPdfHatEineLage() {
+        for (Seite seite : lies("brief.pdf").seiten()) {
+            List<String> woerter = List.of(seite.text().split("\\s+"));
+
+            assertThat(seite.woerter())
+                    .extracting(wort -> seite.text().substring(wort.anfang(), wort.ende()))
+                    .containsExactlyElementsOf(woerter);
+        }
     }
 
     @ParameterizedTest
@@ -168,6 +213,8 @@ class DateileserTest {
 
         assertThat(lesung.mime()).isEqualTo("image/png");
         assertThat(lesung.seiten()).containsExactly(Seite.BILD);
+        assertThat(ImageIO.read(new ByteArrayInputStream(lesung.vorschau())).getWidth())
+                .isEqualTo(20);
     }
 
     @Test
@@ -188,6 +235,7 @@ class DateileserTest {
 
         assertThat(lesung.seiten())
                 .as("Text, Scan, Scan mit Fußzeile, leer, Schrift nur als Umriss")
+                .extracting(seite -> new Seite(seite.text(), seite.gewinnung()))
                 .containsExactly(
                         new Seite("Echter Text", Gewinnung.TEXTEBENE),
                         Seite.BILD,

@@ -8,7 +8,8 @@ header {
 }
 
 h1 {
-  flex: 1;
+  /* Bleibt neben den Knöpfen zu wenig Platz, stehen sie darunter. */
+  flex: 1 1 14rem;
   min-width: 0;
   overflow-wrap: break-word;
 }
@@ -25,4 +26,8 @@ h1:focus {
   gap: 24px;
   max-width: 48rem;
   padding: 24px var(--seitenrand);
+}
+
+.inhalt.breit {
+  max-width: 90rem;
 }

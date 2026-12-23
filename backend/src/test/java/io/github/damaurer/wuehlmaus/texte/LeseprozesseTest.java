@@ -31,6 +31,8 @@ class LeseprozesseTest {
             while (true) {
                 ein.readUTF();
                 String name = ein.readUTF();
+                ein.readByte();
+                ein.readInt();
                 ein.readInt();
                 switch (name) {
                     case "endlos" -> Thread.sleep(Duration.ofHours(1));

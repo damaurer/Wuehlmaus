@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.damaurer.wuehlmaus.texte.Lesung.Seite;
 import java.awt.Color;
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -93,6 +94,48 @@ class SeitenbildTest {
             assertThat(bild.wert(x, y)).isLessThan(60);
             assertThat(bild.wert(bild.breite() - x, bild.hoehe() - y)).isGreaterThan(200);
         }
+    }
+
+    /** Zum Ansehen zählt die Drehung aus der Datei und die aus der Texterkennung. */
+    @ParameterizedTest
+    @CsvSource({"1, 0, LO", "1, 90, RO", "1, 180, RU", "1, 270, LU", "2, 0, RO", "5, 90, RO", "6, 270, LO", "7, 180, LO"
+    })
+    void zeigtSeitenAufrecht(int ausrichtung, int drehung, String dunkleEcke) throws IOException {
+        byte[] jpeg = LESER.zeige(foto(ausrichtung, ByteOrder.BIG_ENDIAN), "foto.jpg", 1, drehung);
+
+        BufferedImage bild = ImageIO.read(new ByteArrayInputStream(jpeg));
+        boolean liegend = ausrichtung < 5 == (drehung % 180 == 0);
+        assertThat(bild.getWidth()).isEqualTo(liegend ? 120 : 80);
+        assertThat(bild.getHeight()).isEqualTo(liegend ? 80 : 120);
+        int x = dunkleEcke.startsWith("L") ? 10 : bild.getWidth() - 10;
+        int y = dunkleEcke.endsWith("O") ? 10 : bild.getHeight() - 10;
+        assertThat(bild.getRGB(x, y) & 255).isLessThan(60);
+        assertThat(bild.getRGB(bild.getWidth() - x, bild.getHeight() - y) & 255).isGreaterThan(200);
+    }
+
+    @Test
+    void zeigtPdfSeitenInFarbeUndHandlicherGroesse() throws IOException {
+        Path datei = ordner.resolve("bunt.pdf");
+        try (PDDocument pdf = new PDDocument()) {
+            PDPage seite = new PDPage(PDRectangle.A4);
+            pdf.addPage(seite);
+            try (var inhalt = new PDPageContentStream(pdf, seite)) {
+                inhalt.setNonStrokingColor(Color.RED);
+                inhalt.addRect(0, 0, PDRectangle.A4.getWidth(), PDRectangle.A4.getHeight() / 2);
+                inhalt.fill();
+            }
+            pdf.save(datei.toFile());
+        }
+
+        BufferedImage bild = ImageIO.read(new ByteArrayInputStream(LESER.zeige(datei, "bunt.pdf", 1, 0)));
+        BufferedImage kopf = ImageIO.read(new ByteArrayInputStream(LESER.zeige(datei, "bunt.pdf", 1, 180)));
+
+        assertThat(bild.getWidth() * bild.getHeight()).isBetween(3_000_000, 3_600_000);
+        assertThat(new Color(bild.getRGB(100, 100)).getGreen()).isGreaterThan(240);
+        assertThat(new Color(bild.getRGB(100, bild.getHeight() - 100)).getGreen())
+                .isLessThan(20);
+        assertThat(new Color(kopf.getRGB(100, 100)).getGreen()).isLessThan(20);
+        assertThat(LESER.zeige(datei, "bunt.pdf", 2, 0)).isNull();
     }
 
     @Test

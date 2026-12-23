@@ -2,11 +2,15 @@ package io.github.damaurer.wuehlmaus.texte;
 
 import io.github.damaurer.wuehlmaus.texte.Lesung.Gewinnung;
 import io.github.damaurer.wuehlmaus.texte.Seitenurteil.Bildinhalt;
+import io.github.damaurer.wuehlmaus.texte.Textsammler.Rohwort;
 import java.awt.geom.Point2D;
+import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import javax.imageio.ImageIO;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.contentstream.PDFGraphicsStreamEngine;
@@ -22,6 +26,7 @@ import org.apache.pdfbox.pdmodel.interactive.form.PDAcroForm;
 import org.apache.pdfbox.rendering.ImageType;
 import org.apache.pdfbox.rendering.PDFRenderer;
 import org.apache.pdfbox.text.PDFTextStripper;
+import org.apache.pdfbox.text.TextPosition;
 import org.apache.pdfbox.util.Matrix;
 import org.apache.pdfbox.util.Vector;
 import org.jspecify.annotations.Nullable;
@@ -58,7 +63,7 @@ final class PdfLeser {
     }
 
     /** Ausgefüllte Felder liegen sonst neben dem Seiteninhalt und fehlen im Text. */
-    private static void uebernimmFormularfelder(PDDocument pdf) {
+    static void uebernimmFormularfelder(PDDocument pdf) {
         try {
             PDAcroForm formular = pdf.getDocumentCatalog().getAcroForm();
             if (formular != null) {
@@ -72,8 +77,9 @@ final class PdfLeser {
     private static void liesSeite(PDDocument pdf, int nr, Textsammler sammler) {
         String text = "";
         boolean brauchbar;
+        Seitenleser leser = null;
         try {
-            Seitenleser leser = new Seitenleser();
+            leser = new Seitenleser(pdf.getPage(nr - 1));
             leser.setStartPage(nr);
             leser.setEndPage(nr);
             text = leser.getText(pdf);
@@ -83,7 +89,11 @@ final class PdfLeser {
             // Eine beschädigte Seite hält die übrigen nicht auf.
             brauchbar = false;
         }
-        sammler.nimm(text, brauchbar ? Gewinnung.TEXTEBENE : null);
+        if (brauchbar) {
+            sammler.nimm(text, Gewinnung.TEXTEBENE, leser.woerter);
+        } else {
+            sammler.nimm("", null);
+        }
     }
 
     private static byte @Nullable [] zeichneErsteSeite(PDDocument pdf) {
@@ -100,11 +110,93 @@ final class PdfLeser {
         }
     }
 
-    /** Zählt mit, wie viele Zeichen sich keinem Buchstaben zuordnen lassen. */
+    /**
+     * Merkt sich zu jedem Wort, wo es steht, und zählt, wie viele Zeichen sich keinem Buchstaben zuordnen
+     * lassen.
+     */
     private static final class Seitenleser extends PDFTextStripper {
 
+        /** So weit reicht Schrift über und unter ihre Grundlinie, gemessen an der Schriftgröße. */
+        private static final double OBERLAENGE = 0.8;
+
+        private static final double UNTERLAENGE = 0.22;
+
+        private final PDRectangle groesse;
+        private final int viertel;
+        private final List<Rohwort> woerter = new ArrayList<>();
         private int zeichen;
         private int unlesbar;
+
+        Seitenleser(PDPage seite) {
+            groesse = seite.getCropBox();
+            viertel = Math.floorMod(seite.getRotation() / 90, 4);
+        }
+
+        /** Bekommt meistens ein Wort, aber eine ganze Zeile, wenn die Leerzeichen darin Schriftzeichen sind. */
+        @Override
+        protected void writeString(String text, List<TextPosition> stellen) throws IOException {
+            super.writeString(text, stellen);
+            StringBuilder wort = new StringBuilder();
+            Rectangle2D lage = null;
+            for (TextPosition stelle : stellen) {
+                String buchstabe = stelle.getUnicode();
+                if (buchstabe == null || buchstabe.isBlank()) {
+                    merke(wort, lage);
+                    lage = null;
+                    continue;
+                }
+                wort.append(buchstabe);
+                Rectangle2D dazu = lage(stelle);
+                lage = lage == null ? dazu : lage.createUnion(dazu);
+            }
+            merke(wort, lage);
+        }
+
+        private void merke(StringBuilder wort, @Nullable Rectangle2D lage) {
+            if (lage != null) {
+                woerter.add(new Rohwort(wort.toString(), new int[] {
+                    anteil(lage.getMinX()), anteil(lage.getMinY()), anteil(lage.getMaxX()), anteil(lage.getMaxY())
+                }));
+            }
+            wort.setLength(0);
+        }
+
+        private static int anteil(double wert) {
+            return (int) Math.round(Math.clamp(wert, 0, 1) * 10_000);
+        }
+
+        /** In Anteilen der Seite, so wie ein Betrachter sie zeigt, also auch bei gedrehten Seiten und Zeilen. */
+        private Rectangle2D lage(TextPosition stelle) {
+            Matrix schrift = stelle.getTextMatrix();
+            double x = schrift.getTranslateX();
+            double y = schrift.getTranslateY();
+            double nachObenX = schrift.getShearX();
+            double nachObenY = schrift.getScaleY();
+            Rectangle2D ergebnis = null;
+            for (double hoehe : new double[] {-UNTERLAENGE, OBERLAENGE}) {
+                for (double[] ecke : new double[][] {{x, y}, {stelle.getEndX(), stelle.getEndY()}}) {
+                    Point2D punkt = aufSeite(ecke[0] + hoehe * nachObenX, ecke[1] + hoehe * nachObenY);
+                    if (ergebnis == null) {
+                        ergebnis = new Rectangle2D.Double(punkt.getX(), punkt.getY(), 0, 0);
+                    } else {
+                        ergebnis.add(punkt);
+                    }
+                }
+            }
+            return ergebnis;
+        }
+
+        /** PDF zählt von links unten und dreht die Seite erst beim Anzeigen. */
+        private Point2D aufSeite(double x, double y) {
+            double rechts = x / groesse.getWidth();
+            double hoch = y / groesse.getHeight();
+            return switch (viertel) {
+                case 1 -> new Point2D.Double(hoch, rechts);
+                case 2 -> new Point2D.Double(1 - rechts, hoch);
+                case 3 -> new Point2D.Double(1 - hoch, 1 - rechts);
+                default -> new Point2D.Double(rechts, 1 - hoch);
+            };
+        }
 
         @Override
         protected void showGlyph(Matrix lage, PDFont schrift, int code, Vector vorschub) throws IOException {

@@ -1,0 +1,115 @@
+form,
+.ergebnis {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.ergebnis {
+  align-items: flex-start;
+  gap: 12px;
+}
+
+label {
+  font-weight: 500;
+}
+
+.zeile {
+  display: flex;
+  gap: 8px;
+}
+
+input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--bedienhoehe);
+  padding: 0 12px;
+  color: inherit;
+  background: var(--farbe-grund);
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--rundung);
+  font: inherit;
+}
+
+.wahl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.wahl button {
+  min-width: 64px;
+  min-height: var(--bedienhoehe);
+  padding: 0 14px;
+  color: var(--farbe-text);
+  background: var(--farbe-grund);
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--rundung);
+  font: inherit;
+  cursor: pointer;
+}
+
+.wahl [aria-pressed='true'] {
+  color: var(--farbe-haupt);
+  background: var(--farbe-auswahl);
+  border-color: var(--farbe-haupt);
+  font-weight: 600;
+}
+
+.neben {
+  color: var(--farbe-nebentext);
+  font-size: 0.9375rem;
+}
+
+.hinweis {
+  padding: 10px 12px;
+  color: var(--farbe-warnung);
+  background: var(--farbe-warnung-flaeche);
+  border-radius: var(--rundung);
+}
+
+ul {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  position: relative;
+  display: flex;
+  gap: 16px;
+  padding: 14px 0;
+  border-top: 1px solid var(--farbe-linie);
+}
+
+.text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+h2 {
+  font-size: 1.0625rem;
+}
+
+/* Die ganze Zeile öffnet das Dokument. */
+h2 a::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+h2 a:not(:hover) {
+  text-decoration: none;
+}
+
+nav {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}

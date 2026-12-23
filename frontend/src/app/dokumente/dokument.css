@@ -1,0 +1,79 @@
+.spalten {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 32px;
+  width: 100%;
+}
+
+.ansicht {
+  display: flex;
+  flex: 999 1 32rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.angaben {
+  display: flex;
+  flex: 1 1 18rem;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+
+.angaben section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.neben,
+dt {
+  color: var(--farbe-nebentext);
+}
+
+.neben {
+  font-size: 0.9375rem;
+}
+
+.pfad {
+  font-weight: 500;
+}
+
+.hinweis {
+  padding: 10px 12px;
+  color: var(--farbe-warnung);
+  background: var(--farbe-warnung-flaeche);
+  border-radius: var(--rundung);
+}
+
+ul,
+ol,
+dl {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+li,
+dl div {
+  padding: 8px 0;
+  border-top: 1px solid var(--farbe-linie);
+  overflow-wrap: anywhere;
+}
+
+dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+dt {
+  flex: none;
+}
+
+dd {
+  margin: 0;
+  text-align: right;
+}

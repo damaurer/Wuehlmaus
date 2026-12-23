@@ -116,6 +116,8 @@ class TextgewinnungTest {
         assertThat(werte("select guete::text from seite join datei using (dokument_id)", gutes))
                 .singleElement()
                 .satisfies(guete -> assertThat(Integer.parseInt(guete)).isBetween(Erkennung.GUETE_MINDESTENS, 100));
+        assertThat(werte("select 'x' from vorschau join datei using (dokument_id)", gutes))
+                .hasSize(1);
         // Aus den Lagen ergibt sich Wort für Wort wieder der Text.
         String ausLagen = """
                 select string_agg(substr(text, (w->>0)::int + 1, (w->>1)::int - (w->>0)::int), ' ' order by nr)

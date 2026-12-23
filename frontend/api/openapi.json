@@ -137,7 +137,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/Dokument"
+                  "$ref" : "#/components/schemas/Einzelheiten"
                 }
               }
             },
@@ -145,6 +145,160 @@
           }
         },
         "tags" : [ "dokumente-controller" ]
+      }
+    },
+    "/api/dokumente/{nummer}/datei" : {
+      "get" : {
+        "operationId" : "datei",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/octet-stream" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "dokumente-controller" ]
+      }
+    },
+    "/api/dokumente/{nummer}/inhalt" : {
+      "get" : {
+        "operationId" : "inhalt",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Inhalt"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "seitenansicht-controller" ]
+      }
+    },
+    "/api/dokumente/{nummer}/seiten/{nr}" : {
+      "get" : {
+        "operationId" : "seite",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "nr",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Seiteninhalt"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "seitenansicht-controller" ]
+      }
+    },
+    "/api/dokumente/{nummer}/seiten/{nr}/bild" : {
+      "get" : {
+        "operationId" : "bild",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "nr",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "image/jpeg" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "seitenansicht-controller" ]
+      }
+    },
+    "/api/dokumente/{nummer}/vorschau" : {
+      "get" : {
+        "operationId" : "vorschau",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "image/jpeg" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "seitenansicht-controller" ]
       }
     },
     "/api/ich/passwort" : {
@@ -260,6 +414,27 @@
         "responses" : {
           "204" : {
             "description" : "No Content"
+          }
+        },
+        "tags" : [ "personen-controller" ]
+      }
+    },
+    "/api/personen/namen" : {
+      "get" : {
+        "operationId" : "namen",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Mitglied"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
           }
         },
         "tags" : [ "personen-controller" ]
@@ -399,6 +574,43 @@
         "tags" : [ "suche-controller" ]
       }
     },
+    "/api/suche/{nummer}" : {
+      "get" : {
+        "operationId" : "fundstellen",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "frage",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Fundstelle"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "suche-controller" ]
+      }
+    },
     "/api/ziele/ausserhalb" : {
       "get" : {
         "operationId" : "ausserhalb",
@@ -498,6 +710,26 @@
         },
         "required" : [ "adresse", "inhalt", "zweck" ]
       },
+      "Dateiort" : {
+        "type" : "object",
+        "properties" : {
+          "eigene" : {
+            "type" : "boolean"
+          },
+          "groesse" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "pfad" : {
+            "type" : "string"
+          },
+          "vermisstSeit" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "eigene", "groesse", "pfad" ]
+      },
       "Dokument" : {
         "type" : "object",
         "properties" : {
@@ -519,6 +751,9 @@
           "ordnerId" : {
             "type" : "string",
             "format" : "uuid"
+          },
+          "pfad" : {
+            "type" : "string"
           },
           "titel" : {
             "type" : "string"
@@ -568,6 +803,50 @@
         },
         "required" : [ "anmeldename", "id", "name", "passwortVorlaeufig", "rolle" ]
       },
+      "Eingang" : {
+        "type" : "object",
+        "properties" : {
+          "am" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "quelle" : {
+            "type" : "string",
+            "enum" : [ "ORDNER", "BESTAND" ]
+          }
+        },
+        "required" : [ "am", "quelle" ]
+      },
+      "Einzelheiten" : {
+        "type" : "object",
+        "properties" : {
+          "besitzer" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "dateien" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Dateiort"
+            }
+          },
+          "dokument" : {
+            "$ref" : "#/components/schemas/Dokument"
+          },
+          "eingaenge" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Eingang"
+            }
+          },
+          "eingeliefertVon" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "besitzer", "dateien", "dokument", "eingaenge" ]
+      },
       "ErstesKonto" : {
         "type" : "object",
         "properties" : {
@@ -582,6 +861,54 @@
           }
         },
         "required" : [ "anmeldename", "name", "passwort" ]
+      },
+      "Fundstelle" : {
+        "type" : "object",
+        "properties" : {
+          "anfang" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "ende" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "marken" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Marke"
+            }
+          },
+          "seite" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "anfang", "ende", "marken", "seite" ]
+      },
+      "Inhalt" : {
+        "type" : "object",
+        "properties" : {
+          "alsBild" : {
+            "type" : "boolean"
+          },
+          "ergebnis" : {
+            "type" : "string",
+            "enum" : [ "GELESEN", "PASSWORT", "BESCHAEDIGT", "UNBEKANNT", "ZU_GROSS", "ABGEBROCHEN" ]
+          },
+          "gelesenAm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "seiten" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "unvollstaendig" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "alsBild", "seiten", "unvollstaendig" ]
       },
       "Konto" : {
         "type" : "object",
@@ -605,6 +932,33 @@
           }
         },
         "required" : [ "aktiv", "anmeldename", "id", "name", "rolle" ]
+      },
+      "Marke" : {
+        "type" : "object",
+        "properties" : {
+          "anfang" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "ende" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "anfang", "ende" ]
+      },
+      "Mitglied" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "name" ]
       },
       "NeuesKonto" : {
         "type" : "object",
@@ -681,9 +1035,40 @@
         },
         "required" : [ "art", "ergebnis", "text" ]
       },
+      "Seiteninhalt" : {
+        "type" : "object",
+        "properties" : {
+          "text" : {
+            "type" : "string"
+          },
+          "unsicher" : {
+            "type" : "boolean"
+          },
+          "wartet" : {
+            "type" : "boolean"
+          },
+          "woerter" : {
+            "type" : "array",
+            "items" : {
+              "type" : "array",
+              "items" : {
+                "type" : "integer",
+                "format" : "int32"
+              }
+            }
+          }
+        },
+        "required" : [ "text", "unsicher", "wartet" ]
+      },
       "Stelle" : {
         "type" : "object",
         "properties" : {
+          "marken" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Marke"
+            }
+          },
           "seite" : {
             "type" : "integer",
             "format" : "int32"
@@ -692,7 +1077,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "seite", "text" ]
+        "required" : [ "marken", "seite", "text" ]
       },
       "Suchergebnis" : {
         "type" : "object",

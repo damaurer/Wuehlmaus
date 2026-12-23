@@ -3,6 +3,7 @@ package io.github.damaurer.wuehlmaus.texte;
 import io.github.damaurer.wuehlmaus.ablage.Pruefsumme;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumentaufnahme;
 import io.github.damaurer.wuehlmaus.texte.Erkennung.Wortlage;
+import io.github.damaurer.wuehlmaus.texte.Lesung.Gewinnung;
 import io.github.damaurer.wuehlmaus.texte.Lesung.Seite;
 import java.util.ArrayList;
 import java.util.List;
@@ -95,6 +96,9 @@ class Texte {
         if (!gilt) {
             return;
         }
+        if (seiten.containsKey(1) && wartendeSeiten(dokument).contains(1)) {
+            dreheVorschau(dokument, seiten.get(1).drehung());
+        }
         List<Object[]> zeilen = new ArrayList<>();
         seiten.forEach((nr, erkannt) -> zeilen.add(new Object[] {
             erkannt.text(),
@@ -111,6 +115,21 @@ class Texte {
                  where dokument_id = ? and nr = ? and gewinnung is null
                 """, zeilen);
         ereignisse.publishEvent(new TextGelesen(dokument));
+    }
+
+    /** Wo auf der ersten Seite oben ist, steht erst nach der Texterkennung fest. */
+    private void dreheVorschau(UUID dokument, int drehung) {
+        if (drehung == 0) {
+            return;
+        }
+        jdbc.sql("select jpeg from vorschau where dokument_id = ?")
+                .param(dokument)
+                .query(byte[].class)
+                .optional()
+                .map(jpeg -> Seitenbild.dreheJpeg(jpeg, drehung))
+                .ifPresent(jpeg -> jdbc.sql("update vorschau set jpeg = ? where dokument_id = ?")
+                        .params(jpeg, dokument)
+                        .update());
     }
 
     /** Hält zwei Lesungen desselben Dokuments auseinander, sonst könnte die ältere gewinnen. */
@@ -133,9 +152,16 @@ class Texte {
         jdbc.sql("delete from seite where dokument_id = ?").param(dokument).update();
         List<Object[]> zeilen = new ArrayList<>();
         for (Seite seite : seiten) {
-            zeilen.add(new Object[] {dokument, zeilen.size() + 1, seite.text(), klein(seite.gewinnung())});
+            zeilen.add(new Object[] {
+                dokument,
+                zeilen.size() + 1,
+                seite.text(),
+                klein(seite.gewinnung()),
+                seite.gewinnung() == Gewinnung.TEXTEBENE ? json(seite.woerter()) : null
+            });
         }
-        schuebe.batchUpdate("insert into seite (dokument_id, nr, text, gewinnung) values (?, ?, ?, ?)", zeilen);
+        schuebe.batchUpdate(
+                "insert into seite (dokument_id, nr, text, gewinnung, woerter) values (?, ?, ?, ?, ?::jsonb)", zeilen);
     }
 
     private static @Nullable String klein(@Nullable Enum<?> wert) {

@@ -1,17 +1,30 @@
 package io.github.damaurer.wuehlmaus.texte;
 
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
+import java.awt.RenderingHints;
+import java.awt.geom.AffineTransform;
+import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.Iterator;
 import javax.imageio.IIOException;
+import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReadParam;
 import javax.imageio.ImageReader;
+import javax.imageio.ImageWriteParam;
+import javax.imageio.ImageWriter;
 import javax.imageio.stream.ImageInputStream;
+import javax.imageio.stream.ImageOutputStream;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
@@ -27,6 +40,13 @@ final class Seitenbild {
     /** Mehr nimmt Tesseract nicht an. */
     private static final int SEITE_HOECHSTENS = 30_000;
 
+    /** Eine Seite in A4 mit rund 190 dpi: am Bildschirm auch vergrößert scharf, als JPEG einige hundert KB. */
+    private static final int ANZEIGE_PUNKTE = 3_500_000;
+
+    private static final int VORSCHAU_PUNKTE = 450_000;
+
+    private static final float JPEG_GUETE = 0.85f;
+
     private static final float PDF_MASSSTAB = 300 / 72f;
 
     private static final int JPEG_ANFANG = 0xFFD8;
@@ -38,19 +58,68 @@ final class Seitenbild {
 
     static Graubild ausPdf(Path datei, int nr) throws IOException {
         try (PDDocument pdf = Loader.loadPDF(datei.toFile(), PdfLeser.speicher())) {
-            PDRectangle groesse = pdf.getPage(nr - 1).getCropBox();
-            double massstab = Math.min(
-                    Math.min(
-                            PDF_MASSSTAB,
-                            Math.sqrt(PUNKTE_HOECHSTENS / (double) groesse.getWidth() / groesse.getHeight())),
-                    SEITE_HOECHSTENS / (double) Math.max(groesse.getWidth(), groesse.getHeight()));
-            PDFRenderer zeichner = new PDFRenderer(pdf);
-            zeichner.setSubsamplingAllowed(true);
-            return Graubild.aus(zeichner.renderImage(nr - 1, (float) massstab, ImageType.RGB));
+            return Graubild.aus(zeichne(pdf, nr, PUNKTE_HOECHSTENS));
         }
     }
 
     static Graubild ausBild(Path datei, int nr) throws IOException {
+        Aufnahme aufnahme = lies(datei, nr);
+        Graubild bild = Graubild.aus(aufnahme.bild());
+        return (aufnahme.gespiegelt() ? bild.gespiegelt() : bild).gedreht(aufnahme.viertel());
+    }
+
+    /**
+     * Die Seite in Farbe zum Ansehen, als JPEG.
+     *
+     * @param drehung zusätzlich, in Grad im Uhrzeigersinn, siehe {@link Erkennung}
+     */
+    static byte[] zeigePdf(Path datei, int nr, int drehung) throws IOException {
+        try (PDDocument pdf = Loader.loadPDF(datei.toFile(), PdfLeser.speicher())) {
+            PdfLeser.uebernimmFormularfelder(pdf);
+            BufferedImage bild = zeichne(pdf, nr, ANZEIGE_PUNKTE);
+            return jpeg(drehung == 0 ? bild : richteAus(new Aufnahme(bild, false, drehung / 90), ANZEIGE_PUNKTE));
+        }
+    }
+
+    /** Wie {@link #zeigePdf}, für Dateien, die selbst ein Bild sind. */
+    static byte[] zeigeBild(Path datei, int nr, int drehung) throws IOException {
+        Aufnahme aufnahme = lies(datei, nr);
+        return jpeg(richteAus(
+                new Aufnahme(aufnahme.bild(), aufnahme.gespiegelt(), aufnahme.viertel() + drehung / 90),
+                ANZEIGE_PUNKTE));
+    }
+
+    /** Das erste Bild der Datei, klein. */
+    static byte[] vorschau(Path datei) throws IOException {
+        return jpeg(richteAus(lies(datei, 1), VORSCHAU_PUNKTE));
+    }
+
+    static byte[] dreheJpeg(byte[] jpeg, int drehung) {
+        try {
+            BufferedImage bild = ImageIO.read(new ByteArrayInputStream(jpeg));
+            return jpeg(richteAus(new Aufnahme(bild, false, drehung / 90), Integer.MAX_VALUE));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /**
+     * Ein Bild, wie es gespeichert ist, und wie es gemeint ist: erst gespiegelt, dann um so viele Viertel
+     * im Uhrzeigersinn gedreht.
+     */
+    private record Aufnahme(BufferedImage bild, boolean gespiegelt, int viertel) {}
+
+    private static BufferedImage zeichne(PDDocument pdf, int nr, int punkteHoechstens) throws IOException {
+        PDRectangle groesse = pdf.getPage(nr - 1).getCropBox();
+        double massstab = Math.min(
+                Math.min(PDF_MASSSTAB, Math.sqrt(punkteHoechstens / (double) groesse.getWidth() / groesse.getHeight())),
+                SEITE_HOECHSTENS / (double) Math.max(groesse.getWidth(), groesse.getHeight()));
+        PDFRenderer zeichner = new PDFRenderer(pdf);
+        zeichner.setSubsamplingAllowed(true);
+        return zeichner.renderImage(nr - 1, (float) massstab, ImageType.RGB);
+    }
+
+    private static Aufnahme lies(Path datei, int nr) throws IOException {
         try (ImageInputStream quelle = ImageIO.createImageInputStream(datei.toFile())) {
             ImageReader leser = leser(quelle);
             try {
@@ -63,11 +132,60 @@ final class Seitenbild {
                 ImageReadParam angaben = leser.getDefaultReadParam();
                 angaben.setSourceSubsampling(Math.max(1, schritt), Math.max(1, schritt), 0, 0);
                 BufferedImage bild = leser.read(nr - 1, angaben);
-                return richteAus(Graubild.aus(bild), ausrichtung(quelle));
+                // Handys speichern das Bild oft liegend und schreiben nur dazu, wie es zu drehen ist.
+                return switch (ausrichtung(quelle)) {
+                    case 2 -> new Aufnahme(bild, true, 0);
+                    case 3 -> new Aufnahme(bild, false, 2);
+                    case 4 -> new Aufnahme(bild, true, 2);
+                    case 5 -> new Aufnahme(bild, true, 3);
+                    case 6 -> new Aufnahme(bild, false, 1);
+                    case 7 -> new Aufnahme(bild, true, 1);
+                    case 8 -> new Aufnahme(bild, false, 3);
+                    default -> new Aufnahme(bild, false, 0);
+                };
             } finally {
                 leser.dispose();
             }
         }
+    }
+
+    /** Aufrecht, verkleinert und auf Weiß, falls etwas durchsichtig ist. */
+    private static BufferedImage richteAus(Aufnahme aufnahme, int punkteHoechstens) {
+        BufferedImage bild = aufnahme.bild();
+        double ziel = Math.min(1, Math.sqrt(punkteHoechstens / (double) bild.getWidth() / bild.getHeight()));
+        // In einem Schritt höchstens auf die Hälfte, sonst fallen dünne Striche weg.
+        double massstab = Math.max(0.5, ziel);
+        AffineTransform lage = AffineTransform.getQuadrantRotateInstance(aufnahme.viertel());
+        lage.scale(aufnahme.gespiegelt() ? -massstab : massstab, massstab);
+        Rectangle2D rahmen = lage.createTransformedShape(new Rectangle(bild.getWidth(), bild.getHeight()))
+                .getBounds2D();
+        lage.preConcatenate(AffineTransform.getTranslateInstance(-rahmen.getX(), -rahmen.getY()));
+        var ergebnis = new BufferedImage(
+                Math.max(1, (int) Math.round(rahmen.getWidth())),
+                Math.max(1, (int) Math.round(rahmen.getHeight())),
+                BufferedImage.TYPE_INT_RGB);
+        Graphics2D stift = ergebnis.createGraphics();
+        stift.setColor(Color.WHITE);
+        stift.fillRect(0, 0, ergebnis.getWidth(), ergebnis.getHeight());
+        stift.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        stift.drawImage(bild, lage, null);
+        stift.dispose();
+        return massstab > ziel ? richteAus(new Aufnahme(ergebnis, false, 0), punkteHoechstens) : ergebnis;
+    }
+
+    private static byte[] jpeg(BufferedImage bild) throws IOException {
+        ImageWriter schreiber = ImageIO.getImageWritersByFormatName("jpeg").next();
+        var ziel = new ByteArrayOutputStream();
+        try (ImageOutputStream ausgabe = ImageIO.createImageOutputStream(ziel)) {
+            schreiber.setOutput(ausgabe);
+            ImageWriteParam angaben = schreiber.getDefaultWriteParam();
+            angaben.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
+            angaben.setCompressionQuality(JPEG_GUETE);
+            schreiber.write(null, new IIOImage(bild, null, null), angaben);
+        } finally {
+            schreiber.dispose();
+        }
+        return ziel.toByteArray();
     }
 
     /** Faxe und Scanner legen mehrere Seiten in eine TIFF-Datei. */
@@ -89,20 +207,6 @@ final class Seitenbild {
             throw new IIOException("Unbekanntes Bildformat");
         }
         return passende.next();
-    }
-
-    /** Handys speichern das Bild oft liegend und schreiben nur dazu, wie es zu drehen ist. */
-    private static Graubild richteAus(Graubild bild, int ausrichtung) {
-        return switch (ausrichtung) {
-            case 2 -> bild.gespiegelt();
-            case 3 -> bild.gedreht(2);
-            case 4 -> bild.gespiegelt().gedreht(2);
-            case 5 -> bild.gespiegelt().gedreht(3);
-            case 6 -> bild.gedreht(1);
-            case 7 -> bild.gespiegelt().gedreht(1);
-            case 8 -> bild.gedreht(3);
-            default -> bild;
-        };
     }
 
     /**
