@@ -5,6 +5,7 @@ import { TitleStrategy, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { SwUpdate } from '@angular/service-worker';
 import { Subject } from 'rxjs';
+import { sitzungBeobachten } from './anmeldung/anmeldung';
 import { App } from './app';
 import { routes } from './app.routes';
 import { heimnetzBeobachten } from './rahmen/heimnetz';
@@ -13,10 +14,18 @@ import { Seitentitel } from './rahmen/seitentitel';
 describe('App', () => {
   const versionen = new Subject<{ type: string }>();
 
-  async function starte() {
+  const erika = {
+    id: '1',
+    name: 'Erika',
+    anmeldename: 'erika',
+    rolle: 'VERWALTER',
+    passwortVorlaeufig: false,
+  };
+
+  async function starte(stand: object = { eingerichtet: true, person: erika }, status = 200) {
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(withInterceptors([heimnetzBeobachten])),
+        provideHttpClient(withInterceptors([heimnetzBeobachten, sitzungBeobachten])),
         provideHttpClientTesting(),
         provideRouter(routes),
         { provide: TitleStrategy, useClass: Seitentitel },
@@ -28,12 +37,19 @@ describe('App', () => {
     });
     const ansicht = TestBed.createComponent(App);
     document.body.append(ansicht.nativeElement);
+    ansicht.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/anmeldung').flush(stand, { status, statusText: String(status) });
+    await new Promise((weiter) => setTimeout(weiter));
     await ansicht.whenStable();
-    return {
-      ansicht,
-      seite: ansicht.nativeElement as HTMLElement,
-      http: TestBed.inject(HttpTestingController),
-    };
+    return { ansicht, seite: ansicht.nativeElement as HTMLElement, http };
+  }
+
+  function fuelleAus(seite: HTMLElement, werte: Record<string, string>) {
+    for (const [feld, wert] of Object.entries(werte)) {
+      seite.querySelector<HTMLInputElement>(`input[name=${feld}]`)!.value = wert;
+    }
+    seite.querySelector<HTMLButtonElement>('button[type=submit]')?.click();
   }
 
   function knopf(seite: HTMLElement, text: string) {
@@ -47,6 +63,77 @@ describe('App', () => {
 
     expect(namen('liste')).toEqual(['Assistent', 'Einstellungen']);
     expect(namen('leiste')).toEqual(['Assistent']);
+  });
+
+  it('zeigt ohne Anmeldung weder Menü noch Ansicht', async () => {
+    const { ansicht, seite, http } = await starte({ eingerichtet: true });
+    expect(seite.querySelector('h1')?.textContent).toBe('Anmelden');
+    expect(seite.querySelector('nav, router-outlet')).toBeNull();
+
+    fuelleAus(seite, { anmeldename: 'erika', passwort: 'falsch' });
+    const versuch = http.expectOne({ method: 'POST', url: '/api/anmeldung' });
+    expect(versuch.request.body).toEqual({ anmeldename: 'erika', passwort: 'falsch' });
+    versuch.flush(
+      { detail: 'Anmeldename oder Passwort stimmt nicht.' },
+      { status: 400, statusText: 'Bad Request' },
+    );
+    await ansicht.whenStable();
+    expect(seite.querySelector('[role=alert]')?.textContent?.trim()).toBe(
+      'Anmeldename oder Passwort stimmt nicht.',
+    );
+
+    fuelleAus(seite, { passwort: 'richtig' });
+    http.expectOne({ method: 'POST', url: '/api/anmeldung' }).flush(null);
+    await vi.waitFor(() =>
+      http
+        .expectOne({ method: 'GET', url: '/api/anmeldung' })
+        .flush({ eingerichtet: true, person: erika }),
+    );
+    await ansicht.whenStable();
+    expect(seite.querySelector('nav')).not.toBeNull();
+  });
+
+  it('legt beim ersten Start das erste Konto an', async () => {
+    const { seite, http } = await starte({ eingerichtet: false });
+    expect(seite.querySelector('h1')?.textContent).toBe('Erstes Konto anlegen');
+
+    fuelleAus(seite, { name: 'Erika', anmeldename: 'erika', passwort: 'ganz langes Passwort' });
+    expect(http.expectOne('/api/anmeldung/ersteinrichtung').request.body).toEqual({
+      name: 'Erika',
+      anmeldename: 'erika',
+      passwort: 'ganz langes Passwort',
+    });
+  });
+
+  it('sagt nach dem Zurücksetzen, wer es war, und verlangt ein eigenes Passwort', async () => {
+    const { seite } = await starte({
+      eingerichtet: true,
+      person: {
+        ...erika,
+        passwortVorlaeufig: true,
+        passwortZurueckgesetzt: { am: '2026-01-02T10:00:00Z', von: 'Max' },
+      },
+    });
+    expect(seite.querySelector('h1')?.textContent).toBe('Eigenes Passwort festlegen');
+    expect(seite.textContent).toContain('Max hat dein Passwort am 2. Januar 2026');
+    expect(seite.querySelector('nav')).toBeNull();
+  });
+
+  it('zeigt wieder die Anmeldung, sobald die Sitzung beendet ist', async () => {
+    const { ansicht, seite, http } = await starte();
+    http
+      .expectOne('/api/zustand')
+      .flush({ title: 'Nicht angemeldet' }, { status: 401, statusText: 'Unauthorized' });
+    await ansicht.whenStable();
+    expect(seite.querySelector('h1')?.textContent).toBe('Anmelden');
+    expect(seite.querySelector('nav')).toBeNull();
+  });
+
+  it('wartet, solange das Backend noch startet', async () => {
+    const { seite, http } = await starte({}, 502);
+    expect(seite.querySelector('h1')?.textContent).toBe('Die Wühlmaus ist noch nicht bereit');
+    knopf(seite, 'Erneut versuchen')?.click();
+    http.expectOne('/api/anmeldung');
   });
 
   it('sagt ohne Heimnetz Bescheid, bis die Verbindung zurück ist', async () => {

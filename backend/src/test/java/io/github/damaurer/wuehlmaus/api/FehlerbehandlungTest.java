@@ -1,6 +1,8 @@
 package io.github.damaurer.wuehlmaus.api;
 
+import static io.github.damaurer.wuehlmaus.personen.Testanmeldung.angemeldet;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -64,7 +66,7 @@ class FehlerbehandlungTest {
 
     @Test
     void unerwarteterFehlerVerraetNichts(CapturedOutput ausgabe) throws Exception {
-        String antwort = mockMvc.perform(get("/api/beispiel/kaputt"))
+        String antwort = mockMvc.perform(get("/api/beispiel/kaputt").with(angemeldet()))
                 .andExpect(status().isInternalServerError())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.title").value("Unerwarteter Fehler"))
@@ -81,6 +83,8 @@ class FehlerbehandlungTest {
     @Test
     void unlesbareAnfrageErscheintWederInDerAntwortNochImProtokoll(CapturedOutput ausgabe) throws Exception {
         String antwort = mockMvc.perform(post("/api/beispiel")
+                        .with(angemeldet())
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"zahl\": \"" + GEHEIM + "\"}"))
                 .andExpect(status().isBadRequest())
@@ -96,14 +100,14 @@ class FehlerbehandlungTest {
 
     @Test
     void falscheMethodeNenntDieErlaubte() throws Exception {
-        mockMvc.perform(get("/api/beispiel"))
+        mockMvc.perform(get("/api/beispiel").with(angemeldet()))
                 .andExpect(status().isMethodNotAllowed())
                 .andExpect(header().string("Allow", "POST"))
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
     }
 
     private String antwortOhneAdresse(String adresse) throws Exception {
-        return mockMvc.perform(get(adresse))
+        return mockMvc.perform(get(adresse).with(angemeldet()))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                 .andReturn()

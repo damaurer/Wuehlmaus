@@ -1,5 +1,6 @@
 package io.github.damaurer.wuehlmaus;
 
+import static io.github.damaurer.wuehlmaus.personen.Testanmeldung.angemeldet;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -31,18 +32,19 @@ class WuehlmausAnwendungTest {
     void meldetDerOberflaecheDenZustand() throws Exception {
         mockMvc.perform(get("/api/zustand"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.bereit").value(true));
+                .andExpect(jsonPath("$.bereit").value(true))
+                .andExpect(jsonPath("$.hinweise").isEmpty());
     }
 
     @Test
     void startetOhneHauptschluesselUndSagtWasFehlt() throws Exception {
-        mockMvc.perform(get("/api/zustand"))
+        mockMvc.perform(get("/api/zustand").with(angemeldet()))
                 .andExpect(jsonPath("$.bereit").value(true))
                 .andExpect(jsonPath("$.hinweise[0]").value(startsWith("Der Hauptschlüssel fehlt.")));
     }
 
     @Test
     void gibtNurDenZustandNachAussen() throws Exception {
-        mockMvc.perform(get("/actuator/env")).andExpect(status().isNotFound());
+        mockMvc.perform(get("/actuator/env").with(angemeldet())).andExpect(status().isNotFound());
     }
 }

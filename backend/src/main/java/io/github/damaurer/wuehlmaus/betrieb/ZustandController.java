@@ -4,9 +4,11 @@ import io.github.damaurer.wuehlmaus.ablage.Dateiablage;
 import io.github.damaurer.wuehlmaus.auftraege.Auftraege;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.zugaenge.Zugaenge;
+import java.security.Principal;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
 import org.springframework.boot.health.actuate.endpoint.HealthEndpoint;
 import org.springframework.boot.health.contributor.Status;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -16,7 +18,10 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 class ZustandController {
 
-    /** Hinweise nennen, was eingeschränkt ist, obwohl die Anwendung läuft. */
+    /**
+     * Hinweise nennen, was eingeschränkt ist, obwohl die Anwendung läuft. Ohne Anmeldung bleiben sie
+     * leer: Einen Gast im WLAN gehen sie nichts an.
+     */
     record Zustand(boolean bereit, List<String> hinweise) {}
 
     private final HealthEndpoint gesundheit;
@@ -32,8 +37,11 @@ class ZustandController {
     }
 
     @GetMapping("/zustand")
-    Zustand zustand() {
+    Zustand zustand(@Nullable Principal person) {
         boolean bereit = Status.UP.equals(gesundheit.health().getStatus());
+        if (person == null) {
+            return new Zustand(bereit, List.of());
+        }
         // Ohne Datenbank ist nichts bereit, dann ließe sich auch nicht nach Aufträgen fragen.
         Optional<String> gescheitert = bereit ? Zugriff.alsDienst(auftraege::hinweis) : Optional.empty();
         return new Zustand(

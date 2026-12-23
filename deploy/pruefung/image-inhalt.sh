@@ -45,8 +45,9 @@ container=$(docker create wuehlmaus-backend)
 docker cp --quiet "$container:/opt/wuehlmaus/wuehlmaus.jar" "$arbeit/wuehlmaus.jar"
 docker rm "$container" >/dev/null
 unzip -Z1 "$arbeit/wuehlmaus.jar" | grep -v '/$' >"$arbeit/jar"
+# BOOT.SF legt Spring Boot an, wenn eine Bibliothek signiert ist, hier Bouncy Castle.
 pruefe_liste wuehlmaus.jar "$arbeit/jar" \
-  '^(META-INF/MANIFEST\.MF|application\.yaml|logback-spring\.xml|db/migration/V[0-9]+__[a-z0-9_]+\.sql|io/github/damaurer/wuehlmaus/.+\.class)$' \
+  '^(META-INF/(MANIFEST\.MF|BOOT\.SF)|application\.yaml|logback-spring\.xml|db/migration/V[0-9]+__[a-z0-9_]+\.sql|io/github/damaurer/wuehlmaus/.+\.class)$' \
   io/github/damaurer/wuehlmaus/WuehlmausAnwendung.class
 
 oberflaeche='(main|styles|chunk)-[A-Za-z0-9_-]{8}\.(js|css)|media/ibm-plex-sans-[a-z-]+-[A-Z0-9]{8}\.woff2'

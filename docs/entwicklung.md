@@ -25,7 +25,7 @@ cd backend
 ./mvnw spring-boot:test-run
 ```
 
-Der Befehl startet dazu eine leere PostgreSQL in Docker und wirft sie beim Beenden weg. Unter Windows heißt er `mvnw.cmd spring-boot:test-run`.
+Der Befehl startet dazu eine leere PostgreSQL in Docker und wirft sie beim Beenden weg. Das erste Konto legst du deshalb nach jedem Start neu an. Unter Windows heißt er `mvnw.cmd spring-boot:test-run`.
 
 Frontend, erreichbar unter <http://localhost:4200>. `npm ci` ist nur beim ersten Mal und nach geänderten Abhängigkeiten nötig:
 
@@ -35,7 +35,7 @@ npm ci
 npm start
 ```
 
-Läuft das Backend, steht dessen Zustand unter „Einstellungen“. `npm start` leitet dafür `/api` an `localhost:8080` weiter.
+`npm start` leitet `/api` an `localhost:8080` weiter. Läuft das Backend, fragt die Oberfläche nach dem ersten Konto.
 
 ## Alles in Docker starten
 
@@ -48,6 +48,8 @@ docker compose up --build --wait
 ```
 
 Danach ist die Wühlmaus unter <http://localhost:8080> und im Heimnetz unter der Adresse des Geräts erreichbar. Den Port legt `WUEHLMAUS_PORT` in der `.env` fest.
+
+Lege dort gleich das erste Konto an. Es gehört dem Verwalter, und bis es angelegt ist, kann das jeder im WLAN tun. Solange die Wühlmaus nur über HTTP läuft, gehen auch Passwörter unverschlüsselt durch das Heimnetz.
 
 - `--build` baut die Images aus dem aktuellen Stand des Repositorys. Ohne die Angabe startet Docker vorhandene Images unverändert.
 - Es laufen drei Container: Datenbank, dann Backend, dann Frontend. Jeder wartet, bis der vorige bereit ist.
@@ -87,7 +89,7 @@ Jedes Paket direkt unter `io.github.damaurer.wuehlmaus` ist ein Modul. Wofür es
 
 | Modul | Inhalt |
 | --- | --- |
-| `personen` | Wer zum Haushalt gehört und sich anmelden darf |
+| `personen` | Konten, Anmeldung und Sitzungen. Hier steht auch, welche Adressen ohne Anmeldung gehen |
 | `zugaenge` | Verschlüsselte Zugangsdaten für fremde Dienste, später auch erlaubte Ziele |
 | `modelle` | Eingestelltes LLM und Ersatzmodell, noch leer |
 | `auftraege` | Warteschlange für Hintergrundarbeit und tägliche Aufgaben |
@@ -102,20 +104,35 @@ Jedes Paket direkt unter `io.github.damaurer.wuehlmaus` ist ein Modul. Wofür es
 
 - **Adressen:** Alle Controller liegen automatisch unter `/api`. Im Code steht nur der Rest, zum Beispiel `@GetMapping("/zustand")`.
 - **Beschreibung:** `frontend/api/openapi.json` beschreibt die API. Ändert sie sich, schreibt `ApiBeschreibungTest` die Datei neu und schlägt einmal fehl. Die neue Datei gehört in denselben Commit: `./mvnw test -Dtest=ApiBeschreibungTest`.
-- **Typen im Frontend:** `npm start`, `npm run build` und die Tests erzeugen daraus `src/app/api/beschreibung.ts`. Gelesen wird mit `lies('/api/…')`. Passt der Aufruf nicht mehr zur API, scheitert der Build.
+- **Typen im Frontend:** `npm start`, `npm run build` und die Tests erzeugen daraus `src/app/api/beschreibung.ts`. Gelesen wird mit `lies('/api/…')`, geändert mit `Aenderung.sende('put', '/api/…', …)`. Passt der Aufruf nicht mehr zur API, scheitert der Build.
 - **Leere Angaben** fehlen in der Antwort. Im Record sind sie mit `@Nullable` (JSpecify) gekennzeichnet, alle anderen gelten als immer vorhanden.
-- **Fehler** haben immer die Form von RFC 9457 mit deutschem `title` und `detail`. Fehlt etwas oder ist es für die Person gesperrt, wirft das Backend in beiden Fällen `NichtGefunden`. Die Antwort verrät den Unterschied nicht.
+- **Fehler** haben immer die Form von RFC 9457 mit deutschem `title` und `detail`. Fehlt etwas oder ist es für die Person gesperrt, wirft das Backend in beiden Fällen `NichtGefunden`. Die Antwort verrät den Unterschied nicht. Mit `Abgelehnt` bekommt die Person einen eigenen Text, etwa zu einer ungültigen Eingabe.
+
+## Anmeldung und Rechte
+
+- **Geschützt von selbst:** Jede neue Adresse verlangt eine Sitzung. Ausnahmen stehen in `Absicherung` und in `AdressschutzTest`, der alle Adressen durchgeht.
+- **Wer fragt:** Controller bekommen die Person mit `@AuthenticationPrincipal Angemeldet ich`. Alle Datenbankzugriffe der Anfrage laufen schon in `Zugriff.alsPerson`.
+- **Nur für den Verwalter:** `@PreAuthorize("hasRole('VERWALTER')")` steht an der Methode, die etwas tut, nicht am Controller. So gilt es auch für den Chat.
+- **Sitzung:** Im Cookie steckt ein Zufallswert, in der Tabelle `sitzung` nur dessen SHA-256. Jede Anfrage liest dort nach, deshalb wirken Abmelden und Sperren sofort. Nach 30 Tagen ohne Nutzung endet die Sitzung.
+- **Ändern** geht nur mit dem Wert aus dem Cookie `XSRF-TOKEN` im Kopf `X-XSRF-TOKEN`. Angular schickt ihn von selbst mit.
+- **Vorläufiges Passwort:** Vergibt der Verwalter ein Passwort, kann die Person damit nur ein eigenes festlegen. Bis dahin hat sie keine Rolle.
+- **Protokoll:** Kontoänderungen nennen, wer gehandelt hat (`person_id`) und wen es betrifft (`betroffene_person_id`). Beide dürfen den Eintrag lesen.
+- **Durchprobieren:** Ab dem fünften falschen Versuch für ein Konto wächst die Wartezeit von 30 Sekunden auf höchstens 5 Minuten. Ein Neustart des Backends setzt sie zurück.
+- **Tests** anderer Module melden sich mit `.with(Testanmeldung.angemeldet())` an. Ändernde Aufrufe brauchen dazu `.with(csrf())`.
 
 ## Oberfläche
 
 | Ort in `frontend/src/` | Inhalt |
 | --- | --- |
 | `styles.css` | Farben, Schrift und Maße als Variablen. Ansichten nennen keine eigenen Farben |
-| `app/bausteine/` | Wiederverwendbare Teile: `app-seite` (Überschrift und Inhalt), `app-knopf`, `app-symbol` |
+| `app/bausteine/` | Wiederverwendbare Teile: `app-seite` (Überschrift und Inhalt), `app-knopf`, `app-symbol`, `app-formular` und `app-eingabe` |
+| `app/anmeldung/` | Wer angemeldet ist, und alles, was vor dem Menü steht |
 | `app/rahmen/` | Menü, Hinweis ohne Heimnetz, Installation als App, neue Version |
 
 - **Neuer Bereich:** `app/rahmen/bereiche.ts` nennt alle Bereiche des Menüs. Fehlt `laden`, ist der Bereich noch leer und bleibt ausgeblendet. Mit `laden` erscheint er in Menü und Leiste und bekommt seine Adresse.
 - **Bausteine:** Was Tastatur und Vorleseprogramm betrifft, kommt aus `@angular/aria` und `@angular/cdk`, zum Beispiel das Menü oben rechts am Handy. Jede Ansicht beginnt mit `app-seite`, denn nach einem Wechsel springt der Fokus auf deren Überschrift.
+- **Formulare:** `app-formular` sammelt die Werte seiner Felder ein, zeigt den Grund einer Ablehnung und verhindert doppeltes Abschicken.
+- **Ohne Anmeldung** zeigt die Oberfläche nur den Zugang. Endet eine Sitzung, erscheint er von selbst, und die Ansicht verschwindet samt Inhalt.
 - **Breite:** Ab 800 Pixeln steht das Menü an der Seite, darunter am unteren Rand. Alles muss bei 360 Pixeln bedienbar sein.
 - **Nichts von fremden Servern:** Schriften und Bilder liegen in der Anwendung. `betrieb.sh` prüft Startseite und Stile darauf.
 - **Nichts auf dem Gerät:** Der Service Worker (`ngsw-config.json`) speichert nur die Oberfläche. Aufrufe an `/api` gehen an ihm vorbei, und nginx verbietet dem Browser, Antworten aufzuheben. Daten gehören deshalb auch nicht in `localStorage` oder ähnliche Speicher.
@@ -205,7 +222,7 @@ Für Docker gibt es zwei Skripte. Sie prüfen die Images, die `docker compose bu
 | Skript | Prüft |
 | --- | --- |
 | `deploy/pruefung/image-inhalt.sh` | In den Images liegt nur die fertige Anwendung, kein Quelltext, kein README, kein Wiki |
-| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel oder Dateiablage erscheint ein Hinweis, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
+| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel oder Dateiablage erscheint ein Hinweis, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
 
 `betrieb.sh` startet ein eigenes Compose-Projekt auf Port 18080 und räumt es wieder ab. Eine laufende Installation bleibt unberührt.
 

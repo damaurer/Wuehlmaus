@@ -48,6 +48,6 @@ class PersonRepositoryTest {
     }
 
     private static Person neu(String anmeldename) {
-        return new Person(null, anmeldename, "Beispiel", "hash", Person.Rolle.VERWALTER, true);
+        return new Person(null, anmeldename, "Beispiel", "hash", Person.Rolle.VERWALTER, true, false);
     }
 }

@@ -1,0 +1,75 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+}
+
+:host > p:empty {
+  display: none;
+}
+
+.neben {
+  color: var(--farbe-nebentext);
+}
+
+.hinweis {
+  padding: 10px 12px;
+  color: var(--farbe-haupt);
+  background: var(--farbe-auswahl);
+  border-radius: var(--rundung);
+}
+
+.knoepfe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.personen {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.personen li {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 0;
+  border-top: 1px solid var(--farbe-linie);
+}
+
+.name {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+fieldset label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--bedienhoehe);
+}
+
+fieldset input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--farbe-haupt);
+}
+
+legend {
+  padding: 0;
+  font-weight: 500;
+}

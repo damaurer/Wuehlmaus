@@ -1,12 +1,16 @@
-<button type="button" app-knopf class="sprung" (click)="zumInhalt()">Zum Inhalt springen</button>
+@if (anmeldung.schritt() === 'fertig') {
+  <button type="button" app-knopf class="sprung" (click)="zumInhalt()">Zum Inhalt springen</button>
 
-<header class="kopf">
-  <a class="marke" routerLink="/"><img src="logo.svg" alt="" width="32" height="32" /> Wühlmaus</a>
-  @if (menue.weitere.length) {
-    <app-weitere-bereiche class="nur-schmal" [bereiche]="menue.weitere" />
-  }
-  <app-navigation class="nur-breit" form="liste" [bereiche]="menue.seite" />
-</header>
+  <header class="kopf">
+    <a class="marke" routerLink="/"
+      ><img src="logo.svg" alt="" width="32" height="32" /> Wühlmaus</a
+    >
+    @if (menue.weitere.length) {
+      <app-weitere-bereiche class="nur-schmal" [bereiche]="menue.weitere" />
+    }
+    <app-navigation class="nur-breit" form="liste" [bereiche]="menue.seite" />
+  </header>
+}
 
 <div class="mitte">
   <div role="status">
@@ -27,7 +31,15 @@
       </div>
     }
   </div>
-  <main><router-outlet /></main>
+  <main>
+    @if (anmeldung.schritt() === 'fertig') {
+      <router-outlet />
+    } @else {
+      <app-zugang />
+    }
+  </main>
 </div>
 
-<app-navigation class="fuss nur-schmal" form="leiste" [bereiche]="menue.leiste" />
+@if (anmeldung.schritt() === 'fertig') {
+  <app-navigation class="fuss nur-schmal" form="leiste" [bereiche]="menue.leiste" />
+}
