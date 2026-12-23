@@ -34,6 +34,11 @@ wuehlmaus:
     nachfrage: 1s
     # So lange wartet ein Auftrag nach einem Absturz, bis er neu beginnt.
     sperrdauer: 1m
+  # Verbindungen nach außen gehen nur über diesen Proxy, siehe docs/entwicklung.md. Ohne Rechner und
+  # Port läuft er im Backend mit, dann bleibt auch die Datei mit den erlaubten Zielen leer.
+  ausgang:
+    proxy: ''
+    ziele: ''
   llm:
     # So oft wird geprüft, ob das eingestellte LLM erreichbar ist.
     nachsehen: 30s

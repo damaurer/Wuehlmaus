@@ -333,6 +333,27 @@
         "tags" : [ "personen-controller" ]
       }
     },
+    "/api/ziele/ausserhalb" : {
+      "get" : {
+        "operationId" : "ausserhalb",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Aussenziel"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "ziele-controller" ]
+      }
+    },
     "/api/zustand" : {
       "get" : {
         "operationId" : "zustand",
@@ -395,6 +416,21 @@
           }
         },
         "required" : [ "eingerichtet" ]
+      },
+      "Aussenziel" : {
+        "type" : "object",
+        "properties" : {
+          "adresse" : {
+            "type" : "string"
+          },
+          "inhalt" : {
+            "type" : "string"
+          },
+          "zweck" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "adresse", "inhalt", "zweck" ]
       },
       "Dokument" : {
         "type" : "object",

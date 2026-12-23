@@ -1,0 +1,22 @@
+<h2>Verbindungen nach außen</h2>
+<p class="neben">
+  Die Wühlmaus erreicht nur Ziele, die hier in den Einstellungen stehen. Alles andere ist gesperrt.
+</p>
+@if (ziele.error()) {
+  <p>Die Ziele lassen sich gerade nicht laden.</p>
+}
+@if (ziele.hasValue()) {
+  @if (ziele.value().length) {
+    <p>Hierhin gehen Daten aus deinem Heimnetz hinaus:</p>
+    <ul class="liste" aria-label="Ziele außerhalb des Heimnetzes">
+      @for (ziel of ziele.value(); track ziel.zweck + ziel.adresse) {
+        <li>
+          <p class="name">{{ ziel.zweck }}: {{ ziel.adresse }}</p>
+          <p class="neben">{{ ziel.inhalt }}</p>
+        </li>
+      }
+    </ul>
+  } @else {
+    <p>Kein eingestelltes Ziel liegt außerhalb deines Heimnetzes.</p>
+  }
+}

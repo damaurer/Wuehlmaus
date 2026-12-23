@@ -4,6 +4,7 @@ import io.github.damaurer.wuehlmaus.auftraege.LlmBereitschaft;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.modelle.Einstellung.Schritt;
 import io.github.damaurer.wuehlmaus.modelle.Einstellung.Test;
+import io.github.damaurer.wuehlmaus.zugaenge.Ausgang;
 import io.github.damaurer.wuehlmaus.zugaenge.Zugaenge;
 import java.time.Duration;
 import java.util.List;
@@ -51,6 +52,7 @@ public class Llm implements LlmBereitschaft, SmartLifecycle {
 
     private final Speicher speicher;
     private final Zugaenge zugaenge;
+    private final Ausgang ausgang;
     private final TransactionTemplate transaktion;
     private final Duration pause;
     private final Duration geduld;
@@ -71,11 +73,13 @@ public class Llm implements LlmBereitschaft, SmartLifecycle {
     Llm(
             Speicher speicher,
             Zugaenge zugaenge,
+            Ausgang ausgang,
             TransactionTemplate transaktion,
             @Value("${wuehlmaus.llm.nachsehen}") Duration pause,
             @Value("${wuehlmaus.llm.textlaenge-messen}") Duration geduld) {
         this.speicher = speicher;
         this.zugaenge = zugaenge;
+        this.ausgang = ausgang;
         this.transaktion = transaktion;
         this.pause = pause;
         this.geduld = geduld;
@@ -227,7 +231,7 @@ public class Llm implements LlmBereitschaft, SmartLifecycle {
                 String schluessel = neu.zugang() == null
                         ? ""
                         : Zugriff.alsDienst(() -> zugaenge.lies(neu.zugang())).klartext();
-                ziel = new Verbindung(neu.adresse(), neu.modell(), schluessel, neu.ausserhalbBestaetigt());
+                ziel = new Verbindung(neu.adresse(), neu.modell(), schluessel, ausgang.proxy());
             } catch (IllegalStateException e) {
                 fehlt = "Sein gespeicherter Schlüssel lässt sich nicht lesen. Stelle den Hauptschlüssel wieder her"
                         + " oder gib den Schlüssel für das LLM neu ein.";

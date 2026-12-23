@@ -56,7 +56,8 @@ class RechteTest {
             "GET /api/llm",
             "PUT /api/llm",
             "DELETE /api/llm",
-            "POST /api/llm/test");
+            "POST /api/llm/test",
+            "GET /api/ziele/ausserhalb");
 
     /** Das geheime Dokument samt Besitzerin. Vor dem Anlegen stehen hier Werte, die es nicht gibt. */
     private record Geheim(UUID besitzerin, UUID id, long nummer) {}

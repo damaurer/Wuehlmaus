@@ -40,6 +40,8 @@ final class LlmAttrappe implements AutoCloseable {
     volatile String modell = "probe";
     volatile String schluessel;
     volatile int fehlerBeimAntworten;
+    /** Schickt jeden Aufruf mit 307 an diese Adresse weiter. */
+    volatile URI weiterleitung;
 
     final List<String> anmeldungen = new CopyOnWriteArrayList<>();
 
@@ -73,6 +75,12 @@ final class LlmAttrappe implements AutoCloseable {
             anmeldungen.add(String.valueOf(anmeldung));
             if (schluessel != null && !("Bearer " + schluessel).equals(anmeldung)) {
                 fehler(aufruf, 401);
+                return;
+            }
+            if (weiterleitung != null) {
+                String pfad = aufruf.getRequestURI().getPath().replaceFirst("^/v1", "");
+                aufruf.getResponseHeaders().add("Location", weiterleitung + pfad);
+                aufruf.sendResponseHeaders(307, -1);
                 return;
             }
             switch (aufruf.getRequestURI().getPath()) {

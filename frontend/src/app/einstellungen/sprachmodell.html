@@ -22,7 +22,7 @@
   <p role="status" [class.warnung]="llm.value().zustand === 'NICHT_BEREIT'">{{ zustand() }}</p>
 
   @if (llm.value().schritte.length) {
-    <ul class="schritte" aria-label="Verbindungstest">
+    <ul class="liste" aria-label="Verbindungstest">
       @for (schritt of llm.value().schritte; track schritt.art) {
         <li>
           <p class="name">

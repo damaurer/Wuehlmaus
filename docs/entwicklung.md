@@ -14,7 +14,7 @@ So baust, startest und prüfst du die Wühlmaus auf deinem Rechner.
 
 - Java 25 (JDK). Maven lädt sich beim ersten Aufruf von `./mvnw` selbst.
 - Node.js 24 mit npm. Es geht auch mit Node.js 22 ab 22.22.3.
-- Docker mit Compose. Das Backend braucht es für seine Tests und für die Datenbank beim Entwickeln. Es muss BuildKit enthalten, das ist seit Docker 23 der Standard.
+- Docker mit Compose. Das Backend braucht es für seine Tests und für die Datenbank beim Entwickeln. Empfohlen ist Docker 28 oder neuer: Erst damit sind Backend und Datenbank auch von den anderen Diensten des Geräts getrennt. Docker 27 lehnt die Einstellung dafür ab, und die Container starten nicht.
 
 ## Starten
 
@@ -52,8 +52,8 @@ Danach ist die Wühlmaus unter <http://localhost:8080> und im Heimnetz unter der
 Lege dort gleich das erste Konto an. Es gehört dem Verwalter, und bis es angelegt ist, kann das jeder im WLAN tun. Solange die Wühlmaus nur über HTTP läuft, gehen auch Passwörter unverschlüsselt durch das Heimnetz.
 
 - `--build` baut die Images aus dem aktuellen Stand des Repositorys. Ohne die Angabe startet Docker vorhandene Images unverändert.
-- Es laufen drei Container: Datenbank, dann Backend, dann Frontend. Jeder wartet, bis der vorige bereit ist.
-- Nur das Frontend veröffentlicht einen Port. Es leitet `/api` an das Backend weiter. Die Datenbank hängt in einem Netz ohne Verbindung nach außen. Das Backend kommt nach außen, um das LLM zu fragen; auf die eingestellten Ziele begrenzt wird das erst mit #13.
+- Es laufen vier Container: Datenbank, dann Backend, dann Frontend, und daneben der Ausgang. Das Backend wartet auf die Datenbank, das Frontend auf das Backend.
+- Nur das Frontend veröffentlicht einen Port. Es leitet `/api` an das Backend weiter. Nach außen kommt nur der Ausgang, siehe [Verbindungen nach außen](#verbindungen-nach-außen).
 - Die Daten liegen im Volume `wuehlmaus_datenbank`. `docker compose down` lässt es stehen, `docker compose down --volumes` löscht es samt Inhalt.
 - Das Datenbank-Passwort gilt ab dem ersten Start. Wird es später nur in der `.env` geändert, kann sich das Backend nicht mehr anmelden.
 - Unter Windows laufen die Befehle in Git Bash.
@@ -78,7 +78,7 @@ Die Wühlmaus bringt kein LLM mit und startet auch keines. Sie nutzt einen Serve
 - **Funktionsaufrufe:** llama.cpp braucht dafür `--jinja`.
 - **Schlüssel:** Nur nötig, wenn der Server einen verlangt. Er gehört zu genau diesem Server: Zeigt die Adresse auf einen anderen, wird er gelöscht.
 
-Nach dem Speichern prüft ein Verbindungstest, ob das Modell antwortet, ein festes Format einhält, Funktionen aufruft und wie lange Texte es wirklich ganz liest. Das kann ohne Grafikkarte einige Minuten dauern. Liegt die Adresse nicht im Heimnetz, verlangt die Wühlmaus eine Bestätigung, denn dann verlassen Textstellen aus Dokumenten das Haus.
+Nach dem Speichern prüft ein Verbindungstest, ob das Modell antwortet, ein festes Format einhält, Funktionen aufruft und wie lange Texte es wirklich ganz liest. Das kann ohne Grafikkarte einige Minuten dauern. Liegt die Adresse nicht im Heimnetz, verlangt die Wühlmaus eine Bestätigung, denn dann verlassen Textstellen aus Dokumenten das Haus. Unter „Verbindungen nach außen“ steht danach, was wohin geht.
 
 Fällt das LLM aus, erscheint unter „Einstellungen“ ein Hinweis. Alles andere läuft weiter.
 
@@ -105,7 +105,7 @@ Jedes Paket direkt unter `io.github.damaurer.wuehlmaus` ist ein Modul. Wofür es
 | --- | --- |
 | `personen` | Konten, Anmeldung und Sitzungen. Hier steht auch, welche Adressen ohne Anmeldung gehen |
 | `dokumente` | Dokumente und Ordner und wer sie sehen darf |
-| `zugaenge` | Verschlüsselte Zugangsdaten für fremde Dienste, später auch erlaubte Ziele |
+| `zugaenge` | Verschlüsselte Zugangsdaten für fremde Dienste, erlaubte Ziele und der Weg nach außen |
 | `modelle` | Eingestelltes LLM samt Verbindungstest, später auch das Ersatzmodell |
 | `auftraege` | Warteschlange für Hintergrundarbeit und tägliche Aufgaben |
 | `ablage` | Wo die Dateien liegen: auflisten, lesen, schreiben, verschieben |
@@ -210,6 +210,19 @@ Passwörter und Schlüssel für fremde Dienste speichert nur die Klasse `Zugaeng
 - **Verwenden:** `Zugaenge.lies` ruft nur der Code auf, der sich beim fremden Dienst anmeldet, und immer in `Zugriff.alsDienst`.
 - **Beim Entwickeln** erzeugt `spring-boot:test-run` einen Wegwerf-Schlüssel, in den Tests fehlt er.
 
+## Verbindungen nach außen
+
+Das Backend hat keinen eigenen Weg nach außen. Jede Verbindung geht über den Container `ausgang`, einen kleinen SOCKS5-Proxy (`Ausgangsproxy`), der nur eingestellte Ziele durchlässt. Er steckt im Image des Backends und braucht rund 25 MB Arbeitsspeicher.
+
+- **Neues Ziel:** Das Modul, dem die Einstellung gehört, stellt eine Bean vom Typ `Zielquelle` bereit. Sie nennt Rechner, Port und in einem Satz, was dorthin fließt. Nach jeder Änderung und nach dem Ende der Transaktion ruft das Modul `Ausgang.aktualisiere()` auf. Das gilt sofort, ohne Neustart, und trennt auch offene Verbindungen zu entfernten Zielen, sobald etwas dorthin gehen soll.
+- **Verbinden:** Bibliotheken bekommen `Ausgang.proxy()`. Ohne ihn scheitern sie im Betrieb, beim Entwickeln aber nicht: Dort läuft der Proxy im Backend mit, und der Rechner hat weiterhin selbst Internet. Sicher zeigt es erst `betrieb.sh`.
+- **Namen auflösen** kann im Betrieb nur der Ausgang. `Ausgang.lage(…)` sagt, ob ein Rechner im Heimnetz steht.
+- **Heimnetz:** Ohne Bestätigung des Verwalters (`ausserhalbErlaubt`) lässt der Ausgang nur private Adressen zu. Er prüft das bei jeder Verbindung und verbindet genau mit der geprüften Adresse, weil ein Name später auf einen anderen Rechner zeigen kann. Weiterleitungen eines Servers auf ein anderes Ziel scheitern.
+- **Anzeige:** Ziele, die außerhalb liegen dürfen, erscheinen von selbst unter „Einstellungen“ im Abschnitt „Verbindungen nach außen“.
+- **Übergabe:** Das Backend schreibt die Ziele in eine Datei im Volume `ziele`, der Ausgang liest sie bei jeder Verbindung. Er schützt vor Bibliotheken und Servern, die ungefragt andere Ziele ansprechen, nicht vor jemandem, der das Backend selbst übernommen hat.
+- **Frontend:** nginx muss im Heimnetz erreichbar sein und lässt sich deshalb nicht ganz abschotten. Es bekommt von außerhalb des Geräts keine Antworten.
+- **Keine Telemetrie:** Kein Baustein meldet Nutzungsdaten an seinen Hersteller. Neue Bausteine werden darauf geprüft.
+
 ## Dateiablage
 
 Dateien liest und schreibt nur das Modul `ablage`. `Dateiablage.ablage()` liefert die eingestellte Ablage, andere Module kennen nur die Schnittstelle `Ablage` und Pfade vom Typ `Ablagepfad`. Bisher gibt es eine Umsetzung, `OrdnerAblage`, für Ordner, Volumes und eingehängte Freigaben.
@@ -246,7 +259,7 @@ Das LLM benutzt nur, wer sich von der Klasse `Llm` im Modul `modelle` mit `model
 - **Nicht bereit ist kein Fehler:** `modell()` wirft `LlmNichtBereit`, wenn keines eingestellt oder keines erreichbar ist. Der Aufrufer macht dann ohne LLM weiter. Es antwortet sofort aus dem gemerkten Stand, ein eigener Thread sieht alle 30 Sekunden nach.
 - **Bereit** heißt: Der Server ist erreichbar, und das Modell hat im Verbindungstest geantwortet.
 - **Angaben zum Modell:** `modell()` bringt sie mit. Dazu gehört, dass Modelle nicht lange nachdenken, sofern der Server diese Angabe annimmt. Eigene Angaben ergänzen sie, zum Beispiel ein Schema für die Antwort.
-- **Heimnetz:** Ohne Bestätigung des Verwalters geht nichts an eine Adresse außerhalb. Geprüft wird bei jedem Aufruf, weil ein Name später auf einen anderen Rechner zeigen kann.
+- **Heimnetz:** Ohne Bestätigung des Verwalters geht nichts an eine Adresse außerhalb. Das setzt der Ausgang durch, siehe [Verbindungen nach außen](#verbindungen-nach-außen).
 - **Verbindungstest:** `Verbindungstest` benutzt nur erfundene Texte. Neue Eigenarten von Servern bekommen einen Schalter in `LlmAttrappe`.
 
 ## Prüfen
@@ -271,7 +284,7 @@ Für Docker gibt es zwei Skripte. Sie prüfen die Images, die `docker compose bu
 | Skript | Prüft |
 | --- | --- |
 | `deploy/pruefung/image-inhalt.sh` | In den Images liegt nur die fertige Anwendung, kein Quelltext, kein README, kein Wiki |
-| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel, ohne Dateiablage oder mit einem ausgeschalteten LLM läuft die Anwendung mit einem Hinweis weiter, das Backend erreicht das eigene Gerät, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
+| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel, ohne Dateiablage oder mit einem ausgeschalteten LLM läuft die Anwendung mit einem Hinweis weiter, das Backend erreicht das eigene Gerät und sonst nur eingestellte Ziele, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
 
 `betrieb.sh` startet ein eigenes Compose-Projekt auf Port 18080 und räumt es wieder ab. Eine laufende Installation bleibt unberührt.
 

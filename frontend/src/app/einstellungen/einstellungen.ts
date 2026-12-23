@@ -7,10 +7,11 @@ import { Installation } from '../rahmen/installation';
 import { MeinKonto } from './mein-konto';
 import { Personen } from './personen';
 import { Sprachmodell } from './sprachmodell';
+import { Ziele } from './ziele';
 
 @Component({
   selector: 'app-einstellungen',
-  imports: [Knopf, MeinKonto, Personen, Seite, Sprachmodell],
+  imports: [Knopf, MeinKonto, Personen, Seite, Sprachmodell, Ziele],
   templateUrl: './einstellungen.html',
   styleUrl: './einstellungen.css',
 })

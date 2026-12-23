@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, output, signal } from '@angular/core';
 import { Aenderung, fehlertext, lies } from '../api/api';
 import type { components } from '../api/beschreibung';
 import { zeitpunkt } from '../anmeldung/zeitpunkt';
@@ -21,6 +21,9 @@ const NACHSEHEN = 2_000;
 export class Sprachmodell {
   private readonly aenderung = inject(Aenderung);
   protected readonly llm = lies('/api/llm');
+
+  /** Das LLM wurde eingestellt oder entfernt. */
+  readonly geaendert = output();
 
   protected readonly offen = signal(false);
   /** Das Backend verlangt eine Bestätigung, weil die Adresse nicht im Heimnetz liegt. */
@@ -114,6 +117,7 @@ export class Sprachmodell {
     this.offen.set(false);
     this.ausserhalb.set(false);
     this.fertig('Gespeichert.');
+    this.geaendert.emit();
   };
 
   protected async teste() {
@@ -129,6 +133,7 @@ export class Sprachmodell {
       this.entfernen.set(false);
       this.offen.set(false);
       this.fertig('Das LLM ist entfernt, sein Schlüssel ist gelöscht.');
+      this.geaendert.emit();
     });
   }
 

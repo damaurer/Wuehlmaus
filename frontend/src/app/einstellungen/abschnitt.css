@@ -27,6 +27,18 @@
   gap: 8px;
 }
 
+.liste {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.liste li {
+  padding: 8px 0;
+  border-top: 1px solid var(--farbe-linie);
+}
+
 .personen {
   width: 100%;
   margin: 0;

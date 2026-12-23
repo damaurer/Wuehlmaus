@@ -84,7 +84,40 @@ warte_auf_hinweise '"bereit":true.*kein LLM erreichbar' 'Ohne erreichbares LLM f
 [ "$(sende PUT /api/llm "$(llm "http://host.docker.internal:$WUEHLMAUS_PORT")")" = 204 ] ||
   fehler 'Das LLM lässt sich nicht ändern.'
 warte_auf_hinweise 'antwortet etwas, aber kein LLM' 'Das Backend erreicht das Gerät nicht, auf dem es läuft.'
+
+# Der Port des Frontends am Gerät dient als Ziel: Es gibt ihn sicher, und der Ausgang kommt dorthin.
+geraet_in() { # Netz; die Adresse, die Docker dem Gerät darin gibt
+  local netz
+  netz=$(docker network inspect --format '{{(index .IPAM.Config 0).Subnet}}' "wuehlmaus-pruefung_$1")
+  echo "${netz%.*}.1"
+}
+geraet=$(geraet_in aussen)
+direkt() { # Dienst, Rechner, Port
+  compose exec -T "$1" timeout 5 bash -c 'exec 3<>"/dev/tcp/$0/$1"' "$2" "$3" 2>/dev/null
+}
+ueber_ausgang() { # Rechner, Port; gibt die Antwort des Proxys aus, 0 heißt verbunden und 2 nicht erlaubt
+  compose exec -T backend timeout 15 bash -c '
+    exec 3<>/dev/tcp/ausgang/1080
+    laenge=$(printf %02x "${#0}") port=$(printf "%04x" "$1")
+    printf "\x05\x01\x00\x05\x01\x00\x03\x$laenge$0\x${port:0:2}\x${port:2:2}" >&3
+    head -c 4 <&3 | od -An -tu1 | awk "{ print \$4 }"' "$1" "$2"
+}
+direkt ausgang "$geraet" "$WUEHLMAUS_PORT" || fehler 'Die Gegenprobe scheitert: Der Ausgang erreicht das Gerät nicht.'
+[ "$(ueber_ausgang host.docker.internal "$WUEHLMAUS_PORT")" = 0 ] ||
+  fehler 'Das eingestellte Ziel ist über den Ausgang nicht erreichbar.'
+for rechner in "$geraet" 1.1.1.1 example.com; do
+  [ "$(ueber_ausgang "$rechner" "$WUEHLMAUS_PORT")" = 2 ] || fehler "Der Ausgang lässt $rechner durch."
+done
+for dienst in datenbank backend; do
+  for netz in aussen heimnetz intern ausgang; do
+    if direkt "$dienst" "$(geraet_in "$netz")" "$WUEHLMAUS_PORT"; then fehler "$dienst kommt am Ausgang vorbei zum Gerät."; fi
+  done
+  if direkt "$dienst" 1.1.1.1 443; then fehler "$dienst kommt am Ausgang vorbei ins Internet."; fi
+done
 [ "$(sende DELETE /api/llm '')" = 204 ] || fehler 'Das LLM lässt sich nicht entfernen.'
+[ "$(ueber_ausgang host.docker.internal "$WUEHLMAUS_PORT")" = 2 ] ||
+  fehler 'Ein entferntes Ziel bleibt über den Ausgang erreichbar.'
+echo 'Das Backend erreicht nur eingestellte Ziele, Änderungen gelten ohne Neustart.'
 warte_auf_hinweise '"hinweise":\[\]' 'Nach dem Entfernen des LLM bleibt der Hinweis stehen.'
 echo 'Das Backend erreicht ein LLM auf demselben Gerät, ohne LLM läuft die Anwendung mit einem Hinweis weiter.'
 
@@ -112,7 +145,7 @@ grep -q '/api/gibt-es-nicht' <<<"$protokoll" || fehler 'nginx schreibt keine Auf
 if grep -E 'geheim-(eins|zwei|drei|vier|fuenf)' <<<"$protokoll"; then fehler 'Im Protokoll stehen Inhalte.'; fi
 echo 'Fehlerantworten sind einheitlich, das Protokoll enthält keine Inhalte.'
 
-for dienst in datenbank backend frontend; do
+for dienst in datenbank backend ausgang frontend; do
   container=$(compose ps --quiet "$dienst")
   ports=$(docker port "$container")
   netze=$(docker inspect --format '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}} {{end}}' "$container")
@@ -120,14 +153,19 @@ for dienst in datenbank backend frontend; do
     [ -n "$ports" ] || fehler 'Das Frontend veröffentlicht keinen Port.'
   else
     [ -z "$ports" ] || fehler "$dienst veröffentlicht einen Port: $ports"
-    erlaubt='wuehlmaus-pruefung_intern '
-    if [ "$dienst" = backend ]; then erlaubt="wuehlmaus-pruefung_ausgang $erlaubt"; fi
+    case $dienst in
+      datenbank) erlaubt='wuehlmaus-pruefung_intern ' ;;
+      backend) erlaubt='wuehlmaus-pruefung_ausgang wuehlmaus-pruefung_intern ' ;;
+      ausgang) erlaubt='wuehlmaus-pruefung_ausgang wuehlmaus-pruefung_aussen ' ;;
+    esac
     [ "$netze" = "$erlaubt" ] || fehler "$dienst hängt in anderen Netzen: $netze"
   fi
   [ "$(compose exec -T "$dienst" id -u)" != 0 ] || fehler "$dienst läuft als root."
 done
-[ "$(docker network inspect --format '{{.Internal}}' wuehlmaus-pruefung_intern)" = true ] ||
-  fehler 'Das Netz "intern" ist nicht abgeschottet.'
+for netz in intern ausgang; do
+  [ "$(docker network inspect --format '{{.Internal}}' "wuehlmaus-pruefung_$netz")" = true ] ||
+    fehler "Das Netz \"$netz\" ist nicht abgeschottet."
+done
 echo 'Nur das Frontend veröffentlicht einen Port, kein Container läuft als root.'
 
 sql "CREATE TABLE neustart_pruefung AS SELECT 'noch da' AS inhalt"

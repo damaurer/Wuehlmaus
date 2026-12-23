@@ -5,24 +5,18 @@ import com.openai.client.OpenAIClientAsync;
 import com.openai.core.RequestOptions;
 import com.openai.core.Timeout;
 import com.openai.models.models.Model;
-import io.github.damaurer.wuehlmaus.modelle.Heimnetz.Lage;
 import io.micrometer.observation.ObservationRegistry;
-import java.io.IOException;
+import java.net.Proxy;
 import java.net.URI;
 import java.time.Duration;
 import java.util.List;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
-import org.springframework.ai.openai.http.okhttp.OpenAiHttpClientBuilderCustomizer;
-import org.springframework.ai.openai.http.okhttp.SpringAiOpenAiHttpClient;
 import org.springframework.ai.openai.setup.OpenAiSetup;
 
 /** Der Weg zum Server des eingestellten LLM. */
 final class Verbindung {
-
-    /** Der Rechner liegt inzwischen außerhalb des Heimnetzes, und niemand hat dem zugestimmt. */
-    static final class NichtImHeimnetz extends IOException {}
 
     /** Auf einem Gerät ohne Grafikkarte dauert eine Antwort Minuten. */
     private static final Duration ANTWORT_HOECHSTENS = Duration.ofMinutes(5);
@@ -39,12 +33,13 @@ final class Verbindung {
     private final OpenAIClient client;
     private final OpenAIClientAsync asyncClient;
 
-    /** @param schluessel leer, wenn der Server keinen braucht */
-    Verbindung(URI adresse, String modell, String schluessel, boolean ausserhalbBestaetigt) {
+    /**
+     * @param schluessel leer, wenn der Server keinen braucht
+     * @param weg lässt nur das eingestellte Ziel durch, auch wenn der Server weiterleitet
+     */
+    Verbindung(URI adresse, String modell, String schluessel, Proxy weg) {
         this.adresse = adresse;
         this.modell = modell;
-        List<OpenAiHttpClientBuilderCustomizer> anpassungen =
-                ausserhalbBestaetigt ? List.of() : List.of(Verbindung::nurImHeimnetz);
         String ziel = adresse.toString();
         client = OpenAiSetup.setupSyncClient(
                 ziel,
@@ -58,11 +53,11 @@ final class Verbindung {
                 modell,
                 ANTWORT_HOECHSTENS,
                 0,
-                null,
+                weg,
                 null,
                 ObservationRegistry.NOOP,
                 null,
-                anpassungen);
+                List.of());
         asyncClient = OpenAiSetup.setupAsyncClient(
                 ziel,
                 schluessel,
@@ -75,21 +70,11 @@ final class Verbindung {
                 modell,
                 ANTWORT_HOECHSTENS,
                 0,
-                null,
+                weg,
                 null,
                 ObservationRegistry.NOOP,
                 null,
-                anpassungen);
-    }
-
-    /** Ein Name kann später auf einen anderen Rechner zeigen, deshalb zählt jeder Aufruf neu. */
-    private static void nurImHeimnetz(SpringAiOpenAiHttpClient.Builder client) {
-        client.interceptor(kette -> {
-            if (Heimnetz.lage(kette.request().url().host()) == Lage.AUSSERHALB) {
-                throw new NichtImHeimnetz();
-            }
-            return kette.proceed(kette.request());
-        });
+                List.of());
     }
 
     URI adresse() {

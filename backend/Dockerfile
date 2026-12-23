@@ -12,8 +12,8 @@ WORKDIR /opt/wuehlmaus
 # Bibliotheken zuerst: Sie ändern sich selten und bleiben so im Zwischenspeicher.
 COPY --from=bau /bau/schichten/dependencies/ ./
 COPY --from=bau /bau/schichten/application/ ./
-# Ein neues Volume übernimmt den Besitzer dieses Ordners.
-RUN install -d -o 10001 -g 10001 ablage
+# Ein neues Volume übernimmt den Besitzer dieser Ordner.
+RUN install -d -o 10001 -g 10001 ablage ziele
 USER 10001:10001
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "wuehlmaus.jar"]
