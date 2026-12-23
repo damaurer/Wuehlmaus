@@ -26,6 +26,15 @@ wuehlmaus:
   hauptschluessel: schluessel/hauptschluessel
   # Ordner mit den Dokumenten, siehe docs/entwicklung.md
   ablage: ablage
+  # Vorhandene Dokumente, die nur gelesen werden, siehe docs/entwicklung.md. Leer: keine.
+  bestand:
+    ordner: ''
+    # So oft wird nachgesehen, ob der Ordner da ist und sich etwas gemeldet hat.
+    takt: 10s
+    # So oft wird der ganze Ordner durchgesehen, auch ohne Meldung.
+    durchsicht: 5m
+    # So lange muss eine neue Datei unverändert bleiben, bis sie als vollständig gilt.
+    ruhe: 30s
   # Gilt für Uhrzeiten und Tage, die Uhr im Container läuft in UTC.
   zeitzone: Europe/Berlin
   auftraege:

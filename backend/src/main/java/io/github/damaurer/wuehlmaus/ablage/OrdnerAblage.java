@@ -1,10 +1,7 @@
 package io.github.damaurer.wuehlmaus.ablage;
 
-import java.io.Closeable;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
-import java.io.UncheckedIOException;
 import java.nio.channels.Channels;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
@@ -14,21 +11,15 @@ import java.nio.file.DirectoryStream;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.FileSystemException;
 import java.nio.file.Files;
-import java.nio.file.InvalidPathException;
 import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
-import java.nio.file.NotDirectoryException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
-import java.nio.file.attribute.BasicFileAttributes;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Iterator;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.function.Consumer;
-import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -39,10 +30,8 @@ import org.slf4j.LoggerFactory;
  * <p>Im obersten Ordner liegt eine Datei mit dem Kennzeichen dieser Ablage. Fehlt sie, ist vermutlich
  * die Freigabe nicht eingehängt und der Ordner nur deshalb leer. Dann gilt die Ablage als nicht
  * erreichbar, damit niemand die Dateien für gelöscht hält oder am falschen Ort neue anlegt.
- *
- * <p>Symbolische Verknüpfungen werden nicht verfolgt, sie könnten aus der Ablage hinausführen.
  */
-final class OrdnerAblage implements Ablage {
+final class OrdnerAblage extends Ordnerleser implements Ablage {
 
     static final String KENNZEICHEN = Ablagepfad.EIGENE + "ablage";
 
@@ -50,12 +39,6 @@ final class OrdnerAblage implements Ablage {
     private static final String TEIL = ".teil";
     private static final Duration TEIL_AUFGEGEBEN = Duration.ofDays(1);
 
-    @FunctionalInterface
-    private interface Vorgang<T> {
-        T fuehreAus() throws IOException;
-    }
-
-    private final Path wurzel;
     private final UUID kennung;
     private final boolean mitVerweisen;
 
@@ -65,7 +48,7 @@ final class OrdnerAblage implements Ablage {
 
     /** Ohne Verweise (Hardlinks) verhält sie sich wie auf einem Dateisystem, das keine kennt. */
     OrdnerAblage(Path wurzel, UUID kennung, boolean mitVerweisen) {
-        this.wurzel = wurzel;
+        super(wurzel);
         this.kennung = kennung;
         this.mitVerweisen = mitVerweisen;
     }
@@ -84,6 +67,7 @@ final class OrdnerAblage implements Ablage {
         Files.writeString(wurzel.resolve(KENNZEICHEN), kennung + "\n", StandardOpenOption.CREATE);
     }
 
+    @Override
     void pruefeErreichbar() throws AblageNichtErreichbar {
         boolean passt;
         try {
@@ -94,39 +78,6 @@ final class OrdnerAblage implements Ablage {
         if (!passt) {
             throw new AblageNichtErreichbar("Im Ordner der Dateiablage fehlt das Kennzeichen dieser Installation.");
         }
-    }
-
-    @Override
-    public Stream<Eintrag> listeAuf(Ablagepfad ordner) throws IOException {
-        return erreichbar(() -> {
-            Path pfad = finde(ordner);
-            if (!Files.isDirectory(pfad, LinkOption.NOFOLLOW_LINKS)) {
-                throw Files.exists(pfad, LinkOption.NOFOLLOW_LINKS)
-                        ? new NotDirectoryException(ordner.wert())
-                        : new NoSuchFileException(ordner.wert());
-            }
-            DirectoryStream<Path> inhalt = Files.newDirectoryStream(pfad);
-            Iterator<Path> kinder = inhalt.iterator();
-            return Stream.generate(() -> naechstes(kinder))
-                    .takeWhile(Optional::isPresent)
-                    .map(Optional::get)
-                    .onClose(() -> schliesse(inhalt))
-                    .flatMap(kind -> eintrag(ordner, kind).stream());
-        });
-    }
-
-    @Override
-    public InputStream lies(Ablagepfad datei) throws IOException {
-        return erreichbar(() -> Files.newInputStream(findeDatei(datei), LinkOption.NOFOLLOW_LINKS));
-    }
-
-    @Override
-    public Pruefsumme pruefsumme(Ablagepfad datei) throws IOException {
-        return erreichbar(() -> {
-            try (InputStream inhalt = Files.newInputStream(findeDatei(datei), LinkOption.NOFOLLOW_LINKS)) {
-                return Pruefsumme.uebertrage(inhalt, OutputStream.nullOutputStream());
-            }
-        });
     }
 
     @Override
@@ -174,55 +125,6 @@ final class OrdnerAblage implements Ablage {
         });
     }
 
-    @Override
-    public Optional<Closeable> beobachte(Consumer<Ablagepfad> geaendert) throws IOException {
-        return erreichbar(() -> Optional.of(Ordnerbeobachtung.starte(wurzel, geaendert)));
-    }
-
-    /**
-     * Fehlt eine Datei nur, weil inzwischen die ganze Ablage weg ist, soll das niemand für eine
-     * gelöschte Datei halten. Deshalb wird nach einem Fehler noch einmal nachgesehen.
-     */
-    private <T> T erreichbar(Vorgang<T> vorgang) throws IOException {
-        pruefeErreichbar();
-        try {
-            return vorgang.fuehreAus();
-        } catch (IOException e) {
-            pruefeErreichbar();
-            throw e;
-        }
-    }
-
-    private Path finde(Ablagepfad gesucht) throws IOException {
-        Path pfad = wurzel;
-        for (String teil : gesucht.teile()) {
-            Path naechster;
-            try {
-                naechster = pfad.resolve(teil);
-            } catch (InvalidPathException e) {
-                throw new IllegalArgumentException("Diesen Namen kennt das Dateisystem nicht", e);
-            }
-            // Unter Windows trennt auch der umgekehrte Schrägstrich Ordner voneinander.
-            if (!naechster.getFileName().toString().equals(teil)
-                    || naechster.getNameCount() != pfad.getNameCount() + 1) {
-                throw new IllegalArgumentException("Diesen Namen kennt das Dateisystem nicht");
-            }
-            if (Files.isSymbolicLink(naechster)) {
-                throw new FileSystemException(gesucht.wert(), null, "Verknüpfungen werden nicht verfolgt");
-            }
-            pfad = naechster;
-        }
-        return pfad;
-    }
-
-    private Path findeDatei(Ablagepfad gesucht) throws IOException {
-        Path pfad = finde(gesucht);
-        if (!Files.isRegularFile(pfad, LinkOption.NOFOLLOW_LINKS)) {
-            throw new NoSuchFileException(gesucht.wert());
-        }
-        return pfad;
-    }
-
     private Path findeZiel(Ablagepfad ziel) throws IOException {
         if (ziel.istWurzel()) {
             throw new IllegalArgumentException("Das Ziel braucht einen Namen");
@@ -230,42 +132,6 @@ final class OrdnerAblage implements Ablage {
         Path pfad = finde(ziel);
         Files.createDirectories(pfad.getParent());
         return pfad;
-    }
-
-    private static Optional<Path> naechstes(Iterator<Path> kinder) {
-        try {
-            return kinder.hasNext() ? Optional.of(kinder.next()) : Optional.empty();
-        } catch (DirectoryIteratorException e) {
-            throw new UncheckedIOException(e.getCause());
-        }
-    }
-
-    private static Optional<Eintrag> eintrag(Ablagepfad ordner, Path pfad) {
-        String name = pfad.getFileName().toString();
-        if (name.startsWith(Ablagepfad.EIGENE)) {
-            return Optional.empty();
-        }
-        if (!pfad.resolveSibling(name).equals(pfad)) {
-            LOG.warn("In der Ablage liegt etwas, dessen Name nicht in UTF-8 gespeichert ist. Es wird übergangen.");
-            return Optional.empty();
-        }
-        BasicFileAttributes angaben;
-        try {
-            angaben = Files.readAttributes(pfad, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
-        } catch (NoSuchFileException e) {
-            return Optional.empty(); // inzwischen gelöscht oder verschoben
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
-        if (angaben.isDirectory()) {
-            return Optional.of(new Eintrag.Ordner(ordner.mit(name)));
-        }
-        return angaben.isRegularFile()
-                ? Optional.of(new Eintrag.Datei(
-                        ordner.mit(name),
-                        angaben.size(),
-                        angaben.lastModifiedTime().toInstant()))
-                : Optional.empty();
     }
 
     /**
@@ -398,14 +264,6 @@ final class OrdnerAblage implements Ablage {
             kanal.force(true);
         } catch (IOException e) {
             LOG.debug("Der Ordner lässt sich nicht ausdrücklich sichern");
-        }
-    }
-
-    private static void schliesse(Closeable offen) {
-        try {
-            offen.close();
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
         }
     }
 }

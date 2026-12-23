@@ -64,6 +64,22 @@ public class Auftraege {
         }
     }
 
+    /** Wie {@link #versucheErneut(UUID)}, für alle gescheiterten Aufträge einer Art. */
+    public void versucheAlleErneut(String art) {
+        jdbc.sql("""
+                        update auftrag set zustand = 'bereit', versuche = 0, fruehestens_am = now(), beendet_am = null
+                         where art = ? and zustand = 'gescheitert'
+                        """).param(art).update();
+    }
+
+    /** Ob ein Auftrag dieser Art noch wartet oder gerade läuft. */
+    public boolean offen(String art) {
+        return jdbc.sql("select exists (select from auftrag where art = ? and zustand in ('bereit', 'laeuft'))")
+                .param(art)
+                .query(Boolean.class)
+                .single();
+    }
+
     /** Sagt, dass Aufträge endgültig gescheitert sind, ohne Inhalte daraus. */
     public Optional<String> hinweis() {
         long anzahl = jdbc.sql("select count(*) from auftrag where zustand = 'gescheitert'")

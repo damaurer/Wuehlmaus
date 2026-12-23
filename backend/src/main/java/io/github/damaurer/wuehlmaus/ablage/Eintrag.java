@@ -9,6 +9,7 @@ public sealed interface Eintrag {
 
     record Ordner(Ablagepfad pfad) implements Eintrag {}
 
-    /** Ändern sich Größe oder Zeitpunkt, ist der Inhalt vermutlich neu. Sicher sagt es die Prüfsumme. */
+    /** Ändern sich Größe oder Zeitpunkt, ist der Inhalt vermutlich neu. Sicher sagt es die Prüfsumme.
+     * Der Zeitpunkt ist auf Mikrosekunden gekürzt, genauer merkt ihn sich die Datenbank nicht. */
     record Datei(Ablagepfad pfad, long groesse, Instant geaendertAm) implements Eintrag {}
 }
