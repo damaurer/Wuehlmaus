@@ -77,6 +77,7 @@ An der Datei `.wuehlmaus-ablage` erkennt die Wühlmaus ihre Ablage wieder. Fehlt
 - **Wer die Dokumente sieht:** Bis sie einem Ordner zugeordnet sind, nur der Verwalter mit dem ältesten Konto.
 - **Doppelte Dateien** ergeben ein einziges Dokument, auch wenn sie anders heißen.
 - **Übergangen** werden leere und versteckte Dateien, Verknüpfungen, Papierkörbe und Hilfsdateien von Systemen, halbe Downloads und Sperrdateien von Office.
+- **Text lesen kann sie** aus PDF, Word, Excel, PowerPoint, LibreOffice, RTF, E-Mail-Dateien (`.eml`, `.msg`), HTML und reinem Text. Mit Passwort geschützte und beschädigte Dateien nimmt sie auf, aber ohne Text. Scans und Fotos kann sie noch nicht lesen.
 - **Freigabe:** Hänge sie ein, bevor die Container starten. Ist der Ordner leer, zeigt die Wühlmaus unter „Einstellungen“ einen Hinweis.
 
 ### LLM anbinden
@@ -121,6 +122,7 @@ Jedes Paket direkt unter `io.github.damaurer.wuehlmaus` ist ein Modul. Wofür es
 | `auftraege` | Warteschlange für Hintergrundarbeit und tägliche Aufgaben |
 | `ablage` | Wo die Dateien liegen: auflisten, lesen, schreiben, verschieben |
 | `einlesen` | Dateien in Quellen finden und zu Dokumenten machen |
+| `texte` | Text je Seite und Vorschaubild aus den Dateien gewinnen |
 | `betrieb` | Zustand der Anwendung und Protokolldateien |
 | `datenbank`, `api` | Grundlage für alle anderen |
 
@@ -260,17 +262,37 @@ Aus dem Bestandsordner werden Dokumente in zwei Arten von Aufträgen:
 - **Speicher:** Die Durchsicht hält höchstens 500 Dateien gleichzeitig. Neue Schritte dürfen nie alle Dateien in eine Liste laden.
 - **Dokumente anlegen** geht nur mit `Dokumentaufnahme.nimmAuf`. Alle Dateien eines Dokuments haben dieselbe Prüfsumme. Ändert sich eine Datei, bekommt ihr Dokument den neuen Inhalt. Liegt der bisherige noch woanders, entsteht ein eigenes Dokument.
 - **Nicht erkannt** wird ein neuer Inhalt, wenn Größe und Zeitpunkt gleich bleiben.
-- **`mime`** richtet sich vorläufig nach der Endung.
+- **`mime`** richtet sich nach der Endung, bis das Modul `texte` in den Inhalt gesehen hat.
+- **Danach** meldet `nimmAuf` das Ereignis `DateiAufgenommen`, in derselben Transaktion. Darauf reagieren andere Module.
 - **Beim Entwickeln:** `WUEHLMAUS_BESTAND_ORDNER=/pfad ./mvnw spring-boot:test-run`
+
+## Text gewinnen
+
+Nach jeder Aufnahme stellt das Modul `texte` den Auftrag `text_gewinnen` ein, wenn der Inhalt des Dokuments noch nicht gelesen ist. PDF-Dateien liest es mit PDFBox, alles andere mit Apache Tika. Das Format bestimmt der Inhalt, die Endung hilft nur im Zweifel.
+
+| Tabelle | Inhalt |
+| --- | --- |
+| `textstand` | Ergebnis des letzten Lesens und die Prüfsumme des gelesenen Inhalts |
+| `seite` | Text je Seite und wie er gewonnen wurde |
+| `vorschau` | Erste Seite als JPEG, bisher nur bei PDF |
+
+- **Unlesbar ist ein Ergebnis, kein Fehler:** Dateien mit Passwort, beschädigte, zu große und solche ohne Text stehen mit ihrem Grund in `textstand.ergebnis`. Der Auftrag gilt als fertig. `gescheitert` heißt dagegen, dass sich die Datei nicht holen ließ.
+- **`unvollstaendig`** heißt: Es gibt Text, aber eine Grenze war erreicht, oder ein Anhang ließ sich nicht lesen.
+- **Seiten ohne `gewinnung`** sind Bilder, die noch auf die Texterkennung warten: Fotos, Scans und PDF-Seiten, deren Text nicht zu gebrauchen ist. Das entscheidet `Seitenurteil`, im Zweifel für die Texterkennung.
+- **Was eine Seite ist:** bei PDF die Seite, sonst eine Folie oder ein Tabellenblatt. Word speichert keine festen Seiten, dort steht alles auf der ersten. Jeder Anhang beginnt am Ende auf einer neuen, mit seinem Namen in der ersten Zeile.
+- **Eigener Prozess:** Gelesen wird im `Leseprogramm`, das `Leseprozesse` startet, mit höchstens 512 MB Heap und ohne die Umgebung des Backends. Füllt eine Datei den Speicher oder dauert sie länger als 5 Minuten, endet nur dieser Prozess. Es laufen höchstens so viele wie Aufträge gleichzeitig, und ohne Arbeit enden sie nach einer Minute.
+- **Grenzen:** 200 MB je Datei, 10 Millionen Zeichen, 5.000 Seiten, Anhänge bis zur dritten Ebene und höchstens 200. Während des Lesens liegt eine Kopie der Datei in `/tmp`, im Container also im Arbeitsspeicher.
+- **Nichts wird ausgeführt:** Makros und Skripte sind für beide Bibliotheken nur Daten.
+- **Neues Format:** das passende Modul von Tika in die `pom.xml` und eine Testdatei nach `backend/src/test/resources/dokumente`. Ihr Inhalt ist erfunden.
 
 ## Hintergrundarbeit
 
 Was länger dauert oder einen Neustart überstehen muss, läuft als Auftrag aus der Tabelle `auftrag`. Eine Art von Aufträgen ist eine Bean vom Typ `Auftragsart`, eingestellt wird mit `Auftraege.stelleEin` in `Zugriff.alsDienst`:
 
 ```java
-auftraege.stelleEin(NeuerAuftrag.fuer("text_gewinnen")
+auftraege.stelleEin(NeuerAuftrag.fuer("datei_pruefen")
         .mitAngaben(Map.of("datei", id.toString()))
-        .nurEinmal("text_gewinnen:" + pruefsumme));
+        .nurEinmal("datei_pruefen:" + pruefsumme));
 ```
 
 - **Kurz und wiederholbar:** Nach einem Absturz beginnt der Auftrag von vorn, spätestens eine Minute nachdem das Backend wieder läuft. `fuehreAus` muss das vertragen. Genau einmal wirksam ist nur der `Abschluss`, den es zurückgibt: Er läuft in derselben Transaktion, die den Auftrag als fertig vermerkt. Ergebnisse und Folgeaufträge gehören dorthin.
@@ -313,7 +335,7 @@ Für Docker gibt es zwei Skripte. Sie prüfen die Images, die `docker compose bu
 | Skript | Prüft |
 | --- | --- |
 | `deploy/pruefung/image-inhalt.sh` | In den Images liegt nur die fertige Anwendung, kein Quelltext, kein README, kein Wiki |
-| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel, ohne Dateiablage oder mit einem ausgeschalteten LLM läuft die Anwendung mit einem Hinweis weiter, das Backend erreicht das eigene Gerät und sonst nur eingestellte Ziele, vorhandene Dokumente werden eingelesen und bleiben unverändert, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
+| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel, ohne Dateiablage oder mit einem ausgeschalteten LLM läuft die Anwendung mit einem Hinweis weiter, das Backend erreicht das eigene Gerät und sonst nur eingestellte Ziele, vorhandene Dokumente werden samt Text und Vorschaubild eingelesen und bleiben unverändert, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
 
 `betrieb.sh` startet ein eigenes Compose-Projekt auf Port 18080 und räumt es wieder ab. Eine laufende Installation bleibt unberührt.
 

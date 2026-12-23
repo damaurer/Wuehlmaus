@@ -92,7 +92,7 @@ class Dateiaufnahme implements Auftragsart {
         }
     }
 
-    /** Vorläufig nach der Endung, den Inhalt sieht sich erst die Texterkennung an. */
+    /** Vorläufig nach der Endung, in den Inhalt sieht erst das Modul texte. */
     private static String mime(Ablagepfad pfad) {
         return MediaTypeFactory.getMediaType(Dateiname.von(pfad))
                 .orElse(MediaType.APPLICATION_OCTET_STREAM)

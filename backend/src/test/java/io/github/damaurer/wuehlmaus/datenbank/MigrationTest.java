@@ -44,12 +44,20 @@ class MigrationTest {
                         "insert into person (anmeldename, name, passwort_hash, rolle) values ('erika', 'Erika', 'hash', 'nutzer')")
                 .update();
         assertThat(gibtEsProtokoll(aelter)).isFalse();
+        flywayFuer("aelter").target("9").load().migrate();
+        aelter.sql("insert into dokument (titel) values ('Schon da')").update();
 
         flywayFuer("aelter").load().migrate();
 
         assertThat(gibtEsProtokoll(aelter)).isTrue();
         assertThat(aelter.sql("select name from person").query(String.class).list())
                 .containsExactly("Erika");
+        assertThat(aelter.sql(
+                                "select count(*) from auftrag join dokument on angaben ->> 'dokument' = dokument.id::text")
+                        .query(Long.class)
+                        .single())
+                .as("Auch der Text vorhandener Dokumente wird gelesen")
+                .isEqualTo(1);
     }
 
     @Test

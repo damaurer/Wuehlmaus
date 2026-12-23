@@ -135,6 +135,13 @@ class RechteTest {
                 insert into datei (dokument_id, quelle_id, pfad, sha256, groesse, mime)
                 values (?, ?, 'a.pdf', sha256('a'), 1, 'application/pdf')
                 """, geheim.id(), quelle);
+        daten.aendere(
+                "insert into textstand (dokument_id, sha256, ergebnis, unvollstaendig) values (?, sha256('a'), 'gelesen', false)",
+                geheim.id());
+        daten.aendere(
+                "insert into seite (dokument_id, nr, text, gewinnung) values (?, 1, 'geheim', 'struktur')",
+                geheim.id());
+        daten.aendere("insert into vorschau (dokument_id, jpeg) values (?, 'x')", geheim.id());
 
         // Eine Tabelle betrifft Dokumente, wenn sie so heißt oder auf Dokument oder Ordner verweist.
         List<String> tabellen =

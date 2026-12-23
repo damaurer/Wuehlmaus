@@ -191,7 +191,7 @@ class Durchsicht implements Auftragsart {
                     } catch (AblageNichtErreichbar e) {
                         throw e;
                     } catch (NoSuchFileException e) {
-                        aufnahme.vermisse(datei);
+                        aufnahme.vermisse(datei.id());
                     } catch (IOException e) {
                         // Nicht lesbar heißt nicht, dass sie fehlt.
                     }
