@@ -1,0 +1,47 @@
+Art: Vertrag
+Absender: Dachsbau Versicherung AG
+Datum: 2023-04-19
+Ordner: Gemeinsam/Versicherung/2023
+Wiedergabe: text
+Schrift: sans
+Fakt Versicherungsschein: HR-2044-9017
+Fakt Versicherungssumme: 65.000,00 EUR
+Fakt Jahresbeitrag: 118,40 EUR
+---
+# Dachsbau Versicherung AG
+~ Hafenallee 90, 00201 Beispielhafen · Telefon 040 66969 500 · www.dachsbau-versicherung.example
+
+Jonas und Mira Beispiel
+Ahornweg 7
+00815 Musterhausen
+
+>> Versicherungsschein: HR-2044-9017
+>> Beispielhafen, 19. April 2023
+
+# Versicherungsschein zur Hausratversicherung
+
+Wir bestätigen den Versicherungsschutz für den Hausrat in Ihrer Wohnung im 2. Obergeschoss links, Ahornweg 7.
+
+| Versicherungssumme | 65.000,00 EUR
+| Wohnfläche | 84 m²
+| Fahrräder mitversichert bis | 1.500,00 EUR
+| Jahresbeitrag | 118,40 EUR
+| Beginn | 01.05.2023
+
+Der Vertrag verlängert sich jedes Jahr, wenn er nicht drei Monate vor Ablauf in Textform gekündigt wird.
+=====
+~ Versicherungsschein HR-2044-9017 · Seite 2
+
+## Was versichert ist
+
+Versichert sind Schäden durch Feuer, Einbruchdiebstahl, Leitungswasser, Sturm und Hagel. Überspannung nach Blitzschlag ist eingeschlossen.
+
+## Was nicht versichert ist
+
+Schäden durch Hochwasser und Erdrutsch sind nicht versichert. Sie können diesen Schutz jederzeit ergänzen.
+
+## Im Schadenfall
+
+Melden Sie uns jeden Schaden unverzüglich unter 040 66969 500. Diebstähle zeigen Sie bitte auch bei der Polizei an.
+
+~ Dachsbau Versicherung AG · info@dachsbau-versicherung.example · Bankverbindung: DE30 0099 0004 0077 0011 22

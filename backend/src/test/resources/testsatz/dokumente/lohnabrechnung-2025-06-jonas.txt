@@ -1,0 +1,39 @@
+Art: Lohnabrechnung
+Absender: Grabowerk Maschinenbau GmbH
+Datum: 2025-06-26
+Ordner: Jonas/Arbeit/2025
+Wiedergabe: text
+Schrift: sans
+Fakt Personalnummer: 004711
+Fakt Gesamtbrutto: 4.436,40
+Fakt Auszahlungsbetrag: 3.141,41 EUR
+---
+# Grabowerk Maschinenbau GmbH
+~ Stollenstraße 12, 00822 Musterhausen · Personalabteilung · Telefon 030 23125 220
+
+# Entgeltabrechnung Juni 2025
+
+| Jonas Beispiel | Personalnummer 004711
+| Ahornweg 7 | Steuerklasse 3
+| 00815 Musterhausen | Identifikationsnummer 04 271 635 847
+| Erstellt am 26.06.2025 | SV-Nummer 00 140386 B 013
+
+## Bezüge
+
+| Grundgehalt | 4.350,00
+| Überstunden | 86,40
+| Gesamtbrutto | 4.436,40
+
+## Abzüge
+
+| Lohnsteuer | 365,56
+| Krankenversicherung | 379,31
+| Pflegeversicherung | 79,86
+| Rentenversicherung | 412,59
+| Arbeitslosenversicherung | 57,67
+
+| Auszahlungsbetrag | 3.141,41 EUR
+
+Überweisung auf das Konto DE38 0099 0001 4711 0012 34
+
+~ Diese Abrechnung wurde maschinell erstellt und ist ohne Unterschrift gültig.

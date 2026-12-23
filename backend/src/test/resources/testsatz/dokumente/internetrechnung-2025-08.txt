@@ -1,0 +1,29 @@
+Art: Rechnung
+Absender: Buschfunk Telekommunikation GmbH
+Datum: 2025-08-05
+Ordner: Gemeinsam/Telefon/2025
+Wiedergabe: foto
+Schrift: sans
+Fakt Rechnungsnummer: R2508-77120
+Fakt Rechnungsbetrag: 46,35 EUR
+---
+# Buschfunk Telekommunikation GmbH
+~ Antennenweg 77, 00440 Senderstadt · Telefon 0221 4710 900 · www.buschfunk.example
+
+Jonas und Mira Beispiel
+Ahornweg 7
+00815 Musterhausen
+
+>> Kundennummer: BF-1002331
+>> Rechnungsnummer: R2508-77120
+>> Senderstadt, 5. August 2025
+
+# Ihre Rechnung für August 2025
+
+| Glasfuchs 250, Grundpreis | 39,95
+| Auslandsgespräche | 6,40
+| Rechnungsbetrag | 46,35 EUR
+
+Den Betrag buchen wir am 15.08.2025 von Ihrem Konto ab.
+
+~ Buschfunk Telekommunikation GmbH · info@buschfunk.example · Bankverbindung: DE67 0099 0004 0065 6565 00

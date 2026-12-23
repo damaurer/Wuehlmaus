@@ -1,0 +1,38 @@
+Art: Rechnung
+Absender: Hausverwaltung Lindenhof KG
+Datum: 2025-07-14
+Ordner: Gemeinsam/Wohnen/2025
+Wiedergabe: scan-schlecht
+Schrift: sans
+Fakt Vertragsnummer: LH-0412-07
+Fakt Anteil gesamt: 2.634,90 EUR
+Fakt Nachzahlung: 114,90 EUR
+---
+# Hausverwaltung Lindenhof KG
+~ Lindenallee 44, 00816 Musterhausen · Telefon 030 23125 450 · www.lindenhof-hv.example
+
+Jonas und Mira Beispiel
+Ahornweg 7
+00815 Musterhausen
+
+>> Vertragsnummer: LH-0412-07
+>> Musterhausen, 14. Juli 2025
+
+# Betriebskostenabrechnung 2024
+
+Abrechnungszeitraum 01.01.2024 bis 31.12.2024, Verteilung nach Wohnfläche (84 von 1.008 m²).
+
+| Heizung und Warmwasser | 1.101,39 EUR
+| Grundsteuer | 387,33 EUR
+| Hausmeister und Reinigung | 516,44 EUR
+| Aufzug | 318,82 EUR
+| Gebäudeversicherung | 310,92 EUR
+
+| Ihr Anteil gesamt | 2.634,90 EUR
+| Ihre Vorauszahlungen | 2.520,00 EUR
+| Nachzahlung | 114,90 EUR
+
+Bitte überweisen Sie die Nachzahlung innerhalb von 30 Tagen.
+Einwände können Sie innerhalb von zwölf Monaten erheben. Die Belege liegen in unserem Büro zur Einsicht bereit.
+
+~ Hausverwaltung Lindenhof KG · info@lindenhof-hv.example · Bankverbindung: DE11 0099 0002 0088 1122 33

@@ -1,0 +1,38 @@
+Art: Rechnung
+Absender: Hausverwaltung Lindenhof KG
+Datum: 2023-09-12
+Ordner: Gemeinsam/Wohnen/2023
+Wiedergabe: text
+Schrift: sans
+Fakt Vertragsnummer: LH-0412-07
+Fakt Anteil gesamt: 2.388,14 EUR
+Fakt Guthaben: 131,86 EUR
+---
+# Hausverwaltung Lindenhof KG
+~ Lindenallee 44, 00816 Musterhausen · Telefon 030 23125 450 · www.lindenhof-hv.example
+
+Jonas und Mira Beispiel
+Ahornweg 7
+00815 Musterhausen
+
+>> Vertragsnummer: LH-0412-07
+>> Musterhausen, 12. September 2023
+
+# Betriebskostenabrechnung 2022
+
+Abrechnungszeitraum 01.01.2022 bis 31.12.2022, Verteilung nach Wohnfläche (84 von 1.008 m²).
+
+| Heizung und Warmwasser | 998,24 EUR
+| Grundsteuer | 351,06 EUR
+| Hausmeister und Reinigung | 468,08 EUR
+| Aufzug | 288,96 EUR
+| Gebäudeversicherung | 281,80 EUR
+
+| Ihr Anteil gesamt | 2.388,14 EUR
+| Ihre Vorauszahlungen | 2.520,00 EUR
+| Guthaben | 131,86 EUR
+
+Das Guthaben verrechnen wir mit der nächsten Miete.
+Einwände können Sie innerhalb von zwölf Monaten erheben. Die Belege liegen in unserem Büro zur Einsicht bereit.
+
+~ Hausverwaltung Lindenhof KG · info@lindenhof-hv.example · Bankverbindung: DE11 0099 0002 0088 1122 33

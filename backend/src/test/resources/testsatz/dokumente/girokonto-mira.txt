@@ -1,0 +1,35 @@
+Art: Vertrag
+Absender: Hamsterbank eG
+Datum: 2020-06-04
+Ordner: Mira/Bank/2020
+Wiedergabe: scan
+Schrift: sans
+Fakt IBAN: DE39 0099 0001 4711 0056 78
+Fakt Kontoführung im Monat: 0,00 EUR
+---
+# Hamsterbank eG
+~ Sparplatz 8, 00815 Musterhausen · Telefon 030 23125 700 · www.hamsterbank.example
+
+Frau
+Mira Beispiel
+Ahornweg 7
+00815 Musterhausen
+
+>> Musterhausen, 4. Juni 2020
+
+# Ihr neues Girokonto
+
+Sehr geehrte Frau Beispiel,
+
+willkommen bei der Hamsterbank. Ihr Konto ist eröffnet, Karte und PIN erhalten Sie mit getrennter Post.
+
+| Kontoinhaber | Mira Beispiel
+| IBAN | DE39 0099 0001 4711 0056 78
+| BIC | HAMSDE00XXX
+| Kontoführung im Monat | 0,00 EUR
+| Eingeräumte Überziehung | 1.200,00 EUR
+
+Mit freundlichen Grüßen
+Ihre Hamsterbank eG
+
+~ Hamsterbank eG · info@hamsterbank.example

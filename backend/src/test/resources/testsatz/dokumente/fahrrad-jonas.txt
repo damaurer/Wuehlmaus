@@ -1,0 +1,36 @@
+Art: Rechnung
+Absender: Fahrradladen Kettenblatt
+Datum: 2023-04-06
+Ordner: Jonas/Einkauf/2023
+Wiedergabe: scan-schlecht
+Schrift: serif
+Fakt Rechnungsnummer: K-2023-0119
+Fakt Gesamtbetrag: 1.149,00 EUR
+Fakt Rahmennummer: WL58-300417
+---
+# Fahrradladen Kettenblatt
+~ Uferweg 4, 00816 Musterhausen · Telefon 030 23125 820 · www.kettenblatt.example
+
+Herrn
+Jonas Beispiel
+Ahornweg 7
+00815 Musterhausen
+
+>> Rechnungsnummer: K-2023-0119
+>> Musterhausen, 6. April 2023
+
+# Rechnung
+
+| Trekkingrad Waldläufer, Rahmenhöhe 58 | 1.099,00
+| Bügelschloss | 50,00
+
+| Gesamtbetrag | 1.149,00 EUR
+| darin 19 % Mehrwertsteuer | 183,45 EUR
+
+Rahmennummer: WL58-300417
+
+Kostenlose Inspektion nach 300 km. Bitte bringen Sie dazu diese Rechnung mit.
+
+Bezahlt mit Karte.
+
+~ Fahrradladen Kettenblatt · info@kettenblatt.example · Bankverbindung: DE97 0099 0001 0060 2200 33

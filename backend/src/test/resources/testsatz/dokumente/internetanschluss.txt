@@ -1,0 +1,32 @@
+Art: Vertrag
+Absender: Buschfunk Telekommunikation GmbH
+Datum: 2023-07-10
+Ordner: Gemeinsam/Telefon/2023
+Wiedergabe: scan
+Schrift: sans
+Fakt Kundennummer: BF-1002331
+Fakt Preis im Monat: 39,95 EUR
+Fakt Schaltung am: 01.08.2023
+---
+# Buschfunk Telekommunikation GmbH
+~ Antennenweg 77, 00440 Senderstadt · Telefon 0221 4710 900 · www.buschfunk.example
+
+Jonas und Mira Beispiel
+Ahornweg 7
+00815 Musterhausen
+
+>> Kundennummer: BF-1002331
+>> Senderstadt, 10. Juli 2023
+
+# Ihr Internetanschluss
+
+Ihr Anschluss mit bis zu 250 Mbit/s wird am 01.08.2023 zwischen 8:00 und 12:00 Uhr geschaltet. Bitte sorgen Sie dafür, dass die Telefondose zugänglich ist.
+
+| Tarif | Glasfuchs 250
+| Preis im Monat | 39,95 EUR
+| Mindestlaufzeit | 24 Monate
+| Festnetznummer | 030 23125 947
+
+Den Router schicken wir Ihnen vorher zu.
+
+~ Buschfunk Telekommunikation GmbH · info@buschfunk.example · Bankverbindung: DE67 0099 0004 0065 6565 00

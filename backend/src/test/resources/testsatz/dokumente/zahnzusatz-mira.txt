@@ -1,0 +1,34 @@
+Art: Vertrag
+Absender: Dachsbau Versicherung AG
+Datum: 2024-08-27
+Ordner: Mira/Versicherung/2024
+Wiedergabe: scan-schlecht
+Schrift: sans
+Fakt Vertragsnummer: ZZ-3090-6614
+Fakt Monatsbeitrag: 21,35 EUR
+---
+# Dachsbau Versicherung AG
+~ Hafenallee 90, 00201 Beispielhafen · Telefon 040 66969 500 · www.dachsbau-versicherung.example
+
+Frau
+Mira Beispiel
+Ahornweg 7
+00815 Musterhausen
+
+>> Vertragsnummer: ZZ-3090-6614
+>> Beispielhafen, 27. August 2024
+
+# Zahnzusatzversicherung Tarif Biss 80
+
+Sehr geehrte Frau Beispiel,
+
+wir freuen uns, dass Sie sich für den Tarif Biss 80 entschieden haben. Zahnersatz erstatten wir zu 80 Prozent, Zahnreinigungen bis 120,00 EUR im Jahr.
+
+| Monatsbeitrag | 21,35 EUR
+| Beginn | 01.09.2024
+| Wartezeit für Zahnersatz | 8 Monate
+
+Freundliche Grüße
+Ihr Team Zahn
+
+~ Dachsbau Versicherung AG · info@dachsbau-versicherung.example · Bankverbindung: DE30 0099 0004 0077 0011 22

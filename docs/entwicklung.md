@@ -313,6 +313,36 @@ Das LLM benutzt nur, wer sich von der Klasse `Llm` im Modul `modelle` mit `model
 - **Heimnetz:** Ohne Bestätigung des Verwalters geht nichts an eine Adresse außerhalb. Das setzt der Ausgang durch, siehe [Verbindungen nach außen](#verbindungen-nach-außen).
 - **Verbindungstest:** `Verbindungstest` benutzt nur erfundene Texte. Neue Eigenarten von Servern bekommen einen Schalter in `LlmAttrappe`.
 
+## Testdokumente
+
+Texterkennung, Einordnung, Suche und Antworten messen sich alle am selben Satz in `backend/src/test/resources/testsatz`:
+
+| Teil | Inhalt |
+| --- | --- |
+| `dokumente/` | 100 Dokumente der erfundenen Familie Beispiel, je eine Textdatei. Oben stehen die erwarteten Angaben, unter `---` der Inhalt |
+| `fragen.yaml` | 50 Fragen mit Antwort und Fundstelle, davon 6 ohne Antwort in den Dokumenten und 4 zu Dokumenten mit eingebauten Anweisungen an das LLM |
+| `schriften/` | Liberation, unter der SIL Open Font License |
+
+Im Repository stehen nur Texte. `Testsatz.schreibe` macht daraus die Dateien, jedes Mal gleich: 40 PDF mit Text, 20 saubere und 20 schlechte Scans und 20 Handyfotos. Manche Scans liegen falsch herum, manche Fotos sind nur per EXIF gedreht. Zum Ansehen schreibt dieser Befehl alle nach `backend/target/testsatz/dateien`:
+
+```sh
+./mvnw test -Dtest=TestdateienSchreiben
+```
+
+**Ein Modell messen:** Der Lauf legt dem LLM alle Dokumente und Fragen vor und schreibt nach jedem Schritt `bericht.md` und `antworten.json` nach `backend/target/testsatz/<Modell>`. Er dauert je nach Gerät Minuten bis Stunden.
+
+```sh
+WUEHLMAUS_TEST_LLM='http://localhost:11434 qwen3:0.6b' ./mvnw test -Dtest=TestsatzLauf
+```
+
+- **Nur ein Teil:** `WUEHLMAUS_TEST_TEIL=fragen` oder `dokumente`.
+- **Schlüssel:** `WUEHLMAUS_TEST_LLM_SCHLUESSEL`, wenn der Server einen verlangt.
+- **Was gemessen wird:** das Modell allein. Es bekommt auch bei Scans den richtigen Text und zu jeder Frage fünf festgelegte Dokumente. Texterkennung und Suche werden getrennt gemessen.
+- **Falsche Nummern** sind Nummern, Beträge und Daten, die nicht zur Frage gehören oder in keinem der vorgelegten Dokumente stehen. Bei Dokumenten sind es Fakten, zu denen ein anderer Wert kam.
+- **Vergleichen** lassen sich nur Berichte mit derselben Kennung. Sie ändert sich mit jedem Dokument und jeder Frage.
+
+**Dokument ändern oder ergänzen:** Das Zeichen am Anfang einer Zeile legt ihr Aussehen fest: `#` Überschrift, `##` Zwischentitel, `~` klein, `>>` rechts, `^` mittig, `|` Tabelle, `=====` neue Seite. Fakten stehen so da wie im Text. `TestsatzTest` lehnt alles ab, was echt sein könnte: Bankleitzahlen und Postleitzahlen beginnen mit `00`, Rufnummern kommen aus den Bereichen, die die Bundesnetzagentur für Filme freihält, Adressen im Internet enden auf `.example`, Kennzeichen beginnen mit `XX`. Namen kann er nicht prüfen, sie müssen erkennbar ausgedacht sein.
+
 ## Prüfen
 
 Diese Befehle laufen auch bei jedem Pull Request. Schlägt einer fehl, wird der Pull Request rot.

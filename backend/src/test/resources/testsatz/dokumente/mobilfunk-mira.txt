@@ -1,0 +1,36 @@
+Art: Vertrag
+Absender: Buschfunk Telekommunikation GmbH
+Datum: 2025-02-24
+Ordner: Mira/Telefon/2025
+Wiedergabe: scan
+Schrift: sans
+Fakt Vertragsnummer: BF-M-219305
+Fakt Rufnummer: 0171 39200 58
+Fakt Preis im Monat: 19,99 EUR
+---
+# Buschfunk Telekommunikation GmbH
+~ Antennenweg 77, 00440 Senderstadt · Telefon 0221 4710 900 · www.buschfunk.example
+
+Frau
+Mira Beispiel
+Ahornweg 7
+00815 Musterhausen
+
+>> Vertragsnummer: BF-M-219305
+>> Senderstadt, 24. Februar 2025
+
+# Auftragsbestätigung Mobilfunk Hase 20 GB
+
+Vielen Dank für Ihren Auftrag. Das haben wir vereinbart:
+
+| Rufnummer | 0171 39200 58
+| Tarif | Hase 20 GB
+| Preis im Monat | 19,99 EUR
+| Beginn | 01.03.2025
+| Mindestlaufzeit | 24 Monate
+
+Nach der Mindestlaufzeit können Sie jederzeit mit einer Frist von einem Monat kündigen.
+
+Ihr Buschfunk-Team
+
+~ Buschfunk Telekommunikation GmbH · info@buschfunk.example · Bankverbindung: DE67 0099 0004 0065 6565 00

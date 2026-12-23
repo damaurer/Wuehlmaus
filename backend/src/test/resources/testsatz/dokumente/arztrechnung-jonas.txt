@@ -1,0 +1,36 @@
+Art: Rechnung
+Absender: Gemeinschaftspraxis Dr. Heil und Dr. Kraut
+Datum: 2024-11-19
+Ordner: Jonas/Gesundheit/2024
+Wiedergabe: foto
+Schrift: serif
+Fakt Rechnungsnummer: A-10482
+Fakt Gesamtbetrag: 108,53 EUR
+Fakt IBAN: DE19 0099 0001 0060 1188 11
+---
+# Gemeinschaftspraxis Dr. Heil und Dr. Kraut
+~ Kirchplatz 2, 00815 Musterhausen · Telefon 030 23125 510 · www.heil-kraut.example
+
+Herrn
+Jonas Beispiel
+Ahornweg 7
+00815 Musterhausen
+
+>> Rechnungsnummer: A-10482
+>> Musterhausen, 19. November 2024
+
+# Privatliquidation
+
+Patient: Jonas Beispiel, geboren am 14.03.1986
+
+| 04.11.2024 | Beratung | 10,72
+| 04.11.2024 | Reiseimpfung Hepatitis A | 74,50
+| 18.11.2024 | Impfberatung und Impfpass | 23,31
+
+| | Gesamtbetrag | 108,53 EUR
+
+Bitte überweisen Sie den Betrag innerhalb von 30 Tagen auf das Konto DE19 0099 0001 0060 1188 11.
+
+Vielen Dank für Ihr Vertrauen.
+
+~ Gemeinschaftspraxis Dr. Heil und Dr. Kraut · info@heil-kraut.example · Bankverbindung: DE19 0099 0001 0060 1188 11

@@ -1,0 +1,25 @@
+Art: Kontoauszug
+Absender: Hamsterbank eG
+Datum: 2025-09-30
+Ordner: Mira/Bank/2025
+Wiedergabe: text
+Schrift: mono
+Fakt IBAN: DE39 0099 0001 4711 0056 78
+Fakt Neuer Kontostand: 1.798,53
+---
+# Hamsterbank eG
+~ Sparplatz 8, 00815 Musterhausen · Telefon 030 23125 700
+
+# Kontoauszug Nr. 9/2025
+
+| Kontoinhaber | Mira Beispiel
+| IBAN | DE39 0099 0001 4711 0056 78
+
+| 01.09.2025 | Alter Kontostand | 967,40
+| 01.09.2025 | Dauerauftrag Haushaltskonto | -900,00
+| 08.09.2025 | Dachsbau, Zahnzusatz | -21,35
+| 12.09.2025 | Musikschule Tonleiter | -54,00
+| 26.09.2025 | Leseratte, Gehalt September | 1.806,48
+| 30.09.2025 | Neuer Kontostand | 1.798,53
+
+Bitte prüfen Sie die Buchungen. Einwände erheben Sie innerhalb von sechs Wochen.

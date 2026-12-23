@@ -1,0 +1,30 @@
+Art: Brief
+Absender: Grundschule am Stadtpark
+Datum: 2025-09-08
+Ordner: Gemeinsam/Schule/2025
+Wiedergabe: scan
+Schrift: serif
+Fakt Termin: 23.09.2025
+---
+# Grundschule am Stadtpark
+~ Parkstraße 11, 00815 Musterhausen · Telefon 030 23125 800 · www.grundschule-stadtpark.example
+
+Familie Beispiel
+für Lina Beispiel
+Ahornweg 7
+00815 Musterhausen
+
+>> Musterhausen, 8. September 2025
+
+# Einladung zum Elternabend
+
+Liebe Eltern,
+
+unser erster Elternabend im neuen Schuljahr findet am Dienstag, dem 23.09.2025, um 19:30 Uhr im Raum 104 statt.
+
+Themen sind die Klassenfahrt, das Lesetagebuch und die Wahl der Elternvertretung.
+
+Herzliche Grüße
+S. Lehrmann
+
+~ Grundschule am Stadtpark · info@grundschule-stadtpark.example · Bankverbindung: DE96 0099 0003 0090 8070 60

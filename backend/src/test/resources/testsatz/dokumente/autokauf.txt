@@ -1,0 +1,28 @@
+Art: Vertrag
+Absender: Kfz-Meisterbetrieb Schrauber
+Datum: 2022-10-14
+Ordner: Mira/Auto/2022
+Wiedergabe: text
+Schrift: sans
+Fakt Fahrgestellnummer: XXZHPL12Z0B004412
+Fakt Kaufpreis: 9.450,00 EUR
+Fakt Erstzulassung: 08.03.2019
+---
+# Kaufvertrag über ein gebrauchtes Kraftfahrzeug
+
+Verkäufer: Kfz-Meisterbetrieb Schrauber, Werkstraße 31, 00822 Musterhausen
+Käuferin: Mira Beispiel, Ahornweg 7, 00815 Musterhausen
+
+| Fahrzeug | Kleinwagen Typ Hoppel 1.2
+| Fahrgestellnummer | XXZHPL12Z0B004412
+| Erstzulassung | 08.03.2019
+| Kilometerstand | 61.300 km
+| Kaufpreis | 9.450,00 EUR
+
+Das Fahrzeug wird mit einem Jahr Gewährleistung verkauft. Bekannt ist ein Kratzer an der hinteren Tür links. Übergeben werden zwei Schlüssel, Serviceheft und Winterräder.
+
+Der Kaufpreis wurde heute vollständig bezahlt.
+
+Musterhausen, 14. Oktober 2022
+
+| gez. S. Schrauber | gez. Mira Beispiel

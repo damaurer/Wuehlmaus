@@ -1,0 +1,28 @@
+Art: Bescheinigung
+Absender: Prüfstelle Bremsprobe GmbH
+Datum: 2025-07-16
+Ordner: Mira/Auto/2025
+Wiedergabe: scan-schlecht
+Schrift: mono
+Fakt Berichtsnummer: HU-25-07-16-032
+Fakt Nächste Hauptuntersuchung: 07/2027
+---
+# Prüfstelle Bremsprobe GmbH
+~ Werkstraße 40, 00822 Musterhausen
+
+# Bericht über die Hauptuntersuchung
+
+| Halterin | Mira Beispiel
+| Kennzeichen | XX-MB 412
+| Kilometerstand | 98.450
+| Datum der Prüfung | 16.07.2025
+| Berichtsnummer | HU-25-07-16-032
+
+Festgestellte Mängel: geringe Mängel
+
+- Bremsbeläge vorn nahe der Verschleißgrenze
+- Scheinwerfer rechts leicht zu hoch eingestellt
+
+Prüfplakette zugeteilt. Nächste Hauptuntersuchung: 07/2027
+
+Prüfer: B. Bremer

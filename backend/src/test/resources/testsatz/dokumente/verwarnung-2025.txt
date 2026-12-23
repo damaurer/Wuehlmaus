@@ -1,0 +1,33 @@
+Art: Bescheid
+Absender: Landkreis Musterland, Bußgeldstelle
+Datum: 2025-02-13
+Ordner: Jonas/Auto/2025
+Wiedergabe: text
+Schrift: sans
+Fakt Aktenzeichen: OWI-25-019934
+Fakt Verwarnungsgeld: 30,00 EUR
+---
+# Landkreis Musterland, Bußgeldstelle
+~ Kreishaus 3, 00850 Kreisstadt · Telefon 030 23125 620 · www.kreis-musterland.example
+
+Herrn
+Jonas Beispiel
+Ahornweg 7
+00815 Musterhausen
+
+>> Aktenzeichen: OWI-25-019934
+>> Kreisstadt, 13. Februar 2025
+
+# Verwarnung mit Verwarnungsgeld
+
+Sehr geehrter Herr Beispiel,
+
+Ihnen wird vorgeworfen, am 28.01.2025 um 7:52 Uhr in Musterhausen, Hauptstraße, als Fahrer des Fahrzeugs XX-MB 412 die zulässige Höchstgeschwindigkeit innerhalb geschlossener Ortschaften um 9 km/h überschritten zu haben.
+
+| Zulässig | 30 km/h
+| Festgestellt nach Abzug der Toleranz | 39 km/h
+| Verwarnungsgeld | 30,00 EUR
+
+Zahlen Sie bitte innerhalb einer Woche unter Angabe des Aktenzeichens. Dann ist der Vorgang erledigt.
+
+~ Landkreis Musterland, Bußgeldstelle · info@kreis-musterland.example · Bankverbindung: DE16 0099 0003 0020 3040 50

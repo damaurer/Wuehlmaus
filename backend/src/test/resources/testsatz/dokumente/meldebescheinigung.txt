@@ -1,0 +1,28 @@
+Art: Bescheinigung
+Absender: Stadt Musterhausen, Bürgerbüro
+Datum: 2021-05-10
+Ordner: Gemeinsam/Behörde/2021
+Wiedergabe: foto
+Schrift: mono
+Fakt Gemeldet seit: 03.05.2021
+---
+# Stadt Musterhausen, Bürgerbüro
+~ Rathausplatz 1, 00810 Musterhausen · Telefon 030 23125 410 · www.musterhausen.example
+
+Jonas und Mira Beispiel
+Ahornweg 7
+00815 Musterhausen
+
+>> Musterhausen, 10. Mai 2021
+
+# Meldebescheinigung
+
+Es wird bescheinigt, dass folgende Personen seit dem 03.05.2021 mit alleiniger Wohnung unter der Anschrift Ahornweg 7, 00815 Musterhausen, gemeldet sind:
+
+| Jonas Beispiel | geboren am 14.03.1986
+| Mira Beispiel | geboren am 23.09.1988
+| Lina Beispiel | geboren am 17.06.2014
+
+Diese Bescheinigung wurde maschinell erstellt und ist ohne Unterschrift gültig.
+
+~ Stadt Musterhausen, Bürgerbüro · info@musterhausen.example
