@@ -8,10 +8,12 @@ import { Component, input } from '@angular/core';
       <h1 tabindex="-1">{{ titel() }}</h1>
       <ng-content select="[aktionen]" />
     </header>
-    <div class="inhalt"><ng-content /></div>
+    <div class="inhalt" [class.breit]="breit()"><ng-content /></div>
   `,
   styleUrl: './seite.css',
 })
 export class Seite {
   readonly titel = input.required<string>();
+  /** Für Ansichten, die am PC den ganzen Platz brauchen. */
+  readonly breit = input(false);
 }

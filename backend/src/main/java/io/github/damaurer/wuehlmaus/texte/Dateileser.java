@@ -13,6 +13,7 @@ import org.apache.tika.mime.MediaType;
 import org.apache.tika.mime.MediaTypeRegistry;
 import org.apache.tika.parser.AutoDetectParser;
 import org.apache.tika.parser.ParseContext;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Erkennt das Format am Inhalt und liest den Text. Führt nichts aus, was in der Datei steckt, weder
@@ -48,6 +49,7 @@ final class Dateileser {
                 vorschau = PdfLeser.lies(datei, sammler);
             } else if (format.getType().equals("image")) {
                 nimmBilder(format.equals(TIFF) ? Seitenbild.zaehleSeiten(datei) : 1, sammler);
+                vorschau = vorschau(datei);
             } else if (lesbar(format)) {
                 StrukturLeser.lies(inhalt, angaben, parser, sammler);
             } else {
@@ -68,12 +70,43 @@ final class Dateileser {
         Metadata angaben = new Metadata();
         angaben.set(TikaCoreProperties.RESOURCE_NAME_KEY, name);
         try (TikaInputStream inhalt = TikaInputStream.get(datei, angaben)) {
-            boolean pdf = formate.isInstanceOf(format(inhalt, angaben), PDF);
+            boolean pdf = istPdf(inhalt, angaben);
             return seitenerkennung.erkenne(pdf ? Seitenbild.ausPdf(datei, nr) : Seitenbild.ausBild(datei, nr));
         } catch (Exception | StackOverflowError e) {
             // Eine beschädigte Seite hält die übrigen nicht auf.
             return Erkennung.UNLESBAR;
         }
+    }
+
+    /**
+     * Zeichnet eine Seite zum Ansehen.
+     *
+     * @param nr so, wie {@link #lies} die Seiten gezählt hat
+     * @param drehung in Grad im Uhrzeigersinn
+     * @return JPEG, {@code null}, wenn sie sich nicht zeichnen lässt
+     */
+    byte @Nullable [] zeige(Path datei, String name, int nr, int drehung) {
+        Metadata angaben = new Metadata();
+        angaben.set(TikaCoreProperties.RESOURCE_NAME_KEY, name);
+        try (TikaInputStream inhalt = TikaInputStream.get(datei, angaben)) {
+            return istPdf(inhalt, angaben)
+                    ? Seitenbild.zeigePdf(datei, nr, drehung)
+                    : Seitenbild.zeigeBild(datei, nr, drehung);
+        } catch (Exception | StackOverflowError e) {
+            return null;
+        }
+    }
+
+    private static byte @Nullable [] vorschau(Path datei) {
+        try {
+            return Seitenbild.vorschau(datei);
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    private boolean istPdf(TikaInputStream inhalt, Metadata angaben) throws IOException {
+        return formate.isInstanceOf(format(inhalt, angaben), PDF);
     }
 
     private MediaType format(TikaInputStream inhalt, Metadata angaben) throws IOException {

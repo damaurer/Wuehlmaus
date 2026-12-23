@@ -10,12 +10,14 @@ import io.github.damaurer.wuehlmaus.modelle.EingebautesModell.Vektor;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
@@ -42,6 +44,19 @@ public class Suche {
     /** So viele Abschnitte liefern Wortlaut und Bedeutung jeweils höchstens. */
     private static final int ABSCHNITTE = 200;
 
+    /** Der Anfang von Abfragen, die aus {@code abschnitt a} einen {@link Fund} machen. */
+    private static final String FUND = """
+            select a.id, a.dokument_id as dokument, a.seite, a.text,
+                   case when a.vektor_modell = :modell
+                        then 1 - (a.vektor <=> cast(:vektor as vector)) end as aehnlichkeit,
+                   coalesce((select avg((a.volltext @@ wort)::int) from suchwoerter(:frage) wort), 0) as wortlaut
+            """;
+
+    /** Zeichen ohne eigene Bedeutung, in Texten kommen sie praktisch nicht vor. */
+    private static final char MARKE_ANFANG = '\uE000';
+
+    private static final char MARKE_ENDE = '\uE001';
+
     private static final int DOKUMENTE = 20;
     private static final int STELLEN_JE_DOKUMENT = 3;
 
@@ -57,8 +72,25 @@ public class Suche {
             @Nullable UUID art,
             @Nullable UUID absender) {}
 
-    /** @param text ein Abschnitt, genau so steht er auf der Seite */
-    public record Stelle(int seite, String text) {}
+    /**
+     * Ein Wort, das zur Frage passt, auch in anderer Beugung.
+     *
+     * @param ende hinter dem letzten Zeichen
+     */
+    public record Marke(int anfang, int ende) {}
+
+    /**
+     * @param text ein Abschnitt, genau so steht er auf der Seite
+     * @param marken in {@code text}, leer, wenn nur die Bedeutung passt
+     */
+    public record Stelle(int seite, String text, List<Marke> marken) {}
+
+    /**
+     * Eine Stelle in einem geöffneten Dokument. Alle Angaben zählen Zeichen im Text der ganzen Seite.
+     *
+     * @param marken leer, wenn nur die Bedeutung passt
+     */
+    public record Fundstelle(int seite, int anfang, int ende, List<Marke> marken) {}
 
     /** @param stellen die besten zuerst */
     public record Treffer(Dokument dokument, List<Stelle> stellen) {}
@@ -71,7 +103,12 @@ public class Suche {
 
     /** @param aehnlichkeit fehlt, solange es für den Abschnitt keinen Vektor gibt */
     private record Fund(
-            UUID dokument, int seite, String text, @Nullable Double aehnlichkeit, double wortlaut) {}
+            UUID id,
+            UUID dokument,
+            int seite,
+            String text,
+            @Nullable Double aehnlichkeit,
+            double wortlaut) {}
 
     private record Bewertet(Fund fund, double punkte) {}
 
@@ -86,6 +123,129 @@ public class Suche {
     }
 
     public Suchergebnis suche(UUID ich, String frage, Filter filter) {
+        String gesucht = pruefe(frage);
+        Optional<Vektor> vektor = modell.berechneFrage(gesucht);
+        Map<UUID, List<Fund>> stellen = new LinkedHashMap<>();
+        bewerte(funde(gesucht, vektor.orElse(null), filter))
+                .sorted(Comparator.comparingDouble(Bewertet::punkte).reversed())
+                .map(Bewertet::fund)
+                .forEach(fund -> {
+                    if (stellen.size() < DOKUMENTE || stellen.containsKey(fund.dokument())) {
+                        List<Fund> bisher = stellen.computeIfAbsent(fund.dokument(), id -> new ArrayList<>());
+                        if (bisher.size() < STELLEN_JE_DOKUMENT) {
+                            bisher.add(fund);
+                        }
+                    }
+                });
+        Map<UUID, List<Marke>> marken =
+                marken(gesucht, stellen.values().stream().flatMap(List::stream).toList());
+        Map<UUID, Dokument> gefunden =
+                dokumente.finde(ich, stellen.keySet()).stream().collect(toMap(Dokument::id, Function.identity()));
+        return new Suchergebnis(
+                vektor.isEmpty(),
+                stellen.entrySet().stream()
+                        .filter(eintrag -> gefunden.containsKey(eintrag.getKey()))
+                        .map(eintrag -> new Treffer(
+                                gefunden.get(eintrag.getKey()),
+                                eintrag.getValue().stream()
+                                        .map(fund -> new Stelle(fund.seite(), fund.text(), marken.get(fund.id())))
+                                        .toList()))
+                        .toList());
+    }
+
+    /**
+     * Die Stellen eines Dokuments, die am besten zur Frage passen, die beste zuerst. Weitere als die beste
+     * kommen nur dazu, wenn darin ein Wort der Frage steht.
+     */
+    public List<Fundstelle> fundstellen(UUID ich, long nummer, String frage) {
+        UUID dokument = dokumente.finde(ich, nummer).id();
+        String gesucht = pruefe(frage);
+        Vektor vektor = modell.berechneFrage(gesucht).orElse(null);
+        List<Fund> funde = bewerte(abschnitte(dokument, gesucht, vektor))
+                .sorted(Comparator.comparingDouble(Bewertet::punkte).reversed())
+                .map(Bewertet::fund)
+                .limit(STELLEN_JE_DOKUMENT)
+                .toList();
+        Map<UUID, List<Marke>> marken = marken(gesucht, funde);
+        return IntStream.range(0, funde.size())
+                .filter(i -> !marken.get(funde.get(i).id()).isEmpty()
+                        || i == 0 && funde.get(i).aehnlichkeit() != null)
+                .mapToObj(i -> aufSeite(funde.get(i), marken.get(funde.get(i).id())))
+                .toList();
+    }
+
+    private Fundstelle aufSeite(Fund fund, List<Marke> marken) {
+        String seite = jdbc.sql("select text from seite where dokument_id = ? and nr = ?")
+                .params(fund.dokument(), fund.seite())
+                .query(String.class)
+                .optional()
+                .orElse("");
+        int anfang = Math.max(0, seite.indexOf(fund.text()));
+        return new Fundstelle(
+                fund.seite(),
+                anfang,
+                anfang + fund.text().length(),
+                marken.stream()
+                        .map(marke -> new Marke(anfang + marke.anfang(), anfang + marke.ende()))
+                        .toList());
+    }
+
+    /** Alle Abschnitte eines Dokuments mit denselben Angaben wie {@link #funde}. */
+    private List<Fund> abschnitte(UUID dokument, String frage, @Nullable Vektor vektor) {
+        return jdbc.sql(FUND + """
+                          from abschnitt a where a.dokument_id = :dokument order by a.seite, a.nr
+                        """)
+                .param("frage", frage)
+                .param("vektor", vektor == null ? null : Arrays.toString(vektor.werte()))
+                .param("modell", vektor == null ? null : vektor.modell())
+                .param("dokument", dokument)
+                .query(Fund.class)
+                .list();
+    }
+
+    /**
+     * Wo in diesen Abschnitten Wörter der Frage stehen. PostgreSQL sucht sie, denn nur dort gelten dieselben
+     * Regeln für Beugungen wie bei der Suche.
+     */
+    private Map<UUID, List<Marke>> marken(String frage, List<Fund> funde) {
+        Map<UUID, List<Marke>> ergebnis = new HashMap<>();
+        funde.forEach(fund -> ergebnis.put(fund.id(), List.of()));
+        Map<UUID, String> texte = funde.stream().collect(toMap(Fund::id, Fund::text));
+        jdbc.sql("""
+                        select a.id, ts_headline('deutsch', a.text, wort.eines_davon,
+                                 'HighlightAll=true, StartSel=' || :anfang || ', StopSel=' || :ende) as text
+                          from abschnitt a,
+                               (select string_agg(w::text, ' | ')::tsquery as eines_davon
+                                  from suchwoerter(:frage) w) wort
+                         where a.id = any (:ids) and wort.eines_davon is not null
+                        """)
+                .param("frage", frage)
+                .param("anfang", String.valueOf(MARKE_ANFANG))
+                .param("ende", String.valueOf(MARKE_ENDE))
+                .param("ids", texte.keySet().toArray(UUID[]::new))
+                .query(satz -> {
+                    UUID id = satz.getObject("id", UUID.class);
+                    ergebnis.put(id, liesMarken(texte.get(id), satz.getString("text")));
+                });
+        return ergebnis;
+    }
+
+    /** @return leer, wenn PostgreSQL am Text mehr geändert hat, als die Zeichen einzufügen */
+    static List<Marke> liesMarken(String text, String markiert) {
+        List<Marke> marken = new ArrayList<>();
+        StringBuilder ohne = new StringBuilder();
+        int anfang = 0;
+        for (int i = 0; i < markiert.length(); i++) {
+            switch (markiert.charAt(i)) {
+                case MARKE_ANFANG -> anfang = ohne.length();
+                case MARKE_ENDE -> marken.add(new Marke(anfang, ohne.length()));
+                default -> ohne.append(markiert.charAt(i));
+            }
+        }
+        return ohne.toString().equals(text) ? List.copyOf(marken) : List.of();
+    }
+
+    private static String pruefe(String frage) {
         if (frage.isBlank()) {
             throw abgelehnt("Gib ein, wonach du suchst.");
         }
@@ -93,28 +253,7 @@ public class Suche {
             throw abgelehnt("Gib höchstens " + ZEICHEN_HOECHSTENS + " Zeichen ein.");
         }
         // In PostgreSQL lässt sich dieses Zeichen nicht darstellen.
-        String gesucht = frage.replace('\0', ' ');
-        Optional<Vektor> vektor = modell.berechneFrage(gesucht);
-        Map<UUID, List<Stelle>> stellen = new LinkedHashMap<>();
-        bewerte(funde(gesucht, vektor.orElse(null), filter))
-                .sorted(Comparator.comparingDouble(Bewertet::punkte).reversed())
-                .map(Bewertet::fund)
-                .forEach(fund -> {
-                    if (stellen.size() < DOKUMENTE || stellen.containsKey(fund.dokument())) {
-                        List<Stelle> bisher = stellen.computeIfAbsent(fund.dokument(), id -> new ArrayList<>());
-                        if (bisher.size() < STELLEN_JE_DOKUMENT) {
-                            bisher.add(new Stelle(fund.seite(), fund.text()));
-                        }
-                    }
-                });
-        Map<UUID, Dokument> gefunden =
-                dokumente.finde(ich, stellen.keySet()).stream().collect(toMap(Dokument::id, Function.identity()));
-        return new Suchergebnis(
-                vektor.isEmpty(),
-                stellen.entrySet().stream()
-                        .filter(eintrag -> gefunden.containsKey(eintrag.getKey()))
-                        .map(eintrag -> new Treffer(gefunden.get(eintrag.getKey()), eintrag.getValue()))
-                        .toList());
+        return frage.replace('\0', ' ');
     }
 
     /**
@@ -130,11 +269,7 @@ public class Suche {
                           select abschnitt_id as id
                             from suche_bedeutung(
                               cast(:vektor as vector), :modell, :besitzer, :jahr, :art, :absender, :anzahl))
-                        select a.dokument_id as dokument, a.seite, a.text,
-                               case when a.vektor_modell = :modell
-                                    then 1 - (a.vektor <=> cast(:vektor as vector)) end as aehnlichkeit,
-                               coalesce((select avg((a.volltext @@ wort)::int) from suchwoerter(:frage) wort), 0)
-                                 as wortlaut
+                        """ + FUND + """
                           from (select id from wortlaut union select id from bedeutung) f
                           join abschnitt a using (id)
                           join dokument d on d.id = a.dokument_id

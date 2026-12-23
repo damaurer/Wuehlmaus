@@ -17,6 +17,8 @@
     <name>Wühlmaus Backend</name>
 
     <properties>
+        <!-- Für spring-boot:test-run, in den Tests gibt es mehrere Startklassen. -->
+        <spring-boot.run.main-class>io.github.damaurer.wuehlmaus.WuehlmausEntwicklung</spring-boot.run.main-class>
         <java.version>25</java.version>
         <spring-modulith.version>2.2.0</spring-modulith.version>
         <spring-ai.version>2.1.1</spring-ai.version>

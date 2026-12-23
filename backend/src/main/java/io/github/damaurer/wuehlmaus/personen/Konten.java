@@ -29,6 +29,9 @@ public class Konten {
     /** Ein Konto ohne den Passwort-Hash. */
     public record Konto(UUID id, String name, String anmeldename, Person.Rolle rolle, boolean aktiv) {}
 
+    /** Was alle im Haushalt voneinander wissen. */
+    public record Mitglied(UUID id, String name) {}
+
     /** Das eigene Konto, samt der letzten Zurücksetzung durch den Verwalter. */
     public record EigenesKonto(
             UUID id,
@@ -164,6 +167,13 @@ public class Konten {
             protokolliere(ich, "passwort_geaendert", ich);
             return sitzungen.beginne(finde(ich)).orElseThrow(NichtGefunden::new);
         });
+    }
+
+    /** Auch gesperrte, denn ihre Dokumente gibt es weiter. */
+    public List<Mitglied> mitglieder() {
+        return jdbc.sql("select id, name from person order by lower(name), id")
+                .query(Mitglied.class)
+                .list();
     }
 
     @PreAuthorize(NUR_VERWALTER)

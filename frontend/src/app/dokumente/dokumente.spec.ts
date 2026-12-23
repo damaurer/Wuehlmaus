@@ -1,0 +1,170 @@
+import { provideHttpClient } from '@angular/common/http';
+import {
+  HttpTestingController,
+  type TestRequest,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
+import { Component } from '@angular/core';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router, RouterOutlet, provideRouter } from '@angular/router';
+import { routes } from '../app.routes';
+
+const dokument = {
+  id: 'd1',
+  nummer: 7,
+  titel: 'Mietvertrag',
+  gemeinsam: false,
+  erstelltAm: '2026-01-02T10:00:00Z',
+  pfad: 'Wohnen/mietvertrag.pdf',
+};
+
+@Component({ imports: [RouterOutlet], template: '<router-outlet />' })
+class Rahmen {}
+
+describe('Dokumente', () => {
+  let http: HttpTestingController;
+  let rahmen: ComponentFixture<Rahmen>;
+  const seite = () => rahmen.nativeElement as HTMLElement;
+  const text = (auswahl: string) =>
+    [...seite().querySelectorAll(auswahl)].map((e) => e.textContent?.replace(/\s+/g, ' ').trim());
+  const knopf = (name: string) =>
+    [...seite().querySelectorAll('button')].find(
+      (k) => (k.getAttribute('aria-label') ?? k.textContent?.trim()) === name,
+    )!;
+
+  async function oeffne(adresse: string) {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter(routes)],
+    });
+    http = TestBed.inject(HttpTestingController);
+    rahmen = TestBed.createComponent(Rahmen);
+    await TestBed.inject(Router).navigateByUrl(adresse);
+  }
+
+  /** `whenStable` wartet auf alle Anfragen, hier sind oft noch welche offen. */
+  async function zeichne() {
+    await new Promise((weiter) => setTimeout(weiter));
+    rahmen.detectChanges();
+  }
+
+  async function beantworte(adresse: string, antwort: unknown): Promise<TestRequest> {
+    const anfrage = await vi.waitFor(() => {
+      rahmen.detectChanges();
+      return http.expectOne((a) => a.urlWithParams === adresse);
+    });
+    if (typeof antwort === 'number') {
+      anfrage.flush({}, { status: antwort, statusText: 'Fehler' });
+    } else {
+      anfrage.flush(antwort as object);
+    }
+    await zeichne();
+    return anfrage;
+  }
+
+  it('zeigen erst die eigenen und auf Wunsch die einer anderen Person', async () => {
+    await oeffne('/dokumente');
+    await beantworte('/api/personen/namen', [{ id: 'p2', name: 'Max' }]);
+    await beantworte('/api/dokumente?seite=0', { gesamt: 120, dokumente: [dokument] });
+
+    expect(text('h2')).toEqual(['Mietvertrag']);
+    expect(text('.pfad')).toEqual(['Wohnen/mietvertrag.pdf']);
+    expect(text('nav')).toEqual(['Teil 1 von 3Ältere']);
+
+    knopf('Max').click();
+    await beantworte('/api/dokumente?besitzer=p2&seite=0', { gesamt: 0, dokumente: [] });
+    expect(text('[role=status]')).toEqual(['Hier gibt es noch keine Dokumente.']);
+
+    knopf('Alle Dokumente zeigen').click();
+    await beantworte('/api/dokumente?alle=true&seite=0', { gesamt: 1, dokumente: [dokument] });
+    expect(knopf('Alle').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('finden Text und führen zur Fundstelle', async () => {
+    await oeffne('/dokumente?frage=Kaution');
+    const stelle = { seite: 3, text: 'Die Kaution beträgt', marken: [{ anfang: 4, ende: 11 }] };
+    await beantworte('/api/suche?frage=Kaution', {
+      nurWortlaut: true,
+      treffer: [{ dokument, stellen: [stelle] }],
+    });
+
+    expect(text('mark')).toEqual(['Kaution']);
+    expect(text('.hinweis')[0]).toContain('nur Wörter');
+    expect(seite().querySelector('h2 a')?.getAttribute('href')).toBe(
+      '/dokumente/7?frage=Kaution&seite=3',
+    );
+  });
+
+  it('sagen, wenn es ein Dokument nicht gibt oder es nicht zu sehen ist', async () => {
+    await oeffne('/dokumente/7');
+    await beantworte('/api/dokumente/7', 404);
+    expect(text('h1')).toEqual(['Dokument nicht gefunden']);
+    expect(text('a')).toEqual(['Zurück zur Liste']);
+
+    await TestBed.inject(Router).navigateByUrl('/dokumente/unsinn');
+    await zeichne();
+    expect(text('h1')).toEqual(['Dokument nicht gefunden']);
+    http.expectNone((a) => a.url.includes('unsinn'));
+  });
+
+  const einzelheiten = {
+    dokument,
+    besitzer: ['Erika', 'Max'],
+    dateien: [{ pfad: dokument.pfad, eigene: false, groesse: 26_400 }],
+    eingaenge: [{ quelle: 'BESTAND', am: '2026-01-02T10:00:00Z' }],
+  };
+  const inhalt = { ergebnis: 'GELESEN', unvollstaendig: false, seiten: 3, alsBild: true };
+
+  it('springen in der Ansicht von Fundstelle zu Fundstelle', async () => {
+    const ziel = vi.fn();
+    Element.prototype.scrollIntoView = ziel;
+    await oeffne('/dokumente/7?frage=Kaution&seite=1');
+    await beantworte('/api/dokumente/7', einzelheiten);
+    await beantworte('/api/dokumente/7/inhalt', inhalt);
+    await beantworte('/api/suche/7?frage=Kaution', [
+      { seite: 3, anfang: 0, ende: 19, marken: [{ anfang: 4, ende: 11 }] },
+      { seite: 2, anfang: 0, ende: 8, marken: [{ anfang: 0, ende: 7 }] },
+    ]);
+    await beantworte('/api/dokumente/7/seiten/3', {
+      text: 'Die Kaution beträgt',
+      wartet: false,
+      unsicher: false,
+      woerter: [
+        [0, 3, 1000, 2000, 1500, 2200, 99],
+        [4, 11, 1600, 2000, 2600, 2200, 99],
+      ],
+    });
+    const bild = seite().querySelector('img')!;
+    expect(bild.src).toContain('/api/dokumente/7/seiten/3/bild');
+    expect(ziel).not.toHaveBeenCalled();
+    bild.dispatchEvent(new Event('load'));
+    await zeichne();
+
+    expect(text('.wort')).toEqual(['Kaution']);
+    expect(seite().querySelector<HTMLElement>('.wort')?.style.left).toBe('16%');
+    expect(ziel.mock.contexts).toEqual([seite().querySelector('.wort')]);
+    expect(text('dd')[0]).toBe('Erika, Max');
+    expect(seite().querySelector('a[download]')?.getAttribute('href')).toBe(
+      '/api/dokumente/7/datei?ngsw-bypass',
+    );
+
+    knopf('Nächste Fundstelle').click();
+    await beantworte('/api/dokumente/7/seiten/2', {
+      text: 'Kaution.',
+      wartet: false,
+      unsicher: false,
+    });
+    expect(seite().querySelector('img')!.src).toContain('/seiten/2/bild');
+    knopf('Nur Text').click();
+    await zeichne();
+    expect(text('.nur-text mark')).toEqual(['Kaution']);
+  });
+
+  it('nennen den Grund, wenn sich ein Dokument nicht lesen lässt', async () => {
+    await oeffne('/dokumente/7');
+    await beantworte('/api/dokumente/7', einzelheiten);
+    await beantworte('/api/dokumente/7/inhalt', { ...inhalt, ergebnis: 'PASSWORT', seiten: 0 });
+    expect(text('.hinweis')[0]).toContain('mit einem Passwort geschützt');
+    expect(seite().querySelector('app-betrachter')).toBeNull();
+    expect(seite().querySelector('a[download]')).not.toBeNull();
+  });
+});

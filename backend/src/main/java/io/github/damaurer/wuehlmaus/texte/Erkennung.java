@@ -32,6 +32,7 @@ record Erkennung(String text, @Nullable Integer guete, int drehung, List<Wortlag
      *
      * @param anfang erstes Zeichen in {@code text}
      * @param ende hinter dem letzten Zeichen in {@code text}
+     * @param sicherheit von 0 bis 100, bei Text aus einer PDF-Datei immer 100
      */
     record Wortlage(int anfang, int ende, int links, int oben, int rechts, int unten, int sicherheit) {}
 
@@ -45,6 +46,20 @@ record Erkennung(String text, @Nullable Integer guete, int drehung, List<Wortlag
         ziel.write(inhalt);
         ziel.writeInt(guete == null ? -1 : guete);
         ziel.writeInt(drehung);
+        schreibe(ziel, woerter);
+        ziel.flush();
+    }
+
+    static Erkennung lies(DataInputStream quelle) throws IOException {
+        byte[] inhalt = new byte[quelle.readInt()];
+        quelle.readFully(inhalt);
+        int guete = quelle.readInt();
+        int drehung = quelle.readInt();
+        return new Erkennung(
+                new String(inhalt, StandardCharsets.UTF_8), guete < 0 ? null : guete, drehung, liesWoerter(quelle));
+    }
+
+    static void schreibe(DataOutputStream ziel, List<Wortlage> woerter) throws IOException {
         ziel.writeInt(woerter.size());
         for (Wortlage wort : woerter) {
             ziel.writeInt(wort.anfang());
@@ -55,16 +70,11 @@ record Erkennung(String text, @Nullable Integer guete, int drehung, List<Wortlag
             ziel.writeInt(wort.unten());
             ziel.writeInt(wort.sicherheit());
         }
-        ziel.flush();
     }
 
-    static Erkennung lies(DataInputStream quelle) throws IOException {
-        byte[] inhalt = new byte[quelle.readInt()];
-        quelle.readFully(inhalt);
-        int guete = quelle.readInt();
-        int drehung = quelle.readInt();
+    static List<Wortlage> liesWoerter(DataInputStream quelle) throws IOException {
         int anzahl = quelle.readInt();
-        List<Wortlage> woerter = new ArrayList<>();
+        List<Wortlage> woerter = new ArrayList<>(anzahl);
         for (int i = 0; i < anzahl; i++) {
             woerter.add(new Wortlage(
                     quelle.readInt(),
@@ -75,6 +85,6 @@ record Erkennung(String text, @Nullable Integer guete, int drehung, List<Wortlag
                     quelle.readInt(),
                     quelle.readInt()));
         }
-        return new Erkennung(new String(inhalt, StandardCharsets.UTF_8), guete < 0 ? null : guete, drehung, woerter);
+        return woerter;
     }
 }

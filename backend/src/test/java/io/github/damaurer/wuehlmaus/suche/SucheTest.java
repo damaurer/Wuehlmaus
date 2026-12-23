@@ -9,6 +9,9 @@ import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.dokumente.Testdokumente;
 import io.github.damaurer.wuehlmaus.modelle.EingebautesModell;
 import io.github.damaurer.wuehlmaus.suche.Suche.Filter;
+import io.github.damaurer.wuehlmaus.suche.Suche.Fundstelle;
+import io.github.damaurer.wuehlmaus.suche.Suche.Marke;
+import io.github.damaurer.wuehlmaus.suche.Suche.Stelle;
 import io.github.damaurer.wuehlmaus.suche.Suche.Suchergebnis;
 import java.io.IOException;
 import java.util.List;
@@ -125,6 +128,64 @@ class SucheTest {
             assertThat(stelle.seite()).isEqualTo(4);
             assertThat(stelle.text()).isEqualTo("Miete Kaution Nebenkosten");
         });
+    }
+
+    @Test
+    void markiertWoerterDerFrageInJederBeugung() {
+        lies(offen, "Die Verträge 😀 endeten <b>sofort</b>. Vertrag Nr. 0815-4711");
+
+        Stelle stelle = suche(erika, "Wann endet der Vertrag 0815-4711?", ALLE)
+                .treffer()
+                .getFirst()
+                .stellen()
+                .getFirst();
+
+        assertThat(markiert(stelle.text(), stelle.marken())).contains("Verträge", "endeten", "Vertrag", "0815");
+        assertThat(markiert(stelle.text(), stelle.marken())).doesNotContain("Die", "sofort", "Nr");
+    }
+
+    @Test
+    void fundstellenZaehlenImTextDerGanzenSeite() {
+        UUID dokument = lies(offen, "Garten", "Miete", "Kaution und Nebenkosten zur Miete", "Hof");
+        aendere("update seite set text = 'Oben 😀. ' || text where dokument_id = ?", dokument);
+
+        List<Fundstelle> stellen = fundstellen(dokument, "Miete Kaution");
+
+        assertThat(stellen).extracting(Fundstelle::seite).containsExactly(3, 2);
+        String seite = "Oben 😀. Kaution und Nebenkosten zur Miete";
+        assertThat(seite.substring(
+                        stellen.getFirst().anfang(), stellen.getFirst().ende()))
+                .isEqualTo("Kaution und Nebenkosten zur Miete");
+        assertThat(markiert(seite, stellen.getFirst().marken())).containsExactly("Kaution", "Miete");
+    }
+
+    @Test
+    void passtNurDieBedeutungBleibtEineStelleOhneMarken() {
+        UUID dokument = lies(offen, "Garten", "Kündigung", "Hof");
+        aendere("update abschnitt set text = 'Vertrag endet' where dokument_id = ? and seite = 2", dokument);
+
+        assertThat(fundstellen(dokument, "Kündigung")).singleElement().satisfies(stelle -> {
+            assertThat(stelle.seite()).isEqualTo(2);
+            assertThat(stelle.marken()).isEmpty();
+        });
+    }
+
+    @Test
+    void ohnePassendesWortUndOhneVektorGibtEsKeineStelle() {
+        UUID dokument = lies(offen, "Garten");
+        aendere("update abschnitt set vektor = null, vektor_modell = null where dokument_id = ?", dokument);
+
+        assertThat(fundstellen(dokument, "Kündigung")).isEmpty();
+    }
+
+    private List<Fundstelle> fundstellen(UUID dokument, String frage) {
+        return Zugriff.alsPerson(erika, () -> suche.fundstellen(erika, daten.nummer(dokument), frage));
+    }
+
+    private static List<String> markiert(String text, List<Marke> marken) {
+        return marken.stream()
+                .map(marke -> text.substring(marke.anfang(), marke.ende()))
+                .toList();
     }
 
     @Test

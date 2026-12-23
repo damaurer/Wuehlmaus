@@ -1,7 +1,7 @@
 import { Component, DOCUMENT, effect, inject, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet, TitleStrategy } from '@angular/router';
-import { filter, skip } from 'rxjs';
+import { distinctUntilChanged, filter, map, skip } from 'rxjs';
 import { Anmeldung } from './anmeldung/anmeldung';
 import { Zugang } from './anmeldung/zugang';
 import { Knopf } from './bausteine/knopf';
@@ -49,9 +49,12 @@ export class App {
     });
 
     // Nach einem Wechsel liest das Vorleseprogramm die neue Überschrift, beim ersten Laden die Seite.
+    // Ändert sich nur der Teil hinter dem Fragezeichen, ist es dieselbe Ansicht, etwa mit neuer Suche.
     router.events
       .pipe(
         filter((ereignis) => ereignis instanceof NavigationEnd),
+        map((ereignis) => ereignis.urlAfterRedirects.split('?')[0]),
+        distinctUntilChanged(),
         skip(1),
         takeUntilDestroyed(),
       )

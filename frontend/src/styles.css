@@ -4,6 +4,7 @@
   --farbe-haupt-hell: #2f6b4f;
   --farbe-auswahl: #e4eee8;
   --farbe-fundstelle: #ffdf85; /* nur für Fundstellen in Dokumenten */
+  --farbe-fundstelle-blass: #fff4d1; /* hier passt nur die Bedeutung */
   --farbe-text: #1d2823;
   --farbe-nebentext: #55625b;
   --farbe-grund: #ffffff;
@@ -76,6 +77,10 @@ a {
 mark {
   color: inherit;
   background: var(--farbe-fundstelle);
+}
+
+mark.ganz {
+  background: var(--farbe-fundstelle-blass);
 }
 
 :focus-visible {

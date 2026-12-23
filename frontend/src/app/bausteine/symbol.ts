@@ -11,13 +11,17 @@ const LINIEN = {
   quellen: 'M12 3v10M8 9l4 4 4-4M4 15v5h16v-5',
   einstellungen:
     'M4 7h9M17 7h3M4 17h3M11 17h9M13 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
+  zurueck: 'M14.5 5.5L8 12l6.5 6.5',
+  weiter: 'M9.5 5.5L16 12l-6.5 6.5',
+  groesser: 'M12 5v14M5 12h14',
+  kleiner: 'M5 12h14',
   menue: 'M4 7h16M4 12h16M4 17h16',
   warnung: 'M12 4l9 16H3zM12 10v4M12 17v.5',
 } as const;
 
 export type SymbolName = keyof typeof LINIEN;
 
-/** Liniensymbol in der Farbe des Textes. Es ist nur Zierde, der Name steht immer daneben. */
+/** Liniensymbol in der Farbe des Textes. Es ist nur Zierde, der Name steht daneben oder als `aria-label` am Knopf. */
 @Component({
   selector: 'app-symbol',
   template: `

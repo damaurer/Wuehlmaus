@@ -1,10 +1,23 @@
 package io.github.damaurer.wuehlmaus.dokumente;
 
-import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Dokument;
+import io.github.damaurer.wuehlmaus.ablage.AblageNichtErreichbar;
+import io.github.damaurer.wuehlmaus.api.Abgelehnt;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Dokumentliste;
+import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Einzelheiten;
+import io.github.damaurer.wuehlmaus.dokumente.Originale.Original;
 import io.github.damaurer.wuehlmaus.personen.Angemeldet;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.NoSuchFileException;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import org.springframework.core.io.InputStreamResource;
+import org.springframework.core.io.Resource;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -17,9 +30,11 @@ import org.springframework.web.bind.annotation.RestController;
 class DokumenteController {
 
     private final Dokumente dokumente;
+    private final Originale originale;
 
-    DokumenteController(Dokumente dokumente) {
+    DokumenteController(Dokumente dokumente, Originale originale) {
         this.dokumente = dokumente;
+        this.originale = originale;
     }
 
     /** Ohne Angabe nur die eigenen Dokumente. {@code alle} geht vor {@code besitzer}. */
@@ -33,7 +48,36 @@ class DokumenteController {
     }
 
     @GetMapping("/{nummer}")
-    Dokument finde(@AuthenticationPrincipal Angemeldet ich, @PathVariable long nummer) {
-        return dokumente.finde(ich.id(), nummer);
+    Einzelheiten finde(@AuthenticationPrincipal Angemeldet ich, @PathVariable long nummer) {
+        return dokumente.einzelheiten(ich.id(), nummer);
+    }
+
+    /** Das Original zum Speichern. Es öffnet sich nie im Browser, denn darin könnten Skripte stecken. */
+    @GetMapping(path = "/{nummer}/datei", produces = MediaType.APPLICATION_OCTET_STREAM_VALUE)
+    ResponseEntity<Resource> datei(@AuthenticationPrincipal Angemeldet ich, @PathVariable long nummer)
+            throws IOException {
+        for (Original original : originale.zu(dokumente.finde(ich.id(), nummer).id())) {
+            try {
+                return ResponseEntity.ok()
+                        .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                        .contentLength(original.groesse())
+                        .header(
+                                HttpHeaders.CONTENT_DISPOSITION,
+                                ContentDisposition.attachment()
+                                        .filename(original.name(), StandardCharsets.UTF_8)
+                                        .build()
+                                        .toString())
+                        .body(new InputStreamResource(originale.oeffne(original)));
+            } catch (NoSuchFileException e) {
+                // Vielleicht liegt derselbe Inhalt noch woanders.
+            } catch (AblageNichtErreichbar e) {
+                throw nichtVerfuegbar("Der Ordner mit der Datei ist gerade nicht erreichbar.");
+            }
+        }
+        throw nichtVerfuegbar("Die Datei liegt nicht mehr dort, wo sie war.");
+    }
+
+    private static Abgelehnt nichtVerfuegbar(String text) {
+        return new Abgelehnt(HttpStatus.SERVICE_UNAVAILABLE, "Datei nicht verfügbar", text);
     }
 }

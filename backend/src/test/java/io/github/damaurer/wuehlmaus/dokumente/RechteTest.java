@@ -49,6 +49,7 @@ class RechteTest {
             "POST /api/anmeldung/ersteinrichtung",
             "PUT /api/ich/passwort",
             "GET /api/personen",
+            "GET /api/personen/namen",
             "POST /api/personen",
             "PUT /api/personen/{id}/sperre",
             "DELETE /api/personen/{id}/sperre",
@@ -74,6 +75,16 @@ class RechteTest {
                             geheim -> get("/api/dokumente?alle=true"),
                             geheim -> get("/api/dokumente?besitzer=" + geheim.besitzerin())),
             "GET /api/dokumente/{nummer}", List.of(geheim -> get("/api/dokumente/" + geheim.nummer())),
+            "GET /api/dokumente/{nummer}/datei", List.of(geheim -> get("/api/dokumente/" + geheim.nummer() + "/datei")),
+            "GET /api/dokumente/{nummer}/inhalt",
+                    List.of(geheim -> get("/api/dokumente/" + geheim.nummer() + "/inhalt")),
+            "GET /api/dokumente/{nummer}/vorschau",
+                    List.of(geheim -> get("/api/dokumente/" + geheim.nummer() + "/vorschau")),
+            "GET /api/dokumente/{nummer}/seiten/{nr}",
+                    List.of(geheim -> get("/api/dokumente/" + geheim.nummer() + "/seiten/1")),
+            "GET /api/dokumente/{nummer}/seiten/{nr}/bild",
+                    List.of(geheim -> get("/api/dokumente/" + geheim.nummer() + "/seiten/1/bild")),
+            "GET /api/suche/{nummer}", List.of(geheim -> get("/api/suche/" + geheim.nummer() + "?frage=" + INHALT)),
             "GET /api/suche",
                     List.of(
                             geheim -> get("/api/suche?alle=true&frage=" + INHALT),
@@ -150,7 +161,6 @@ class RechteTest {
         daten.aendere(
                 "insert into textstand (dokument_id, sha256, ergebnis, unvollstaendig) values (?, sha256('a'), 'gelesen', false)",
                 geheim.id());
-        daten.aendere("insert into vorschau (dokument_id, jpeg) values (?, 'x')", geheim.id());
 
         // Eine Tabelle betrifft Dokumente, wenn sie so heißt oder auf Dokument oder Ordner verweist.
         List<String> tabellen =
@@ -173,6 +183,11 @@ class RechteTest {
                     .as(tabelle)
                     .isZero();
         }
+
+        // Auch dass es diese Quelle gibt, wäre schon zu viel.
+        String quellen = "select count(*) from quelle where id = ?";
+        assertThat(Zugriff.alsPerson(besitzerin, () -> anzahl(quellen, quelle))).isOne();
+        assertThat(Zugriff.alsPerson(unbefugt, () -> anzahl(quellen, quelle))).isZero();
     }
 
     /** Solche Funktionen umgehen den Zeilenschutz und müssen die Rechte selbst prüfen. Das zeigt SucheTest. */
@@ -219,6 +234,7 @@ class RechteTest {
         daten.aendere(
                 "insert into seite (dokument_id, nr, text, gewinnung) values (?, 1, ?, 'struktur')", dokument, INHALT);
         daten.aendere("insert into abschnitt (dokument_id, seite, nr, text) values (?, 1, 1, ?)", dokument, INHALT);
+        daten.aendere("insert into vorschau (dokument_id, jpeg) values (?, 'x')", dokument);
         return new Geheim(besitzerin, dokument, daten.nummer(dokument), art, absender);
     }
 
@@ -232,7 +248,8 @@ class RechteTest {
                         .getResponse();
                 // Was die Person selbst in die Adresse geschrieben hat, darf in der Antwort stehen.
                 String inhalt = antwort.getContentAsString(StandardCharsets.UTF_8)
-                        .replace("/api/dokumente/" + geheim.nummer(), "/api/dokumente/…");
+                        .replace("/api/dokumente/" + geheim.nummer(), "/api/dokumente/…")
+                        .replace("/api/suche/" + geheim.nummer(), "/api/suche/…");
                 ergebnis.put(adresse.getKey() + " " + i, antwort.getStatus() + " " + inhalt);
             }
         }

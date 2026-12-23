@@ -1,5 +1,6 @@
 package io.github.damaurer.wuehlmaus.texte;
 
+import io.github.damaurer.wuehlmaus.texte.Erkennung.Wortlage;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
@@ -44,10 +45,17 @@ record Lesung(
         TEXTERKENNUNG
     }
 
-    /** @param gewinnung fehlt, wenn die Seite ein Bild ohne brauchbaren Text ist. Dann ist der Text leer. */
-    record Seite(String text, @Nullable Gewinnung gewinnung) {
+    /**
+     * @param gewinnung fehlt, wenn die Seite ein Bild ohne brauchbaren Text ist. Dann ist der Text leer.
+     * @param woerter wo sie auf der Seite stehen, leer bei Formaten ohne feste Seiten
+     */
+    record Seite(String text, @Nullable Gewinnung gewinnung, List<Wortlage> woerter) {
 
         static final Seite BILD = new Seite("", null);
+
+        Seite(String text, @Nullable Gewinnung gewinnung) {
+            this(text, gewinnung, List.of());
+        }
     }
 
     static Lesung ohneText(Ergebnis ergebnis, @Nullable String mime) {
@@ -62,6 +70,7 @@ record Lesung(
         for (Seite seite : seiten) {
             ziel.writeByte(seite.gewinnung() == null ? -1 : seite.gewinnung().ordinal());
             schreibe(ziel, seite.text().getBytes(StandardCharsets.UTF_8));
+            Erkennung.schreibe(ziel, seite.woerter());
         }
         schreibe(ziel, vorschau);
         ziel.flush();
@@ -76,7 +85,8 @@ record Lesung(
         for (int i = 0; i < anzahl; i++) {
             int gewinnung = quelle.readByte();
             String text = new String(liesBytes(quelle), StandardCharsets.UTF_8);
-            seiten.add(new Seite(text, gewinnung < 0 ? null : Gewinnung.values()[gewinnung]));
+            seiten.add(new Seite(
+                    text, gewinnung < 0 ? null : Gewinnung.values()[gewinnung], Erkennung.liesWoerter(quelle)));
         }
         return new Lesung(
                 ergebnis,

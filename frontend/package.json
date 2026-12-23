@@ -13,6 +13,7 @@
     "test": "ng test",
     "pretest:einmal": "npm run api:typen",
     "test:einmal": "ng test --watch=false",
+    "test:browser": "playwright test",
     "format": "prettier --write .",
     "format:pruefen": "prettier --check .",
     "api:typen": "openapi-typescript api/openapi.json --output src/app/api/beschreibung.ts"
@@ -39,6 +40,7 @@
     "@angular/build": "^22.3.2",
     "@angular/cli": "^22.3.2",
     "@angular/compiler-cli": "^22.3.0",
+    "@playwright/test": "^1.63.0",
     "jsdom": "^31.0.0",
     "openapi-typescript": "^7.13.0",
     "prettier": "^3.8.1",

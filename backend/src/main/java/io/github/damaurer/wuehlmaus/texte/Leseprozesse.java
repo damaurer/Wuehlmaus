@@ -1,5 +1,6 @@
 package io.github.damaurer.wuehlmaus.texte;
 
+import io.github.damaurer.wuehlmaus.texte.Leseprogramm.Aufgabe;
 import java.io.BufferedInputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
@@ -77,7 +78,7 @@ class Leseprozesse implements DisposableBean {
      * @throws Abgebrochen wenn es zu lange dauert oder der Prozess dabei endet
      */
     Lesung lies(Path datei, String name) throws IOException, InterruptedException {
-        return frage(datei, name, Leseprogramm.ALLE_SEITEN, Lesung::lies);
+        return frage(datei, name, Aufgabe.LESEN, 0, 0, Lesung::lies);
     }
 
     /**
@@ -87,15 +88,32 @@ class Leseprozesse implements DisposableBean {
      * @throws Abgebrochen wenn es zu lange dauert oder der Prozess dabei endet
      */
     Erkennung erkenne(Path datei, String name, int nr) throws IOException, InterruptedException {
-        return frage(datei, name, nr, Erkennung::lies);
+        return frage(datei, name, Aufgabe.ERKENNEN, nr, 0, Erkennung::lies);
     }
 
-    private <T> T frage(Path datei, String name, int seite, Antwort<T> form) throws IOException, InterruptedException {
+    /**
+     * Zeichnet eine Seite zum Ansehen.
+     *
+     * @param nr beginnt bei 1
+     * @param drehung in Grad im Uhrzeigersinn
+     * @return JPEG, leer, wenn sich die Seite nicht zeichnen lässt
+     * @throws Abgebrochen wenn es zu lange dauert oder der Prozess dabei endet
+     */
+    byte[] zeige(Path datei, String name, int nr, int drehung) throws IOException, InterruptedException {
+        return frage(datei, name, Aufgabe.ZEIGEN, nr, drehung, antwort -> {
+            byte[] jpeg = new byte[antwort.readInt()];
+            antwort.readFully(jpeg);
+            return jpeg;
+        });
+    }
+
+    private <T> T frage(Path datei, String name, Aufgabe aufgabe, int seite, int drehung, Antwort<T> form)
+            throws IOException, InterruptedException {
         Prozess prozess = nimm();
         boolean gelungen = false;
         try {
             // In einem eigenen Thread, denn das Warten auf eine Antwort lässt sich nicht unterbrechen.
-            Future<T> antwort = gespraeche.submit(() -> prozess.frage(datei, name, seite, form));
+            Future<T> antwort = gespraeche.submit(() -> prozess.frage(datei, name, aufgabe, seite, drehung, form));
             T ergebnis = antwort.get(hoechstdauer.toMillis(), TimeUnit.MILLISECONDS);
             gelungen = true;
             return ergebnis;
@@ -195,10 +213,13 @@ class Leseprozesse implements DisposableBean {
             return prozess.isAlive();
         }
 
-        <T> T frage(Path datei, String name, int seite, Antwort<T> form) throws IOException {
+        <T> T frage(Path datei, String name, Aufgabe aufgabe, int seite, int drehung, Antwort<T> form)
+                throws IOException {
             anfrage.writeUTF(datei.toAbsolutePath().toString());
             anfrage.writeUTF(name);
+            anfrage.writeByte(aufgabe.ordinal());
             anfrage.writeInt(seite);
+            anfrage.writeInt(drehung);
             anfrage.flush();
             gelesen++;
             return form.lies(antwort);

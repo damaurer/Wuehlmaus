@@ -1,0 +1,152 @@
+<div class="leiste">
+  @if (seiten() > 1) {
+    <div class="gruppe">
+      <button
+        type="button"
+        app-knopf
+        aria-label="Vorige Seite"
+        [disabled]="seite() === 1"
+        (click)="geheZu(seite() - 1)"
+      >
+        <app-symbol name="zurueck" />
+      </button>
+      <label
+        >Seite
+        <input
+          #feld
+          type="number"
+          inputmode="numeric"
+          min="1"
+          [max]="seiten()"
+          [value]="seite()"
+          (change)="geheZu(feld.valueAsNumber); feld.valueAsNumber = seite()"
+        />
+        von {{ seiten() }}</label
+      >
+      <button
+        type="button"
+        app-knopf
+        aria-label="Nächste Seite"
+        [disabled]="seite() === seiten()"
+        (click)="geheZu(seite() + 1)"
+      >
+        <app-symbol name="weiter" />
+      </button>
+    </div>
+  }
+  @if (alsBild()) {
+    @if (!nurText()) {
+      <div class="gruppe">
+        <button
+          type="button"
+          app-knopf
+          aria-label="Kleiner"
+          [disabled]="stufe() === 0"
+          (click)="stufe.set(stufe() - 1)"
+        >
+          <app-symbol name="kleiner" />
+        </button>
+        <button
+          type="button"
+          app-knopf
+          aria-label="Größer"
+          [disabled]="stufe() === stufen.length - 1"
+          (click)="stufe.set(stufe() + 1)"
+        >
+          <app-symbol name="groesser" />
+        </button>
+      </div>
+    }
+    <button
+      type="button"
+      app-knopf
+      [attr.aria-pressed]="nurText()"
+      (click)="nurText.set(!nurText())"
+    >
+      Nur Text
+    </button>
+  }
+  <button type="button" app-knopf [disabled]="!text()?.text" (click)="kopiereSeite()">
+    Kopieren
+  </button>
+</div>
+
+@if (fundstellen().length) {
+  <div class="leiste fundleiste">
+    <p role="status">
+      Fundstelle {{ stelle() + 1 }} von {{ fundstellen().length }}, Seite
+      {{ fundstellen()[stelle()].seite }}
+    </p>
+    @if (fundstellen().length > 1) {
+      <div class="gruppe">
+        <button type="button" app-knopf aria-label="Vorige Fundstelle" (click)="springe(-1)">
+          <app-symbol name="zurueck" />
+        </button>
+        <button type="button" app-knopf aria-label="Nächste Fundstelle" (click)="springe(1)">
+          <app-symbol name="weiter" />
+        </button>
+      </div>
+    }
+  </div>
+}
+<p role="status" class="neben">{{ meldung() }}</p>
+
+@if (nurText()) {
+  @if (textfehler()) {
+    <p role="alert">Der Text dieser Seite lässt sich gerade nicht laden.</p>
+  } @else if (text(); as inhalt) {
+    @if (inhalt.wartet) {
+      <p class="neben">Der Text dieser Seite wird noch vom Bild abgelesen.</p>
+    } @else if (!inhalt.text) {
+      <p class="neben">Auf dieser Seite steht kein lesbarer Text.</p>
+    } @else {
+      @if (inhalt.unsicher) {
+        <p class="neben">Der Text ist von einem schlechten Bild abgelesen und enthält Fehler.</p>
+      }
+      <div #flaeche class="nur-text">
+        <app-markierter-text [text]="inhalt.text" [marken]="marken()" />
+      </div>
+    }
+  }
+} @else {
+  <!-- Vergrößert lässt sich die Seite auch mit den Pfeiltasten verschieben. -->
+  <div #flaeche class="flaeche" tabindex="0" role="group" aria-label="Ansicht der Seite">
+    @if (gescheitert() === bildadresse()) {
+      <div class="fehler" role="alert">
+        <p>Diese Seite lässt sich gerade nicht zeigen.</p>
+        <button type="button" app-knopf (click)="versucheErneut()">Erneut versuchen</button>
+      </div>
+    } @else {
+      <div class="blatt" [style.width.%]="stufen[stufe()]" [style.--hoehe]="geladen().hoehe">
+        <img
+          #bild
+          [class.wartet]="!bildDa()"
+          [src]="bildadresse()"
+          [alt]="'Seite ' + seite() + ' von ' + seiten()"
+          (load)="merkeBild(bild)"
+          (error)="gescheitert.set(bildadresse())"
+        />
+        @if (bildDa()) {
+          <!-- Der Text liegt unsichtbar über dem Bild. Vorleseprogramme nehmen „Nur Text“. -->
+          <div #schicht class="schicht" aria-hidden="true" (copy)="kopiereAuswahl($event, schicht)">
+            @for (wort of woerter(); track $index) {
+              <span
+                [class.wort]="wort.art === 'wort'"
+                [class.ganz]="wort.art === 'ganz'"
+                [attr.data-ende]="wort.art && wort.ende"
+                [style.left.%]="wort.links"
+                [style.top.%]="wort.oben"
+                [style.width.%]="wort.breite"
+                [style.height.%]="wort.hoehe"
+                [style.--zeile]="wort.hoehe"
+                >{{ wort.text }}</span
+              >
+            }
+          </div>
+        } @else {
+          <p class="laedt">Seite wird geladen …</p>
+        }
+      </div>
+    }
+  </div>
+}
