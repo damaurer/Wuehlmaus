@@ -382,12 +382,13 @@ class AuftraegeTest {
                 .single());
     }
 
-    /** Ohne die Tagesaufgabe, die der Arbeiter von selbst einstellt. */
+    /** Ohne die Tagesaufgaben, die der Arbeiter von selbst einstellt. */
     private long anzahl(String zustand) {
-        return Zugriff.alsDienst(() -> jdbc.sql("select count(*) from auftrag where zustand = ? and art <> ?")
-                .params(zustand, Aufraeumen.NAME)
-                .query(Long.class)
-                .single());
+        return Zugriff.alsDienst(
+                () -> jdbc.sql("select count(*) from auftrag where zustand = ? and art in ('probe', 'mit_llm', 'kurz')")
+                        .param(zustand)
+                        .query(Long.class)
+                        .single());
     }
 
     private boolean hatFehler() {

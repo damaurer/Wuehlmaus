@@ -42,6 +42,8 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://datenbank:5432/wuehlmaus
       SPRING_DATASOURCE_USERNAME: wuehlmaus
       SPRING_DATASOURCE_PASSWORD: ${DATENBANK_PASSWORT:?Bitte in deploy/.env setzen, Vorlage ist .env.example}
+      # Leer, solange WUEHLMAUS_BESTAND fehlt. Dann hängt unten nur ein leeres Volume.
+      WUEHLMAUS_BESTAND_ORDNER: ${WUEHLMAUS_BESTAND:+/opt/wuehlmaus/bestand}
       WUEHLMAUS_AUSGANG_PROXY: ausgang:1080
       WUEHLMAUS_AUSGANG_ZIELE: /opt/wuehlmaus/ziele/ziele
     volumes:
@@ -49,6 +51,8 @@ services:
       - ${WUEHLMAUS_SCHLUESSEL:-./schluessel}:/opt/wuehlmaus/schluessel:ro
       # Name des Volumes unten oder ein Pfad auf dem Gerät
       - ${WUEHLMAUS_ABLAGE:-ablage}:/opt/wuehlmaus/ablage
+      # Vorhandene Dokumente, nur lesend: Selbst ein Fehler im Backend kann hier nichts ändern.
+      - ${WUEHLMAUS_BESTAND:-bestand}:/opt/wuehlmaus/bestand:ro
       - ziele:/opt/wuehlmaus/ziele
     tmpfs:
       - /tmp
@@ -140,4 +144,5 @@ networks:
 volumes:
   datenbank:
   ablage:
+  bestand: # bleibt immer leer
   ziele:

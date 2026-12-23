@@ -68,6 +68,17 @@ Ohne weitere Angabe liegen die Dokumente im Volume `wuehlmaus_ablage`. Auch dies
 
 An der Datei `.wuehlmaus-ablage` erkennt die Wühlmaus ihre Ablage wieder. Fehlt sie, ist meistens die Freigabe nicht eingehängt. Dann schreibt und liest die Wühlmaus dort nichts und zeigt unter „Einstellungen“ einen Hinweis. Alles, was in der Datenbank steht, bleibt nutzbar.
 
+### Vorhandene Dokumente einlesen
+
+`WUEHLMAUS_BESTAND` in der `.env` nennt einen Ordner mit Dokumenten, die es schon gibt, zum Beispiel `/mnt/nas/dokumente`. Die Wühlmaus liest ihn samt Unterordnern ein, sobald das erste Konto angelegt ist. Danach bemerkt sie neue und geänderte Dateien spätestens nach einigen Minuten.
+
+- **Nur lesend:** Docker hängt den Ordner ohne Schreibrecht ein. Die Wühlmaus kann dort nichts ändern, verschieben oder löschen.
+- **Rechte:** Unter Linux muss die Kennung 10001 die Ordner und Dateien lesen dürfen. Unterordner, bei denen das nicht geht, zählt ein Hinweis unter „Einstellungen“.
+- **Wer die Dokumente sieht:** Bis sie einem Ordner zugeordnet sind, nur der Verwalter mit dem ältesten Konto.
+- **Doppelte Dateien** ergeben ein einziges Dokument, auch wenn sie anders heißen.
+- **Übergangen** werden leere und versteckte Dateien, Verknüpfungen, Papierkörbe und Hilfsdateien von Systemen, halbe Downloads und Sperrdateien von Office.
+- **Freigabe:** Hänge sie ein, bevor die Container starten. Ist der Ordner leer, zeigt die Wühlmaus unter „Einstellungen“ einen Hinweis.
+
 ### LLM anbinden
 
 Die Wühlmaus bringt kein LLM mit und startet auch keines. Sie nutzt einen Server mit OpenAI-kompatibler Schnittstelle, zum Beispiel Ollama oder llama.cpp. Der Verwalter trägt ihn unter „Einstellungen“ ein:
@@ -109,6 +120,7 @@ Jedes Paket direkt unter `io.github.damaurer.wuehlmaus` ist ein Modul. Wofür es
 | `modelle` | Eingestelltes LLM samt Verbindungstest, später auch das Ersatzmodell |
 | `auftraege` | Warteschlange für Hintergrundarbeit und tägliche Aufgaben |
 | `ablage` | Wo die Dateien liegen: auflisten, lesen, schreiben, verschieben |
+| `einlesen` | Dateien in Quellen finden und zu Dokumenten machen |
 | `betrieb` | Zustand der Anwendung und Protokolldateien |
 | `datenbank`, `api` | Grundlage für alle anderen |
 
@@ -232,7 +244,24 @@ Dateien liest und schreibt nur das Modul `ablage`. `Dateiablage.ablage()` liefer
 - **Nicht erreichbar ist nicht gelöscht:** Fehlt die Ablage als Ganzes, werfen alle Methoden `AblageNichtErreichbar`. `NoSuchFileException` heißt dagegen, dass die Ablage da ist und die Datei darin fehlt.
 - **Nicht in Anfragen warten:** Eine Freigabe ohne Gegenstelle kann einen Zugriff minutenlang anhalten. Was ohne die Datei auskommt, fragt die Ablage nicht.
 - **Änderungen bemerken:** `beobachte` meldet Änderungen schnell, aber nicht verlässlich. Sicher ist nur regelmäßiges Auflisten und der Vergleich von Größe und Zeitpunkt.
+- **Nur lesen:** `Dateiquelle` ist der Teil von `Ablage`, der nichts ändern kann. `Bestandsordner` liefert nur ihn.
 - **Neue Art von Ablage:** Ihr Test erbt von `AblageTestsatz` und muss ihn vollständig bestehen.
+
+## Einlesen
+
+Aus dem Bestandsordner werden Dokumente in zwei Arten von Aufträgen:
+
+1. **`bestand_durchsehen`** geht den Ordner durch und vergleicht Größe und Zeitpunkt mit der Tabelle `datei`. Was neu oder geändert ist, kommt in die Tabelle `fund`, zusammen mit einem Auftrag je Datei.
+2. **`datei_aufnehmen`** wartet, bis die Datei 30 Sekunden unverändert ist, bildet die Prüfsumme und legt das Dokument an.
+
+- **Anlass:** `Bestandsueberwachung` stellt alle fünf Minuten eine vollständige Durchsicht ein und nach Meldungen des Dateisystems eine für den betroffenen Ordner.
+- **Nachts um 2 Uhr** folgt ein Abgleich in beide Richtungen: Dateien, die fehlen, bekommen `vermisst_seit`, ihr Dokument bleibt. Gescheiterte Aufnahmen beginnen von vorn.
+- **Nach einem Abbruch** beginnt die Durchsicht von vorn. Was schon in `fund` oder `datei` steht, übergeht sie.
+- **Speicher:** Die Durchsicht hält höchstens 500 Dateien gleichzeitig. Neue Schritte dürfen nie alle Dateien in eine Liste laden.
+- **Dokumente anlegen** geht nur mit `Dokumentaufnahme.nimmAuf`. Alle Dateien eines Dokuments haben dieselbe Prüfsumme. Ändert sich eine Datei, bekommt ihr Dokument den neuen Inhalt. Liegt der bisherige noch woanders, entsteht ein eigenes Dokument.
+- **Nicht erkannt** wird ein neuer Inhalt, wenn Größe und Zeitpunkt gleich bleiben.
+- **`mime`** richtet sich vorläufig nach der Endung.
+- **Beim Entwickeln:** `WUEHLMAUS_BESTAND_ORDNER=/pfad ./mvnw spring-boot:test-run`
 
 ## Hintergrundarbeit
 
@@ -284,7 +313,7 @@ Für Docker gibt es zwei Skripte. Sie prüfen die Images, die `docker compose bu
 | Skript | Prüft |
 | --- | --- |
 | `deploy/pruefung/image-inhalt.sh` | In den Images liegt nur die fertige Anwendung, kein Quelltext, kein README, kein Wiki |
-| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel, ohne Dateiablage oder mit einem ausgeschalteten LLM läuft die Anwendung mit einem Hinweis weiter, das Backend erreicht das eigene Gerät und sonst nur eingestellte Ziele, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
+| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel, ohne Dateiablage oder mit einem ausgeschalteten LLM läuft die Anwendung mit einem Hinweis weiter, das Backend erreicht das eigene Gerät und sonst nur eingestellte Ziele, vorhandene Dokumente werden eingelesen und bleiben unverändert, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
 
 `betrieb.sh` startet ein eigenes Compose-Projekt auf Port 18080 und räumt es wieder ab. Eine laufende Installation bleibt unberührt.
 

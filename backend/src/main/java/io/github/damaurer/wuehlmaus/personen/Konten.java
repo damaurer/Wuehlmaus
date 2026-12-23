@@ -63,6 +63,13 @@ public class Konten {
         return alsDienst(() -> personen.count() > 0);
     }
 
+    /** Das älteste Verwalterkonto, das nicht gesperrt ist. Leer vor der Ersteinrichtung. */
+    public Optional<UUID> ersterVerwalter() {
+        return alsDienst(() -> jdbc.sql("select id from person where rolle = 'verwalter' and aktiv order by id limit 1")
+                .query(UUID.class)
+                .optional());
+    }
+
     /** Legt das erste Konto an, danach nie wieder. */
     void richteEin(@Nullable String name, @Nullable String anmeldename, @Nullable String passwort) {
         if (eingerichtet()) {

@@ -9,7 +9,14 @@ export WUEHLMAUS_PORT=${PRUEF_PORT:-18080}
 WUEHLMAUS_SCHLUESSEL=$(mktemp -d)
 export WUEHLMAUS_SCHLUESSEL
 export WUEHLMAUS_ABLAGE=ablage # das Volume, auch wenn die .env einen echten Ordner nennt
+WUEHLMAUS_BESTAND=$(mktemp -d)
+export WUEHLMAUS_BESTAND
+mkdir "$WUEHLMAUS_BESTAND/Verträge"
+echo 'erfundener Vertrag' >"$WUEHLMAUS_BESTAND/Verträge/Müller.txt"
+echo 'erfundene Rechnung' >"$WUEHLMAUS_BESTAND/Rechnung.txt"
+cp "$WUEHLMAUS_BESTAND/Rechnung.txt" "$WUEHLMAUS_BESTAND/Verträge/Kopie.txt"
 chmod 755 "$WUEHLMAUS_SCHLUESSEL"
+chmod -R u=rwX,go=rX "$WUEHLMAUS_BESTAND"
 cookies=$(mktemp)
 adresse="http://127.0.0.1:$WUEHLMAUS_PORT"
 
@@ -27,7 +34,12 @@ fehler() {
   exit 1
 }
 
-trap 'compose down --volumes >/dev/null 2>&1; rm -rf "$WUEHLMAUS_SCHLUESSEL" "$cookies"' EXIT
+bestand_stand() { # Rechte, Größe, Zeitpunkt, Name und Inhalt von allem
+  (cd "$WUEHLMAUS_BESTAND" && find . -printf '%M %s %T@ %p\n' | LC_ALL=C sort && find . -type f -exec sha256sum {} + | LC_ALL=C sort)
+}
+bestand_vorher=$(bestand_stand)
+
+trap 'compose down --volumes >/dev/null 2>&1; rm -rf "$WUEHLMAUS_SCHLUESSEL" "$WUEHLMAUS_BESTAND" "$cookies"' EXIT
 compose down --volumes >/dev/null 2>&1
 compose up --no-build --wait || fehler 'Die Container werden nicht bereit.'
 
@@ -120,6 +132,18 @@ done
 echo 'Das Backend erreicht nur eingestellte Ziele, Änderungen gelten ohne Neustart.'
 warte_auf_hinweise '"hinweise":\[\]' 'Nach dem Entfernen des LLM bleibt der Hinweis stehen.'
 echo 'Das Backend erreicht ein LLM auf demselben Gerät, ohne LLM läuft die Anwendung mit einem Hinweis weiter.'
+
+if compose exec -T backend bash -c 'echo x >bestand/neu.txt || rm bestand/Rechnung.txt' 2>/dev/null; then
+  fehler 'Das Backend kann den Bestand ändern.'
+fi
+for _ in {1..120}; do
+  [ "$(sql 'SELECT count(*) FROM datei')" = 3 ] && break
+  sleep 1
+done
+[ "$(sql 'SELECT count(*), count(DISTINCT dokument_id) FROM datei')" = '3|2' ] ||
+  fehler 'Die vorhandenen Dokumente werden nicht vollständig eingelesen.'
+[ "$(bestand_stand)" = "$bestand_vorher" ] || fehler 'Das Einlesen hat den Bestand verändert.'
+echo 'Vorhandene Dokumente werden eingelesen, ihr Ordner bleibt unverändert.'
 
 kopfzeilen() { curl -fsS -o /dev/null -D - "$adresse$1" | tr -d '\r'; }
 kopfzeilen /api/zustand | grep -qix 'cache-control: no-store' || fehler 'Geräte dürfen API-Antworten aufheben.'

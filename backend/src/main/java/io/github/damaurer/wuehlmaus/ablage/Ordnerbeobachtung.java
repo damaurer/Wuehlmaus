@@ -97,6 +97,8 @@ final class Ordnerbeobachtung implements Closeable {
     private Iterable<Path> meldeAn(Path oberster) {
         Deque<Path> offen = new ArrayDeque<>();
         Deque<Path> angemeldet = new ArrayDeque<>();
+        Exception fehler = null;
+        int gescheitert = 0;
         offen.add(oberster);
         while (!offen.isEmpty()) {
             Path naechster = offen.remove();
@@ -114,8 +116,12 @@ final class Ordnerbeobachtung implements Closeable {
                     inhalt.forEach(offen::add);
                 }
             } catch (IOException | DirectoryIteratorException e) {
-                LOG.warn("Ein Ordner der Ablage lässt sich nicht beobachten", e);
+                fehler = e;
+                gescheitert++;
             }
+        }
+        if (fehler != null) {
+            LOG.warn("Ordner, die sich nicht beobachten lassen: {}. Zuletzt:", gescheitert, fehler);
         }
         return angemeldet;
     }

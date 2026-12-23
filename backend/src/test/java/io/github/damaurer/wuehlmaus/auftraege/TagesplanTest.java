@@ -77,8 +77,10 @@ class TagesplanTest {
     }
 
     private List<String> tage() {
-        return Zugriff.alsDienst(() -> jdbc.sql("select split_part(einmalig, ':', 2) from auftrag order by einmalig")
-                .query(String.class)
-                .list());
+        return Zugriff.alsDienst(
+                () -> jdbc.sql("select split_part(einmalig, ':', 2) from auftrag where art = ? order by einmalig")
+                        .param(Aufraeumen.NAME)
+                        .query(String.class)
+                        .list());
     }
 }
