@@ -55,13 +55,14 @@ jobs:
   deploy:
     name: Docker Compose
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     env:
       DATENBANK_PASSWORT: nur-fuer-die-pruefung
     steps:
       - uses: actions/checkout@v7
-      - name: Datenbank starten, bis sie bereit ist
-        run: docker compose -f deploy/compose.yaml up --wait
-      - name: Aufräumen
-        if: always()
-        run: docker compose -f deploy/compose.yaml down --volumes
+      - name: Images bauen
+        run: docker compose -f deploy/compose.yaml build
+      - name: In den Images liegt nur die Anwendung
+        run: deploy/pruefung/image-inhalt.sh
+      - name: Start, Abschottung und Neustart
+        run: deploy/pruefung/betrieb.sh

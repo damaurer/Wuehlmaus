@@ -1,26 +1,88 @@
-# Bisher nur die Datenbank. Backend und Frontend folgen als eigene Container.
+# Nur das Frontend ist im Heimnetz erreichbar. Backend und Datenbank hängen allein im Netz "intern".
 name: wuehlmaus
+
+x-absicherung: &absicherung
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
 
 services:
   datenbank:
-    image: pgvector/pgvector:1.0.0-pg18
+    <<: *absicherung
+    image: pgvector/pgvector:1.0.0-pg18-trixie
+    user: postgres
     environment:
       POSTGRES_DB: wuehlmaus
       POSTGRES_USER: wuehlmaus
       POSTGRES_PASSWORD: ${DATENBANK_PASSWORT:?Bitte in deploy/.env setzen, Vorlage ist .env.example}
     volumes:
       - datenbank:/var/lib/postgresql
+    tmpfs:
+      - /tmp
+      - /var/run/postgresql:uid=999,gid=999
     networks:
       - intern
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U wuehlmaus -d wuehlmaus']
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U wuehlmaus -d wuehlmaus']
       interval: 5s
       timeout: 3s
       retries: 10
+      start_period: 60s
+
+  backend:
+    <<: *absicherung
+    image: wuehlmaus-backend
+    pull_policy: never # wird hier gebaut, nicht heruntergeladen
+    build: ../backend
+    tmpfs:
+      - /tmp
+    networks:
+      - intern
+    depends_on:
+      datenbank:
+        condition: service_healthy
+    healthcheck:
+      # Das Image enthält weder curl noch wget, deshalb spricht bash selbst HTTP.
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/8080
+          && printf 'GET /actuator/health HTTP/1.0\r\n\r\n' >&3
+          && grep -q '"status":"UP"' <&3
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 90s
+
+  frontend:
+    <<: *absicherung
+    image: wuehlmaus-frontend
+    pull_policy: never # wird hier gebaut, nicht heruntergeladen
+    build: ../frontend
+    ports:
+      - '${WUEHLMAUS_PORT:-8080}:8080'
+    tmpfs:
+      - /tmp
+    networks:
+      - intern
+      - heimnetz
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '--spider', 'http://127.0.0.1:8080/']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
 
 networks:
   intern:
     internal: true
+  heimnetz:
 
 volumes:
   datenbank:
