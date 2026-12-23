@@ -76,6 +76,77 @@
         "tags" : [ "anmeldung-controller" ]
       }
     },
+    "/api/dokumente" : {
+      "get" : {
+        "operationId" : "liste",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "alle",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "in" : "query",
+          "name" : "besitzer",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "seite",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Dokumentliste"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "dokumente-controller" ]
+      }
+    },
+    "/api/dokumente/{nummer}" : {
+      "get" : {
+        "operationId" : "finde",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Dokument"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "dokumente-controller" ]
+      }
+    },
     "/api/ich/passwort" : {
       "put" : {
         "operationId" : "aenderePasswort",
@@ -324,6 +395,50 @@
           }
         },
         "required" : [ "eingerichtet" ]
+      },
+      "Dokument" : {
+        "type" : "object",
+        "properties" : {
+          "erstelltAm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "gemeinsam" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "nummer" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "ordnerId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "titel" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "erstelltAm", "gemeinsam", "id", "nummer", "titel" ]
+      },
+      "Dokumentliste" : {
+        "type" : "object",
+        "properties" : {
+          "dokumente" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Dokument"
+            }
+          },
+          "gesamt" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "dokumente", "gesamt" ]
       },
       "EigenesKonto" : {
         "type" : "object",

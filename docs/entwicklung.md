@@ -104,6 +104,7 @@ Jedes Paket direkt unter `io.github.damaurer.wuehlmaus` ist ein Modul. Wofür es
 | Modul | Inhalt |
 | --- | --- |
 | `personen` | Konten, Anmeldung und Sitzungen. Hier steht auch, welche Adressen ohne Anmeldung gehen |
+| `dokumente` | Dokumente und Ordner und wer sie sehen darf |
 | `zugaenge` | Verschlüsselte Zugangsdaten für fremde Dienste, später auch erlaubte Ziele |
 | `modelle` | Eingestelltes LLM samt Verbindungstest, später auch das Ersatzmodell |
 | `auftraege` | Warteschlange für Hintergrundarbeit und tägliche Aufgaben |
@@ -133,6 +134,24 @@ Jedes Paket direkt unter `io.github.damaurer.wuehlmaus` ist ein Modul. Wofür es
 - **Protokoll:** Kontoänderungen nennen, wer gehandelt hat (`person_id`) und wen es betrifft (`betroffene_person_id`). Beide dürfen den Eintrag lesen.
 - **Durchprobieren:** Ab dem fünften falschen Versuch für ein Konto wächst die Wartezeit von 30 Sekunden auf höchstens 5 Minuten. Ein Neustart des Backends setzt sie zurück.
 - **Tests** anderer Module melden sich mit `.with(Testanmeldung.angemeldet())` an. Ändernde Aufrufe brauchen dazu `.with(csrf())`.
+
+## Wer welches Dokument sieht
+
+Alle sehen alles, außer etwas ist beschränkt. Eingestellt wird das in `ordner.beschraenkt_selbst`, `dokument.beschraenkt_selbst` und `zugriff` (Person oder Gruppe):
+
+- **Vererbung:** Eine Beschränkung gilt für alles, was darunter liegt. Weiter unten lässt sie sich verschärfen, nie lockern: Wer ein Dokument sehen will, muss auf jeder beschränkten Ebene berechtigt sein.
+- **Im Eingang** (`ordner_id` leer) sieht ein Dokument nur, wer es eingeliefert hat.
+- **Im Zweifel zu:** Ist etwas beschränkt und niemand mehr berechtigt, sieht es niemand.
+- **Besitzer und Verantwortung geben keinen Zugriff.** Besitzer bestimmen nur den Vorfilter „eigene“.
+
+Was daraus folgt, rechnen Trigger bei jeder Änderung aus. Das Ergebnis steht in `beschraenkt`, `ordner_sichtbar` und `dokument_sichtbar` und lässt sich von Hand nicht ändern. Deshalb hat `wm_dienst` an `dokument` und `ordner` nur Rechte auf einzelne Spalten: Eine neue Spalte braucht `grant update (spalte)`.
+
+- **Abfragen** prüfen die Rechte selbst, mit der Bedingung `Dokumente.SICHTBAR`. Der Zeilenschutz ist das zweite Netz.
+- **Neue Tabelle mit `dokument_id`:** Die Regel für `wm_person` lautet `using (exists (select from dokument d where d.id = dokument_id))`.
+- **Reihenfolge:** Wer in einer Transaktion Ordner, Gruppen oder Beschränkungen von Ordnern ändert und Dokumente ablegt, ändert zuerst die Ordner. Umgekehrt können sich zwei Vorgänge gegenseitig blockieren, dann bricht PostgreSQL einen davon ab.
+- **Dokumentnummern** steigen fortlaufend. Aus einer Lücke lässt sich ahnen, dass es dort etwas gab oder gibt, aber nicht was.
+
+`RechteTest` ist Pflicht für alles Neue. Er schlägt fehl, solange eine neue Adresse in keiner seiner beiden Listen steht. Adressen, die von Dokumenten abhängen, müssen Unbefugten genauso antworten, als gäbe es das Dokument nicht. Lesbare Tabellen findet er selbst und verlangt für jede einen Testdatensatz. Testdaten legt `Testdokumente` an.
 
 ## Oberfläche
 

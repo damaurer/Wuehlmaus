@@ -1,0 +1,217 @@
+package io.github.damaurer.wuehlmaus.dokumente;
+
+import static io.github.damaurer.wuehlmaus.personen.Testanmeldung.angemeldet;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+
+import io.github.damaurer.wuehlmaus.Datenbankcontainer;
+import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
+import io.github.damaurer.wuehlmaus.personen.Person;
+import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.UUID;
+import java.util.function.Function;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
+
+/**
+ * Pflichttests: Eine unbefugte Person erfährt über keine Adresse und keine Tabelle etwas von einem
+ * Dokument, das sie nicht sehen darf.
+ *
+ * <p>Jede neue Adresse gehört in eine der beiden Listen, sonst schlägt der Test fehl. Tabellen, die
+ * Personen lesen dürfen, findet er selbst.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(Datenbankcontainer.class)
+class RechteTest {
+
+    /** Antwortet nie mit etwas, das von Dokumenten oder Ordnern abhängt. */
+    private static final Set<String> OHNE_DOKUMENTE = Set.of(
+            "GET /api/zustand",
+            "GET /api/anmeldung",
+            "POST /api/anmeldung",
+            "DELETE /api/anmeldung",
+            "POST /api/anmeldung/ersteinrichtung",
+            "PUT /api/ich/passwort",
+            "GET /api/personen",
+            "POST /api/personen",
+            "PUT /api/personen/{id}/sperre",
+            "DELETE /api/personen/{id}/sperre",
+            "PUT /api/personen/{id}/passwort",
+            "GET /api/llm",
+            "PUT /api/llm",
+            "DELETE /api/llm",
+            "POST /api/llm/test");
+
+    /** Das geheime Dokument samt Besitzerin. Vor dem Anlegen stehen hier Werte, die es nicht gibt. */
+    private record Geheim(UUID besitzerin, UUID id, long nummer) {}
+
+    /** Je Adresse alle Aufrufe, über die das Dokument zu finden sein könnte, auch Filter und Zähler. */
+    private static final Map<String, List<Function<Geheim, MockHttpServletRequestBuilder>>> MIT_DOKUMENTEN = Map.of(
+            "GET /api/dokumente",
+                    List.of(
+                            geheim -> get("/api/dokumente?alle=true"),
+                            geheim -> get("/api/dokumente?besitzer=" + geheim.besitzerin())),
+            "GET /api/dokumente/{nummer}", List.of(geheim -> get("/api/dokumente/" + geheim.nummer())));
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private JdbcClient jdbc;
+
+    @Autowired
+    @Qualifier("requestMappingHandlerMapping")
+    private RequestMappingHandlerMapping adressen;
+
+    private Testdokumente daten;
+    private UUID besitzerin;
+    private UUID unbefugt;
+
+    @BeforeEach
+    void legePersonenAn() {
+        daten = new Testdokumente(jdbc);
+        besitzerin = daten.person("Erika");
+        unbefugt = daten.person("Max");
+    }
+
+    @Test
+    void jedeAdresseIstAufgenommen() {
+        Set<String> alle = new TreeSet<>();
+        adressen.getHandlerMethods()
+                .keySet()
+                .forEach(zuordnung -> zuordnung.getPatternValues().stream()
+                        .filter(pfad -> pfad.startsWith("/api"))
+                        .forEach(pfad -> zuordnung
+                                .getMethodsCondition()
+                                .getMethods()
+                                .forEach(methode -> alle.add(methode + " " + pfad))));
+        Set<String> aufgenommen = new TreeSet<>(OHNE_DOKUMENTE);
+        aufgenommen.addAll(MIT_DOKUMENTEN.keySet());
+        assertThat(aufgenommen).isEqualTo(alle);
+    }
+
+    @Test
+    void fuerUnbefugteAntwortetJedeAdresseAlsGaebeEsDasDokumentNicht() throws Exception {
+        Geheim ohne = new Geheim(besitzerin, UUID.randomUUID(), 999_999_999);
+        Map<String, String> unbefugtVorher = antworten(unbefugt, ohne);
+        Map<String, String> besitzerinVorher = antworten(besitzerin, ohne);
+
+        for (Geheim geheim : List.of(imEingang(), imBeschraenktenOrdner(), selbstBeschraenkt())) {
+            assertThat(antworten(unbefugt, geheim)).isEqualTo(unbefugtVorher);
+            // Gegenprobe: Bei der Besitzerin macht das Dokument in jeder Antwort einen Unterschied.
+            antworten(besitzerin, geheim)
+                    .forEach((aufruf, antwort) ->
+                            assertThat(antwort).as(aufruf).isNotEqualTo(besitzerinVorher.get(aufruf)));
+        }
+    }
+
+    @Test
+    void inKeinerLesbarenTabelleStehtEtwasFuerUnbefugte() {
+        Geheim geheim = imBeschraenktenOrdner();
+        UUID ordner = daten.neu("select ordner_id from dokument where id = ?", geheim.id());
+        UUID quelle = daten.neu("insert into quelle (art, name) values ('ordner', 'Test') returning id");
+        daten.aendere(
+                "insert into herkunft (dokument_id, quelle_id, externer_schluessel) values (?, ?, 'a.pdf')",
+                geheim.id(),
+                quelle);
+        daten.aendere("""
+                insert into datei (dokument_id, quelle_id, pfad, sha256, groesse, mime)
+                values (?, ?, 'a.pdf', sha256('a'), 1, 'application/pdf')
+                """, geheim.id(), quelle);
+
+        // Eine Tabelle betrifft Dokumente, wenn sie so heißt oder auf Dokument oder Ordner verweist.
+        List<String> tabellen =
+                Zugriff.alsDienst(() -> jdbc.sql("""
+                        select c.relname from pg_class c
+                         where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p', 'v', 'm')
+                           and has_any_column_privilege('wm_person', c.oid, 'select')
+                           and (c.relname in ('dokument', 'ordner') or exists (
+                             select from pg_attribute a
+                              where a.attrelid = c.oid and a.attname in ('dokument_id', 'ordner_id')))
+                        """).query(String.class).list());
+        assertThat(tabellen).contains("dokument", "ordner", "datei", "herkunft", "dokument_sichtbar");
+        for (String tabelle : tabellen) {
+            String abfrage = "select count(*) from " + tabelle + " t where t::text like any (array[?, ?])";
+            Object[] gesucht = {"%" + geheim.id() + "%", "%" + ordner + "%"};
+            assertThat(Zugriff.alsPerson(besitzerin, () -> anzahl(abfrage, gesucht)))
+                    .as("Testdaten für %s fehlen, die Prüfung wäre wirkungslos", tabelle)
+                    .isPositive();
+            assertThat(Zugriff.alsPerson(unbefugt, () -> anzahl(abfrage, gesucht)))
+                    .as(tabelle)
+                    .isZero();
+        }
+    }
+
+    /** Solche Funktionen umgehen den Zeilenschutz und müssen die Rechte selbst prüfen. */
+    @Test
+    void funktionenOhneZeilenschutzSindAufgenommen() {
+        Set<String> geprueft = Set.of();
+        assertThat(Zugriff.alsDienst(() -> jdbc.sql("""
+                                select p.proname from pg_proc p
+                                 where p.pronamespace = 'public'::regnamespace and p.prosecdef
+                                   and has_function_privilege('wm_person', p.oid, 'execute')
+                                """).query(String.class).set()))
+                .isEqualTo(geprueft);
+    }
+
+    private Geheim imEingang() {
+        return geheim(daten.dokument(null, besitzerin));
+    }
+
+    private Geheim imBeschraenktenOrdner() {
+        UUID ordner = daten.ordner(null);
+        daten.beschraenkeOrdner(ordner, besitzerin);
+        return geheim(daten.dokument(ordner, null));
+    }
+
+    private Geheim selbstBeschraenkt() {
+        UUID ordner = daten.ordner(null);
+        daten.beschraenkeOrdner(ordner, besitzerin);
+        UUID dokument = daten.dokument(ordner, null);
+        daten.beschraenkeDokument(dokument, besitzerin);
+        daten.aendere("update ordner set beschraenkt_selbst = false where id = ?", ordner);
+        return geheim(dokument);
+    }
+
+    private Geheim geheim(UUID dokument) {
+        daten.aendere("insert into dokument_besitzer values (?, ?)", dokument, besitzerin);
+        return new Geheim(besitzerin, dokument, daten.nummer(dokument));
+    }
+
+    private Map<String, String> antworten(UUID person, Geheim geheim) throws Exception {
+        Map<String, String> ergebnis = new LinkedHashMap<>();
+        for (var adresse : MIT_DOKUMENTEN.entrySet()) {
+            for (int i = 0; i < adresse.getValue().size(); i++) {
+                MockHttpServletResponse antwort = mockMvc.perform(
+                                adresse.getValue().get(i).apply(geheim).with(angemeldet(person, Person.Rolle.NUTZER)))
+                        .andReturn()
+                        .getResponse();
+                // Was die Person selbst in die Adresse geschrieben hat, darf in der Antwort stehen.
+                String inhalt = antwort.getContentAsString(StandardCharsets.UTF_8)
+                        .replace("/api/dokumente/" + geheim.nummer(), "/api/dokumente/…");
+                ergebnis.put(adresse.getKey() + " " + i, antwort.getStatus() + " " + inhalt);
+            }
+        }
+        return ergebnis;
+    }
+
+    private long anzahl(String abfrage, Object... werte) {
+        return jdbc.sql(abfrage).params(werte).query(Long.class).single();
+    }
+}
