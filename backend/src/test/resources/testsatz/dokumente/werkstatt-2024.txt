@@ -1,0 +1,37 @@
+Art: Rechnung
+Absender: Kfz-Meisterbetrieb Schrauber
+Datum: 2024-05-23
+Ordner: Mira/Auto/2024
+Wiedergabe: foto
+Schrift: sans
+Fakt Rechnungsnummer: 2024/517
+Fakt Gesamt: 213,60 EUR
+Fakt Zahlbar bis: 06.06.2024
+---
+# Kfz-Meisterbetrieb Schrauber
+~ Werkstraße 31, 00822 Musterhausen · Telefon 030 23125 600 · www.kfz-schrauber.example
+
+Frau
+Mira Beispiel
+Ahornweg 7
+00815 Musterhausen
+
+>> Rechnungsnummer: 2024/517
+>> Kennzeichen: XX-MB 412
+>> Musterhausen, 23. Mai 2024
+
+# Rechnung
+
+Fahrzeug: Kleinwagen Typ Hoppel 1.2, Kilometerstand 84.120
+
+| Ölwechsel mit Filter | 89,00
+| Motoröl 4,5 Liter | 58,50
+| Radwechsel | 32,00
+
+| Netto | 179,50
+| Mehrwertsteuer 19 % | 34,10
+| Gesamt | 213,60 EUR
+
+Zahlbar bis zum 06.06.2024. Der nächste Ölwechsel ist bei 99.000 km fällig.
+
+~ Kfz-Meisterbetrieb Schrauber · info@kfz-schrauber.example · Bankverbindung: DE98 0099 0002 0044 5566 00

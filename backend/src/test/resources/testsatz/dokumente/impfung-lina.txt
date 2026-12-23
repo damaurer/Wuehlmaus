@@ -1,0 +1,30 @@
+Art: Bescheinigung
+Absender: Gemeinschaftspraxis Dr. Heil und Dr. Kraut
+Datum: 2025-04-02
+Ordner: Gemeinsam/Gesundheit/2025
+Wiedergabe: foto
+Schrift: sans
+Fakt Charge: ZS-4471-C
+Fakt Nächste Auffrischung: April 2028
+---
+# Gemeinschaftspraxis Dr. Heil und Dr. Kraut
+~ Kirchplatz 2, 00815 Musterhausen · Telefon 030 23125 510 · www.heil-kraut.example
+
+Familie Beispiel
+für Lina Beispiel
+Ahornweg 7
+00815 Musterhausen
+
+>> Musterhausen, 2. April 2025
+
+# Bescheinigung über die Impfung gegen FSME
+
+Lina Beispiel, geboren am 17.06.2014, hat heute die dritte Impfung gegen FSME erhalten. Damit ist die Grundimmunisierung abgeschlossen.
+
+| Impfstoff | Zeckschutz Junior
+| Charge | ZS-4471-C
+| Nächste Auffrischung | April 2028
+
+Dr. med. Hanna Heil
+
+~ Gemeinschaftspraxis Dr. Heil und Dr. Kraut · info@heil-kraut.example · Bankverbindung: DE19 0099 0001 0060 1188 11

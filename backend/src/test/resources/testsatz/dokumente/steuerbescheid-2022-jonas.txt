@@ -1,0 +1,55 @@
+Art: Bescheid
+Absender: Finanzamt Musterhausen
+Datum: 2023-09-05
+Ordner: Jonas/Steuern/2022
+Wiedergabe: text
+Schrift: serif
+Fakt Steuernummer: 198/215/08154
+Fakt Identifikationsnummer: 04 271 635 847
+Fakt Festgesetzte Einkommensteuer: 8.319,00 EUR
+Fakt Nachzahlung: 148,00 EUR
+---
+# Finanzamt Musterhausen
+~ Amtsplatz 1, 00810 Musterhausen · Telefon 030 23125 110 · www.finanzamt-musterhausen.example
+
+Herrn
+Jonas Beispiel
+Ahornweg 7
+00815 Musterhausen
+
+>> Steuernummer: 198/215/08154
+>> Identifikationsnummer: 04 271 635 847
+>> Musterhausen, 5. September 2023
+
+# Bescheid für 2022 über Einkommensteuer und Solidaritätszuschlag
+
+Der Bescheid ist nach § 165 Abs. 1 Satz 2 AO teilweise vorläufig.
+
+## Festsetzung
+
+| | Einkommensteuer | Solidaritätszuschlag
+| Festgesetzt werden | 8.319,00 EUR | 0,00 EUR
+| Ab Steuerabzug vom Lohn | 8.171,00 EUR | 0,00 EUR
+| Verbleibende Steuer | 148,00 EUR | 0,00 EUR
+
+Bitte zahlen Sie den Betrag von 148,00 EUR bis zum 05.10.2023 auf das Konto DE90 0099 0009 0001 0002 00. Geben Sie dabei die Steuernummer an.
+
+## Besteuerungsgrundlagen
+
+| Bruttoarbeitslohn | 52.650,00 EUR
+| ab Werbungskosten | 1.000,00 EUR
+| Einkünfte aus nichtselbständiger Arbeit | 51.650,00 EUR
+=====
+~ Steuernummer 198/215/08154 · Bescheid für 2022 · Seite 2
+
+## Erläuterungen
+
+Die Aufwendungen für Arbeitsmittel wurden in der erklärten Höhe berücksichtigt. Die Entfernungspauschale wurde für 210 Arbeitstage gewährt.
+Belege, die Sie eingereicht haben, sind für Ihre Unterlagen bestimmt. Bitte bewahren Sie sie auf.
+
+## Rechtsbehelfsbelehrung
+
+Gegen diesen Bescheid können Sie Einspruch einlegen. Der Einspruch ist beim Finanzamt Musterhausen schriftlich oder elektronisch einzureichen oder zur Niederschrift zu erklären.
+Die Frist für die Einlegung des Einspruchs beträgt einen Monat. Sie beginnt mit Ablauf des Tages, an dem Ihnen dieser Bescheid bekannt gegeben worden ist.
+
+~ Finanzamt Musterhausen · info@finanzamt-musterhausen.example · Bankverbindung: DE90 0099 0009 0001 0002 00

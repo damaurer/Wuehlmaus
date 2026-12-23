@@ -1,0 +1,33 @@
+Art: Brief
+Absender: Dachsbau Versicherung AG
+Datum: 2025-06-11
+Ordner: Jonas/Versicherung/2025
+Wiedergabe: text
+Schrift: sans
+Fakt Schadennummer: S-2025-06-0443
+Fakt Erstattung: 1.149,00 EUR
+---
+# Dachsbau Versicherung AG
+~ Hafenallee 90, 00201 Beispielhafen · Telefon 040 66969 500 · www.dachsbau-versicherung.example
+
+Herrn
+Jonas Beispiel
+Ahornweg 7
+00815 Musterhausen
+
+>> Schadennummer: S-2025-06-0443
+>> Vertragsnummer: HR-2044-9017
+>> Beispielhafen, 11. Juni 2025
+
+# Ihr Fahrraddiebstahl vom 24. Mai 2025
+
+Sehr geehrter Herr Beispiel,
+
+wir haben Ihren Schaden geprüft. Für das gestohlene Fahrrad erstatten wir Ihnen 1.149,00 EUR. Den Betrag überweisen wir in den nächsten Tagen auf Ihr Konto.
+
+Falls das Fahrrad wieder auftaucht, melden Sie sich bitte umgehend bei uns.
+
+Mit freundlichen Grüßen
+Sabine Klarfall, Schadenabteilung
+
+~ Dachsbau Versicherung AG · info@dachsbau-versicherung.example · Bankverbindung: DE30 0099 0004 0077 0011 22

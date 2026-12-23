@@ -1,0 +1,30 @@
+Art: Bescheinigung
+Absender: Hamsterbank eG
+Datum: 2025-01-22
+Ordner: Mira/Steuern/2024
+Wiedergabe: text
+Schrift: sans
+Fakt Identifikationsnummer: 06 351 829 465
+Fakt Kapitalerträge: 212,48 EUR
+---
+# Hamsterbank eG
+~ Sparplatz 8, 00815 Musterhausen · Telefon 030 23125 700 · www.hamsterbank.example
+
+Frau
+Mira Beispiel
+Ahornweg 7
+00815 Musterhausen
+
+>> Musterhausen, 22. Januar 2025
+
+# Jahressteuerbescheinigung 2024
+
+Für Mira Beispiel, Identifikationsnummer 06 351 829 465, bescheinigen wir für das Kalenderjahr 2024:
+
+| Höhe der Kapitalerträge | 212,48 EUR
+| In Anspruch genommener Freibetrag | 212,48 EUR
+| Einbehaltene Kapitalertragsteuer | 0,00 EUR
+
+Diese Bescheinigung ist für Ihre Steuererklärung bestimmt.
+
+~ Hamsterbank eG · info@hamsterbank.example

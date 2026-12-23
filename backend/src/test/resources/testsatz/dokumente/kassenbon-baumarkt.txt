@@ -1,0 +1,27 @@
+Art: Quittung
+Absender: Baumarkt Nagel & Dübel
+Datum: 2025-05-03
+Ordner: Gemeinsam/Einkauf/2025
+Wiedergabe: scan-schlecht
+Schrift: mono
+Papier: Bon
+Fakt Summe: 61,42
+---
+^ Baumarkt Nagel & Dübel
+^ Gewerbepark 2
+^ 00822 Musterhausen
+^ Tel. 030 23125 830
+
+| 03.05.2025 | 11:37 Uhr
+
+| Wandfarbe weiß 10 l | 42,95
+| Malerrolle Set | 12,49
+| Abdeckfolie 2x | 5,98
+
+| SUMME EUR | 61,42
+| Kartenzahlung | 61,42
+
+Umtausch innerhalb von 30 Tagen
+nur mit diesem Kassenbon
+
+^ Vielen Dank für Ihren Einkauf!

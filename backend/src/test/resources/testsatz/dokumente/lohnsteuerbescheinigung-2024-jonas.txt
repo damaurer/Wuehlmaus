@@ -1,0 +1,26 @@
+Art: Bescheinigung
+Absender: Grabowerk Maschinenbau GmbH
+Datum: 2025-01-17
+Ordner: Jonas/Steuern/2024
+Wiedergabe: text
+Schrift: sans
+Fakt Identifikationsnummer: 04 271 635 847
+Fakt Bruttoarbeitslohn: 55.550,00 EUR
+Fakt Einbehaltene Lohnsteuer: 9.468,12 EUR
+---
+# Ausdruck der elektronischen Lohnsteuerbescheinigung für 2024
+
+Arbeitgeber: Grabowerk Maschinenbau GmbH, Stollenstraße 12, 00822 Musterhausen
+Arbeitnehmer: Jonas Beispiel, Ahornweg 7, 00815 Musterhausen
+
+| Datum | 17.01.2025
+| Identifikationsnummer | 04 271 635 847
+| Personalnummer | 004711
+
+| 1. Bescheinigungszeitraum | 01.01. bis 31.12.2024
+| 3. Bruttoarbeitslohn | 55.550,00 EUR
+| 4. Einbehaltene Lohnsteuer | 9.468,12 EUR
+| 5. Einbehaltener Solidaritätszuschlag | 0,00 EUR
+| 23. Arbeitnehmerbeitrag zur Rentenversicherung | 5.166,15 EUR
+
+Bewahren Sie diesen Ausdruck bitte für Ihre Steuererklärung auf.

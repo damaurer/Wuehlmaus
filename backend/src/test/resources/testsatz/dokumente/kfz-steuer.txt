@@ -1,0 +1,29 @@
+Art: Bescheid
+Absender: Hauptzollamt Beispielhafen
+Datum: 2022-11-09
+Ordner: Mira/Auto/2022
+Wiedergabe: text
+Schrift: mono
+Fakt Kfz-Steuernummer: K 0000 4412 7
+Fakt Jährliche Steuer: 68,00 EUR
+---
+# Hauptzollamt Beispielhafen
+~ Kaiserkai 7, 00201 Beispielhafen · Telefon 040 66969 700 · www.hauptzollamt-beispielhafen.example
+
+Frau
+Mira Beispiel
+Ahornweg 7
+00815 Musterhausen
+
+>> Kfz-Steuernummer: K 0000 4412 7
+>> Beispielhafen, 9. November 2022
+
+# Bescheid über Kraftfahrzeugsteuer
+
+Für das Fahrzeug mit dem Kennzeichen XX-MB 412 wird die Kraftfahrzeugsteuer ab dem 14.10.2022 auf jährlich 68,00 EUR festgesetzt.
+
+Die Steuer ist jeweils am 14. Oktober für ein Jahr im Voraus fällig. Sie wird von dem Konto abgebucht, das Sie bei der Zulassung angegeben haben.
+
+Gegen diesen Bescheid ist der Einspruch gegeben. Die Frist beträgt einen Monat.
+
+~ Hauptzollamt Beispielhafen · info@hauptzollamt-beispielhafen.example

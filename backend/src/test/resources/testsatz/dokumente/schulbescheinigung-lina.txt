@@ -1,0 +1,29 @@
+Art: Bescheinigung
+Absender: Grundschule am Stadtpark
+Datum: 2025-08-25
+Ordner: Gemeinsam/Schule/2025
+Wiedergabe: foto
+Schrift: sans
+Fakt Klasse: 6b
+---
+# Grundschule am Stadtpark
+~ Parkstraße 11, 00815 Musterhausen · Telefon 030 23125 800 · www.grundschule-stadtpark.example
+
+Familie Beispiel
+für Lina Beispiel
+Ahornweg 7
+00815 Musterhausen
+
+>> Musterhausen, 25. August 2025
+
+# Schulbescheinigung
+
+Hiermit wird bescheinigt, dass Lina Beispiel, geboren am 17.06.2014, im Schuljahr 2025/2026 die Klasse 6b unserer Schule besucht.
+
+Das Schuljahr endet am 31.07.2026.
+
+Diese Bescheinigung dient zur Vorlage bei Behörden.
+
+R. Rektorin, Schulleitung
+
+~ Grundschule am Stadtpark · info@grundschule-stadtpark.example · Bankverbindung: DE96 0099 0003 0090 8070 60

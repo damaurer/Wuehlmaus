@@ -1,0 +1,26 @@
+Art: Quittung
+Absender: Frischemarkt Grünling
+Datum: 2025-10-09
+Ordner: Gemeinsam/Einkauf/2025
+Wiedergabe: foto
+Schrift: mono
+Papier: Bon
+Fakt Summe: 15,70
+---
+^ Frischemarkt Grünling
+^ Marktgasse 1
+^ 00815 Musterhausen
+^ Tel. 030 23125 825
+
+| 09.10.2025 | 18:21 Uhr
+
+| Roggenbrot 750 g | 3,49
+| Milch 1,5 % 2x | 2,38
+| Äpfel 1,2 kg | 3,59
+| Käse jung | 4,29
+| Müllbeutel 35 l | 1,95
+
+| SUMME EUR | 15,70
+| Kartenzahlung | 15,70
+
+^ Vielen Dank für Ihren Einkauf!

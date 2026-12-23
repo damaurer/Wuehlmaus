@@ -1,0 +1,36 @@
+Art: Rechnung
+Absender: Zahnarztpraxis Dr. Petra Musterfrau
+Datum: 2025-09-09
+Ordner: Gemeinsam/Gesundheit/2025
+Wiedergabe: text
+Schrift: sans
+Fakt Rechnungsnummer: 25-3391
+Fakt Gesamtbetrag: 115,64 EUR
+Fakt IBAN: DE43 0099 0001 0060 1177 00
+---
+# Zahnarztpraxis Dr. Petra Musterfrau
+~ Bahnhofstraße 18, 00815 Musterhausen · Telefon 030 23125 501 · www.praxis-musterfrau.example
+
+Familie Beispiel
+für Lina Beispiel
+Ahornweg 7
+00815 Musterhausen
+
+>> Rechnungsnummer: 25-3391
+>> Musterhausen, 9. September 2025
+
+# Liquidation nach GOZ
+
+Patient: Lina Beispiel, geboren am 17.06.2014
+
+| 08.08.2025 | Eingehende Untersuchung | 12,94
+| 08.08.2025 | Individualprophylaxe | 64,20
+| 02.09.2025 | Fissurenversiegelung | 38,50
+
+| | Gesamtbetrag | 115,64 EUR
+
+Bitte überweisen Sie den Betrag innerhalb von 30 Tagen auf das Konto DE43 0099 0001 0060 1177 00.
+
+Vielen Dank für Ihr Vertrauen.
+
+~ Zahnarztpraxis Dr. Petra Musterfrau · info@praxis-musterfrau.example · Bankverbindung: DE43 0099 0001 0060 1177 00

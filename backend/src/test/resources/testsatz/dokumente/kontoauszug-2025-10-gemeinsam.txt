@@ -1,0 +1,27 @@
+Art: Kontoauszug
+Absender: Hamsterbank eG
+Datum: 2025-10-31
+Ordner: Gemeinsam/Bank/2025
+Wiedergabe: scan
+Schrift: mono
+Fakt IBAN: DE20 0099 0001 4711 0099 00
+Fakt Neuer Kontostand: 2.914,38
+---
+# Hamsterbank eG
+~ Sparplatz 8, 00815 Musterhausen · Telefon 030 23125 700
+
+# Kontoauszug Nr. 10/2025
+
+| Kontoinhaber | Jonas und Mira Beispiel
+| IBAN | DE20 0099 0001 4711 0099 00
+
+| 01.10.2025 | Alter Kontostand | 2.310,66
+| 01.10.2025 | Einzahlung Jonas | 1.250,00
+| 01.10.2025 | Einzahlung Mira | 900,00
+| 02.10.2025 | Lindenhof, Miete | -1.145,00
+| 06.10.2025 | Stadtwerke, Strom und Gas | -216,00
+| 09.10.2025 | Frischemarkt Grünling | -143,28
+| 20.10.2025 | Turnverein, Beitrag | -42,00
+| 31.10.2025 | Neuer Kontostand | 2.914,38
+
+Bitte prüfen Sie die Buchungen. Einwände erheben Sie innerhalb von sechs Wochen.

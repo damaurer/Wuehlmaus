@@ -1,0 +1,37 @@
+Art: Brief
+Absender: Rentenversicherung Musterland
+Datum: 2025-05-06
+Ordner: Jonas/Rente/2025
+Wiedergabe: text
+Schrift: sans
+Fakt Versicherungsnummer: 00 140386 B 013
+Fakt Bisher erreichte Altersrente: 612,40 EUR
+Fakt Rente bei weiteren Beiträgen: 1.712,36 EUR
+---
+# Rentenversicherung Musterland
+~ Lebensabendweg 2, 00305 Neubeispiel · Telefon 069 90009 300 · www.rv-musterland.example
+
+Herrn
+Jonas Beispiel
+Ahornweg 7
+00815 Musterhausen
+
+>> Versicherungsnummer: 00 140386 B 013
+>> Neubeispiel, 6. Mai 2025
+
+# Ihre Renteninformation
+
+Sehr geehrter Herr Beispiel,
+
+in dieser Information stehen Ihre bisher erreichten Ansprüche. Berücksichtigt sind Zeiten bis zum 31.12.2024.
+
+| Ihre bisher erreichte Altersrente | 612,40 EUR
+| Rente bei weiteren Beiträgen wie bisher | 1.712,36 EUR
+| Regelaltersgrenze erreicht am | 13.03.2053
+
+Alle Beträge gelten je Monat und vor Abzug von Steuern und Beiträgen zur Kranken- und Pflegeversicherung.
+
+Mit freundlichen Grüßen
+Ihre Rentenversicherung
+
+~ Rentenversicherung Musterland · info@rv-musterland.example

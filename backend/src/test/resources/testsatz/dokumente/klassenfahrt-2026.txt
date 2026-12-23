@@ -1,0 +1,35 @@
+Art: Brief
+Absender: Grundschule am Stadtpark
+Datum: 2025-10-02
+Ordner: Gemeinsam/Schule/2025
+Wiedergabe: text
+Schrift: sans
+Fakt Kosten: 235,00 EUR
+Fakt Zahlung bis: 15.01.2026
+Fakt Einverständnis bis: 24.10.2025
+Fakt Verwendungszweck: KF-6B-2026
+---
+# Grundschule am Stadtpark
+~ Parkstraße 11, 00815 Musterhausen · Telefon 030 23125 800 · www.grundschule-stadtpark.example
+
+Familie Beispiel
+für Lina Beispiel
+Ahornweg 7
+00815 Musterhausen
+
+>> Musterhausen, 2. Oktober 2025
+
+# Klassenfahrt der 6b an den Mustersee
+
+Liebe Eltern der Klasse 6b,
+
+vom 11. bis 15. Mai 2026 fahren wir an den Mustersee. Die Kosten betragen 235,00 EUR pro Kind.
+
+Bitte überweisen Sie den Betrag bis zum 15.01.2026 auf das Konto DE96 0099 0003 0090 8070 60, Verwendungszweck KF-6B-2026.
+
+Die Einverständniserklärung geben Sie bitte bis zum 24.10.2025 ab.
+
+Mit freundlichen Grüßen
+S. Lehrmann, Klassenleitung
+
+~ Grundschule am Stadtpark · info@grundschule-stadtpark.example · Bankverbindung: DE96 0099 0003 0090 8070 60

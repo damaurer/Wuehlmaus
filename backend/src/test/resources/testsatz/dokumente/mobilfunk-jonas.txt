@@ -1,0 +1,36 @@
+Art: Vertrag
+Absender: Buschfunk Telekommunikation GmbH
+Datum: 2024-06-03
+Ordner: Jonas/Telefon/2024
+Wiedergabe: scan
+Schrift: sans
+Fakt Vertragsnummer: BF-M-204418
+Fakt Rufnummer: 0171 39200 47
+Fakt Preis im Monat: 14,99 EUR
+---
+# Buschfunk Telekommunikation GmbH
+~ Antennenweg 77, 00440 Senderstadt · Telefon 0221 4710 900 · www.buschfunk.example
+
+Herrn
+Jonas Beispiel
+Ahornweg 7
+00815 Musterhausen
+
+>> Vertragsnummer: BF-M-204418
+>> Senderstadt, 3. Juni 2024
+
+# Auftragsbestätigung Mobilfunk Fuchs 10 GB
+
+Vielen Dank für Ihren Auftrag. Das haben wir vereinbart:
+
+| Rufnummer | 0171 39200 47
+| Tarif | Fuchs 10 GB
+| Preis im Monat | 14,99 EUR
+| Beginn | 15.06.2024
+| Mindestlaufzeit | 24 Monate
+
+Nach der Mindestlaufzeit können Sie jederzeit mit einer Frist von einem Monat kündigen.
+
+Ihr Buschfunk-Team
+
+~ Buschfunk Telekommunikation GmbH · info@buschfunk.example · Bankverbindung: DE67 0099 0004 0065 6565 00

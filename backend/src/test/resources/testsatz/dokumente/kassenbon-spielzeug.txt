@@ -1,0 +1,25 @@
+Art: Quittung
+Absender: Buchhandlung Leseratte e. K.
+Datum: 2025-06-14
+Ordner: Gemeinsam/Einkauf/2025
+Wiedergabe: foto
+Schrift: mono
+Papier: Bon
+Fakt Summe: 46,99
+---
+^ Buchhandlung Leseratte e. K.
+^ Marktgasse 3
+^ 00815 Musterhausen
+^ Tel. 030 23125 231
+
+| 14.06.2025 | 14:50 Uhr
+
+| Kinderbuch Wurzelwald | 14,00
+| Brettspiel Tunnelbau | 32,99
+
+| SUMME EUR | 46,99
+| Bar | 46,99
+
+Umtausch bis 28.06.2025
+
+^ Vielen Dank für Ihren Einkauf!
