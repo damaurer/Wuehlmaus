@@ -1,0 +1,10 @@
+# Nur was der Build braucht. Tests und alles andere bleiben draußen.
+*
+!angular.json
+!package.json
+!package-lock.json
+!tsconfig.json
+!tsconfig.app.json
+!nginx.conf
+!src/
+**/*.spec.ts

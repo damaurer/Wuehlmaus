@@ -1,0 +1,45 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { Startseite } from './startseite';
+
+describe('Startseite', () => {
+  function starte() {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    const ansicht = TestBed.createComponent(Startseite);
+    const seite = ansicht.nativeElement as HTMLElement;
+    ansicht.detectChanges();
+    return {
+      ansicht,
+      seite,
+      http: TestBed.inject(HttpTestingController),
+      meldung: () => seite.querySelector('[role=status]')?.textContent,
+    };
+  }
+
+  it('zeigt, dass das Backend bereit ist', async () => {
+    const { ansicht, http, meldung } = starte();
+    expect(meldung()).toBe('Das Backend wird geprüft …');
+
+    http.expectOne('/api/zustand').flush({ status: 'UP' });
+    await ansicht.whenStable();
+
+    expect(meldung()).toBe('Das Backend ist bereit.');
+  });
+
+  it('zeigt einen Ausfall und prüft auf Wunsch erneut', async () => {
+    const { ansicht, seite, http, meldung } = starte();
+    http.expectOne('/api/zustand').flush('', { status: 502, statusText: 'Bad Gateway' });
+    await ansicht.whenStable();
+    expect(meldung()).toBe('Das Backend ist nicht bereit.');
+
+    seite.querySelector('button')?.click();
+    ansicht.detectChanges();
+    http.expectOne('/api/zustand').flush({ status: 'UP' });
+    await ansicht.whenStable();
+
+    expect(meldung()).toBe('Das Backend ist bereit.');
+  });
+});

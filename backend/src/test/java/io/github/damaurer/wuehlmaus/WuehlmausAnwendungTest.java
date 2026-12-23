@@ -25,6 +25,13 @@ class WuehlmausAnwendungTest {
     }
 
     @Test
+    void meldetDerOberflaecheDenZustand() throws Exception {
+        mockMvc.perform(get("/api/zustand"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"));
+    }
+
+    @Test
     void gibtNurDenZustandNachAussen() throws Exception {
         mockMvc.perform(get("/actuator/env")).andExpect(status().isNotFound());
     }

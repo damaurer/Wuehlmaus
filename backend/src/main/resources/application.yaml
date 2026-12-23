@@ -7,3 +7,10 @@ management:
     web:
       exposure:
         include: health
+  endpoint:
+    health:
+      group:
+        # Zustand für die Startseite. Alles übrige unter /actuator leitet nginx nicht weiter.
+        oberflaeche:
+          include: '*'
+          additional-path: server:/api/zustand

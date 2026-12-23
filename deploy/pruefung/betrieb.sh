@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Startet die gebauten Images als eigenes Compose-Projekt und prüft das Zusammenspiel.
+# Eine echte Installation auf demselben Gerät bleibt unberührt.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+export DATENBANK_PASSWORT=nur-fuer-die-pruefung
+export WUEHLMAUS_PORT=${PRUEF_PORT:-18080}
+adresse="http://127.0.0.1:$WUEHLMAUS_PORT"
+
+compose() { docker compose --project-name wuehlmaus-pruefung "$@"; }
+sql() { compose exec -T datenbank psql -U wuehlmaus -d wuehlmaus -v ON_ERROR_STOP=1 -qtAc "$1"; }
+fehler() {
+  echo "FEHLER: $1" >&2
+  compose ps --all >&2
+  compose logs --tail 50 >&2
+  exit 1
+}
+
+trap 'compose down --volumes >/dev/null 2>&1' EXIT
+compose down --volumes >/dev/null 2>&1
+compose up --no-build --wait || fehler 'Die Container werden nicht bereit.'
+
+curl -fsS "$adresse/" | grep -q '<app-root>' || fehler 'Die Startseite fehlt.'
+curl -fsS "$adresse/api/zustand" | grep -q '"status":"UP"' || fehler 'Der Zustand des Backends fehlt.'
+if curl -sS "$adresse/actuator/health" | grep -q '"status"'; then
+  fehler 'nginx leitet mehr als /api an das Backend weiter.'
+fi
+echo 'Startseite und Zustand des Backends sind erreichbar.'
+
+for dienst in datenbank backend frontend; do
+  container=$(compose ps --quiet "$dienst")
+  ports=$(docker port "$container")
+  netze=$(docker inspect --format '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}} {{end}}' "$container")
+  if [ "$dienst" = frontend ]; then
+    [ -n "$ports" ] || fehler 'Das Frontend veröffentlicht keinen Port.'
+  else
+    [ -z "$ports" ] || fehler "$dienst veröffentlicht einen Port: $ports"
+    [ "$netze" = 'wuehlmaus-pruefung_intern ' ] || fehler "$dienst hängt in anderen Netzen: $netze"
+  fi
+  [ "$(compose exec -T "$dienst" id -u)" != 0 ] || fehler "$dienst läuft als root."
+done
+[ "$(docker network inspect --format '{{.Internal}}' wuehlmaus-pruefung_intern)" = true ] ||
+  fehler 'Das Netz "intern" ist nicht abgeschottet.'
+echo 'Nur das Frontend veröffentlicht einen Port, kein Container läuft als root.'
+
+sql "CREATE TABLE neustart_pruefung AS SELECT 'noch da' AS inhalt"
+compose down
+compose up --no-build --wait || fehler 'Die Container werden nach dem Neustart nicht bereit.'
+[ "$(sql 'SELECT inhalt FROM neustart_pruefung')" = 'noch da' ] || fehler 'Der Neustart hat Daten verloren.'
+echo 'Die Daten sind nach dem Neustart noch da.'

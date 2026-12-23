@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Prüft, dass die gebauten Images außer ihrem Basis-Image nur die fertige Anwendung enthalten.
+# Kommt eine neue Art von Datei absichtlich hinzu, wird sie unten in die Muster aufgenommen.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+
+arbeit=$(mktemp -d)
+trap 'rm -rf "$arbeit"' EXIT
+
+dateien_im_image() { # Image; alles außer Verzeichnissen
+  local container
+  container=$(docker create "$1")
+  docker export "$container" | tar -t | grep -v '/$' | LC_ALL=C sort
+  docker rm "$container" >/dev/null
+}
+
+pruefe_liste() { # Name, Datei mit der Liste, erlaubtes Muster, Datei, die vorhanden sein muss
+  if ! grep -qxF "$4" "$2"; then
+    echo "FEHLER: $1 enthält $4 nicht." >&2
+    exit 1
+  fi
+  if grep -vE "$3" "$2" >"$arbeit/unerlaubt"; then
+    echo "FEHLER: $1 enthält Dateien, die nicht zur Anwendung gehören:" >&2
+    cat "$arbeit/unerlaubt" >&2
+    exit 1
+  fi
+  echo "$1: $(wc -l <"$2") Dateien, alle gehören zur Anwendung"
+}
+
+pruefe_image() { # Image, Dockerfile, erlaubtes Muster, Datei, die vorhanden sein muss
+  local basis
+  basis=$(awk '$1 == "FROM" { image = $2 } END { print image }' "$2")
+  docker image inspect "$basis" >/dev/null 2>&1 || docker pull --quiet "$basis" >/dev/null
+  dateien_im_image "$basis" >"$arbeit/basis"
+  dateien_im_image "$1" >"$arbeit/image"
+  LC_ALL=C comm -13 "$arbeit/basis" "$arbeit/image" >"$arbeit/zusatz"
+  pruefe_liste "$1" "$arbeit/zusatz" "$3" "$4"
+}
+
+pruefe_image wuehlmaus-backend backend/Dockerfile \
+  '^opt/wuehlmaus/(wuehlmaus|lib/[^/]+)\.jar$' \
+  opt/wuehlmaus/wuehlmaus.jar
+
+container=$(docker create wuehlmaus-backend)
+docker cp --quiet "$container:/opt/wuehlmaus/wuehlmaus.jar" "$arbeit/wuehlmaus.jar"
+docker rm "$container" >/dev/null
+unzip -Z1 "$arbeit/wuehlmaus.jar" | grep -v '/$' >"$arbeit/jar"
+pruefe_liste wuehlmaus.jar "$arbeit/jar" \
+  '^(META-INF/MANIFEST\.MF|application\.yaml|io/github/damaurer/wuehlmaus/.+\.class)$' \
+  io/github/damaurer/wuehlmaus/WuehlmausAnwendung.class
+
+# index.html liegt schon im Basis-Image und wird überschrieben, deshalb zählt hier das Hauptskript.
+pruefe_image wuehlmaus-frontend frontend/Dockerfile \
+  '^usr/share/nginx/html/([a-z]+-[A-Z0-9]{8}\.(js|css)|3rdpartylicenses\.txt)$' \
+  usr/share/nginx/html/3rdpartylicenses.txt
