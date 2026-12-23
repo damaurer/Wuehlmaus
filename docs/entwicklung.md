@@ -42,6 +42,8 @@ Läuft das Backend, steht dessen Zustand unter „Einstellungen“. `npm start` 
 ```sh
 cd deploy
 cp .env.example .env   # danach in .env ein Passwort eintragen
+(set -C; umask 077; echo "1:$(openssl rand -base64 32)" > schluessel/hauptschluessel)
+sudo chown 10001 schluessel/hauptschluessel   # nur unter Linux: Das Backend läuft mit dieser Kennung
 docker compose up --build --wait
 ```
 
@@ -52,6 +54,22 @@ Danach ist die Wühlmaus unter <http://localhost:8080> und im Heimnetz unter der
 - Nur das Frontend veröffentlicht einen Port. Es leitet `/api` an das Backend weiter, Backend und Datenbank hängen in einem Netz ohne Verbindung nach außen.
 - Die Daten liegen im Volume `wuehlmaus_datenbank`. `docker compose down` lässt es stehen, `docker compose down --volumes` löscht es samt Inhalt.
 - Das Datenbank-Passwort gilt ab dem ersten Start. Wird es später nur in der `.env` geändert, kann sich das Backend nicht mehr anmelden.
+- Unter Windows laufen die Befehle in Git Bash.
+
+### Hauptschlüssel aufbewahren
+
+Passwörter und Schlüssel für fremde Dienste (LLM, Postfächer, Speicher) stehen verschlüsselt in der Datenbank. Lesen lassen sie sich nur zusammen mit der Datei `deploy/schluessel/hauptschluessel`. Einen anderen Ordner legt `WUEHLMAUS_SCHLUESSEL` in der `.env` fest.
+
+- **Kopie anlegen:** Hebe den Inhalt der Datei gleich nach dem Anlegen im Passwortmanager oder ausgedruckt auf.
+- **Getrennt von der Datenbank:** Lege die Kopie nicht zu den Sicherungen der Datenbank. Wer beides hat, kann die Zugangsdaten lesen.
+- **Fehlt die Datei,** startet die Wühlmaus trotzdem und zeigt unter „Einstellungen“ und im Protokoll des Backends einen Hinweis. Zugangsdaten lassen sich dann weder speichern noch verwenden. Spiele die Kopie zurück und starte das Backend mit `docker compose restart backend` neu.
+- **Ist auch die Kopie weg,** legst du einen neuen Schlüssel an und gibst alle Zugangsdaten neu ein. Dokumente sind nicht betroffen.
+
+So wechselst du den Schlüssel, ohne Zugangsdaten neu einzugeben:
+
+1. Hänge eine Zeile mit der nächsten Nummer an, die bisherige bleibt stehen: `echo "2:$(openssl rand -base64 32)" | sudo tee -a schluessel/hauptschluessel >/dev/null`
+2. Starte das Backend neu. Es verschlüsselt alles mit der höchsten Nummer und meldet die Anzahl im Protokoll.
+3. Entferne die alte Zeile aus der Datei und erneuere deine Kopie. Ältere Sicherungen der Datenbank brauchen weiterhin den alten Schlüssel, hebe ihn so lange auf wie sie.
 
 ## Module im Backend
 
@@ -60,7 +78,7 @@ Jedes Paket direkt unter `io.github.damaurer.wuehlmaus` ist ein Modul. Wofür es
 | Modul | Inhalt |
 | --- | --- |
 | `personen` | Wer zum Haushalt gehört und sich anmelden darf |
-| `zugaenge` | Zugangsdaten für fremde Dienste und erlaubte Ziele, noch leer |
+| `zugaenge` | Verschlüsselte Zugangsdaten für fremde Dienste, später auch erlaubte Ziele |
 | `modelle` | Eingestelltes LLM und Ersatzmodell, noch leer |
 | `betrieb` | Zustand der Anwendung und Protokolldateien |
 | `datenbank`, `api` | Grundlage für alle anderen |
@@ -121,6 +139,15 @@ Die Anwendung meldet sich mit einer von zwei Rollen an. Welche gilt, legt `Zugri
 - Der Zugriff gilt nur im selben Thread. Neue Threads beginnen ohne Person.
 - Jede neue Tabelle braucht `enable row level security`, ausdrückliche Rechte (`grant`) für die Rollen und eine Regel (`policy`) für `wm_person`, wenn Personen sie lesen dürfen. Ein Test prüft, dass keine Tabelle ohne Zeilenschutz ist.
 
+## Zugangsdaten
+
+Passwörter und Schlüssel für fremde Dienste speichert nur die Klasse `Zugaenge`. Andere Tabellen merken sich die Id aus `zugang`, nie den Wert.
+
+- **Eingeben:** Der Controller macht aus der Eingabe sofort ein `Geheimnis`. Dessen Wert erscheint weder in `toString` noch in API-Antworten.
+- **Anzeigen:** Die Oberfläche erfährt nur, ob etwas hinterlegt ist. Das Eingabefeld bleibt leer und ersetzt den gespeicherten Wert, wenn jemand etwas einträgt.
+- **Verwenden:** `Zugaenge.lies` ruft nur der Code auf, der sich beim fremden Dienst anmeldet, und immer in `Zugriff.alsDienst`.
+- **Beim Entwickeln** erzeugt `spring-boot:test-run` einen Wegwerf-Schlüssel, in den Tests fehlt er.
+
 ## Prüfen
 
 Diese Befehle laufen auch bei jedem Pull Request. Schlägt einer fehl, wird der Pull Request rot.
@@ -135,7 +162,7 @@ Für Docker gibt es zwei Skripte. Sie prüfen die Images, die `docker compose bu
 | Skript | Prüft |
 | --- | --- |
 | `deploy/pruefung/image-inhalt.sh` | In den Images liegt nur die fertige Anwendung, kein Quelltext, kein README, kein Wiki |
-| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
+| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel erscheint ein Hinweis, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
 
 `betrieb.sh` startet ein eigenes Compose-Projekt auf Port 18080 und räumt es wieder ab. Eine laufende Installation bleibt unberührt.
 

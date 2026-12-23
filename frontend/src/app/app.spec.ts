@@ -56,7 +56,7 @@ describe('App', () => {
     expect(seite.textContent).toContain('Keine Verbindung zur Wühlmaus.');
 
     knopf(seite, 'Erneut versuchen')?.click();
-    http.expectOne('/api/zustand').flush({ bereit: true });
+    http.expectOne('/api/zustand').flush({ bereit: true, hinweise: [] });
     await ansicht.whenStable();
     expect(seite.textContent).not.toContain('Keine Verbindung zur Wühlmaus.');
   });

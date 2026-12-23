@@ -8,3 +8,10 @@ section {
 .neben {
   color: var(--farbe-nebentext);
 }
+
+.hinweis {
+  padding: 10px 12px;
+  border-radius: var(--rundung);
+  color: var(--farbe-warnung);
+  background: var(--farbe-warnung-flaeche);
+}

@@ -6,6 +6,9 @@ cd "$(dirname "$0")/.."
 
 export DATENBANK_PASSWORT=nur-fuer-die-pruefung
 export WUEHLMAUS_PORT=${PRUEF_PORT:-18080}
+WUEHLMAUS_SCHLUESSEL=$(mktemp -d)
+export WUEHLMAUS_SCHLUESSEL
+chmod 755 "$WUEHLMAUS_SCHLUESSEL"
 adresse="http://127.0.0.1:$WUEHLMAUS_PORT"
 
 compose() { docker compose --project-name wuehlmaus-pruefung "$@"; }
@@ -17,7 +20,7 @@ fehler() {
   exit 1
 }
 
-trap 'compose down --volumes >/dev/null 2>&1' EXIT
+trap 'compose down --volumes >/dev/null 2>&1; rm -rf "$WUEHLMAUS_SCHLUESSEL"' EXIT
 compose down --volumes >/dev/null 2>&1
 compose up --no-build --wait || fehler 'Die Container werden nicht bereit.'
 
@@ -27,6 +30,15 @@ if curl -sS "$adresse/actuator/health" | grep -q '"status"'; then
   fehler 'nginx leitet mehr als /api an das Backend weiter.'
 fi
 echo 'Startseite und Zustand des Backends sind erreichbar.'
+
+curl -fsS "$adresse/api/zustand" | grep -q 'Der Hauptschlüssel fehlt' ||
+  fehler 'Ohne Hauptschlüssel fehlt der Hinweis darauf.'
+echo "1:$(openssl rand -base64 32)" >"$WUEHLMAUS_SCHLUESSEL/hauptschluessel"
+chmod 644 "$WUEHLMAUS_SCHLUESSEL/hauptschluessel"
+compose restart backend
+compose up --no-build --wait || fehler 'Mit Hauptschlüssel wird das Backend nicht bereit.'
+curl -fsS "$adresse/api/zustand" | grep -q '"hinweise":\[\]' || fehler 'Der Hauptschlüssel wird nicht angenommen.'
+echo 'Ohne Hauptschlüssel startet die Anwendung mit einem Hinweis, mit ihm ohne.'
 
 kopfzeilen() { curl -fsS -o /dev/null -D - "$adresse$1" | tr -d '\r'; }
 kopfzeilen /api/zustand | grep -qix 'cache-control: no-store' || fehler 'Geräte dürfen API-Antworten aufheben.'

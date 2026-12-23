@@ -23,7 +23,7 @@ describe('Einstellungen', () => {
     const { ansicht, http, meldung } = starte();
     expect(meldung()).toBe('Das Backend wird geprüft …');
 
-    http.expectOne('/api/zustand').flush({ bereit: true });
+    http.expectOne('/api/zustand').flush({ bereit: true, hinweise: [] });
     await ansicht.whenStable();
 
     expect(meldung()).toBe('Das Backend ist bereit.');
@@ -31,10 +31,19 @@ describe('Einstellungen', () => {
 
   it('zeigt, dass dem Backend etwas fehlt', async () => {
     const { ansicht, http, meldung } = starte();
-    http.expectOne('/api/zustand').flush({ bereit: false });
+    http.expectOne('/api/zustand').flush({ bereit: false, hinweise: [] });
     await ansicht.whenStable();
 
     expect(meldung()).toBe('Das Backend ist nicht bereit.');
+  });
+
+  it('zeigt Hinweise des Backends', async () => {
+    const { ansicht, seite, http, meldung } = starte();
+    http.expectOne('/api/zustand').flush({ bereit: true, hinweise: ['Der Hauptschlüssel fehlt.'] });
+    await ansicht.whenStable();
+
+    expect(meldung()).toBe('Das Backend ist bereit.');
+    expect(seite.querySelector('.hinweis')?.textContent).toBe('Der Hauptschlüssel fehlt.');
   });
 
   it('zeigt einen Ausfall und prüft auf Wunsch erneut', async () => {
@@ -45,7 +54,7 @@ describe('Einstellungen', () => {
 
     [...seite.querySelectorAll('button')].at(-1)?.click();
     ansicht.detectChanges();
-    http.expectOne('/api/zustand').flush({ bereit: true });
+    http.expectOne('/api/zustand').flush({ bereit: true, hinweise: [] });
     await ansicht.whenStable();
 
     expect(meldung()).toBe('Das Backend ist bereit.');
