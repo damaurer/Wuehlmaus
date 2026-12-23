@@ -46,7 +46,7 @@ docker cp --quiet "$container:/opt/wuehlmaus/wuehlmaus.jar" "$arbeit/wuehlmaus.j
 docker rm "$container" >/dev/null
 unzip -Z1 "$arbeit/wuehlmaus.jar" | grep -v '/$' >"$arbeit/jar"
 pruefe_liste wuehlmaus.jar "$arbeit/jar" \
-  '^(META-INF/MANIFEST\.MF|application\.yaml|io/github/damaurer/wuehlmaus/.+\.class)$' \
+  '^(META-INF/MANIFEST\.MF|application\.yaml|db/migration/V[0-9]+__[a-z0-9_]+\.sql|io/github/damaurer/wuehlmaus/.+\.class)$' \
   io/github/damaurer/wuehlmaus/WuehlmausAnwendung.class
 
 # index.html liegt schon im Basis-Image und wird überschrieben, deshalb zählt hier das Hauptskript.

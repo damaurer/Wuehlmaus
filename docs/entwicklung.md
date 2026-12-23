@@ -14,7 +14,7 @@ So baust, startest und prüfst du die Wühlmaus auf deinem Rechner.
 
 - Java 25 (JDK). Maven lädt sich beim ersten Aufruf von `./mvnw` selbst.
 - Node.js 24 mit npm. Es geht auch mit Node.js 22 ab 22.22.3.
-- Docker mit Compose, nur für `deploy/`. Es muss BuildKit enthalten, das ist seit Docker 23 der Standard.
+- Docker mit Compose. Das Backend braucht es für seine Tests und für die Datenbank beim Entwickeln. Es muss BuildKit enthalten, das ist seit Docker 23 der Standard.
 
 ## Starten
 
@@ -22,10 +22,10 @@ Backend, erreichbar unter <http://localhost:8080/actuator/health>:
 
 ```sh
 cd backend
-./mvnw spring-boot:run
+./mvnw spring-boot:test-run
 ```
 
-Unter Windows heißt der Befehl `mvnw.cmd spring-boot:run`.
+Der Befehl startet dazu eine leere PostgreSQL in Docker und wirft sie beim Beenden weg. Unter Windows heißt er `mvnw.cmd spring-boot:test-run`.
 
 Frontend, erreichbar unter <http://localhost:4200>. `npm ci` ist nur beim ersten Mal und nach geänderten Abhängigkeiten nötig:
 
@@ -35,7 +35,7 @@ npm ci
 npm start
 ```
 
-Läuft das Backend, zeigt die Startseite dessen Zustand an. `npm start` leitet dafür `/api` an `localhost:8080` weiter. Die Datenbank braucht das Backend bisher nicht.
+Läuft das Backend, zeigt die Startseite dessen Zustand an. `npm start` leitet dafür `/api` an `localhost:8080` weiter.
 
 ## Alles in Docker starten
 
@@ -51,7 +51,27 @@ Danach ist die Wühlmaus unter <http://localhost:8080> und im Heimnetz unter der
 - Es laufen drei Container: Datenbank, dann Backend, dann Frontend. Jeder wartet, bis der vorige bereit ist.
 - Nur das Frontend veröffentlicht einen Port. Es leitet `/api` an das Backend weiter, Backend und Datenbank hängen in einem Netz ohne Verbindung nach außen.
 - Die Daten liegen im Volume `wuehlmaus_datenbank`. `docker compose down` lässt es stehen, `docker compose down --volumes` löscht es samt Inhalt.
-- Das Datenbank-Passwort gilt ab dem ersten Start. Eine spätere Änderung in der `.env` ändert es in der Datenbank nicht.
+- Das Datenbank-Passwort gilt ab dem ersten Start. Wird es später nur in der `.env` geändert, kann sich das Backend nicht mehr anmelden.
+
+## Datenbank
+
+Die Struktur entsteht aus den Migrationen in `backend/src/main/resources/db/migration`. Das Backend führt fehlende beim Start aus.
+
+- **Neue Tabellen:** Jedes Issue bringt eine eigene Datei mit der nächsten freien Nummer mit, zum Beispiel `V4__ordner.sql`. Eine übernommene Migration wird nicht mehr geändert, eine Korrektur ist eine neue Migration.
+- **Zugriff:** Spring Data JDBC, für die Suche reines SQL. Enums stehen kleingeschrieben in der Tabelle, `VERWALTER` also als `verwalter`.
+- **Tests** laufen mit `@Import(Datenbankcontainer.class)` gegen das PostgreSQL-Image aus `deploy/compose.yaml`.
+
+Die Anwendung meldet sich mit einer von zwei Rollen an. Welche gilt, legt `Zugriff` fest:
+
+| Aufruf | Rolle | Sieht |
+| --- | --- | --- |
+| `Zugriff.alsPerson(id, …)` | `wm_person` | Nur, was die Regeln der Tabelle dieser Person erlauben |
+| `Zugriff.alsDienst(…)` | `wm_dienst` | Alles, für Hintergrundarbeit und die Anmeldung |
+| ohne Angabe | `wm_person` | Keine geschützten Zeilen |
+
+- `Zugriff` steht außen, die Transaktion innen. Ein Wechsel innerhalb einer Transaktion wird abgelehnt.
+- Der Zugriff gilt nur im selben Thread. Neue Threads beginnen ohne Person.
+- Jede neue Tabelle braucht `enable row level security`, ausdrückliche Rechte (`grant`) für die Rollen und eine Regel (`policy`) für `wm_person`, wenn Personen sie lesen dürfen. Ein Test prüft, dass keine Tabelle ohne Zeilenschutz ist.
 
 ## Prüfen
 

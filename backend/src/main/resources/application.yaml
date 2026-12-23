@@ -1,6 +1,15 @@
 spring:
   application:
     name: wuehlmaus
+  # Besitzer der Datenbank. Mit diesen Angaben laufen nur die Migrationen, die Anwendung selbst
+  # meldet sich mit den Rollen wm_person und wm_dienst an (siehe Paket datenbank).
+  datasource:
+    url: jdbc:postgresql://localhost:5432/wuehlmaus
+    username: wuehlmaus
+  flyway:
+    url: ${spring.datasource.url}
+    user: ${spring.datasource.username}
+    password: ${spring.datasource.password}
 
 management:
   endpoints:
