@@ -1,4 +1,4 @@
-package io.github.damaurer.wuehlmaus.person;
+package io.github.damaurer.wuehlmaus.personen;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

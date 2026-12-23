@@ -6,6 +6,9 @@ spring:
   datasource:
     url: jdbc:postgresql://localhost:5432/wuehlmaus
     username: wuehlmaus
+  # Leere Angaben fehlen in Antworten, so passen sie zu den erzeugten Typen im Frontend.
+  jackson:
+    default-property-inclusion: non_null
   flyway:
     url: ${spring.datasource.url}
     user: ${spring.datasource.username}
@@ -16,10 +19,3 @@ management:
     web:
       exposure:
         include: health
-  endpoint:
-    health:
-      group:
-        # Zustand für die Startseite. Alles übrige unter /actuator leitet nginx nicht weiter.
-        oberflaeche:
-          include: '*'
-          additional-path: server:/api/zustand

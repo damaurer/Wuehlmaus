@@ -12,6 +12,8 @@ services:
     <<: *absicherung
     image: pgvector/pgvector:1.0.0-pg18-trixie
     user: postgres
+    # Ohne abgelehnte Befehle, sie enthalten Werte aus den Tabellen. Das Backend meldet sie ohne Werte.
+    command: ['postgres', '-c', 'log_min_messages=log']
     environment:
       POSTGRES_DB: wuehlmaus
       POSTGRES_USER: wuehlmaus

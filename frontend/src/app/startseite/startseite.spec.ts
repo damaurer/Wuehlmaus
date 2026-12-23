@@ -23,10 +23,18 @@ describe('Startseite', () => {
     const { ansicht, http, meldung } = starte();
     expect(meldung()).toBe('Das Backend wird geprüft …');
 
-    http.expectOne('/api/zustand').flush({ status: 'UP' });
+    http.expectOne('/api/zustand').flush({ bereit: true });
     await ansicht.whenStable();
 
     expect(meldung()).toBe('Das Backend ist bereit.');
+  });
+
+  it('zeigt, dass dem Backend etwas fehlt', async () => {
+    const { ansicht, http, meldung } = starte();
+    http.expectOne('/api/zustand').flush({ bereit: false });
+    await ansicht.whenStable();
+
+    expect(meldung()).toBe('Das Backend ist nicht bereit.');
   });
 
   it('zeigt einen Ausfall und prüft auf Wunsch erneut', async () => {
@@ -37,7 +45,7 @@ describe('Startseite', () => {
 
     seite.querySelector('button')?.click();
     ansicht.detectChanges();
-    http.expectOne('/api/zustand').flush({ status: 'UP' });
+    http.expectOne('/api/zustand').flush({ bereit: true });
     await ansicht.whenStable();
 
     expect(meldung()).toBe('Das Backend ist bereit.');

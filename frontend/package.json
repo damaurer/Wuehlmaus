@@ -3,13 +3,19 @@
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",
+    "prestart": "npm run api:typen",
     "start": "ng serve",
+    "prebuild": "npm run api:typen",
     "build": "ng build",
+    "prewatch": "npm run api:typen",
     "watch": "ng build --watch --configuration development",
+    "pretest": "npm run api:typen",
     "test": "ng test",
+    "pretest:einmal": "npm run api:typen",
     "test:einmal": "ng test --watch=false",
     "format": "prettier --write .",
-    "format:pruefen": "prettier --check ."
+    "format:pruefen": "prettier --check .",
+    "api:typen": "openapi-typescript api/openapi.json --output src/app/api/beschreibung.ts"
   },
   "private": true,
   "engines": {
@@ -30,8 +36,14 @@
     "@angular/cli": "^22.3.2",
     "@angular/compiler-cli": "^22.3.0",
     "jsdom": "^31.0.0",
+    "openapi-typescript": "^7.13.0",
     "prettier": "^3.8.1",
     "typescript": "~6.0.2",
     "vitest": "^5.0.0"
+  },
+  "overrides": {
+    "openapi-typescript": {
+      "typescript": "$typescript"
+    }
   }
 }
