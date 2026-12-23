@@ -6,6 +6,7 @@ import { tag } from '../anmeldung/zeitpunkt';
 import { fehlertext, lies } from '../api/api';
 import { Knopf } from '../bausteine/knopf';
 import { Seite } from '../bausteine/seite';
+import { beobachteEinlesestand } from './einlesestand';
 import { MarkierterText, auszug } from './fundstelle';
 import { Vorschaubild } from './vorschaubild';
 
@@ -33,6 +34,26 @@ export class Dokumente {
   protected readonly frage = computed(() => this.angaben().get('frage')?.trim() ?? '');
   protected readonly wer = computed(() => this.angaben().get('wer') ?? undefined);
   protected readonly teil = computed(() => Math.max(1, Number(this.angaben().get('teil')) || 1));
+
+  private readonly einlesestand = beobachteEinlesestand();
+  /** Was gerade noch fehlt, damit niemand vergeblich sucht. */
+  protected readonly einlesen = computed(() => {
+    if (!this.einlesestand.hasValue()) {
+      return undefined;
+    }
+    const { gefunden, wartend, gescheitert } = this.einlesestand.value();
+    const zahl = (wert: number) => wert.toLocaleString('de-DE');
+    return [
+      wartend ? `${zahl(wartend)} von ${zahl(gefunden)} warten noch auf das Einlesen.` : '',
+      gescheitert === 1
+        ? 'Eine Datei ließ sich nicht lesen.'
+        : gescheitert
+          ? `${zahl(gescheitert)} Dateien ließen sich nicht lesen.`
+          : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+  });
 
   private readonly vorfilter = computed(() =>
     this.wer() === ALLE ? { alle: true } : { besitzer: this.wer() },

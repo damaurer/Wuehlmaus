@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -7,6 +7,7 @@ import { fehlertext, lies } from '../api/api';
 import type { components } from '../api/beschreibung';
 import { Knopf } from '../bausteine/knopf';
 import { Seite } from '../bausteine/seite';
+import { AngabenFormular } from './angaben-formular';
 import { Betrachter } from './betrachter';
 
 type Quellenart = components['schemas']['Eingang']['quelle'];
@@ -30,7 +31,7 @@ const UNLESBAR: Record<
 /** Ein Dokument mit Betrachter, Ort, Herkunft und Verlauf. */
 @Component({
   selector: 'app-dokument',
-  imports: [Betrachter, Knopf, RouterLink, Seite],
+  imports: [AngabenFormular, Betrachter, Knopf, RouterLink, Seite],
   templateUrl: './dokument.html',
   styleUrl: './dokument.css',
 })
@@ -83,6 +84,14 @@ export class Dokumentseite {
     const ergebnis = this.inhalt.hasValue() ? this.inhalt.value().ergebnis : undefined;
     return ergebnis && ergebnis !== 'GELESEN' ? UNLESBAR[ergebnis] : undefined;
   });
+
+  /** Ob das Formular für Titel und Kategorie offen ist. */
+  protected readonly bearbeitet = signal(false);
+
+  protected gespeichert() {
+    this.bearbeitet.set(false);
+    this.einzelheiten.reload();
+  }
 
   protected readonly verlauf = computed(() => {
     if (!this.einzelheiten.hasValue()) {

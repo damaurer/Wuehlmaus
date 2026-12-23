@@ -2,7 +2,10 @@ package io.github.damaurer.wuehlmaus.dokumente;
 
 import static io.github.damaurer.wuehlmaus.personen.Testanmeldung.angemeldet;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 import io.github.damaurer.wuehlmaus.Datenbankcontainer;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
@@ -12,6 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.UUID;
 import java.util.function.Function;
@@ -22,6 +26,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
@@ -68,30 +73,59 @@ class RechteTest {
     /** Das geheime Dokument samt Besitzerin. Vor dem Anlegen stehen hier Werte, die es nicht gibt. */
     private record Geheim(UUID besitzerin, UUID id, long nummer, UUID art, UUID absender) {}
 
-    /** Je Adresse alle Aufrufe, über die das Dokument zu finden sein könnte, auch Filter und Zähler. */
-    private static final Map<String, List<Function<Geheim, MockHttpServletRequestBuilder>>> MIT_DOKUMENTEN = Map.of(
-            "GET /api/dokumente",
-                    List.of(
-                            geheim -> get("/api/dokumente?alle=true"),
-                            geheim -> get("/api/dokumente?besitzer=" + geheim.besitzerin())),
-            "GET /api/dokumente/{nummer}", List.of(geheim -> get("/api/dokumente/" + geheim.nummer())),
-            "GET /api/dokumente/{nummer}/datei", List.of(geheim -> get("/api/dokumente/" + geheim.nummer() + "/datei")),
-            "GET /api/dokumente/{nummer}/inhalt",
-                    List.of(geheim -> get("/api/dokumente/" + geheim.nummer() + "/inhalt")),
-            "GET /api/dokumente/{nummer}/vorschau",
-                    List.of(geheim -> get("/api/dokumente/" + geheim.nummer() + "/vorschau")),
-            "GET /api/dokumente/{nummer}/seiten/{nr}",
-                    List.of(geheim -> get("/api/dokumente/" + geheim.nummer() + "/seiten/1")),
-            "GET /api/dokumente/{nummer}/seiten/{nr}/bild",
-                    List.of(geheim -> get("/api/dokumente/" + geheim.nummer() + "/seiten/1/bild")),
-            "GET /api/suche/{nummer}", List.of(geheim -> get("/api/suche/" + geheim.nummer() + "?frage=" + INHALT)),
-            "GET /api/suche",
-                    List.of(
-                            geheim -> get("/api/suche?alle=true&frage=" + INHALT),
-                            geheim -> get("/api/suche?frage=" + INHALT + "&besitzer=" + geheim.besitzerin()),
-                            geheim -> get("/api/suche?alle=true&frage=" + INHALT + "&jahr=" + JAHR),
-                            geheim -> get("/api/suche?alle=true&frage=" + INHALT + "&art=" + geheim.art()),
-                            geheim -> get("/api/suche?alle=true&frage=" + INHALT + "&absender=" + geheim.absender())));
+    /**
+     * Je Adresse alle Aufrufe, über die das Dokument zu finden sein könnte, auch Filter und Zähler. Sortiert,
+     * damit GET vor den Aufrufen kommt, die etwas ändern.
+     */
+    private static final Map<String, List<Function<Geheim, MockHttpServletRequestBuilder>>> MIT_DOKUMENTEN =
+            new TreeMap<>(Map.ofEntries(
+                    Map.entry(
+                            "GET /api/dokumente",
+                            List.of(
+                                    geheim -> get("/api/dokumente?alle=true"),
+                                    geheim -> get("/api/dokumente?besitzer=" + geheim.besitzerin()))),
+                    Map.entry(
+                            "GET /api/dokumente/{nummer}", List.of(geheim -> get("/api/dokumente/" + geheim.nummer()))),
+                    Map.entry(
+                            "GET /api/dokumente/{nummer}/datei",
+                            List.of(geheim -> get("/api/dokumente/" + geheim.nummer() + "/datei"))),
+                    Map.entry(
+                            "GET /api/dokumente/{nummer}/inhalt",
+                            List.of(geheim -> get("/api/dokumente/" + geheim.nummer() + "/inhalt"))),
+                    Map.entry(
+                            "GET /api/dokumente/{nummer}/vorschau",
+                            List.of(geheim -> get("/api/dokumente/" + geheim.nummer() + "/vorschau"))),
+                    Map.entry(
+                            "GET /api/dokumente/{nummer}/seiten/{nr}",
+                            List.of(geheim -> get("/api/dokumente/" + geheim.nummer() + "/seiten/1"))),
+                    Map.entry(
+                            "GET /api/dokumente/{nummer}/seiten/{nr}/bild",
+                            List.of(geheim -> get("/api/dokumente/" + geheim.nummer() + "/seiten/1/bild"))),
+                    Map.entry(
+                            "GET /api/suche/{nummer}",
+                            List.of(geheim -> get("/api/suche/" + geheim.nummer() + "?frage=" + INHALT))),
+                    Map.entry(
+                            "GET /api/suche",
+                            List.of(
+                                    geheim -> get("/api/suche?alle=true&frage=" + INHALT),
+                                    geheim -> get("/api/suche?frage=" + INHALT + "&besitzer=" + geheim.besitzerin()),
+                                    geheim -> get("/api/suche?alle=true&frage=" + INHALT + "&jahr=" + JAHR),
+                                    geheim -> get("/api/suche?alle=true&frage=" + INHALT + "&art=" + geheim.art()),
+                                    geheim -> get("/api/suche?alle=true&frage=" + INHALT + "&absender="
+                                            + geheim.absender()))),
+                    Map.entry("GET /api/kategorien", List.of(geheim -> get("/api/kategorien"))),
+                    Map.entry("GET /api/einlesen/stand", List.of(geheim -> get("/api/einlesen/stand"))),
+                    Map.entry("GET /api/einlesen/gescheitert", List.of(geheim -> get("/api/einlesen/gescheitert"))),
+                    Map.entry(
+                            "POST /api/einlesen/gescheitert/{id}/versuch",
+                            List.of(geheim -> post("/api/einlesen/gescheitert/" + geheim.id() + "/versuch")
+                                    .with(csrf()))),
+                    Map.entry(
+                            "PUT /api/dokumente/{nummer}/angaben",
+                            List.of(geheim -> put("/api/dokumente/" + geheim.nummer() + "/angaben")
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"titel\": \"Neu\"}")
+                                    .with(csrf())))));
 
     @Autowired
     private MockMvc mockMvc;
@@ -190,10 +224,10 @@ class RechteTest {
         assertThat(Zugriff.alsPerson(unbefugt, () -> anzahl(quellen, quelle))).isZero();
     }
 
-    /** Solche Funktionen umgehen den Zeilenschutz und müssen die Rechte selbst prüfen. Das zeigt SucheTest. */
+    /** Solche Funktionen umgehen den Zeilenschutz und müssen die Rechte selbst prüfen. Das zeigen SucheTest und EinlesestandTest. */
     @Test
     void funktionenOhneZeilenschutzSindAufgenommen() {
-        Set<String> geprueft = Set.of("suche_wortlaut", "suche_bedeutung");
+        Set<String> geprueft = Set.of("suche_wortlaut", "suche_bedeutung", "einlesestand");
         assertThat(Zugriff.alsDienst(() -> jdbc.sql("""
                                 select p.proname from pg_proc p
                                  where p.pronamespace = 'public'::regnamespace and p.prosecdef
@@ -235,6 +269,13 @@ class RechteTest {
                 "insert into seite (dokument_id, nr, text, gewinnung) values (?, 1, ?, 'struktur')", dokument, INHALT);
         daten.aendere("insert into abschnitt (dokument_id, seite, nr, text) values (?, 1, 1, ?)", dokument, INHALT);
         daten.aendere("insert into vorschau (dokument_id, jpeg) values (?, 'x')", dokument);
+        UUID kategorie = daten.neu("insert into kategorie (name) values (gen_random_uuid()::text) returning id");
+        daten.aendere("update dokument set kategorie_id = ? where id = ?", kategorie, dokument);
+        daten.aendere("""
+                insert into auftrag (art, vorrang, braucht_llm, zustand, versuche, fruehestens_am, beendet_am, angaben)
+                values ('text_gewinnen', 100, false, 'gescheitert', 5, now(), now(),
+                        jsonb_build_object('dokument', ?::uuid))
+                """, dokument);
         return new Geheim(besitzerin, dokument, daten.nummer(dokument), art, absender);
     }
 
@@ -249,7 +290,8 @@ class RechteTest {
                 // Was die Person selbst in die Adresse geschrieben hat, darf in der Antwort stehen.
                 String inhalt = antwort.getContentAsString(StandardCharsets.UTF_8)
                         .replace("/api/dokumente/" + geheim.nummer(), "/api/dokumente/…")
-                        .replace("/api/suche/" + geheim.nummer(), "/api/suche/…");
+                        .replace("/api/suche/" + geheim.nummer(), "/api/suche/…")
+                        .replace("/gescheitert/" + geheim.id(), "/gescheitert/…");
                 ergebnis.put(adresse.getKey() + " " + i, antwort.getStatus() + " " + inhalt);
             }
         }

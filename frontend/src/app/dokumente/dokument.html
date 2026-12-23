@@ -28,7 +28,8 @@
           @if (unlesbar(); as grund) {
             <p class="hinweis">{{ grund }}</p>
           } @else if (!inhalt.value().ergebnis) {
-            <p class="hinweis">Das Dokument wird noch gelesen.</p>
+            <p class="hinweis">Das Dokument ist noch nicht gelesen.</p>
+            <a routerLink="/dokumente/einlesen">Stand des Einlesens</a>
             <button type="button" app-knopf (click)="inhalt.reload()">Erneut nachsehen</button>
           }
           @if (inhalt.value().unvollstaendig) {
@@ -76,6 +77,12 @@
               <dt>Besitzer</dt>
               <dd>{{ besitzer() }}</dd>
             </div>
+            @if (einzelheiten.value().kategorie; as kategorie) {
+              <div>
+                <dt>Kategorie</dt>
+                <dd>{{ kategorie }}</dd>
+              </div>
+            }
             @if (einzelheiten.value().eingaenge.at(0); as eingang) {
               <div>
                 <dt>Herkunft</dt>
@@ -89,6 +96,25 @@
               </div>
             }
           </dl>
+          <!-- Sonst sagt der Inhalt, wie es heißt und wohin es gehört. -->
+          @if (einzelheiten.value().unlesbar) {
+            <button
+              type="button"
+              app-knopf
+              [attr.aria-expanded]="bearbeitet()"
+              (click)="bearbeitet.set(!bearbeitet())"
+            >
+              Titel und Kategorie
+            </button>
+            @if (bearbeitet()) {
+              <app-angaben-formular
+                [nummer]="nummer()!"
+                [titel]="einzelheiten.value().dokument.titel"
+                [kategorie]="einzelheiten.value().kategorie ?? ''"
+                (gespeichert)="gespeichert()"
+              />
+            }
+          }
         </section>
         <section>
           <h2>Verlauf</h2>

@@ -159,6 +159,95 @@ describe('Dokumente', () => {
     expect(text('.nur-text mark')).toEqual(['Kaution']);
   });
 
+  it('sagen, was beim Einlesen noch fehlt', async () => {
+    await oeffne('/dokumente');
+    await beantworte('/api/einlesen/stand', {
+      gefunden: 1200,
+      gelesen: 1100,
+      wartend: 97,
+      gescheitert: 3,
+      vonHand: 0,
+    });
+    expect(text('app-seite p').join(' ')).toContain(
+      '97 von 1.200 warten noch auf das Einlesen. 3 Dateien ließen sich nicht lesen.',
+    );
+    expect(seite().querySelector('a[href="/dokumente/einlesen"]')).not.toBeNull();
+  });
+
+  describe('beim Einlesen', () => {
+    const kaputt = {
+      id: 'k1',
+      nummer: 8,
+      titel: 'scan',
+      pfad: 'Wohnen/scan.pdf',
+      grund: 'BESCHAEDIGT',
+      seit: '2026-01-02T10:00:00Z',
+    };
+    const gesperrt = {
+      id: 'k2',
+      titel: 'gesperrt.pdf',
+      pfad: 'gesperrt.pdf',
+      grund: 'NICHT_GEHOLT',
+    };
+    const stand = { gefunden: 5, gelesen: 2, wartend: 1, gescheitert: 2, vonHand: 0 };
+
+    beforeEach(async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      await oeffne('/dokumente/einlesen');
+      await beantworte('/api/einlesen/stand', stand);
+      await beantworte('/api/einlesen/gescheitert?seite=0', {
+        gesamt: 2,
+        eintraege: [kaputt, gesperrt],
+      });
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it('zeigen sie Zähler, die sich von selbst aktualisieren, und dann auch die Liste', async () => {
+      expect(text('dd')).toEqual(['5', '2', '1', '2']);
+      expect(text('h3')).toEqual(['scan', 'gesperrt.pdf']);
+
+      vi.advanceTimersByTime(5_000);
+      await beantworte('/api/einlesen/stand', { ...stand, gelesen: 3, wartend: 0 });
+      await beantworte('/api/einlesen/gescheitert?seite=0', { gesamt: 1, eintraege: [kaputt] });
+      expect(text('dd')).toEqual(['5', '3', '0', '2']);
+      expect(text('h3')).toEqual(['scan']);
+
+      // Wartet nichts mehr, wird seltener gefragt.
+      vi.advanceTimersByTime(5_000);
+      await zeichne();
+      http.expectNone('/api/einlesen/stand');
+    });
+
+    it('lassen sich Titel und Kategorie ergänzen, wenn es das Dokument schon gibt', async () => {
+      expect(knopf('Titel und Kategorie angeben für gesperrt.pdf')).toBeUndefined();
+      knopf('Titel und Kategorie angeben für scan').click();
+      await beantworte('/api/kategorien', ['Steuern', 'Wohnen']);
+      const [titel, kategorie] = seite().querySelectorAll('input');
+      expect(titel.value).toBe('scan');
+      expect(kategorie.list?.options.length).toBe(2);
+      titel.value = 'Mietvertrag';
+      kategorie.value = 'Wohnen';
+      knopf('Speichern').click();
+
+      const anfrage = await beantworte('/api/dokumente/8/angaben', null);
+      expect(anfrage.request.body).toEqual({ titel: 'Mietvertrag', kategorie: 'Wohnen' });
+      await zeichne();
+      expect(text('section [role=status]')).toEqual([
+        '„Mietvertrag“ steht jetzt bei den Dokumenten.',
+      ]);
+      expect(seite().querySelector('form')).toBeNull();
+    });
+
+    it('lässt sich ein neuer Versuch nur einmal auslösen', async () => {
+      knopf('gesperrt.pdf erneut versuchen').click();
+      knopf('gesperrt.pdf erneut versuchen').click();
+      await beantworte('/api/einlesen/gescheitert/k2/versuch', null);
+      expect(text('section [role=status]')[0]).toContain('wird noch einmal gelesen');
+      await beantworte('/api/einlesen/gescheitert?seite=0', { gesamt: 1, eintraege: [kaputt] });
+      expect(text('h3')).toEqual(['scan']);
+    });
+  });
+
   it('nennen den Grund, wenn sich ein Dokument nicht lesen lässt', async () => {
     await oeffne('/dokumente/7');
     await beantworte('/api/dokumente/7', einzelheiten);

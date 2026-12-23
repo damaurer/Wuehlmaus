@@ -75,6 +75,51 @@ test('Text lässt sich aus dem Bild kopieren', async ({ page, context }) => {
   expect((await kopiert()).length).toBeGreaterThan(40);
 });
 
+test('eine beschädigte Datei steht nur beim Stand des Einlesens, bis jemand sie ergänzt', async ({
+  page,
+}, angaben) => {
+  // Jede Breite hat ihre eigene Datei, denn danach steht sie nicht mehr in der Liste.
+  const name = `kaputt-${angaben.project.name}`;
+  const titel = `Alter Vertrag ${angaben.project.name}`;
+  await page.getByRole('button', { name: 'Alle', exact: true }).click();
+  await expect(page.getByRole('link', { name: 'Bescheid', exact: true })).toBeVisible();
+  await expect(page.getByText(name)).toHaveCount(0);
+  await suche(page, name);
+  await expect(page.getByText(name)).toHaveCount(0);
+
+  await page.getByRole('link', { name: 'Stand des Einlesens' }).click();
+  await expect(page.getByRole('heading', { name: 'Stand des Einlesens', level: 1 })).toBeVisible();
+  const eintrag = page.getByRole('listitem').filter({ hasText: `${name}.pdf` });
+  await expect(eintrag).toContainText('beschädigt');
+  await passtInDieBreite(page);
+
+  await eintrag.getByRole('button', { name: 'Titel und Kategorie' }).click();
+  await eintrag.getByRole('textbox', { name: 'Titel' }).fill(titel);
+  await eintrag.getByRole('combobox', { name: 'Kategorie' }).fill('Wohnen');
+  await passtInDieBreite(page);
+  await eintrag.getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.getByText(`„${titel}“ steht jetzt bei den Dokumenten.`)).toBeVisible();
+  await expect(eintrag).toHaveCount(0);
+
+  await page.getByRole('link', { name: 'Zu den Dokumenten' }).click();
+  await page.getByRole('link', { name: titel }).click();
+  await expect(page.getByRole('heading', { name: titel, level: 1 })).toBeVisible();
+  await expect(page.getByText('Wohnen')).toBeVisible();
+});
+
+test('eine geschützte Datei lässt sich erneut lesen, die Zähler laufen mit', async ({ page }) => {
+  await page.goto('/dokumente/einlesen');
+  const eintrag = page.getByRole('listitem').filter({ hasText: 'geschuetzt.pdf' });
+  await expect(eintrag).toContainText('Passwort');
+  await eintrag.getByRole('button', { name: 'geschuetzt erneut versuchen' }).click();
+  await expect(page.getByText('wird noch einmal gelesen')).toBeVisible();
+  // Das Passwort fehlt weiterhin. Ohne Neuladen steht die Datei wieder da, und nichts wartet mehr.
+  await expect(eintrag).toContainText('Passwort', { timeout: 30_000 });
+  await expect(page.locator('dl div').filter({ hasText: 'Wartend' })).toContainText('0', {
+    timeout: 30_000,
+  });
+});
+
 test('ein Dokument ohne Zugriff ist nicht zu finden', async ({ page }) => {
   await page.goto(`/dokumente/${process.env['WUEHLMAUS_VERBORGEN'] ?? 999999}`);
   await expect(page.getByRole('heading', { name: 'Dokument nicht gefunden' })).toBeVisible();

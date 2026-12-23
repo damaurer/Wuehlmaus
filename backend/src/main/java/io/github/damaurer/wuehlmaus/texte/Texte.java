@@ -73,6 +73,7 @@ class Texte {
         if (lesung.mime() != null) {
             aufnahme.setzeMime(dokument, inhalt, lesung.mime());
         }
+        aufnahme.setzeUnlesbar(dokument, ohneText(dokument));
         ereignisse.publishEvent(new TextGelesen(dokument));
     }
 
@@ -114,7 +115,28 @@ class Texte {
                                  woerter = ?::jsonb
                  where dokument_id = ? and nr = ? and gewinnung is null
                 """, zeilen);
+        aufnahme.setzeUnlesbar(dokument, ohneText(dokument));
         ereignisse.publishEvent(new TextGelesen(dokument));
+    }
+
+    /**
+     * Danach gilt das Dokument als noch nicht gelesen.
+     *
+     * @return {@code false}, wenn es das schon war
+     */
+    boolean verwirfStand(UUID dokument) {
+        return jdbc.sql("delete from textstand where dokument_id = ?")
+                        .param(dokument)
+                        .update()
+                == 1;
+    }
+
+    /** Auch auf keiner Seite, die noch wartet, kann Text dazukommen. */
+    private boolean ohneText(UUID dokument) {
+        return jdbc.sql("""
+                        select not exists (select from seite
+                                            where dokument_id = ? and (gewinnung is null or text ~ '\\S'))
+                        """).param(dokument).query(Boolean.class).single();
     }
 
     /** Wo auf der ersten Seite oben ist, steht erst nach der Texterkennung fest. */

@@ -147,6 +147,36 @@
         "tags" : [ "dokumente-controller" ]
       }
     },
+    "/api/dokumente/{nummer}/angaben" : {
+      "put" : {
+        "operationId" : "ergaenze",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Ergaenzung"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "dokumente-controller" ]
+      }
+    },
     "/api/dokumente/{nummer}/datei" : {
       "get" : {
         "operationId" : "datei",
@@ -301,6 +331,72 @@
         "tags" : [ "seitenansicht-controller" ]
       }
     },
+    "/api/einlesen/gescheitert" : {
+      "get" : {
+        "operationId" : "gescheiterte",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "seite",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Gescheiterte"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "einlesen-controller" ]
+      }
+    },
+    "/api/einlesen/gescheitert/{id}/versuch" : {
+      "post" : {
+        "operationId" : "versucheErneut",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "einlesen-controller" ]
+      }
+    },
+    "/api/einlesen/stand" : {
+      "get" : {
+        "operationId" : "stand_1",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Stand"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "einlesen-controller" ]
+      }
+    },
     "/api/ich/passwort" : {
       "put" : {
         "operationId" : "aenderePasswort",
@@ -320,6 +416,27 @@
           }
         },
         "tags" : [ "anmeldung-controller" ]
+      }
+    },
+    "/api/kategorien" : {
+      "get" : {
+        "operationId" : "kategorien",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "type" : "string"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "kategorien-controller" ]
       }
     },
     "/api/llm" : {
@@ -843,9 +960,27 @@
           },
           "eingeliefertVon" : {
             "type" : "string"
+          },
+          "kategorie" : {
+            "type" : "string"
+          },
+          "unlesbar" : {
+            "type" : "boolean"
           }
         },
-        "required" : [ "besitzer", "dateien", "dokument", "eingaenge" ]
+        "required" : [ "besitzer", "dateien", "dokument", "eingaenge", "unlesbar" ]
+      },
+      "Ergaenzung" : {
+        "type" : "object",
+        "properties" : {
+          "kategorie" : {
+            "type" : "string"
+          },
+          "titel" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "titel" ]
       },
       "ErstesKonto" : {
         "type" : "object",
@@ -885,6 +1020,50 @@
           }
         },
         "required" : [ "anfang", "ende", "marken", "seite" ]
+      },
+      "Gescheitert" : {
+        "type" : "object",
+        "properties" : {
+          "grund" : {
+            "type" : "string",
+            "enum" : [ "PASSWORT", "BESCHAEDIGT", "UNBEKANNT", "ZU_GROSS", "ABGEBROCHEN", "OHNE_TEXT", "NICHT_GEHOLT", "NICHT_ABGELESEN", "DATEI_FEHLT" ]
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "nummer" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "pfad" : {
+            "type" : "string"
+          },
+          "seit" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "titel" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "grund", "id", "titel" ]
+      },
+      "Gescheiterte" : {
+        "type" : "object",
+        "properties" : {
+          "eintraege" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Gescheitert"
+            }
+          },
+          "gesamt" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "eintraege", "gesamt" ]
       },
       "Inhalt" : {
         "type" : "object",
@@ -1059,6 +1238,32 @@
           }
         },
         "required" : [ "text", "unsicher", "wartet" ]
+      },
+      "Stand" : {
+        "type" : "object",
+        "properties" : {
+          "gefunden" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "gelesen" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "gescheitert" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "vonHand" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "wartend" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "gefunden", "gelesen", "gescheitert", "vonHand", "wartend" ]
       },
       "Stelle" : {
         "type" : "object",

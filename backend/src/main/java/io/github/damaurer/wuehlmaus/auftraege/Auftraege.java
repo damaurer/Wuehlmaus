@@ -72,6 +72,22 @@ public class Auftraege {
                         """).param(art).update();
     }
 
+    /**
+     * Wie {@link #versucheErneut(UUID)}, für gescheiterte Aufträge zu einer bestimmten Sache. Sie kommen
+     * vor allem an die Reihe, was von selbst läuft, denn jemand wartet darauf.
+     *
+     * @return wie viele es waren
+     */
+    public int versucheErneut(String art, String angabe, String wert) {
+        return jdbc.sql("""
+                        update auftrag set zustand = 'bereit', versuche = 0, fruehestens_am = now(), beendet_am = null,
+                               vorrang = least(vorrang, ?)
+                         where art = ? and zustand = 'gescheitert' and angaben ->> ? = ?
+                        """)
+                .params(NeuerAuftrag.NORMALER_VORRANG, art, angabe, wert)
+                .update();
+    }
+
     /** Ob ein Auftrag dieser Art noch wartet oder gerade läuft. */
     public boolean offen(String art) {
         return jdbc.sql("select exists (select from auftrag where art = ? and zustand in ('bereit', 'laeuft'))")
