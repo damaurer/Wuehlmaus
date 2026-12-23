@@ -21,7 +21,7 @@ class WuehlmausAnwendungTest {
     void startetUndMeldetSichGesund() throws Exception {
         mockMvc.perform(get("/actuator/health"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("ABSICHTLICH_FALSCH"));
+                .andExpect(jsonPath("$.status").value("UP"));
     }
 
     @Test
