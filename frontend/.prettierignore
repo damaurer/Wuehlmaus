@@ -1,3 +1,5 @@
 dist/
 .angular/
 package-lock.json
+api/openapi.json
+src/app/api/beschreibung.ts

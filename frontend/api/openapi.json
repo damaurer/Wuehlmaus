@@ -1,0 +1,44 @@
+{
+  "openapi" : "3.1.0",
+  "info" : {
+    "title" : "OpenAPI definition",
+    "version" : "v0"
+  },
+  "servers" : [ {
+    "description" : "Generated server url",
+    "url" : "http://localhost"
+  } ],
+  "paths" : {
+    "/api/zustand" : {
+      "get" : {
+        "operationId" : "zustand",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Zustand"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "zustand-controller" ]
+      }
+    }
+  },
+  "components" : {
+    "schemas" : {
+      "Zustand" : {
+        "type" : "object",
+        "properties" : {
+          "bereit" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "bereit" ]
+      }
+    }
+  }
+}

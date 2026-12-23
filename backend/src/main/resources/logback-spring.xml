@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <!-- Wie die Vorgabe von Spring Boot, nur stehen Ausnahmen ohne ihre Meldung im Protokoll. -->
+    <conversionRule conversionWord="fehler" class="io.github.damaurer.wuehlmaus.betrieb.FehlerOhneMeldung"/>
+    <property name="LOG_EXCEPTION_CONVERSION_WORD" value="%fehler"/>
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+    <include resource="org/springframework/boot/logging/logback/console-appender.xml"/>
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+</configuration>

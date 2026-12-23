@@ -1,4 +1,4 @@
-package io.github.damaurer.wuehlmaus.person;
+package io.github.damaurer.wuehlmaus.personen;
 
 import java.util.UUID;
 import org.springframework.data.repository.ListCrudRepository;

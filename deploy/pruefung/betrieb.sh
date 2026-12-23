@@ -22,11 +22,22 @@ compose down --volumes >/dev/null 2>&1
 compose up --no-build --wait || fehler 'Die Container werden nicht bereit.'
 
 curl -fsS "$adresse/" | grep -q '<app-root>' || fehler 'Die Startseite fehlt.'
-curl -fsS "$adresse/api/zustand" | grep -q '"status":"UP"' || fehler 'Der Zustand des Backends fehlt.'
+curl -fsS "$adresse/api/zustand" | grep -q '"bereit":true' || fehler 'Der Zustand des Backends fehlt.'
 if curl -sS "$adresse/actuator/health" | grep -q '"status"'; then
   fehler 'nginx leitet mehr als /api an das Backend weiter.'
 fi
 echo 'Startseite und Zustand des Backends sind erreichbar.'
+
+curl -sS "$adresse/api/gibt-es-nicht?suche=geheim-eins" | grep -q '"title":"Nicht gefunden"' ||
+  fehler 'Eine unbekannte Adresse bekommt nicht die einheitliche Fehlerantwort.'
+if sql "SELECT 'geheim-zwei'::int" 2>/dev/null; then fehler 'Der falsche Befehl wurde angenommen.'; fi
+compose stop backend
+curl -sS "$adresse/api/zustand?suche=geheim-drei" >/dev/null
+compose up --no-build --wait || fehler 'Das Backend wird nicht wieder bereit.'
+protokoll=$(compose logs)
+grep -q '/api/gibt-es-nicht' <<<"$protokoll" || fehler 'nginx schreibt keine Aufrufe ins Protokoll.'
+if grep -E 'geheim-(eins|zwei|drei)' <<<"$protokoll"; then fehler 'Im Protokoll stehen Inhalte.'; fi
+echo 'Fehlerantworten sind einheitlich, das Protokoll enthält keine Inhalte.'
 
 for dienst in datenbank backend frontend; do
   container=$(compose ps --quiet "$dienst")

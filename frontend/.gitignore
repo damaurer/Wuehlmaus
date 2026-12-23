@@ -6,6 +6,9 @@
 /out-tsc
 /bazel-out
 
+# Aus api/openapi.json erzeugt
+/src/app/api/beschreibung.ts
+
 # Node
 /node_modules
 npm-debug.log

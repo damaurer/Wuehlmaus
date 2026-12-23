@@ -53,6 +53,37 @@ Danach ist die Wühlmaus unter <http://localhost:8080> und im Heimnetz unter der
 - Die Daten liegen im Volume `wuehlmaus_datenbank`. `docker compose down` lässt es stehen, `docker compose down --volumes` löscht es samt Inhalt.
 - Das Datenbank-Passwort gilt ab dem ersten Start. Wird es später nur in der `.env` geändert, kann sich das Backend nicht mehr anmelden.
 
+## Module im Backend
+
+Jedes Paket direkt unter `io.github.damaurer.wuehlmaus` ist ein Modul. Wofür es da ist, steht in seiner `package-info.java`.
+
+| Modul | Inhalt |
+| --- | --- |
+| `personen` | Wer zum Haushalt gehört und sich anmelden darf |
+| `zugaenge` | Zugangsdaten für fremde Dienste und erlaubte Ziele, noch leer |
+| `modelle` | Eingestelltes LLM und Ersatzmodell, noch leer |
+| `betrieb` | Zustand der Anwendung und Protokolldateien |
+| `datenbank`, `api` | Grundlage für alle anderen |
+
+- **Von außen nutzbar** ist nur, was öffentlich direkt im Paket des Moduls liegt. Unterpakete sind sein Inneres. `ModulgrenzenTest` lässt den Build scheitern, wenn ein Modul in das Innere eines anderen greift oder zwei Module im Kreis voneinander abhängen.
+- **Eine Funktion, ein Ort:** Was ein Klick, der Chat und ein Hintergrundauftrag auslösen können, steht in einer Klasse des Moduls. Controller rufen sie nur auf.
+
+## API
+
+- **Adressen:** Alle Controller liegen automatisch unter `/api`. Im Code steht nur der Rest, zum Beispiel `@GetMapping("/zustand")`.
+- **Beschreibung:** `frontend/api/openapi.json` beschreibt die API. Ändert sie sich, schreibt `ApiBeschreibungTest` die Datei neu und schlägt einmal fehl. Die neue Datei gehört in denselben Commit: `./mvnw test -Dtest=ApiBeschreibungTest`.
+- **Typen im Frontend:** `npm start`, `npm run build` und die Tests erzeugen daraus `src/app/api/beschreibung.ts`. Gelesen wird mit `lies('/api/…')`. Passt der Aufruf nicht mehr zur API, scheitert der Build.
+- **Leere Angaben** fehlen in der Antwort. Im Record sind sie mit `@Nullable` (JSpecify) gekennzeichnet, alle anderen gelten als immer vorhanden.
+- **Fehler** haben immer die Form von RFC 9457 mit deutschem `title` und `detail`. Fehlt etwas oder ist es für die Person gesperrt, wirft das Backend in beiden Fällen `NichtGefunden`. Die Antwort verrät den Unterschied nicht.
+
+## Protokolldateien
+
+In den Protokolldateien der Container stehen keine Dokumentinhalte, keine Fragen und keine Geheimnisse. Das gilt auch für eigene Meldungen: Kennungen und Anzahlen ja, Namen, Texte und Werte nein.
+
+- **Backend:** Ausnahmen erscheinen mit Art und Fundstelle, aber ohne ihre Meldung, denn darin stecken oft Werte. Nur wenn der Start scheitert, bleibt die Meldung stehen.
+- **nginx** schreibt Adressen ohne den Teil hinter dem Fragezeichen.
+- **PostgreSQL** schreibt keine abgelehnten Befehle.
+
 ## Datenbank
 
 Die Struktur entsteht aus den Migrationen in `backend/src/main/resources/db/migration`. Das Backend führt fehlende beim Start aus.
@@ -87,7 +118,7 @@ Für Docker gibt es zwei Skripte. Sie prüfen die Images, die `docker compose bu
 | Skript | Prüft |
 | --- | --- |
 | `deploy/pruefung/image-inhalt.sh` | In den Images liegt nur die fertige Anwendung, kein Quelltext, kein README, kein Wiki |
-| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, nur das Frontend hat einen Port, kein Container läuft als root, ein Neustart verliert keine Daten |
+| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, nur das Frontend hat einen Port, kein Container läuft als root, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
 
 `betrieb.sh` startet ein eigenes Compose-Projekt auf Port 18080 und räumt es wieder ab. Eine laufende Installation bleibt unberührt.
 
