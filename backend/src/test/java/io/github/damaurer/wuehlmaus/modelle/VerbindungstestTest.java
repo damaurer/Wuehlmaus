@@ -8,6 +8,7 @@ import io.github.damaurer.wuehlmaus.modelle.Einstellung.Schritt;
 import io.github.damaurer.wuehlmaus.modelle.Einstellung.Test;
 import java.io.IOException;
 import java.net.InetAddress;
+import java.net.Proxy;
 import java.net.ServerSocket;
 import java.net.URI;
 import java.time.Duration;
@@ -155,7 +156,8 @@ class VerbindungstestTest {
         try (ServerSocket socket = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
             frei = socket.getLocalPort();
         }
-        Verbindung verbindung = new Verbindung(URI.create("http://127.0.0.1:" + frei + "/v1"), "probe", "", false);
+        Verbindung verbindung =
+                new Verbindung(URI.create("http://127.0.0.1:" + frei + "/v1"), "probe", "", Proxy.NO_PROXY);
 
         Test test = new Verbindungstest(verbindung, schritt -> {}, Duration.ofMinutes(1)).fuehreAus();
 
@@ -166,7 +168,7 @@ class VerbindungstestTest {
     }
 
     private Verbindung verbindung(String schluessel) {
-        return new Verbindung(server.adresse(), "probe", schluessel, false);
+        return new Verbindung(server.adresse(), "probe", schluessel, Proxy.NO_PROXY);
     }
 
     private Test teste() {

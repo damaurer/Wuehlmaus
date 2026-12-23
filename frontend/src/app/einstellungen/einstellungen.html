@@ -3,7 +3,8 @@
 
   @if (anmeldung.person()?.rolle === 'VERWALTER') {
     <app-personen />
-    <app-sprachmodell />
+    <app-sprachmodell (geaendert)="ziele.aktualisiere()" />
+    <app-ziele #ziele />
   }
 
   <section>

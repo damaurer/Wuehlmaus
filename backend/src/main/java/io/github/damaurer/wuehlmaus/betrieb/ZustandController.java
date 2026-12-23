@@ -4,6 +4,7 @@ import io.github.damaurer.wuehlmaus.ablage.Dateiablage;
 import io.github.damaurer.wuehlmaus.auftraege.Auftraege;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.modelle.Llm;
+import io.github.damaurer.wuehlmaus.zugaenge.Ausgang;
 import io.github.damaurer.wuehlmaus.zugaenge.Zugaenge;
 import java.security.Principal;
 import java.util.List;
@@ -28,14 +29,21 @@ class ZustandController {
     private final HealthEndpoint gesundheit;
     private final Zugaenge zugaenge;
     private final Dateiablage dateiablage;
+    private final Ausgang ausgang;
     private final Llm llm;
     private final Auftraege auftraege;
 
     ZustandController(
-            HealthEndpoint gesundheit, Zugaenge zugaenge, Dateiablage dateiablage, Llm llm, Auftraege auftraege) {
+            HealthEndpoint gesundheit,
+            Zugaenge zugaenge,
+            Dateiablage dateiablage,
+            Ausgang ausgang,
+            Llm llm,
+            Auftraege auftraege) {
         this.gesundheit = gesundheit;
         this.zugaenge = zugaenge;
         this.dateiablage = dateiablage;
+        this.ausgang = ausgang;
         this.llm = llm;
         this.auftraege = auftraege;
     }
@@ -50,7 +58,7 @@ class ZustandController {
         Optional<String> gescheitert = bereit ? Zugriff.alsDienst(auftraege::hinweis) : Optional.empty();
         return new Zustand(
                 bereit,
-                Stream.of(zugaenge.hinweis(), dateiablage.hinweis(), llm.hinweis(), gescheitert)
+                Stream.of(zugaenge.hinweis(), dateiablage.hinweis(), ausgang.hinweis(), llm.hinweis(), gescheitert)
                         .flatMap(Optional::stream)
                         .toList());
     }

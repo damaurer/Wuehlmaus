@@ -3,6 +3,7 @@ package io.github.damaurer.wuehlmaus.modelle;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.damaurer.wuehlmaus.modelle.Einstellung.Ergebnis;
+import java.net.Proxy;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -14,7 +15,7 @@ class EchterServerTest {
     @Test
     void bestehtDenVerbindungstest() {
         String[] angaben = System.getenv("WUEHLMAUS_TEST_LLM").split(" ");
-        Verbindung verbindung = new Verbindung(LlmEinstellungen.bereinige(angaben[0]), angaben[1], "", false);
+        Verbindung verbindung = new Verbindung(LlmEinstellungen.bereinige(angaben[0]), angaben[1], "", Proxy.NO_PROXY);
 
         Einstellung.Test test = new Verbindungstest(
                         verbindung,

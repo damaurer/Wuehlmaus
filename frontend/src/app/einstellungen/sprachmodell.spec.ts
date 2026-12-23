@@ -86,7 +86,7 @@ describe('Sprachmodell', () => {
         { art: 'TEXTLAENGE', ergebnis: 'EINGESCHRAENKT', text: 'Der Server schneidet ab.' },
       ],
     });
-    const [antwort, laenge] = [...seite.querySelectorAll('.schritte li')];
+    const [antwort, laenge] = [...seite.querySelectorAll('.liste li')];
     expect(antwort.textContent).toMatch(/Antwort:\s+geht/);
     expect(laenge.textContent).toMatch(/Textlänge:\s+eingeschränkt/);
     expect(laenge.textContent).toContain('Der Server schneidet ab.');

@@ -1,5 +1,5 @@
-# Nur das Frontend ist im Heimnetz erreichbar. Das Backend kommt nach außen, um das LLM zu fragen, von
-# außen kommt aber niemand zu ihm. Die Datenbank hängt allein im Netz "intern".
+# Nur das Frontend ist im Heimnetz erreichbar. Nach außen kommt nur der Ausgang, und er lässt nur Ziele
+# durch, die in den Einstellungen stehen. Backend und Datenbank haben keinen eigenen Weg hinaus.
 name: wuehlmaus
 
 x-absicherung: &absicherung
@@ -42,19 +42,19 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://datenbank:5432/wuehlmaus
       SPRING_DATASOURCE_USERNAME: wuehlmaus
       SPRING_DATASOURCE_PASSWORD: ${DATENBANK_PASSWORT:?Bitte in deploy/.env setzen, Vorlage ist .env.example}
+      WUEHLMAUS_AUSGANG_PROXY: ausgang:1080
+      WUEHLMAUS_AUSGANG_ZIELE: /opt/wuehlmaus/ziele/ziele
     volumes:
       # Bewusst kein Volume wie die Datenbank: Der Schlüssel gehört nicht in deren Sicherung.
       - ${WUEHLMAUS_SCHLUESSEL:-./schluessel}:/opt/wuehlmaus/schluessel:ro
       # Name des Volumes unten oder ein Pfad auf dem Gerät
       - ${WUEHLMAUS_ABLAGE:-ablage}:/opt/wuehlmaus/ablage
+      - ziele:/opt/wuehlmaus/ziele
     tmpfs:
       - /tmp
     networks:
       - intern
       - ausgang
-    extra_hosts:
-      # Damit sich ein LLM auf demselben Gerät einstellen lässt. Unter Linux fehlt der Name sonst.
-      - host.docker.internal:host-gateway
     depends_on:
       datenbank:
         condition: service_healthy
@@ -72,6 +72,35 @@ services:
       timeout: 3s
       retries: 10
       start_period: 90s
+
+  ausgang:
+    <<: *absicherung
+    image: wuehlmaus-backend # der Proxy steckt in derselben Anwendung und braucht kein eigenes Image
+    pull_policy: never
+    entrypoint:
+      - java
+      - -Xmx64m
+      - -XX:+UseSerialGC
+      - -cp
+      - wuehlmaus.jar
+      - io.github.damaurer.wuehlmaus.zugaenge.Ausgangsproxy
+    command: ['1080', /opt/wuehlmaus/ziele/ziele]
+    volumes:
+      - ziele:/opt/wuehlmaus/ziele:ro
+    tmpfs:
+      - /tmp
+    networks:
+      - ausgang
+      - aussen
+    extra_hosts:
+      # Damit sich ein LLM auf demselben Gerät einstellen lässt. Unter Linux fehlt der Name sonst.
+      - host.docker.internal:host-gateway
+    healthcheck:
+      test: ['CMD', 'bash', '-c', 'exec 3<>/dev/tcp/127.0.0.1/1080']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
 
   frontend:
     <<: *absicherung
@@ -96,11 +125,19 @@ services:
       start_period: 30s
 
 networks:
-  intern:
+  intern: &abgeschottet
     internal: true
+    driver_opts:
+      # Sonst wären über das Netz auch die Dienste des Geräts selbst erreichbar. Wirkt ab Docker 28.
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+  ausgang: *abgeschottet
   heimnetz:
-  ausgang:
+    driver_opts:
+      # Geräte im Heimnetz erreichen das Frontend, es selbst bekommt von außen keine Antwort.
+      com.docker.network.bridge.enable_ip_masquerade: 'false'
+  aussen:
 
 volumes:
   datenbank:
   ablage:
+  ziele:

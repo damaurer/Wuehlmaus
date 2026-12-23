@@ -4,10 +4,11 @@ import io.github.damaurer.wuehlmaus.api.Abgelehnt;
 import io.github.damaurer.wuehlmaus.api.NichtGefunden;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.modelle.Einstellung.Schritt;
-import io.github.damaurer.wuehlmaus.modelle.Heimnetz.Lage;
 import io.github.damaurer.wuehlmaus.modelle.Llm.Stand;
 import io.github.damaurer.wuehlmaus.modelle.Llm.Zustand;
+import io.github.damaurer.wuehlmaus.zugaenge.Ausgang;
 import io.github.damaurer.wuehlmaus.zugaenge.Geheimnis;
+import io.github.damaurer.wuehlmaus.zugaenge.Lage;
 import io.github.damaurer.wuehlmaus.zugaenge.Zugaenge;
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -47,13 +48,21 @@ public class LlmEinstellungen {
     private final Speicher speicher;
     private final Llm llm;
     private final Zugaenge zugaenge;
+    private final Ausgang ausgang;
     private final JdbcClient jdbc;
     private final TransactionTemplate transaktion;
 
-    LlmEinstellungen(Speicher speicher, Llm llm, Zugaenge zugaenge, JdbcClient jdbc, TransactionTemplate transaktion) {
+    LlmEinstellungen(
+            Speicher speicher,
+            Llm llm,
+            Zugaenge zugaenge,
+            Ausgang ausgang,
+            JdbcClient jdbc,
+            TransactionTemplate transaktion) {
         this.speicher = speicher;
         this.llm = llm;
         this.zugaenge = zugaenge;
+        this.ausgang = ausgang;
         this.jdbc = jdbc;
         this.transaktion = transaktion;
     }
@@ -109,7 +118,7 @@ public class LlmEinstellungen {
         if (!geheim.isEmpty() && !SCHLUESSEL.matcher(geheim).matches()) {
             throw passtNicht("Der Schlüssel darf nur Buchstaben, Ziffern und Satzzeichen ohne Leerzeichen enthalten.");
         }
-        Lage lage = Heimnetz.lage(ziel);
+        Lage lage = ausgang.lage(ziel.getHost());
         if (lage != Lage.HEIMNETZ && !ausserhalbBestaetigt) {
             throw ausserhalb(lage, ziel);
         }
@@ -152,6 +161,7 @@ public class LlmEinstellungen {
             arbeit.run();
             return null;
         }));
+        ausgang.aktualisiere();
         llm.neuEingestellt();
     }
 

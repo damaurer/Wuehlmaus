@@ -179,6 +179,34 @@ class LlmTest {
     }
 
     @Test
+    void derVerwalterSiehtWasDasHeimnetzVerlaesst() throws Exception {
+        stelleEin("http://10.0.0.5", null, false);
+        frage(get("/api/ziele/ausserhalb"), verwalter)
+                .andExpect(jsonPath("$.length()").value(0));
+
+        stelleEin("https://192.0.2.1", null, true);
+        frage(get("/api/ziele/ausserhalb"), verwalter)
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].zweck").value("LLM"))
+                .andExpect(jsonPath("$[0].adresse").value("192.0.2.1:443"))
+                .andExpect(jsonPath("$[0].inhalt").value(containsString("Textstellen")));
+        frage(get("/api/ziele/ausserhalb"), angemeldet()).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void eineWeiterleitungAufEinAnderesZielWirdNichtBefolgt() throws Exception {
+        try (LlmAttrappe anderer = new LlmAttrappe()) {
+            server.weiterleitung = anderer.adresse();
+            stelleEin(server.adresse().toString(), GEHEIM, false);
+            warteAuf(Zustand.NICHT_BEREIT);
+
+            assertThat(llm.hinweis())
+                    .hasValueSatisfying(text -> assertThat(text).contains("leitet auf einen anderen weiter"));
+            assertThat(anderer.anmeldungen).isEmpty();
+        }
+    }
+
+    @Test
     void einSchluesselGehtNieAnEinenAnderenServer() throws Exception {
         stelleEin(server.adresse().toString(), GEHEIM, false);
         stelleEin(server.adresse().toString(), null, false);

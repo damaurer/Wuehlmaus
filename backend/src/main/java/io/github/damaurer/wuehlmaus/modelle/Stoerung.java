@@ -3,11 +3,13 @@ package io.github.damaurer.wuehlmaus.modelle;
 import com.openai.errors.OpenAIInvalidDataException;
 import com.openai.errors.OpenAIIoException;
 import com.openai.errors.OpenAIServiceException;
-import io.github.damaurer.wuehlmaus.modelle.Verbindung.NichtImHeimnetz;
+import io.github.damaurer.wuehlmaus.zugaenge.Ausgang;
 import java.io.InterruptedIOException;
+import java.net.InetAddress;
 import java.net.URI;
 import java.net.UnknownHostException;
 import java.util.OptionalInt;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 import javax.net.ssl.SSLException;
 
@@ -34,25 +36,26 @@ final class Stoerung {
         if (fehler instanceof OpenAIInvalidDataException) {
             return "Unter der Adresse antwortet etwas, aber kein LLM mit OpenAI-kompatibler Schnittstelle.";
         }
-        if (steckt(fehler, NichtImHeimnetz.class)) {
-            return "Die Adresse führt inzwischen aus dem Heimnetz hinaus. Es wurde nichts dorthin geschickt."
-                    + " Prüfe die Adresse und speichere sie neu.";
+        if (steckt(fehler, Ausgang::abgelehnt)) {
+            return "Der Weg zum LLM führt zu einem Ziel, das nicht erlaubt ist. Entweder liegt die Adresse inzwischen"
+                    + " außerhalb des Heimnetzes, oder der Server leitet auf einen anderen weiter. Dorthin wurde"
+                    + " nichts geschickt. Prüfe die Adresse und speichere sie neu.";
         }
-        if (steckt(fehler, UnknownHostException.class)) {
+        if (steckt(fehler, f -> f instanceof UnknownHostException || Ausgang.unbekannt(f))) {
             return "Der Name in der Adresse ist nicht bekannt. Nimm die IP-Adresse des Geräts.";
         }
-        if (steckt(fehler, SSLException.class)) {
+        if (steckt(fehler, SSLException.class::isInstance)) {
             return "Die verschlüsselte Verbindung kommt nicht zustande. Prüfe, ob die Adresse mit https beginnen"
                     + " muss und ob das Zertifikat gültig ist.";
         }
-        if (steckt(fehler, InterruptedIOException.class)) {
+        if (steckt(fehler, InterruptedIOException.class::isInstance)) {
             return "Der Server antwortet nicht rechtzeitig. Prüfe, ob das Gerät eingeschaltet und nicht überlastet"
                     + " ist.";
         }
         if (ohneAntwort(fehler)) {
             return "Unter der Adresse ist kein LLM erreichbar. Prüfe, ob das Gerät eingeschaltet ist, ob der Port"
                     + " stimmt und ob der Server Verbindungen von anderen Geräten annimmt."
-                    + (Heimnetz.selbst(adresse)
+                    + (selbst(adresse)
                             ? " „" + adresse.getHost() + "“ meint hier die Wühlmaus selbst. Läuft das LLM auf"
                                     + " demselben Gerät, nimm host.docker.internal."
                             : "");
@@ -71,7 +74,16 @@ final class Stoerung {
         };
     }
 
-    private static boolean steckt(Throwable fehler, Class<? extends Throwable> art) {
-        return Stream.iterate(fehler, f -> f != null, Throwable::getCause).anyMatch(art::isInstance);
+    /** Zeigt auf das Gerät selbst, im Betrieb also in einen Container der Wühlmaus. */
+    private static boolean selbst(URI adresse) {
+        try {
+            return InetAddress.getByName(adresse.getHost()).isLoopbackAddress();
+        } catch (UnknownHostException e) {
+            return false;
+        }
+    }
+
+    private static boolean steckt(Throwable fehler, Predicate<Throwable> art) {
+        return Stream.iterate(fehler, f -> f != null, Throwable::getCause).anyMatch(art);
     }
 }
