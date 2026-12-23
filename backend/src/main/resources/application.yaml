@@ -1,0 +1,9 @@
+spring:
+  application:
+    name: wuehlmaus
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

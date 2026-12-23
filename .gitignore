@@ -1,0 +1,12 @@
+# Zugangsdaten und lokale Einstellungen
+.env
+.env.*
+!.env.example
+
+# Entwicklungsumgebungen und Betriebssysteme
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+*.log
