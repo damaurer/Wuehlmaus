@@ -17,6 +17,14 @@ spring:
 # Datei mit dem Hauptschlüssel für gespeicherte Zugangsdaten, siehe docs/entwicklung.md
 wuehlmaus:
   hauptschluessel: schluessel/hauptschluessel
+  # Gilt für Uhrzeiten und Tage, die Uhr im Container läuft in UTC.
+  zeitzone: Europe/Berlin
+  auftraege:
+    gleichzeitig: 2
+    # So oft fragt ein untätiger Arbeiter nach neuen Aufträgen.
+    nachfrage: 1s
+    # So lange wartet ein Auftrag nach einem Absturz, bis er neu beginnt.
+    sperrdauer: 1m
 
 management:
   endpoints:

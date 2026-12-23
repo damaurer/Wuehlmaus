@@ -17,6 +17,6 @@ class ModulgrenzenTest {
     @Test
     void dieErstenFachmoduleSindErkannt() {
         assertThat(module.stream().map(modul -> modul.getIdentifier().toString()))
-                .contains("personen", "zugaenge", "modelle", "betrieb");
+                .contains("personen", "zugaenge", "modelle", "auftraege", "betrieb");
     }
 }

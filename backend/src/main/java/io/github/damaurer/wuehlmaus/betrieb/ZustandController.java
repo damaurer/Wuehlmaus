@@ -1,7 +1,11 @@
 package io.github.damaurer.wuehlmaus.betrieb;
 
+import io.github.damaurer.wuehlmaus.auftraege.Auftraege;
+import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.zugaenge.Zugaenge;
 import java.util.List;
+import java.util.Optional;
+import java.util.stream.Stream;
 import org.springframework.boot.health.actuate.endpoint.HealthEndpoint;
 import org.springframework.boot.health.contributor.Status;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -16,16 +20,23 @@ class ZustandController {
 
     private final HealthEndpoint gesundheit;
     private final Zugaenge zugaenge;
+    private final Auftraege auftraege;
 
-    ZustandController(HealthEndpoint gesundheit, Zugaenge zugaenge) {
+    ZustandController(HealthEndpoint gesundheit, Zugaenge zugaenge, Auftraege auftraege) {
         this.gesundheit = gesundheit;
         this.zugaenge = zugaenge;
+        this.auftraege = auftraege;
     }
 
     @GetMapping("/zustand")
     Zustand zustand() {
+        boolean bereit = Status.UP.equals(gesundheit.health().getStatus());
+        // Ohne Datenbank ist nichts bereit, dann ließe sich auch nicht nach Aufträgen fragen.
+        Optional<String> gescheitert = bereit ? Zugriff.alsDienst(auftraege::hinweis) : Optional.empty();
         return new Zustand(
-                Status.UP.equals(gesundheit.health().getStatus()),
-                zugaenge.hinweis().stream().toList());
+                bereit,
+                Stream.of(zugaenge.hinweis(), gescheitert)
+                        .flatMap(Optional::stream)
+                        .toList());
     }
 }

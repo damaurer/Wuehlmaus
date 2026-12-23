@@ -80,6 +80,7 @@ Jedes Paket direkt unter `io.github.damaurer.wuehlmaus` ist ein Modul. Wofür es
 | `personen` | Wer zum Haushalt gehört und sich anmelden darf |
 | `zugaenge` | Verschlüsselte Zugangsdaten für fremde Dienste, später auch erlaubte Ziele |
 | `modelle` | Eingestelltes LLM und Ersatzmodell, noch leer |
+| `auftraege` | Warteschlange für Hintergrundarbeit und tägliche Aufgaben |
 | `betrieb` | Zustand der Anwendung und Protokolldateien |
 | `datenbank`, `api` | Grundlage für alle anderen |
 
@@ -147,6 +148,24 @@ Passwörter und Schlüssel für fremde Dienste speichert nur die Klasse `Zugaeng
 - **Anzeigen:** Die Oberfläche erfährt nur, ob etwas hinterlegt ist. Das Eingabefeld bleibt leer und ersetzt den gespeicherten Wert, wenn jemand etwas einträgt.
 - **Verwenden:** `Zugaenge.lies` ruft nur der Code auf, der sich beim fremden Dienst anmeldet, und immer in `Zugriff.alsDienst`.
 - **Beim Entwickeln** erzeugt `spring-boot:test-run` einen Wegwerf-Schlüssel, in den Tests fehlt er.
+
+## Hintergrundarbeit
+
+Was länger dauert oder einen Neustart überstehen muss, läuft als Auftrag aus der Tabelle `auftrag`. Eine Art von Aufträgen ist eine Bean vom Typ `Auftragsart`, eingestellt wird mit `Auftraege.stelleEin` in `Zugriff.alsDienst`:
+
+```java
+auftraege.stelleEin(NeuerAuftrag.fuer("text_gewinnen")
+        .mitAngaben(Map.of("datei", id.toString()))
+        .nurEinmal("text_gewinnen:" + pruefsumme));
+```
+
+- **Kurz und wiederholbar:** Nach einem Absturz beginnt der Auftrag von vorn, spätestens eine Minute nachdem das Backend wieder läuft. `fuehreAus` muss das vertragen. Genau einmal wirksam ist nur der `Abschluss`, den es zurückgibt: Er läuft in derselben Transaktion, die den Auftrag als fertig vermerkt. Ergebnisse und Folgeaufträge gehören dorthin.
+- **Fehler:** Wirft `fuehreAus` eine Ausnahme, folgen vier weitere Versuche nach 1, 4, 16 und 64 Minuten. Danach gilt der Auftrag als gescheitert, und unter „Einstellungen“ erscheint ein Hinweis. `Auftraege.versucheErneut` gibt ihm wieder alle Versuche. Andere Aufträge laufen währenddessen weiter.
+- **Höchstdauer:** Nach 10 Minuten wird der Thread unterbrochen, `hoechstdauer` ändert das je Art. Arbeit, die darauf nicht reagiert, belegt ihren Platz weiter und gehört in einen eigenen Prozess.
+- **LLM:** Arten mit `brauchtLlm` warten, bis eine Bean vom Typ `LlmBereitschaft` ein bereites LLM meldet. Solange es keine gibt, warten sie immer.
+- **Täglich:** Eine Art mit `taeglichUm` stellt sich selbst ein. War die Anwendung zu der Uhrzeit aus, holt sie den letzten Termin nach dem Start nach. Uhrzeiten gelten in der Zeitzone aus `wuehlmaus.zeitzone`.
+- **Kennzeichen:** `nurEinmal` wirkt auch, wenn der frühere Auftrag schon beendet ist. Fertige Aufträge werden nach 30 Tagen entfernt, danach ist das Kennzeichen wieder frei.
+- **Inhalte:** In `angaben` stehen am besten nur Kennungen. `letzter_fehler` kann Inhalte enthalten und wird nicht ungeprüft angezeigt.
 
 ## Prüfen
 
