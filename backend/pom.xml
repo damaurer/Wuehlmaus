@@ -19,6 +19,7 @@
     <properties>
         <java.version>25</java.version>
         <spring-modulith.version>2.2.0</spring-modulith.version>
+        <spring-ai.version>2.1.1</spring-ai.version>
         <bouncycastle.version>1.87</bouncycastle.version>
         <springdoc.version>3.3.0</springdoc.version>
         <spotless.version>3.12.0</spotless.version>
@@ -61,6 +62,12 @@
         <dependency>
             <groupId>org.springframework.modulith</groupId>
             <artifactId>spring-modulith-api</artifactId>
+        </dependency>
+        <dependency>
+            <!-- Ohne den Starter: Welches LLM gilt, steht in der Datenbank und nicht in application.yaml -->
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-openai</artifactId>
+            <version>${spring-ai.version}</version>
         </dependency>
         <dependency>
             <groupId>org.flywaydb</groupId>

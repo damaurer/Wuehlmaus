@@ -1,0 +1,30 @@
+.adresse {
+  overflow-wrap: anywhere;
+}
+
+.warnung {
+  padding: 10px 12px;
+  color: var(--farbe-warnung);
+  background: var(--farbe-warnung-flaeche);
+  border-radius: var(--rundung);
+}
+
+.schritte {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.schritte li {
+  padding: 8px 0;
+  border-top: 1px solid var(--farbe-linie);
+}
+
+.schlecht {
+  color: var(--farbe-warnung);
+}
+
+fieldset input {
+  flex: none;
+}

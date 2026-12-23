@@ -97,6 +97,63 @@
         "tags" : [ "anmeldung-controller" ]
       }
     },
+    "/api/llm" : {
+      "delete" : {
+        "operationId" : "entferne",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "llm-controller" ]
+      },
+      "get" : {
+        "operationId" : "uebersicht",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Uebersicht"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "llm-controller" ]
+      },
+      "put" : {
+        "operationId" : "speichere",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NeuesLlm"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "llm-controller" ]
+      }
+    },
+    "/api/llm/test" : {
+      "post" : {
+        "operationId" : "teste",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "llm-controller" ]
+      }
+    },
     "/api/personen" : {
       "get" : {
         "operationId" : "alle",
@@ -226,6 +283,24 @@
   },
   "components" : {
     "schemas" : {
+      "Angaben" : {
+        "type" : "object",
+        "properties" : {
+          "adresse" : {
+            "type" : "string"
+          },
+          "ausserhalbBestaetigt" : {
+            "type" : "boolean"
+          },
+          "modell" : {
+            "type" : "string"
+          },
+          "schluesselHinterlegt" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "adresse", "ausserhalbBestaetigt", "modell", "schluesselHinterlegt" ]
+      },
       "Anmeldedaten" : {
         "type" : "object",
         "properties" : {
@@ -333,6 +408,24 @@
         },
         "required" : [ "anmeldename", "name", "passwort", "rolle" ]
       },
+      "NeuesLlm" : {
+        "type" : "object",
+        "properties" : {
+          "adresse" : {
+            "type" : "string"
+          },
+          "ausserhalbBestaetigt" : {
+            "type" : "boolean"
+          },
+          "modell" : {
+            "type" : "string"
+          },
+          "schluessel" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "adresse", "ausserhalbBestaetigt", "modell" ]
+      },
       "NeuesPasswort" : {
         "type" : "object",
         "properties" : {
@@ -353,6 +446,52 @@
           }
         },
         "required" : [ "bisher", "neu" ]
+      },
+      "Schritt" : {
+        "type" : "object",
+        "properties" : {
+          "art" : {
+            "type" : "string",
+            "enum" : [ "ANTWORT", "FORMAT", "FUNKTIONEN", "TEXTLAENGE" ]
+          },
+          "ergebnis" : {
+            "type" : "string",
+            "enum" : [ "GUT", "EINGESCHRAENKT", "FEHLT" ]
+          },
+          "text" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "art", "ergebnis", "text" ]
+      },
+      "Uebersicht" : {
+        "type" : "object",
+        "properties" : {
+          "angaben" : {
+            "$ref" : "#/components/schemas/Angaben"
+          },
+          "getestetAm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "problem" : {
+            "type" : "string"
+          },
+          "schritte" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Schritt"
+            }
+          },
+          "testLaeuft" : {
+            "type" : "boolean"
+          },
+          "zustand" : {
+            "type" : "string",
+            "enum" : [ "NICHT_EINGESTELLT", "WIRD_GEPRUEFT", "BEREIT", "NICHT_BEREIT" ]
+          }
+        },
+        "required" : [ "schritte", "testLaeuft", "zustand" ]
       },
       "Zuruecksetzung" : {
         "type" : "object",

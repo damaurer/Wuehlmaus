@@ -6,10 +6,11 @@ import { Seite } from '../bausteine/seite';
 import { Installation } from '../rahmen/installation';
 import { MeinKonto } from './mein-konto';
 import { Personen } from './personen';
+import { Sprachmodell } from './sprachmodell';
 
 @Component({
   selector: 'app-einstellungen',
-  imports: [Knopf, MeinKonto, Personen, Seite],
+  imports: [Knopf, MeinKonto, Personen, Seite, Sprachmodell],
   templateUrl: './einstellungen.html',
   styleUrl: './einstellungen.css',
 })

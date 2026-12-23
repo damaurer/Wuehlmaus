@@ -15,6 +15,11 @@ public final class Testanmeldung {
     }
 
     public static RequestPostProcessor angemeldet(Person.Rolle rolle) {
-        return authentication(Absicherung.anmeldungVon(new Angemeldet(UUID.randomUUID(), rolle, false)));
+        return angemeldet(UUID.randomUUID(), rolle);
+    }
+
+    /** Für Vorgänge, die ins Protokoll kommen: Dafür muss es das Konto geben. */
+    public static RequestPostProcessor angemeldet(UUID id, Person.Rolle rolle) {
+        return authentication(Absicherung.anmeldungVon(new Angemeldet(id, rolle, false)));
     }
 }

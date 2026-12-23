@@ -1,4 +1,5 @@
-# Nur das Frontend ist im Heimnetz erreichbar. Backend und Datenbank hängen allein im Netz "intern".
+# Nur das Frontend ist im Heimnetz erreichbar. Das Backend kommt nach außen, um das LLM zu fragen, von
+# außen kommt aber niemand zu ihm. Die Datenbank hängt allein im Netz "intern".
 name: wuehlmaus
 
 x-absicherung: &absicherung
@@ -50,6 +51,10 @@ services:
       - /tmp
     networks:
       - intern
+      - ausgang
+    extra_hosts:
+      # Damit sich ein LLM auf demselben Gerät einstellen lässt. Unter Linux fehlt der Name sonst.
+      - host.docker.internal:host-gateway
     depends_on:
       datenbank:
         condition: service_healthy
@@ -94,6 +99,7 @@ networks:
   intern:
     internal: true
   heimnetz:
+  ausgang:
 
 volumes:
   datenbank:
