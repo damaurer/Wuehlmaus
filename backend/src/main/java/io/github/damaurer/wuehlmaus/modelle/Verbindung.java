@@ -89,11 +89,22 @@ final class Verbindung {
 
     /** Wartet auf die Antwort, auch wenn der Server gerade anderes rechnet. */
     float[] vektor(String text) {
+        return vektor(text, RequestOptions.none());
+    }
+
+    /** Wartet nur Sekunden, etwa weil jemand vor dem Bildschirm sitzt. */
+    float[] vektorSchnell(String text) {
+        return vektor(text, KURZ);
+    }
+
+    private float[] vektor(String text, RequestOptions angaben) {
         List<Float> werte = client.embeddings()
-                .create(EmbeddingCreateParams.builder()
-                        .model(modell)
-                        .input(text)
-                        .build())
+                .create(
+                        EmbeddingCreateParams.builder()
+                                .model(modell)
+                                .input(text)
+                                .build(),
+                        angaben)
                 .data()
                 .getFirst()
                 .embedding();

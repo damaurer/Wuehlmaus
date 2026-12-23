@@ -333,6 +333,72 @@
         "tags" : [ "personen-controller" ]
       }
     },
+    "/api/suche" : {
+      "get" : {
+        "operationId" : "suche",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "frage",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "alle",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "in" : "query",
+          "name" : "besitzer",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "jahr",
+          "required" : false,
+          "schema" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          }
+        }, {
+          "in" : "query",
+          "name" : "art",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "absender",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Suchergebnis"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "suche-controller" ]
+      }
+    },
     "/api/ziele/ausserhalb" : {
       "get" : {
         "operationId" : "ausserhalb",
@@ -614,6 +680,49 @@
           }
         },
         "required" : [ "art", "ergebnis", "text" ]
+      },
+      "Stelle" : {
+        "type" : "object",
+        "properties" : {
+          "seite" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "text" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "seite", "text" ]
+      },
+      "Suchergebnis" : {
+        "type" : "object",
+        "properties" : {
+          "nurWortlaut" : {
+            "type" : "boolean"
+          },
+          "treffer" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Treffer"
+            }
+          }
+        },
+        "required" : [ "nurWortlaut", "treffer" ]
+      },
+      "Treffer" : {
+        "type" : "object",
+        "properties" : {
+          "dokument" : {
+            "$ref" : "#/components/schemas/Dokument"
+          },
+          "stellen" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Stelle"
+            }
+          }
+        },
+        "required" : [ "dokument", "stellen" ]
       },
       "Uebersicht" : {
         "type" : "object",
