@@ -75,6 +75,19 @@ compose exec -T backend mv ablage/verlegt "$kennzeichen"
 warte_auf_hinweise '"hinweise":\[\]' 'Die Dateiablage wird nicht wieder erkannt.'
 echo 'Ohne Dateiablage läuft die Anwendung mit einem Hinweis weiter.'
 
+llm() { echo "{\"adresse\": \"$1\", \"modell\": \"probe\", \"ausserhalbBestaetigt\": false}"; }
+[ "$(sende PUT /api/llm "$(llm https://192.0.2.1)")" = 409 ] ||
+  fehler 'Ein LLM außerhalb des Heimnetzes geht ohne Bestätigung.'
+[ "$(sende PUT /api/llm "$(llm http://host.docker.internal:1)")" = 204 ] || fehler 'Das LLM lässt sich nicht einstellen.'
+warte_auf_hinweise '"bereit":true.*kein LLM erreichbar' 'Ohne erreichbares LLM fehlt der Hinweis.'
+# Unter dieser Adresse antwortet die Wühlmaus selbst. Das Backend muss sie erreichen und merken, dass es kein LLM ist.
+[ "$(sende PUT /api/llm "$(llm "http://host.docker.internal:$WUEHLMAUS_PORT")")" = 204 ] ||
+  fehler 'Das LLM lässt sich nicht ändern.'
+warte_auf_hinweise 'antwortet etwas, aber kein LLM' 'Das Backend erreicht das Gerät nicht, auf dem es läuft.'
+[ "$(sende DELETE /api/llm '')" = 204 ] || fehler 'Das LLM lässt sich nicht entfernen.'
+warte_auf_hinweise '"hinweise":\[\]' 'Nach dem Entfernen des LLM bleibt der Hinweis stehen.'
+echo 'Das Backend erreicht ein LLM auf demselben Gerät, ohne LLM läuft die Anwendung mit einem Hinweis weiter.'
+
 kopfzeilen() { curl -fsS -o /dev/null -D - "$adresse$1" | tr -d '\r'; }
 kopfzeilen /api/zustand | grep -qix 'cache-control: no-store' || fehler 'Geräte dürfen API-Antworten aufheben.'
 kopfzeilen /manifest.webmanifest | grep -qi '^content-type: application/manifest+json' ||
@@ -107,7 +120,9 @@ for dienst in datenbank backend frontend; do
     [ -n "$ports" ] || fehler 'Das Frontend veröffentlicht keinen Port.'
   else
     [ -z "$ports" ] || fehler "$dienst veröffentlicht einen Port: $ports"
-    [ "$netze" = 'wuehlmaus-pruefung_intern ' ] || fehler "$dienst hängt in anderen Netzen: $netze"
+    erlaubt='wuehlmaus-pruefung_intern '
+    if [ "$dienst" = backend ]; then erlaubt="wuehlmaus-pruefung_ausgang $erlaubt"; fi
+    [ "$netze" = "$erlaubt" ] || fehler "$dienst hängt in anderen Netzen: $netze"
   fi
   [ "$(compose exec -T "$dienst" id -u)" != 0 ] || fehler "$dienst läuft als root."
 done

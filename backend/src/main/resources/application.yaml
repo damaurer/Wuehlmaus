@@ -34,6 +34,11 @@ wuehlmaus:
     nachfrage: 1s
     # So lange wartet ein Auftrag nach einem Absturz, bis er neu beginnt.
     sperrdauer: 1m
+  llm:
+    # So oft wird geprüft, ob das eingestellte LLM erreichbar ist.
+    nachsehen: 30s
+    # So lange misst der Verbindungstest höchstens die Textlänge.
+    textlaenge-messen: 3m
 
 management:
   endpoints:

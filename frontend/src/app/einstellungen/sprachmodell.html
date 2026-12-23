@@ -1,0 +1,109 @@
+<h2>LLM</h2>
+<p class="neben">
+  Das Sprachmodell läuft auf einem Gerät deiner Wahl, zum Beispiel mit Ollama oder llama.cpp. Die
+  Wühlmaus braucht nur seine Adresse.
+</p>
+<p role="status" [class.hinweis]="meldung()">{{ meldung() }}</p>
+@if (llm.error()) {
+  <p>Die Einstellung lässt sich gerade nicht laden.</p>
+}
+@if (llm.hasValue()) {
+  @if (angaben(); as angaben) {
+    <div>
+      <p class="name">{{ angaben.modell }}</p>
+      <p class="neben adresse">
+        {{ angaben.adresse }}{{ angaben.schluesselHinterlegt ? ', mit Schlüssel' : '' }}
+      </p>
+      @if (angaben.ausserhalbBestaetigt) {
+        <p class="neben">Liegt außerhalb deines Heimnetzes, von dir bestätigt.</p>
+      }
+    </div>
+  }
+  <p role="status" [class.warnung]="llm.value().zustand === 'NICHT_BEREIT'">{{ zustand() }}</p>
+
+  @if (llm.value().schritte.length) {
+    <ul class="schritte" aria-label="Verbindungstest">
+      @for (schritt of llm.value().schritte; track schritt.art) {
+        <li>
+          <p class="name">
+            {{ arten[schritt.art] }}:
+            <span [class.schlecht]="schritt.ergebnis !== 'GUT'">{{
+              ergebnisse[schritt.ergebnis]
+            }}</span>
+          </p>
+          <p class="neben">{{ schritt.text }}</p>
+        </li>
+      }
+    </ul>
+  }
+  @if (getestet()) {
+    <p class="neben">{{ getestet() }}</p>
+  }
+
+  <div class="knoepfe">
+    @if (angaben()) {
+      <button type="button" app-knopf [disabled]="llm.value().testLaeuft" (click)="teste()">
+        Verbindung testen
+      </button>
+    }
+    <button type="button" app-knopf [attr.aria-expanded]="offen()" (click)="oeffne()">
+      {{ angaben() ? 'LLM ändern' : 'LLM einstellen' }}
+    </button>
+    @if (angaben()) {
+      <button
+        type="button"
+        app-knopf
+        [attr.aria-expanded]="entfernen()"
+        (click)="entfernen.set(!entfernen())"
+      >
+        LLM entfernen
+      </button>
+    }
+  </div>
+  @if (entfernen()) {
+    <p>Ohne LLM warten alle Aufgaben, die eines brauchen. Der Schlüssel wird gelöscht.</p>
+    <button type="button" app-knopf (click)="entferne()">Ja, entfernen</button>
+  }
+  @if (offen()) {
+    <form [app-formular]="speichere" (input)="adresseGeaendert($event)">
+      <app-eingabe
+        titel="Adresse"
+        feld="adresse"
+        [wert]="angaben()?.adresse ?? ''"
+        [technisch]="true"
+        [hoechstens]="500"
+        hilfe="Zum Beispiel http://192.168.178.20:11434. Läuft das LLM auf demselben Gerät wie die Wühlmaus, dann http://host.docker.internal:11434."
+      />
+      <app-eingabe
+        titel="Modellname"
+        feld="modell"
+        [wert]="angaben()?.modell ?? ''"
+        [technisch]="true"
+        [hoechstens]="200"
+        hilfe="So, wie ihn der Server nennt."
+      />
+      <app-eingabe
+        titel="Schlüssel (falls der Server einen verlangt)"
+        feld="schluessel"
+        [passwort]="true"
+        [pflicht]="false"
+        [hoechstens]="1000"
+        [hilfe]="
+          angaben()?.schluesselHinterlegt
+            ? 'Es ist einer hinterlegt. Leer lassen, um ihn zu behalten. Bei einem anderen Server wird er gelöscht.'
+            : ''
+        "
+      />
+      @if (ausserhalb()) {
+        <fieldset>
+          <legend>Außerhalb des Heimnetzes</legend>
+          <label>
+            <input type="checkbox" name="bestaetigt" value="ja" />
+            Ich bin einverstanden, dass Textstellen aus Dokumenten dorthin gehen
+          </label>
+        </fieldset>
+      }
+      <button type="submit" app-knopf>Speichern und testen</button>
+    </form>
+  }
+}

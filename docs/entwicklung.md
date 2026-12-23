@@ -53,7 +53,7 @@ Lege dort gleich das erste Konto an. Es gehört dem Verwalter, und bis es angele
 
 - `--build` baut die Images aus dem aktuellen Stand des Repositorys. Ohne die Angabe startet Docker vorhandene Images unverändert.
 - Es laufen drei Container: Datenbank, dann Backend, dann Frontend. Jeder wartet, bis der vorige bereit ist.
-- Nur das Frontend veröffentlicht einen Port. Es leitet `/api` an das Backend weiter, Backend und Datenbank hängen in einem Netz ohne Verbindung nach außen.
+- Nur das Frontend veröffentlicht einen Port. Es leitet `/api` an das Backend weiter. Die Datenbank hängt in einem Netz ohne Verbindung nach außen. Das Backend kommt nach außen, um das LLM zu fragen; auf die eingestellten Ziele begrenzt wird das erst mit #13.
 - Die Daten liegen im Volume `wuehlmaus_datenbank`. `docker compose down` lässt es stehen, `docker compose down --volumes` löscht es samt Inhalt.
 - Das Datenbank-Passwort gilt ab dem ersten Start. Wird es später nur in der `.env` geändert, kann sich das Backend nicht mehr anmelden.
 - Unter Windows laufen die Befehle in Git Bash.
@@ -67,6 +67,20 @@ Ohne weitere Angabe liegen die Dokumente im Volume `wuehlmaus_ablage`. Auch dies
 - **Umzug:** Halte die Container an und kopiere den ganzen Inhalt samt der versteckten Datei `.wuehlmaus-ablage` in den neuen Ordner. Ändere erst dann die `.env`.
 
 An der Datei `.wuehlmaus-ablage` erkennt die Wühlmaus ihre Ablage wieder. Fehlt sie, ist meistens die Freigabe nicht eingehängt. Dann schreibt und liest die Wühlmaus dort nichts und zeigt unter „Einstellungen“ einen Hinweis. Alles, was in der Datenbank steht, bleibt nutzbar.
+
+### LLM anbinden
+
+Die Wühlmaus bringt kein LLM mit und startet auch keines. Sie nutzt einen Server mit OpenAI-kompatibler Schnittstelle, zum Beispiel Ollama oder llama.cpp. Der Verwalter trägt ihn unter „Einstellungen“ ein:
+
+- **Adresse:** Meist genügen IP-Adresse und Port, zum Beispiel `192.168.178.20:11434`. Fehlt der Pfad, ergänzt die Wühlmaus `/v1`. Läuft das LLM auf demselben Gerät wie die Container, heißt es `host.docker.internal` und nicht `localhost`.
+- **Von anderen Geräten erreichbar:** Beide Server antworten zunächst nur dem eigenen Gerät. Bei Ollama ändert das die Umgebungsvariable `OLLAMA_HOST=0.0.0.0`, bei llama.cpp die Angabe `--host 0.0.0.0`.
+- **Kontextlänge:** Mindestens 8.000 Token. Bei Ollama legt das `OLLAMA_CONTEXT_LENGTH` fest, bei llama.cpp `--ctx-size`. Ollama schneidet längere Texte ab, ohne es zu melden.
+- **Funktionsaufrufe:** llama.cpp braucht dafür `--jinja`.
+- **Schlüssel:** Nur nötig, wenn der Server einen verlangt. Er gehört zu genau diesem Server: Zeigt die Adresse auf einen anderen, wird er gelöscht.
+
+Nach dem Speichern prüft ein Verbindungstest, ob das Modell antwortet, ein festes Format einhält, Funktionen aufruft und wie lange Texte es wirklich ganz liest. Das kann ohne Grafikkarte einige Minuten dauern. Liegt die Adresse nicht im Heimnetz, verlangt die Wühlmaus eine Bestätigung, denn dann verlassen Textstellen aus Dokumenten das Haus.
+
+Fällt das LLM aus, erscheint unter „Einstellungen“ ein Hinweis. Alles andere läuft weiter.
 
 ### Hauptschlüssel aufbewahren
 
@@ -91,7 +105,7 @@ Jedes Paket direkt unter `io.github.damaurer.wuehlmaus` ist ein Modul. Wofür es
 | --- | --- |
 | `personen` | Konten, Anmeldung und Sitzungen. Hier steht auch, welche Adressen ohne Anmeldung gehen |
 | `zugaenge` | Verschlüsselte Zugangsdaten für fremde Dienste, später auch erlaubte Ziele |
-| `modelle` | Eingestelltes LLM und Ersatzmodell, noch leer |
+| `modelle` | Eingestelltes LLM samt Verbindungstest, später auch das Ersatzmodell |
 | `auftraege` | Warteschlange für Hintergrundarbeit und tägliche Aufgaben |
 | `ablage` | Wo die Dateien liegen: auflisten, lesen, schreiben, verschieben |
 | `betrieb` | Zustand der Anwendung und Protokolldateien |
@@ -201,10 +215,20 @@ auftraege.stelleEin(NeuerAuftrag.fuer("text_gewinnen")
 - **Kurz und wiederholbar:** Nach einem Absturz beginnt der Auftrag von vorn, spätestens eine Minute nachdem das Backend wieder läuft. `fuehreAus` muss das vertragen. Genau einmal wirksam ist nur der `Abschluss`, den es zurückgibt: Er läuft in derselben Transaktion, die den Auftrag als fertig vermerkt. Ergebnisse und Folgeaufträge gehören dorthin.
 - **Fehler:** Wirft `fuehreAus` eine Ausnahme, folgen vier weitere Versuche nach 1, 4, 16 und 64 Minuten. Danach gilt der Auftrag als gescheitert, und unter „Einstellungen“ erscheint ein Hinweis. `Auftraege.versucheErneut` gibt ihm wieder alle Versuche. Andere Aufträge laufen währenddessen weiter.
 - **Höchstdauer:** Nach 10 Minuten wird der Thread unterbrochen, `hoechstdauer` ändert das je Art. Arbeit, die darauf nicht reagiert, belegt ihren Platz weiter und gehört in einen eigenen Prozess.
-- **LLM:** Arten mit `brauchtLlm` warten, bis eine Bean vom Typ `LlmBereitschaft` ein bereites LLM meldet. Solange es keine gibt, warten sie immer.
+- **LLM:** Arten mit `brauchtLlm` warten, bis `LlmBereitschaft` ein bereites LLM meldet, siehe unten. Ist keines eingestellt, warten sie immer.
 - **Täglich:** Eine Art mit `taeglichUm` stellt sich selbst ein. War die Anwendung zu der Uhrzeit aus, holt sie den letzten Termin nach dem Start nach. Uhrzeiten gelten in der Zeitzone aus `wuehlmaus.zeitzone`.
 - **Kennzeichen:** `nurEinmal` wirkt auch, wenn der frühere Auftrag schon beendet ist. Fertige Aufträge werden nach 30 Tagen entfernt, danach ist das Kennzeichen wieder frei.
 - **Inhalte:** In `angaben` stehen am besten nur Kennungen. `letzter_fehler` kann Inhalte enthalten und wird nicht ungeprüft angezeigt.
+
+## LLM
+
+Das LLM benutzt nur, wer sich von der Klasse `Llm` im Modul `modelle` mit `modell()` ein `ChatModel` von Spring AI holt. Adresse, Modell und Schlüssel stehen in der Datenbank, nicht in `application.yaml`.
+
+- **Nicht bereit ist kein Fehler:** `modell()` wirft `LlmNichtBereit`, wenn keines eingestellt oder keines erreichbar ist. Der Aufrufer macht dann ohne LLM weiter. Es antwortet sofort aus dem gemerkten Stand, ein eigener Thread sieht alle 30 Sekunden nach.
+- **Bereit** heißt: Der Server ist erreichbar, und das Modell hat im Verbindungstest geantwortet.
+- **Angaben zum Modell:** `modell()` bringt sie mit. Dazu gehört, dass Modelle nicht lange nachdenken, sofern der Server diese Angabe annimmt. Eigene Angaben ergänzen sie, zum Beispiel ein Schema für die Antwort.
+- **Heimnetz:** Ohne Bestätigung des Verwalters geht nichts an eine Adresse außerhalb. Geprüft wird bei jedem Aufruf, weil ein Name später auf einen anderen Rechner zeigen kann.
+- **Verbindungstest:** `Verbindungstest` benutzt nur erfundene Texte. Neue Eigenarten von Servern bekommen einen Schalter in `LlmAttrappe`.
 
 ## Prüfen
 
@@ -217,12 +241,18 @@ Diese Befehle laufen auch bei jedem Pull Request. Schlägt einer fehl, wird der 
 
 Den Testsatz der Dateiablage gegen eine echte Netzwerkfreigabe startet `deploy/pruefung/netzwerkfreigabe.sh`. Es braucht Linux mit `cifs-utils`, Docker und `sudo`. Ohne das Skript wird dieser Test übersprungen.
 
+Der Verbindungstest gegen einen echten LLM-Server läuft nur, wenn du Adresse und Modell angibst. Er scheitert, wenn etwas gar nicht geht:
+
+```sh
+WUEHLMAUS_TEST_LLM='http://localhost:11434 qwen3:0.6b' ./mvnw test -Dtest=EchterServerTest
+```
+
 Für Docker gibt es zwei Skripte. Sie prüfen die Images, die `docker compose build` in `deploy/` gebaut hat:
 
 | Skript | Prüft |
 | --- | --- |
 | `deploy/pruefung/image-inhalt.sh` | In den Images liegt nur die fertige Anwendung, kein Quelltext, kein README, kein Wiki |
-| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel oder Dateiablage erscheint ein Hinweis, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
+| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel, ohne Dateiablage oder mit einem ausgeschalteten LLM läuft die Anwendung mit einem Hinweis weiter, das Backend erreicht das eigene Gerät, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
 
 `betrieb.sh` startet ein eigenes Compose-Projekt auf Port 18080 und räumt es wieder ab. Eine laufende Installation bleibt unberührt.
 

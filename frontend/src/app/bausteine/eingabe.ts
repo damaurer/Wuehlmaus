@@ -14,11 +14,14 @@ let anzahl = 0;
         [type]="art()"
         [attr.autocomplete]="autocomplete()"
         [attr.minlength]="mindestens() || null"
-        [attr.maxlength]="passwort() ? 200 : 100"
+        [attr.maxlength]="hoechstens() || (passwort() ? 200 : 100)"
+        [attr.value]="wert() || null"
         [attr.aria-describedby]="hilfe() ? id + '-hilfe' : null"
-        [attr.autocapitalize]="passwort() || feld() === 'anmeldename' ? 'none' : null"
+        [attr.autocapitalize]="
+          passwort() || technisch() || feld() === 'anmeldename' ? 'none' : null
+        "
         [attr.spellcheck]="false"
-        required
+        [required]="pflicht()"
       />
       @if (passwort()) {
         <button
@@ -44,6 +47,12 @@ export class Eingabe {
   /** Sagt dem Passwortmanager, was hier hineingehört. */
   readonly autocomplete = input('off');
   readonly mindestens = input(0);
+  readonly hoechstens = input(0);
+  readonly pflicht = input(true);
+  /** Steht zu Beginn im Feld. */
+  readonly wert = input('');
+  /** Adressen und Ähnliches: Das Handy soll nichts großschreiben. */
+  readonly technisch = input(false);
   readonly hilfe = input('');
 
   protected readonly id = `eingabe-${++anzahl}`;

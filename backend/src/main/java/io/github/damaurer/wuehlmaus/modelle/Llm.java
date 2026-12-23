@@ -1,0 +1,314 @@
+package io.github.damaurer.wuehlmaus.modelle;
+
+import io.github.damaurer.wuehlmaus.auftraege.LlmBereitschaft;
+import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
+import io.github.damaurer.wuehlmaus.modelle.Einstellung.Schritt;
+import io.github.damaurer.wuehlmaus.modelle.Einstellung.Test;
+import io.github.damaurer.wuehlmaus.zugaenge.Zugaenge;
+import java.time.Duration;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.SmartLifecycle;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * Das eingestellte LLM im laufenden Betrieb.
+ *
+ * <p>Ein eigener Thread sieht regelmäßig nach, ob der Server erreichbar ist. Alle anderen fragen nur
+ * den gemerkten Stand und warten nie. Bereit ist ein LLM erst, wenn es im Verbindungstest geantwortet
+ * hat. Der Test startet von selbst nach dem Einstellen, und wenn ein Server zurückkommt, bei dem er
+ * noch nicht gelungen ist.
+ */
+@Component
+public class Llm implements LlmBereitschaft, SmartLifecycle {
+
+    private static final Logger LOG = LoggerFactory.getLogger(Llm.class);
+
+    enum Zustand {
+        NICHT_EINGESTELLT,
+        WIRD_GEPRUEFT,
+        BEREIT,
+        NICHT_BEREIT
+    }
+
+    /** Was gerade bekannt ist. {@code laufend} sind die fertigen Schritte eines laufenden Tests. */
+    record Stand(
+            Zustand zustand,
+            @Nullable String problem,
+            @Nullable Einstellung einstellung,
+            @Nullable List<Schritt> laufend) {}
+
+    private record Lauf(Thread thread, List<Schritt> schritte) {}
+
+    private final Speicher speicher;
+    private final Zugaenge zugaenge;
+    private final TransactionTemplate transaktion;
+    private final Duration pause;
+    private final Duration geduld;
+    private final Semaphore anstoss = new Semaphore(0);
+
+    private volatile @Nullable Thread thread;
+
+    /** Zählt hoch, wenn sich die Einstellung ändert. Ergebnisse zu einer früheren gelten dann nicht mehr. */
+    private int fassung;
+
+    private boolean geladen;
+    private @Nullable Einstellung einstellung;
+    private @Nullable Verbindung verbindung;
+    private boolean erreichbar;
+    private @Nullable String problem;
+    private @Nullable Lauf lauf;
+
+    Llm(
+            Speicher speicher,
+            Zugaenge zugaenge,
+            TransactionTemplate transaktion,
+            @Value("${wuehlmaus.llm.nachsehen}") Duration pause,
+            @Value("${wuehlmaus.llm.textlaenge-messen}") Duration geduld) {
+        this.speicher = speicher;
+        this.zugaenge = zugaenge;
+        this.transaktion = transaktion;
+        this.pause = pause;
+        this.geduld = geduld;
+    }
+
+    /**
+     * Das LLM mit den Angaben, die sein Server versteht. Wartet nicht und fragt den Server nicht.
+     * Fällt er während eines Aufrufs aus, wirft dieser eine Ausnahme.
+     */
+    public synchronized ChatModel modell() throws LlmNichtBereit {
+        if (stand().zustand() != Zustand.BEREIT) {
+            throw new LlmNichtBereit(hinweis()
+                    .orElse(
+                            einstellung == null
+                                    ? "Es ist noch kein LLM eingestellt."
+                                    : "Das LLM wird gerade geprüft. Versuche es gleich noch einmal."));
+        }
+        return verbindung.chatModell(einstellung.test().zusatzangaben());
+    }
+
+    @Override
+    public boolean bereit() {
+        return stand().zustand() == Zustand.BEREIT;
+    }
+
+    /** Warum das eingestellte LLM nicht zu gebrauchen ist. Leer, wenn keines eingestellt ist. */
+    public Optional<String> hinweis() {
+        Stand stand = stand();
+        return stand.zustand() == Zustand.NICHT_BEREIT
+                ? Optional.of("Das LLM ist gerade nicht zu gebrauchen, alles andere läuft weiter. " + stand.problem())
+                : Optional.empty();
+    }
+
+    synchronized Stand stand() {
+        List<Schritt> laufend = lauf == null ? null : List.copyOf(lauf.schritte());
+        Zustand zustand;
+        String grund = problem;
+        if (!geladen) {
+            zustand = Zustand.WIRD_GEPRUEFT;
+        } else if (einstellung == null) {
+            zustand = Zustand.NICHT_EINGESTELLT;
+        } else if (problem != null) {
+            zustand = Zustand.NICHT_BEREIT;
+        } else if (erreichbar
+                && einstellung.test() != null
+                && einstellung.test().bestanden()) {
+            zustand = Zustand.BEREIT;
+        } else if (!erreichbar || lauf != null || einstellung.test() == null) {
+            zustand = Zustand.WIRD_GEPRUEFT;
+        } else {
+            zustand = Zustand.NICHT_BEREIT;
+            grund = einstellung.test().schritte().getFirst().text();
+        }
+        return new Stand(zustand, grund, einstellung, laufend);
+    }
+
+    /** Nach dem Speichern oder Entfernen aufrufen, wenn die Transaktion abgeschlossen ist. */
+    synchronized void neuEingestellt() {
+        fassung++;
+        brichTestAb();
+        geladen = false;
+        einstellung = null;
+        verbindung = null;
+        erreichbar = false;
+        problem = null;
+        anstoss.release();
+    }
+
+    /** Läuft schon ein Test, geht er weiter. */
+    synchronized void teste() {
+        if (lauf == null && verbindung != null) {
+            starteTest();
+        }
+        anstoss.release();
+    }
+
+    @Override
+    public synchronized void start() {
+        if (thread == null) {
+            thread = Thread.ofVirtual().name("llm-pruefung").unstarted(this::laufe);
+            thread.start();
+        }
+    }
+
+    @Override
+    public synchronized void stop() {
+        if (thread != null) {
+            thread.interrupt();
+            thread = null;
+        }
+        brichTestAb();
+    }
+
+    @Override
+    public boolean isRunning() {
+        return thread != null;
+    }
+
+    private void laufe() {
+        while (thread == Thread.currentThread()) {
+            try {
+                siehNach();
+            } catch (RuntimeException e) {
+                // Meist ist die Datenbank kurz weg.
+                LOG.error("Das LLM ließ sich nicht prüfen", e);
+            }
+            try {
+                anstoss.tryAcquire(pause.toMillis(), TimeUnit.MILLISECONDS);
+                anstoss.drainPermits();
+            } catch (InterruptedException e) {
+                return;
+            }
+        }
+    }
+
+    private void siehNach() {
+        int geprueft;
+        Verbindung ziel;
+        synchronized (this) {
+            geprueft = fassung;
+            ziel = verbindung;
+        }
+        if (ziel == null) {
+            ziel = lade(geprueft);
+        }
+        if (ziel == null) {
+            return;
+        }
+        String neu = null;
+        try {
+            ziel.modelle();
+        } catch (RuntimeException e) {
+            int status = Stoerung.status(e).orElse(0);
+            // Die Liste der Modelle bieten nicht alle Server an, geantwortet hat er trotzdem.
+            if (status != 400 && status != 404 && status != 405) {
+                neu = Stoerung.text(e, ziel.adresse());
+            }
+        }
+        vermerke(geprueft, neu);
+    }
+
+    /** @return {@code null}, wenn es nichts zu prüfen gibt */
+    private @Nullable Verbindung lade(int geprueft) {
+        Einstellung neu = Zugriff.alsDienst(speicher::lies).orElse(null);
+        Verbindung ziel = null;
+        String fehlt = null;
+        if (neu != null) {
+            try {
+                String schluessel = neu.zugang() == null
+                        ? ""
+                        : Zugriff.alsDienst(() -> zugaenge.lies(neu.zugang())).klartext();
+                ziel = new Verbindung(neu.adresse(), neu.modell(), schluessel, neu.ausserhalbBestaetigt());
+            } catch (IllegalStateException e) {
+                fehlt = "Sein gespeicherter Schlüssel lässt sich nicht lesen. Stelle den Hauptschlüssel wieder her"
+                        + " oder gib den Schlüssel für das LLM neu ein.";
+            }
+        }
+        synchronized (this) {
+            if (geprueft != fassung) {
+                return null;
+            }
+            geladen = true;
+            einstellung = neu;
+            verbindung = ziel;
+            problem = fehlt;
+        }
+        return ziel;
+    }
+
+    private synchronized void vermerke(int geprueft, @Nullable String neu) {
+        if (geprueft != fassung || thread == null) {
+            return;
+        }
+        boolean zurueck = neu == null && !erreichbar;
+        if (neu != null && problem == null) {
+            LOG.warn("Das LLM ist nicht erreichbar, Näheres steht unter „Einstellungen“");
+        } else if (neu == null && problem != null) {
+            LOG.info("Das LLM ist wieder erreichbar");
+        }
+        problem = neu;
+        erreichbar = neu == null;
+        Test bisher = einstellung.test();
+        if (zurueck && lauf == null && (bisher == null || !bisher.bestanden())) {
+            starteTest();
+        }
+    }
+
+    private void starteTest() {
+        int geprueft = fassung;
+        Verbindung ziel = verbindung;
+        Einstellung zu = einstellung;
+        List<Schritt> schritte = new CopyOnWriteArrayList<>();
+        Thread neu = Thread.ofVirtual().name("llm-test").unstarted(() -> {
+            Test ergebnis = null;
+            try {
+                Test test = new Verbindungstest(ziel, schritte::add, geduld).fuehreAus();
+                if (!Thread.currentThread().isInterrupted()) {
+                    speichere(zu, test);
+                    ergebnis = test;
+                }
+            } catch (RuntimeException e) {
+                LOG.error("Der Verbindungstest ist gescheitert", e);
+            } finally {
+                beendeTest(geprueft, ergebnis);
+            }
+        });
+        lauf = new Lauf(neu, schritte);
+        neu.start();
+    }
+
+    private synchronized void beendeTest(int geprueft, @Nullable Test ergebnis) {
+        if (geprueft != fassung) {
+            return;
+        }
+        lauf = null;
+        if (ergebnis != null) {
+            einstellung = einstellung.mitTest(ergebnis);
+        }
+        anstoss.release();
+    }
+
+    private void speichere(Einstellung zu, Test test) {
+        Zugriff.alsDienst(() -> transaktion.execute(status -> {
+            speicher.sperre();
+            speicher.lies().filter(zu::gleichesLlm).ifPresent(aktuell -> speicher.schreibe(aktuell.mitTest(test)));
+            return null;
+        }));
+    }
+
+    private void brichTestAb() {
+        if (lauf != null) {
+            lauf.thread().interrupt();
+            lauf = null;
+        }
+    }
+}
