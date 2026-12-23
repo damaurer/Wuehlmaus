@@ -19,6 +19,9 @@ final class Textlaenge {
     private static final int[] STUFEN = {EMPFOHLEN, 16000, 32000};
     private static final int EINGRENZEN = 3;
     private static final int SAETZE_ZUM_EICHEN = 80;
+    /** Ungefähr so viel zählen die Frage und das, was der Server selbst um sie herum schreibt. */
+    private static final int TOKEN_UM_DEN_TEXT = 40;
+
     private static final String SATZ = "Der Garten hinter dem Haus ist im Sommer besonders grün. ";
 
     /** @param token wie viele Token der Server gelesen haben will, 0 ohne Angabe */
@@ -67,6 +70,10 @@ final class Textlaenge {
         int schlecht = 0;
         for (int stufe : STUFEN) {
             grenze = pruefe(stufe);
+            if (grenze == Grenze.ANFANG_FEHLT) {
+                // Kleine Modelle verlesen sich auch einmal.
+                grenze = pruefe(stufe);
+            }
             if (grenze != Grenze.KEINE) {
                 schlecht = stufe;
                 break;
@@ -75,6 +82,10 @@ final class Textlaenge {
         }
         if (grenze == Grenze.KEINE || grenze == Grenze.ZEIT || grenze == Grenze.ABBRUCH) {
             return new Befund(gut, grenze);
+        }
+        if (grenze != Grenze.ANFANG_FEHLT) {
+            // Der Server zählt oder meldet verlässlich. Dann verfälscht ein unaufmerksames Modell nur das Ergebnis.
+            findetKennwort = false;
         }
         for (int i = 0; i < EINGRENZEN; i++) {
             int mitte = (gut + schlecht) / 2;
@@ -103,7 +114,7 @@ final class Textlaenge {
             return Grenze.ABGESCHNITTEN;
         }
         double token = messung.token() > 0 ? messung.token() : zeichen / 4.5;
-        tokenJeSatz = token / SAETZE_ZUM_EICHEN;
+        tokenJeSatz = (token - TOKEN_UM_DEN_TEXT) / SAETZE_ZUM_EICHEN;
         nanosJeToken = dauer / token;
         return Grenze.KEINE;
     }
@@ -117,7 +128,7 @@ final class Textlaenge {
         try {
             Messung messung = frage((int) (laenge / tokenJeSatz));
             nanosJeToken = (double) (System.nanoTime() - beginn) / laenge;
-            if (messung.token() > 0 && messung.token() < 0.9 * laenge) {
+            if (messung.token() > 0 && messung.token() < 0.96 * laenge) {
                 return Grenze.ABGESCHNITTEN;
             }
             return findetKennwort && !messung.anfangGefunden() ? Grenze.ANFANG_FEHLT : Grenze.KEINE;
@@ -160,7 +171,7 @@ final class Textlaenge {
                 "Nutzbar sind %srund %,d Token, das sind etwa %d Seiten Text.",
                 offen ? "mindestens " : "",
                 gerundet,
-                Math.max(1, gerundet / 600));
+                Math.round(gerundet / 600.0));
         String warum = switch (befund.grenze()) {
             case KEINE -> "";
             case ZEIT -> " Mehr dauert auf diesem Gerät zu lange für den Test.";

@@ -87,6 +87,15 @@ class VerbindungstestTest {
     }
 
     @org.junit.jupiter.api.Test
+    void einUnaufmerksamesModellVerfaelschtDieGrenzeDesServersNicht() {
+        server.kontext = 5000;
+        server.schneidetAb = true;
+        server.unaufmerksamAb = 2000;
+
+        assertThat(teste().textlaenge()).isBetween(4000, 5000);
+    }
+
+    @org.junit.jupiter.api.Test
     void hoertAufWennDasMessenZuLangeDauert() {
         Test test = new Verbindungstest(verbindung(""), schritt -> {}, Duration.ZERO).fuehreAus();
 

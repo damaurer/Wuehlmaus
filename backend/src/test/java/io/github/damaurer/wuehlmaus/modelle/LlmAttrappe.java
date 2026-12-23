@@ -34,6 +34,9 @@ final class LlmAttrappe implements AutoCloseable {
     volatile boolean kenntFormat = true;
     volatile boolean kenntFunktionen = true;
     volatile boolean kenntZusatzangaben = true;
+    /** Ab so vielen Token übersieht das Modell den Anfang, obwohl der Server ihn gelesen hat. */
+    volatile int unaufmerksamAb = Integer.MAX_VALUE;
+
     volatile String modell = "probe";
     volatile String schluessel;
     volatile int fehlerBeimAntworten;
@@ -112,7 +115,8 @@ final class LlmAttrappe implements AutoCloseable {
             text = text.substring(text.length() - kontext * 4);
             token = kontext;
         }
-        Map<String, Object> nachricht = Map.of("role", "assistant", "content", inhalt(anfrage, text));
+        Map<String, Object> nachricht =
+                Map.of("role", "assistant", "content", inhalt(anfrage, token < unaufmerksamAb ? text : ""));
         if (kenntFunktionen && anfrage.has("tools")) {
             nachricht = Map.of(
                     "role",

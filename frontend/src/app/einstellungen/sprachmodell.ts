@@ -113,7 +113,7 @@ export class Sprachmodell {
     }
     this.offen.set(false);
     this.ausserhalb.set(false);
-    this.fertig('Gespeichert. Der Verbindungstest beginnt von selbst.');
+    this.fertig('Gespeichert.');
   };
 
   protected async teste() {
