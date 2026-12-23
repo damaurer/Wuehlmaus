@@ -303,7 +303,7 @@ class AnmeldungTest {
     private void leereKonten() {
         JdbcClient.create(new DriverManagerDataSource(
                         datenbank.getJdbcUrl(), datenbank.getUsername(), datenbank.getPassword()))
-                .sql("truncate protokoll, sitzung, person")
+                .sql("truncate person cascade")
                 .update();
     }
 
