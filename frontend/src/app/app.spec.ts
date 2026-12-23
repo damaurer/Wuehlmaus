@@ -7,6 +7,6 @@ describe('App', () => {
     await ansicht.whenStable();
 
     const seite = ansicht.nativeElement as HTMLElement;
-    expect(seite.querySelector('h1')?.textContent).toBe('Wühlmaus');
+    expect(seite.querySelector('h1')?.textContent).toBe('Absichtlich falsch');
   });
 });
