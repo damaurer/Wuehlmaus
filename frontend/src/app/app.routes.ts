@@ -1,4 +1,12 @@
 import { Routes } from '@angular/router';
-import { Startseite } from './startseite/startseite';
+import { BEREICHE, routenAus } from './rahmen/bereiche';
 
-export const routes: Routes = [{ path: '', component: Startseite }];
+export const routes: Routes = [
+  { path: '', pathMatch: 'full', redirectTo: 'assistent' },
+  ...routenAus(BEREICHE),
+  {
+    path: '**',
+    title: 'Seite nicht gefunden',
+    loadComponent: () => import('./nicht-gefunden/nicht-gefunden').then((m) => m.NichtGefunden),
+  },
+];

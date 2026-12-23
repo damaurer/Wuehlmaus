@@ -28,6 +28,17 @@ if curl -sS "$adresse/actuator/health" | grep -q '"status"'; then
 fi
 echo 'Startseite und Zustand des Backends sind erreichbar.'
 
+kopfzeilen() { curl -fsS -o /dev/null -D - "$adresse$1" | tr -d '\r'; }
+kopfzeilen /api/zustand | grep -qix 'cache-control: no-store' || fehler 'Geräte dürfen API-Antworten aufheben.'
+kopfzeilen /manifest.webmanifest | grep -qi '^content-type: application/manifest+json' ||
+  fehler 'Die Angaben zur Installation als App fehlen.'
+curl -fsS "$adresse/ngsw.json" | grep -q '"dataGroups": \[\]' || fehler 'Der Service Worker speichert Daten.'
+stile=$(curl -fsS "$adresse/" | grep -o 'styles-[A-Za-z0-9_-]*\.css' | head -n 1)
+if curl -fsS "$adresse/" "$adresse/$stile" | grep -E '(src|href)="(https?:)?//|(url\(|@import )["'"'"']?(https?:)?//'; then
+  fehler 'Die Oberfläche lädt etwas von fremden Servern.'
+fi
+echo 'Die Oberfläche lädt nichts von fremden Servern, Geräte speichern keine API-Antworten.'
+
 curl -sS "$adresse/api/gibt-es-nicht?suche=geheim-eins" | grep -q '"title":"Nicht gefunden"' ||
   fehler 'Eine unbekannte Adresse bekommt nicht die einheitliche Fehlerantwort.'
 if sql "SELECT 'geheim-zwei'::int" 2>/dev/null; then fehler 'Der falsche Befehl wurde angenommen.'; fi

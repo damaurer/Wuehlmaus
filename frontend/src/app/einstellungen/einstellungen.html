@@ -1,0 +1,39 @@
+<app-seite titel="Einstellungen">
+  <section>
+    <h2>App auf diesem Gerät</h2>
+    @switch (installation.stand()) {
+      @case ('installiert') {
+        <p>Die Wühlmaus ist auf diesem Gerät als App installiert.</p>
+      }
+      @case ('angeboten') {
+        <p>Du kannst die Wühlmaus wie eine App installieren und vom Startbildschirm aus öffnen.</p>
+        <button type="button" app-knopf art="haupt" (click)="installation.installiere()">
+          App installieren
+        </button>
+      }
+      @case ('ueber-browsermenue') {
+        <p>
+          Du kannst die Wühlmaus über das Menü deines Browsers installieren. Der Eintrag heißt je
+          nach Browser „App installieren“ oder „Zum Startbildschirm hinzufügen“.
+        </p>
+      }
+      @case ('https-fehlt') {
+        <p>Installieren lässt sich die Wühlmaus erst über eine Adresse mit HTTPS.</p>
+      }
+    }
+    <p class="neben">
+      Gespeichert wird hier nur die Oberfläche. Dokumente lädt die App jedes Mal aus dem Heimnetz.
+    </p>
+  </section>
+
+  <section>
+    <h2>Zustand</h2>
+    <p role="status">{{ meldung() }}</p>
+    <button type="button" app-knopf (click)="zustand.reload()">Erneut prüfen</button>
+  </section>
+
+  <section>
+    <h2>Lizenzen</h2>
+    <p><a href="3rdpartylicenses.txt" target="_blank">Verwendete Software und Schriften</a></p>
+  </section>
+</app-seite>

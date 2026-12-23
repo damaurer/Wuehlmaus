@@ -49,7 +49,11 @@ pruefe_liste wuehlmaus.jar "$arbeit/jar" \
   '^(META-INF/MANIFEST\.MF|application\.yaml|logback-spring\.xml|db/migration/V[0-9]+__[a-z0-9_]+\.sql|io/github/damaurer/wuehlmaus/.+\.class)$' \
   io/github/damaurer/wuehlmaus/WuehlmausAnwendung.class
 
+oberflaeche='(main|styles|chunk)-[A-Za-z0-9_-]{8}\.(js|css)|media/ibm-plex-sans-[a-z-]+-[A-Z0-9]{8}\.woff2'
+oberflaeche+='|manifest\.webmanifest|logo\.svg|symbole/app-[a-z0-9-]+\.png'
+oberflaeche+='|ngsw\.json|(ngsw|safety)-worker\.js|worker-basic\.min\.js|3rdpartylicenses\.txt'
+
 # index.html liegt schon im Basis-Image und wird überschrieben, deshalb zählt hier das Hauptskript.
 pruefe_image wuehlmaus-frontend frontend/Dockerfile \
-  '^usr/share/nginx/html/([a-z]+-[A-Z0-9]{8}\.(js|css)|3rdpartylicenses\.txt)$' \
+  "^usr/share/nginx/html/($oberflaeche)$" \
   usr/share/nginx/html/3rdpartylicenses.txt

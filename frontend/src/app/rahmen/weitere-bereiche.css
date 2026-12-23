@@ -1,0 +1,48 @@
+:host {
+  position: relative;
+}
+
+button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--bedienhoehe);
+  height: var(--bedienhoehe);
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: var(--rundung);
+  cursor: pointer;
+}
+
+.menue {
+  position: absolute;
+  z-index: 1;
+  top: 100%;
+  right: 0;
+  min-width: 14rem;
+  padding: 4px;
+  background: var(--farbe-grund);
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--rundung);
+}
+
+.eintrag {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--bedienhoehe);
+  padding: 0 12px;
+  border-radius: var(--rundung);
+  cursor: pointer;
+}
+
+.eintrag:hover,
+.eintrag:focus {
+  background: var(--farbe-auswahl);
+}
+
+.eintrag:focus-visible {
+  outline-offset: -2px;
+}

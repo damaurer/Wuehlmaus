@@ -1,7 +1,84 @@
+/* Farben und Maße der ganzen Anwendung. Bausteine und Ansichten benutzen nur diese Variablen. */
+:root {
+  --farbe-haupt: #1f4a36;
+  --farbe-haupt-hell: #2f6b4f;
+  --farbe-auswahl: #e4eee8;
+  --farbe-fundstelle: #ffdf85; /* nur für Fundstellen in Dokumenten */
+  --farbe-text: #1d2823;
+  --farbe-nebentext: #55625b;
+  --farbe-grund: #ffffff;
+  --farbe-flaeche: #f5f7f6;
+  --farbe-linie: #d9e0dc;
+  --farbe-rand: #7f8c85; /* Umriss von Bedienelementen */
+  --farbe-warnung: #7a4300;
+  --farbe-warnung-flaeche: #fff1d6;
+
+  --schrift: 'IBM Plex Sans Variable', 'Segoe UI', Arial, sans-serif;
+  --rundung: 6px;
+  --bedienhoehe: 44px;
+  --seitenrand: 16px;
+  --leistenhoehe: 60px;
+}
+
+/* Dieselbe Grenze wie in app.css: ab hier steht das Menü an der Seite. */
+@media (min-width: 800px) {
+  :root {
+    --seitenrand: 32px;
+    --leistenhoehe: 0px;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  /* Per Tastatur angesprungene Elemente sollen nicht hinter der Leiste am unteren Rand liegen. */
+  scroll-padding-bottom: calc(var(--leistenhoehe) + 16px);
+}
+
 body {
   margin: 0;
-  color: #1d2823;
-  background: #ffffff;
-  font-family: system-ui, sans-serif;
+  color: var(--farbe-text);
+  background: var(--farbe-grund);
+  font-family: var(--schrift);
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
   line-height: 1.5;
+}
+
+h1,
+h2 {
+  margin: 0;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+h1 {
+  font-size: 1.5rem;
+  letter-spacing: -0.01em;
+}
+
+h2 {
+  font-size: 1.125rem;
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--farbe-haupt);
+}
+
+mark {
+  color: inherit;
+  background: var(--farbe-fundstelle);
+}
+
+:focus-visible {
+  outline: 2px solid var(--farbe-haupt-hell);
+  outline-offset: 2px;
 }

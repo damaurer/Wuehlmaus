@@ -6,6 +6,8 @@
 !tsconfig.json
 !tsconfig.app.json
 !nginx.conf
+!ngsw-config.json
 !api/openapi.json
+!public/
 !src/
 **/*.spec.ts
