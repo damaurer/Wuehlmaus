@@ -14,6 +14,10 @@ spring:
     user: ${spring.datasource.username}
     password: ${spring.datasource.password}
 
+# Datei mit dem Hauptschlüssel für gespeicherte Zugangsdaten, siehe docs/entwicklung.md
+wuehlmaus:
+  hauptschluessel: schluessel/hauptschluessel
+
 management:
   endpoints:
     web:

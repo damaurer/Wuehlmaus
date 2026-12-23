@@ -41,6 +41,9 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://datenbank:5432/wuehlmaus
       SPRING_DATASOURCE_USERNAME: wuehlmaus
       SPRING_DATASOURCE_PASSWORD: ${DATENBANK_PASSWORT:?Bitte in deploy/.env setzen, Vorlage ist .env.example}
+    volumes:
+      # Bewusst kein Volume wie die Datenbank: Der Schlüssel gehört nicht in deren Sicherung.
+      - ${WUEHLMAUS_SCHLUESSEL:-./schluessel}:/opt/wuehlmaus/schluessel:ro
     tmpfs:
       - /tmp
     networks:

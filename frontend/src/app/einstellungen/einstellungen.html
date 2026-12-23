@@ -29,6 +29,9 @@
   <section>
     <h2>Zustand</h2>
     <p role="status">{{ meldung() }}</p>
+    @for (hinweis of hinweise(); track hinweis) {
+      <p class="hinweis">{{ hinweis }}</p>
+    }
     <button type="button" app-knopf (click)="zustand.reload()">Erneut prüfen</button>
   </section>
 
