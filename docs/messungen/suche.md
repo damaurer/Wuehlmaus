@@ -41,7 +41,7 @@ Gemessen mit 20.000 Dokumenten und 60.000 Abschnitten auf vier Prozessorkernen:
 
 Zusammen bleibt das unter einer Sekunde. Auf einer NAS ist nicht gemessen, dort rechnet vor allem das Modell langsamer.
 
-`VieleDokumenteTest` vergleicht bei 20.000 Dokumenten außerdem die Vektorsuche mit einem Blick in jeden einzelnen Vektor: Es kommen immer so viele Treffer, wie es geben muss, und mehr als 95 % davon sind genau die ähnlichsten. Mit engem Filter sind es alle. Ohne die schrittweise Suche scheitert dieser Test.
+`VieleDokumenteTest` vergleicht bei 20.000 Dokumenten außerdem die Vektorsuche mit einem Blick in jeden einzelnen Vektor: Es kommen immer so viele Treffer, wie es geben muss, und im Schnitt über zehn Fragen sind mehr als 95 % der 100 ähnlichsten dabei. Mit engem Filter sind es alle. Ohne die schrittweise Suche scheitert dieser Test.
 
 ## Was die Messung nicht zeigt
 
