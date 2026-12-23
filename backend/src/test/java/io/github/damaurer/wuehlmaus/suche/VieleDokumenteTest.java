@@ -14,6 +14,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.IntStream;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -35,6 +36,15 @@ class VieleDokumenteTest {
 
     private static final int DOKUMENTE = 20_000;
     private static final int TREFFER = 200;
+
+    /**
+     * So viele der ähnlichsten müssen unter den Treffern sein. Ein Haufen hat 500 Vektoren, nach dem Filter
+     * auf ein Jahr noch 167. Alles dahinter ist vom Haufen der Frage etwa gleich weit weg und die Reihenfolge Zufall.
+     */
+    private static final int WICHTIGE = 100;
+
+    /** So viele Haufen dienen nacheinander als Frage. Bei nur einer schwankt der Anteil um mehrere Prozent. */
+    private static final int FRAGEN = 10;
 
     @Autowired
     private JdbcClient jdbc;
@@ -68,6 +78,7 @@ class VieleDokumenteTest {
                 """
                 insert into seite (dokument_id, nr, text, gewinnung) select id, 1, 'x', 'struktur' from dokument
                 """,
+                "select setseed(0.5)",
                 """
                 create table punkt as
                   select n, (select array_agg(random() - 0.5) from generate_series(1, 1024) where n > 0)::vector as v
@@ -124,7 +135,7 @@ class VieleDokumenteTest {
         assertThat(anteilGefunden(allesSehend, null, 2024)).isGreaterThan(0.95);
 
         assertThat(nutzungen("abschnitt_vektor")).isGreaterThan(vorher);
-        assertThat(dauer(() -> bedeutung(beschraenkteSicht, null, 2024))).isLessThan(Duration.ofSeconds(1));
+        assertThat(dauer(() -> bedeutung(1, beschraenkteSicht, null, 2024))).isLessThan(Duration.ofSeconds(1));
     }
 
     /** Bleibt wenig übrig, vergleicht die Suche alles davon. Hier darf also gar nichts fehlen. */
@@ -132,12 +143,20 @@ class VieleDokumenteTest {
     void mitEngemFilterFehltKeinTreffer() {
         assertThat(anteilGefunden(allesSehend, wenige, null)).isEqualTo(1);
         assertThat(anteilGefunden(allesSehend, null, 2023)).isEqualTo(1);
-        assertThat(bedeutung(allesSehend, null, 2023)).hasSize(100);
-        assertThat(bedeutung(beschraenkteSicht, wenige, null)).isEmpty();
+        assertThat(bedeutung(1, allesSehend, null, 2023)).hasSize(100);
+        assertThat(bedeutung(1, beschraenkteSicht, wenige, null)).isEmpty();
+    }
+
+    /** Der Durchschnitt über mehrere Fragen. */
+    private double anteilGefunden(UUID person, @Nullable UUID besitzer, @Nullable Integer jahr) {
+        return IntStream.rangeClosed(1, FRAGEN)
+                .mapToDouble(frage -> anteilGefunden(frage, person, besitzer, jahr))
+                .average()
+                .orElseThrow();
     }
 
     /** Vergleicht mit dem, was ein Blick in jeden einzelnen Vektor ergibt. */
-    private double anteilGefunden(UUID person, @Nullable UUID besitzer, @Nullable Integer jahr) {
+    private double anteilGefunden(int frage, UUID person, @Nullable UUID besitzer, @Nullable Integer jahr) {
         List<UUID> richtig = Zugriff.alsDienst(() -> jdbc.sql("""
                         select a.id from abschnitt a join dokument d on d.id = a.dokument_id
                          where (not d.beschraenkt or exists (
@@ -145,21 +164,26 @@ class VieleDokumenteTest {
                            and (cast(:besitzer as uuid) is null or exists (
                                  select from dokument_besitzer b where b.dokument_id = d.id and b.person_id = :besitzer))
                            and (cast(:jahr as int) is null or d.jahr = :jahr)
-                         order by (a.vektor <=> (select v from punkt where n = 7)) + 0 limit :anzahl
+                         order by (a.vektor <=> (select v from punkt where n = :frage)) + 0 limit :anzahl
                         """)
+                .param("frage", frage)
                 .param("person", person)
                 .param("besitzer", besitzer)
                 .param("jahr", jahr)
                 .param("anzahl", TREFFER)
                 .query(UUID.class)
                 .list());
-        List<UUID> gefunden = bedeutung(person, besitzer, jahr);
+        List<UUID> gefunden = bedeutung(frage, person, besitzer, jahr);
         assertThat(gefunden).hasSameSizeAs(richtig).doesNotHaveDuplicates();
-        return (double) gefunden.stream().filter(richtig::contains).count() / richtig.size();
+        return (double) richtig.subList(0, WICHTIGE).stream()
+                        .filter(gefunden::contains)
+                        .count()
+                / WICHTIGE;
     }
 
-    private List<UUID> bedeutung(UUID person, @Nullable UUID besitzer, @Nullable Integer jahr) {
-        String vektor = Zugriff.alsDienst(() -> jdbc.sql("select v::text from punkt where n = 7")
+    private List<UUID> bedeutung(int frage, UUID person, @Nullable UUID besitzer, @Nullable Integer jahr) {
+        String vektor = Zugriff.alsDienst(() -> jdbc.sql("select v::text from punkt where n = ?")
+                .param(frage)
                 .query(String.class)
                 .single());
         return Zugriff.alsPerson(
