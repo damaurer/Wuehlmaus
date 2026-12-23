@@ -48,7 +48,8 @@ warte_auf_hinweise() { # Muster; die Ablage wird alle 10 Sekunden geprüft
   done
   fehler "$2"
 }
-compose exec -T backend java -XshowSettings:properties -version 2>&1 | grep -q 'sun.jnu.encoding = UTF-8' ||
+java_angaben=$(compose exec -T backend java -XshowSettings:properties -version 2>&1)
+grep -q 'sun.jnu.encoding = UTF-8' <<<"$java_angaben" ||
   fehler 'Das Backend kann keine Dateinamen mit Umlauten anlegen.'
 kennzeichen=ablage/.wuehlmaus-ablage
 compose exec -T backend mv "$kennzeichen" ablage/verlegt
