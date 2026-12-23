@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
  * Vergleicht Angaben unabhängig von der Schreibweise: „24. Oktober 2025“ und „24.10.2025“ sind gleich,
  * ebenso „1.234,50 EUR“ und „1234,5 €“.
  */
-final class Vergleich {
+public final class Vergleich {
 
     private static final List<String> MONATE = List.of(
             "januar",
@@ -48,7 +48,7 @@ final class Vergleich {
     private Vergleich() {}
 
     /** @param erwartet eine Angabe, oder mehrere gleichwertige, getrennt durch „|“ */
-    static boolean enthaelt(String text, String erwartet) {
+    public static boolean enthaelt(String text, String erwartet) {
         return Arrays.stream(erwartet.split("\\|")).anyMatch(angabe -> enthaeltAngabe(text, angabe.strip()));
     }
 
@@ -70,7 +70,7 @@ final class Vergleich {
      * Nummern, Beträge und Daten, die der Text nennt, obwohl sie in {@code belege} nicht stehen. Zahlen
      * mit höchstens zwei Stellen zählen nicht, dahinter stecken meist Aufzählungen.
      */
-    static Set<String> unbelegt(String text, String belege) {
+    public static Set<String> unbelegt(String text, String belege) {
         Set<String> ergebnis = new TreeSet<>(daten(text));
         ergebnis.removeAll(daten(belege));
         String kern = kern(belege);

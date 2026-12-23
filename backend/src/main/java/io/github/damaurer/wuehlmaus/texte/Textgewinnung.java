@@ -1,25 +1,18 @@
 package io.github.damaurer.wuehlmaus.texte;
 
-import io.github.damaurer.wuehlmaus.ablage.AblageNichtErreichbar;
-import io.github.damaurer.wuehlmaus.ablage.Ablagepfad;
 import io.github.damaurer.wuehlmaus.ablage.Pruefsumme;
 import io.github.damaurer.wuehlmaus.auftraege.Auftraege;
 import io.github.damaurer.wuehlmaus.auftraege.Auftrag;
 import io.github.damaurer.wuehlmaus.auftraege.Auftragsart;
 import io.github.damaurer.wuehlmaus.auftraege.NeuerAuftrag;
 import io.github.damaurer.wuehlmaus.dokumente.DateiAufgenommen;
-import io.github.damaurer.wuehlmaus.dokumente.Dokumentaufnahme;
 import io.github.damaurer.wuehlmaus.dokumente.Originale;
 import io.github.damaurer.wuehlmaus.dokumente.Originale.Original;
 import io.github.damaurer.wuehlmaus.texte.Lesung.Ergebnis;
+import io.github.damaurer.wuehlmaus.texte.Lesung.Seite;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.nio.file.Files;
-import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
-import java.time.Duration;
-import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -45,23 +38,22 @@ class Textgewinnung implements Auftragsart {
     /** Erst alle Dateien erfassen, das geht schnell, dann ihren Text lesen. */
     private static final int VORRANG = 3 * NeuerAuftrag.NORMALER_VORRANG;
 
-    private static final Duration PAUSE_OHNE_ABLAGE = Duration.ofMinutes(10);
     private static final Logger LOG = LoggerFactory.getLogger(Textgewinnung.class);
 
     private final Originale originale;
-    private final Dokumentaufnahme aufnahme;
+    private final Arbeitskopien arbeitskopien;
     private final Leseprozesse leseprozesse;
     private final Texte texte;
     private final Auftraege auftraege;
 
     Textgewinnung(
             Originale originale,
-            Dokumentaufnahme aufnahme,
+            Arbeitskopien arbeitskopien,
             Leseprozesse leseprozesse,
             Texte texte,
             Auftraege auftraege) {
         this.originale = originale;
-        this.aufnahme = aufnahme;
+        this.arbeitskopien = arbeitskopien;
         this.leseprozesse = leseprozesse;
         this.texte = texte;
         this.auftraege = auftraege;
@@ -91,53 +83,39 @@ class Textgewinnung implements Auftragsart {
         if (texte.aktuell(dokument)) {
             return Abschluss.NICHTS;
         }
-        for (Original original : originale.zu(dokument)) {
-            try {
-                Lesung lesung = lies(original, auftrag);
-                if (lesung.ergebnis() != Ergebnis.GELESEN) {
-                    LOG.info("Text von Dokument {} nicht lesbar: {}", dokument, lesung.ergebnis());
-                }
-                return () -> texte.speichere(dokument, original.pruefsumme(), lesung);
-            } catch (AblageNichtErreichbar e) {
-                // Kein Fehler dieses Dokuments. Den Hinweis dazu geben Dateiablage und Bestand.
-                return () -> auftraege.stelleEin(
-                        fuer(dokument).fruehestensAm(Instant.now().plus(PAUSE_OHNE_ABLAGE)));
-            } catch (NoSuchFileException e) {
-                // Mit diesem Vermerk fällt sie der Durchsicht auf, wenn sie wieder da ist.
-                aufnahme.vermisse(original.id());
-            }
+        List<Original> dateien = originale.zu(dokument);
+        if (dateien.isEmpty()) {
+            return Abschluss.NICHTS;
         }
-        return Abschluss.NICHTS;
+        Pruefsumme inhalt = dateien.getFirst().pruefsumme();
+        if (dateien.getFirst().groesse() > BYTES_HOECHSTENS) {
+            return () -> speichere(dokument, inhalt, Lesung.ohneText(Ergebnis.ZU_GROSS, null));
+        }
+        return arbeitskopien.mit(dateien, fuer(dokument), (kopie, name) -> {
+            Lesung lesung = lies(kopie, name, auftrag);
+            return () -> speichere(dokument, inhalt, lesung);
+        });
     }
 
-    private Lesung lies(Original original, Auftrag auftrag) throws IOException, InterruptedException {
-        if (original.groesse() > BYTES_HOECHSTENS) {
-            return Lesung.ohneText(Ergebnis.ZU_GROSS, null);
+    private void speichere(UUID dokument, Pruefsumme inhalt, Lesung lesung) {
+        if (lesung.ergebnis() != Ergebnis.GELESEN) {
+            LOG.info("Text von Dokument {} nicht lesbar: {}", dokument, lesung.ergebnis());
         }
-        Path kopie = Files.createTempFile("wuehlmaus-text", null);
+        texte.speichere(dokument, inhalt, lesung);
+        if (lesung.seiten().contains(Seite.BILD)) {
+            auftraege.stelleEin(Scanlesung.fuer(dokument));
+        }
+    }
+
+    private Lesung lies(Path kopie, String name, Auftrag auftrag) throws IOException, InterruptedException {
         try {
-            Pruefsumme gelesen;
-            try (InputStream inhalt = originale.oeffne(original);
-                    OutputStream ziel = Files.newOutputStream(kopie)) {
-                gelesen = Pruefsumme.uebertrage(inhalt, ziel);
-            }
-            if (!gelesen.equals(original.pruefsumme())) {
-                // Die Durchsicht bemerkt das auch und nimmt den neuen Inhalt auf.
-                throw new IOException("Die Datei hat sich inzwischen geändert");
-            }
-            return leseprozesse.lies(kopie, name(original.pfad()));
+            return leseprozesse.lies(kopie, name);
         } catch (Leseprozesse.Abgebrochen e) {
             // Vielleicht war nur das Gerät überlastet. Beim zweiten Mal liegt es an der Datei.
             if (auftrag.versuch() < 2) {
                 throw e;
             }
             return Lesung.ohneText(Ergebnis.ABGEBROCHEN, null);
-        } finally {
-            Files.deleteIfExists(kopie);
         }
-    }
-
-    private static String name(Ablagepfad pfad) {
-        return pfad.wert().substring(pfad.wert().lastIndexOf('/') + 1);
     }
 }

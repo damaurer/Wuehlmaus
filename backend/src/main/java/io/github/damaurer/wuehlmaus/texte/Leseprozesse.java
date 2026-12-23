@@ -24,7 +24,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.FileSystemUtils;
 
 /**
- * Liest Dateien in eigenen Prozessen. Eine Datei, die den Speicher füllt oder das Lesen endlos dauern
+ * Liest Dateien und erkennt Text in eigenen Prozessen. Eine Datei, die den Speicher füllt oder das Lesen endlos dauern
  * lässt, trifft so nur ihren Prozess und nie die Anwendung.
  *
  * <p>Ein Prozess liest viele Dateien nacheinander, denn sein Start dauert länger als die meisten von
@@ -39,6 +39,11 @@ class Leseprozesse implements DisposableBean {
         Abgebrochen(String grund) {
             super(grund);
         }
+    }
+
+    @FunctionalInterface
+    private interface Antwort<T> {
+        T lies(DataInputStream quelle) throws IOException;
     }
 
     private static final Duration LEERLAUF = Duration.ofMinutes(1);
@@ -72,14 +77,28 @@ class Leseprozesse implements DisposableBean {
      * @throws Abgebrochen wenn es zu lange dauert oder der Prozess dabei endet
      */
     Lesung lies(Path datei, String name) throws IOException, InterruptedException {
+        return frage(datei, name, Leseprogramm.ALLE_SEITEN, Lesung::lies);
+    }
+
+    /**
+     * Erkennt den Text auf einer Seite, die ein Bild ist.
+     *
+     * @param nr beginnt bei 1
+     * @throws Abgebrochen wenn es zu lange dauert oder der Prozess dabei endet
+     */
+    Erkennung erkenne(Path datei, String name, int nr) throws IOException, InterruptedException {
+        return frage(datei, name, nr, Erkennung::lies);
+    }
+
+    private <T> T frage(Path datei, String name, int seite, Antwort<T> form) throws IOException, InterruptedException {
         Prozess prozess = nimm();
         boolean gelungen = false;
         try {
             // In einem eigenen Thread, denn das Warten auf eine Antwort lässt sich nicht unterbrechen.
-            Future<Lesung> antwort = gespraeche.submit(() -> prozess.frage(datei, name));
-            Lesung lesung = antwort.get(hoechstdauer.toMillis(), TimeUnit.MILLISECONDS);
+            Future<T> antwort = gespraeche.submit(() -> prozess.frage(datei, name, seite, form));
+            T ergebnis = antwort.get(hoechstdauer.toMillis(), TimeUnit.MILLISECONDS);
             gelungen = true;
-            return lesung;
+            return ergebnis;
         } catch (TimeoutException e) {
             throw new Abgebrochen("Das Lesen hat zu lange gedauert");
         } catch (ExecutionException e) {
@@ -176,15 +195,18 @@ class Leseprozesse implements DisposableBean {
             return prozess.isAlive();
         }
 
-        Lesung frage(Path datei, String name) throws IOException {
+        <T> T frage(Path datei, String name, int seite, Antwort<T> form) throws IOException {
             anfrage.writeUTF(datei.toAbsolutePath().toString());
             anfrage.writeUTF(name);
+            anfrage.writeInt(seite);
             anfrage.flush();
             gelesen++;
-            return Lesung.lies(antwort);
+            return form.lies(antwort);
         }
 
         void beende() {
+            // Die Texterkennung läuft als eigenes Programm darunter und bliebe sonst übrig.
+            prozess.descendants().forEach(ProcessHandle::destroyForcibly);
             prozess.destroyForcibly();
             // Erst danach legt er nichts mehr in seinen Ordner.
             prozess.onExit().thenRun(() -> {

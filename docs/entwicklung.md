@@ -14,6 +14,7 @@ So baust, startest und prüfst du die Wühlmaus auf deinem Rechner.
 
 - Java 25 (JDK). Maven lädt sich beim ersten Aufruf von `./mvnw` selbst.
 - Node.js 24 mit npm. Es geht auch mit Node.js 22 ab 22.22.3.
+- Zum Erkennen von Text auf Scans und Fotos unter Ubuntu oder Debian: `sudo apt install tesseract-ocr tesseract-ocr-deu libheif-examples libheif-plugin-libde265 libopenjp2-tools`. Ohne diese Programme warten solche Seiten, und die Tests dazu werden übersprungen. Das Image enthält sie.
 - Docker mit Compose. Das Backend braucht es für seine Tests und für die Datenbank beim Entwickeln. Empfohlen ist Docker 28 oder neuer: Erst damit sind Backend und Datenbank auch von den anderen Diensten des Geräts getrennt. Docker 27 lehnt die Einstellung dafür ab, und die Container starten nicht.
 
 ## Starten
@@ -77,7 +78,8 @@ An der Datei `.wuehlmaus-ablage` erkennt die Wühlmaus ihre Ablage wieder. Fehlt
 - **Wer die Dokumente sieht:** Bis sie einem Ordner zugeordnet sind, nur der Verwalter mit dem ältesten Konto.
 - **Doppelte Dateien** ergeben ein einziges Dokument, auch wenn sie anders heißen.
 - **Übergangen** werden leere und versteckte Dateien, Verknüpfungen, Papierkörbe und Hilfsdateien von Systemen, halbe Downloads und Sperrdateien von Office.
-- **Text lesen kann sie** aus PDF, Word, Excel, PowerPoint, LibreOffice, RTF, E-Mail-Dateien (`.eml`, `.msg`), HTML und reinem Text. Mit Passwort geschützte und beschädigte Dateien nimmt sie auf, aber ohne Text. Scans und Fotos kann sie noch nicht lesen.
+- **Text lesen kann sie** aus PDF, Word, Excel, PowerPoint, LibreOffice, RTF, E-Mail-Dateien (`.eml`, `.msg`), HTML und reinem Text. Mit Passwort geschützte und beschädigte Dateien nimmt sie auf, aber ohne Text.
+- **Scans und Fotos** liest sie mit Texterkennung, auch schief oder verkehrt herum: PDF, JPEG, PNG, TIFF, WebP und HEIC (iPhone). Das dauert einige Sekunden je Seite, bei vielen Dokumenten also Stunden. Gedrucktes erkennt sie, Handschrift nicht.
 - **Freigabe:** Hänge sie ein, bevor die Container starten. Ist der Ordner leer, zeigt die Wühlmaus unter „Einstellungen“ einen Hinweis.
 
 ### LLM anbinden
@@ -278,12 +280,35 @@ Nach jeder Aufnahme stellt das Modul `texte` den Auftrag `text_gewinnen` ein, we
 
 - **Unlesbar ist ein Ergebnis, kein Fehler:** Dateien mit Passwort, beschädigte, zu große und solche ohne Text stehen mit ihrem Grund in `textstand.ergebnis`. Der Auftrag gilt als fertig. `gescheitert` heißt dagegen, dass sich die Datei nicht holen ließ.
 - **`unvollstaendig`** heißt: Es gibt Text, aber eine Grenze war erreicht, oder ein Anhang ließ sich nicht lesen.
-- **Seiten ohne `gewinnung`** sind Bilder, die noch auf die Texterkennung warten: Fotos, Scans und PDF-Seiten, deren Text nicht zu gebrauchen ist. Das entscheidet `Seitenurteil`, im Zweifel für die Texterkennung.
-- **Was eine Seite ist:** bei PDF die Seite, sonst eine Folie oder ein Tabellenblatt. Word speichert keine festen Seiten, dort steht alles auf der ersten. Jeder Anhang beginnt am Ende auf einer neuen, mit seinem Namen in der ersten Zeile.
+- **Seiten ohne `gewinnung`** sind Bilder, die noch auf die [Texterkennung](#text-von-scans-und-fotos) warten: Fotos, Scans und PDF-Seiten, deren Text nicht zu gebrauchen ist. Das entscheidet `Seitenurteil`, im Zweifel für die Texterkennung.
+- **Was eine Seite ist:** bei PDF und TIFF die Seite, sonst eine Folie oder ein Tabellenblatt. Word speichert keine festen Seiten, dort steht alles auf der ersten. Jeder Anhang beginnt am Ende auf einer neuen, mit seinem Namen in der ersten Zeile.
 - **Eigener Prozess:** Gelesen wird im `Leseprogramm`, das `Leseprozesse` startet, mit höchstens 512 MB Heap und ohne die Umgebung des Backends. Füllt eine Datei den Speicher oder dauert sie länger als 5 Minuten, endet nur dieser Prozess. Es laufen höchstens so viele wie Aufträge gleichzeitig, und ohne Arbeit enden sie nach einer Minute.
 - **Grenzen:** 200 MB je Datei, 10 Millionen Zeichen, 5.000 Seiten, Anhänge bis zur dritten Ebene und höchstens 200. Während des Lesens liegt eine Kopie der Datei in `/tmp`, im Container also im Arbeitsspeicher.
 - **Nichts wird ausgeführt:** Makros und Skripte sind für beide Bibliotheken nur Daten.
 - **Neues Format:** das passende Modul von Tika in die `pom.xml` und eine Testdatei nach `backend/src/test/resources/dokumente`. Ihr Inhalt ist erfunden.
+
+### Text von Scans und Fotos
+
+Hat ein Dokument Seiten, die nur ein Bild sind, folgt der Auftrag `text_erkennen` (`Scanlesung`). Er liest im selben eigenen Prozess Seite für Seite:
+
+1. `Seitenbild` holt die Seite als Bild in Graustufen, so wie ein Betrachter sie zeigt.
+2. `Bildvorbereitung` und `Schriftbild` machen das Papier überall weiß, verstärken blasse Schrift, entfernen Flecken, Streifen und dunkle Ränder und richten die Zeilen waagerecht aus.
+3. `Tesseract` bestimmt, wo oben ist, und liest die Wörter. Es steckt hinter der Schnittstelle `Texterkennung` und lässt sich dort austauschen.
+4. `Seitenerkennung` macht daraus Text. Ist die Güte schlecht, probiert sie auch die anderen Drehungen.
+
+| Spalte in `seite` | Inhalt |
+| --- | --- |
+| `guete` | Wie sicher der Text stimmt, von 0 bis 100. Leer, wenn nichts auf der Seite ist |
+| `unsicher` | Die Güte liegt unter 88. Dann ist oft mehr als jedes zwanzigste Wort falsch |
+| `drehung` | So viel Grad im Uhrzeigersinn ist die Seite zu drehen, damit die Schrift aufrecht steht |
+| `woerter` | Je Wort eine Liste: Anfang und Ende in `text`, dann links, oben, rechts, unten, dann seine Güte |
+
+- **Lage der Wörter:** in Zehntausendsteln der Breite und Höhe der Seite, nachdem sie um `drehung` gedreht ist. Bei Fotos gilt sie nach der Drehung aus EXIF, die ein Browser von selbst anwendet.
+- **Lange Dokumente:** Nach 3 Minuten speichert der Auftrag, was er hat, und stellt den Rest neu ein.
+- **Bricht eine Seite zweimal ab,** gilt sie als unlesbar, mit Güte 0. Die übrigen gehen weiter.
+- **Kein Text:** Bei einer Güte unter 30 wird nichts gespeichert, etwa bei einem Landschaftsfoto. Handschrift wird nicht erkannt.
+- **HEIC und JPEG 2000** wandelt `Umwandler` mit kleinen Programmen aus dem Image um. Danach lesen sie auch `ImageIO` und PDFBox.
+- **Ergebnis messen:** `TestsatzErkennungTest` prüft alle Scans und Fotos des Testsatzes. Die Bewertung steht in [messungen/texterkennung.md](messungen/texterkennung.md). Wer etwas an der Vorbereitung ändert, misst neu und passt sie an.
 
 ## Hintergrundarbeit
 
@@ -364,8 +389,8 @@ Für Docker gibt es zwei Skripte. Sie prüfen die Images, die `docker compose bu
 
 | Skript | Prüft |
 | --- | --- |
-| `deploy/pruefung/image-inhalt.sh` | In den Images liegt nur die fertige Anwendung, kein Quelltext, kein README, kein Wiki |
-| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel, ohne Dateiablage oder mit einem ausgeschalteten LLM läuft die Anwendung mit einem Hinweis weiter, das Backend erreicht das eigene Gerät und sonst nur eingestellte Ziele, vorhandene Dokumente werden samt Text und Vorschaubild eingelesen und bleiben unverändert, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
+| `deploy/pruefung/image-inhalt.sh` | In den Images liegen nur die fertige Anwendung und Pakete der Distribution, kein Quelltext, kein README, kein Wiki |
+| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel, ohne Dateiablage oder mit einem ausgeschalteten LLM läuft die Anwendung mit einem Hinweis weiter, das Backend erreicht das eigene Gerät und sonst nur eingestellte Ziele, vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, und bleiben unverändert, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
 
 `betrieb.sh` startet ein eigenes Compose-Projekt auf Port 18080 und räumt es wieder ab. Eine laufende Installation bleibt unberührt.
 

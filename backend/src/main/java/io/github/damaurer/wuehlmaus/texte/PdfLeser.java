@@ -12,6 +12,7 @@ import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.contentstream.PDFGraphicsStreamEngine;
 import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.io.MemoryUsageSetting;
+import org.apache.pdfbox.io.RandomAccessStreamCache.StreamCacheCreateFunction;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
@@ -35,8 +36,7 @@ final class PdfLeser {
 
     /** @return das Vorschaubild, wenn es sich zeichnen lässt */
     static byte @Nullable [] lies(Path datei, Textsammler sammler) throws IOException {
-        try (PDDocument pdf =
-                Loader.loadPDF(datei.toFile(), MemoryUsageSetting.setupMixed(IM_SPEICHER_HOECHSTENS).streamCache)) {
+        try (PDDocument pdf = Loader.loadPDF(datei.toFile(), speicher())) {
             if (pdf.getNumberOfPages() == 0) {
                 throw new IOException("Keine Seiten");
             }
@@ -51,6 +51,10 @@ final class PdfLeser {
             }
             return vorschau;
         }
+    }
+
+    static StreamCacheCreateFunction speicher() {
+        return MemoryUsageSetting.setupMixed(IM_SPEICHER_HOECHSTENS).streamCache;
     }
 
     /** Ausgefüllte Felder liegen sonst neben dem Seiteninhalt und fehlen im Text. */

@@ -8,6 +8,11 @@ RUN java -Djarmode=tools -jar target/wuehlmaus-backend-*.jar extract --layers --
     && mv schichten/application/*.jar schichten/application/wuehlmaus.jar
 
 FROM eclipse-temurin:25.0.5.1_2-jre-resolute
+# Texterkennung mit deutschem Sprachpaket, dazu Umwandler für HEIC und JPEG 2000
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        tesseract-ocr tesseract-ocr-deu libheif-examples libheif-plugin-libde265 libopenjp2-tools \
+    && rm -rf /var/lib/apt/lists/* /var/cache/ldconfig/* /var/log/*
 WORKDIR /opt/wuehlmaus
 # Bibliotheken zuerst: Sie ändern sich selten und bleiben so im Zwischenspeicher.
 COPY --from=bau /bau/schichten/dependencies/ ./

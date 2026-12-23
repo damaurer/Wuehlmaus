@@ -3,8 +3,10 @@ package io.github.damaurer.wuehlmaus.texte;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.damaurer.wuehlmaus.Datenbankcontainer;
+import io.github.damaurer.wuehlmaus.ablage.Pruefsumme;
 import io.github.damaurer.wuehlmaus.auftraege.Auftrag;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
+import io.github.damaurer.wuehlmaus.testsatz.Testsatz;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -16,6 +18,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -56,6 +59,9 @@ class TextgewinnungTest {
     private Textgewinnung textgewinnung;
 
     @Autowired
+    private Texte texte;
+
+    @Autowired
     private TransactionTemplate transaktion;
 
     @BeforeEach
@@ -88,6 +94,57 @@ class TextgewinnungTest {
                         .query(Long.class)
                         .single()))
                 .isZero();
+    }
+
+    @Test
+    @ExtendWith(MitProgrammen.class)
+    void erkenntDenTextVonScansUndFotos() throws Exception {
+        Path scan = Testsatz.schreibe(Testsatz.dokument("kassenbon-baumarkt"), bestand);
+        Path foto = Testsatz.schreibe(Testsatz.dokument("kassenbon-supermarkt-1"), bestand);
+        String schlechtes = scan.getFileName().toString();
+        String gutes = foto.getFileName().toString();
+
+        warteBis(() -> assertThat(List.of(schlechtes, gutes))
+                .allSatisfy(
+                        name -> assertThat(werte("select gewinnung from seite join datei using (dokument_id)", name))
+                                .containsExactly("texterkennung")));
+
+        assertThat(texte(schlechtes)).singleElement().asString().contains("Baumarkt", "61,42");
+        String unsicher = "select unsicher::text from seite join datei using (dokument_id)";
+        assertThat(werte(unsicher, schlechtes)).containsExactly("true");
+        assertThat(werte(unsicher, gutes)).containsExactly("false");
+        assertThat(werte("select guete::text from seite join datei using (dokument_id)", gutes))
+                .singleElement()
+                .satisfies(guete -> assertThat(Integer.parseInt(guete)).isBetween(Erkennung.GUETE_MINDESTENS, 100));
+        // Aus den Lagen ergibt sich Wort für Wort wieder der Text.
+        String ausLagen = """
+                select string_agg(substr(text, (w->>0)::int + 1, (w->>1)::int - (w->>0)::int), ' ' order by nr)
+                  from (select text, w, n as nr, dokument_id from seite, jsonb_array_elements(woerter)
+                               with ordinality as l(w, n)) s join datei using (dokument_id)
+                """;
+        assertThat(werte(ausLagen, schlechtes))
+                .containsExactly(texte(schlechtes).getFirst().replaceAll("\\s+", " "));
+    }
+
+    /** Während der Texterkennung kann die Datei neuen Inhalt bekommen und schon neu gelesen sein. */
+    @Test
+    void erkannterTextGiltNurFuerDenselbenInhalt() throws Exception {
+        Files.writeString(bestand.resolve("tausch.txt"), "neuer Inhalt");
+        warteBis(() -> assertThat(texte("tausch.txt")).containsExactly("neuer Inhalt"));
+        UUID dokument = UUID.fromString(
+                werte("select dokument_id::text from datei", "tausch.txt").getFirst());
+        Zugriff.alsDienst(() -> jdbc.sql("insert into seite (dokument_id, nr, text) values (?, 2, '')")
+                .param(dokument)
+                .update());
+        var erkannt = Map.of(2, new Erkennung("vom alten Inhalt", 90, 0, List.of()));
+
+        Zugriff.alsDienst(() -> transaktion.execute(status -> {
+            texte.speichereErkannte(dokument, new Pruefsumme("00".repeat(32)), erkannt);
+            return true;
+        }));
+
+        assertThat(texte("tausch.txt")).containsExactly("neuer Inhalt", "");
+        assertThat(Zugriff.alsDienst(() -> texte.wartendeSeiten(dokument))).containsExactly(2);
     }
 
     @Test
