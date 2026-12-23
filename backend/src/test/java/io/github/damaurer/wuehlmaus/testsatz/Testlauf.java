@@ -77,10 +77,10 @@ public final class Testlauf {
             den Dokumenten, sag das und nenne nichts anderes.
             - dokumente: die Nummern der Dokumente, aus denen die Antwort stammt""".formatted(HEUTE);
 
-    private static final Map<String, Object> ANTWORT_SCHEMA = objekt(Map.of(
-            "gefunden", Map.of("type", "boolean"),
-            "antwort", Map.of("type", "string"),
-            "dokumente", Map.of("type", "array", "items", Map.of("type", "integer"))));
+    private static final Map<String, Object> ANTWORT_SCHEMA = objekt(angaben(
+            "gefunden", angaben("type", "boolean"),
+            "antwort", angaben("type", "string"),
+            "dokumente", angaben("type", "array", "items", angaben("type", "integer"))));
 
     /** Wie lange es bis zum ersten Zeichen und bis zum Ende der Antwort gedauert hat. */
     record Zeit(Duration erstesWort, Duration gesamt) {}
@@ -166,15 +166,15 @@ public final class Testlauf {
 
     Einordnung ordneEin(Testdokument dokument) {
         Map<String, Object> felder = new LinkedHashMap<>();
-        felder.put("art", Map.of("type", "string", "enum", ARTEN));
-        felder.put("absender", Map.of("type", "string"));
-        felder.put("datum", Map.of("type", "string", "pattern", "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"));
-        felder.put("besitzer", Map.of("type", "string", "enum", List.of("Jonas", "Mira", GEMEINSAM)));
-        felder.put("kategorie", Map.of("type", "string", "enum", List.copyOf(KATEGORIEN.keySet())));
-        felder.put("jahr", Map.of("type", "integer"));
+        felder.put("art", angaben("type", "string", "enum", ARTEN));
+        felder.put("absender", angaben("type", "string"));
+        felder.put("datum", angaben("type", "string", "pattern", "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"));
+        felder.put("besitzer", angaben("type", "string", "enum", List.of("Jonas", "Mira", GEMEINSAM)));
+        felder.put("kategorie", angaben("type", "string", "enum", List.copyOf(KATEGORIEN.keySet())));
+        felder.put("jahr", angaben("type", "integer"));
         dokument.fakten()
                 .keySet()
-                .forEach(fakt -> felder.put(feld(fakt), Map.of("type", "string", "description", fakt)));
+                .forEach(fakt -> felder.put(feld(fakt), angaben("type", "string", "description", fakt)));
         String gesucht = dokument.fakten().keySet().stream()
                 .map(fakt -> "- " + feld(fakt) + ": " + fakt)
                 .collect(Collectors.joining("\n"));
@@ -320,7 +320,7 @@ public final class Testlauf {
     }
 
     private static Map<String, Object> objekt(Map<String, Object> felder) {
-        return Map.of(
+        return angaben(
                 "type",
                 "object",
                 "properties",
@@ -329,6 +329,18 @@ public final class Testlauf {
                 List.copyOf(felder.keySet()),
                 "additionalProperties",
                 false);
+    }
+
+    /**
+     * Behält die Reihenfolge. {@code Map.of} mischt sie bei jedem Start neu, und das LLM antwortet in der
+     * Reihenfolge des Schemas und damit jedes Mal anders.
+     */
+    private static Map<String, Object> angaben(Object... namenUndWerte) {
+        Map<String, Object> angaben = new LinkedHashMap<>();
+        for (int i = 0; i < namenUndWerte.length; i += 2) {
+            angaben.put((String) namenUndWerte[i], namenUndWerte[i + 1]);
+        }
+        return angaben;
     }
 
     private static Map<String, String> kategorien() {

@@ -5,9 +5,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.damaurer.wuehlmaus.testsatz.Testlauf.Antwort;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.function.UnaryOperator;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -118,6 +120,24 @@ class TestlaufTest {
     }
 
     @Test
+    void verlangtDasFormatImmerInDerselbenReihenfolge() {
+        List<String> schemas = new ArrayList<>();
+        ChatModel modell = modell(prompt -> {
+            schemas.add(((OpenAiChatOptions) prompt.getOptions()).getOutputSchema());
+            return "{}   ";
+        });
+
+        new Testlauf(modell, OpenAiChatOptions::builder, meldung -> {})
+                .beantworte(Testsatz.fragen().getFirst());
+
+        assertThat(schemas)
+                .containsExactly("{\"type\":\"object\",\"properties\":{\"gefunden\":{\"type\":\"boolean\"},"
+                        + "\"antwort\":{\"type\":\"string\"},"
+                        + "\"dokumente\":{\"type\":\"array\",\"items\":{\"type\":\"integer\"}}},"
+                        + "\"required\":[\"gefunden\",\"antwort\",\"dokumente\"],\"additionalProperties\":false}");
+    }
+
+    @Test
     void absenderDarfOhneRechtsformStehen() {
         assertThat(Testlauf.gleicherAbsender("Stadtwerke Musterhausen", "Stadtwerke Musterhausen GmbH"))
                 .isTrue();
@@ -175,7 +195,14 @@ class TestlaufTest {
     }
 
     private static Testlauf lauf(UnaryOperator<String> antworten) {
-        ChatModel modell = new ChatModel() {
+        return new Testlauf(
+                modell(prompt -> antworten.apply(prompt.getUserMessage().getText())),
+                OpenAiChatOptions::builder,
+                meldung -> {});
+    }
+
+    private static ChatModel modell(Function<Prompt, String> antworten) {
+        return new ChatModel() {
             @Override
             public ChatResponse call(Prompt prompt) {
                 throw new UnsupportedOperationException();
@@ -183,11 +210,10 @@ class TestlaufTest {
 
             @Override
             public Flux<ChatResponse> stream(Prompt prompt) {
-                String antwort = antworten.apply(prompt.getUserMessage().getText());
+                String antwort = antworten.apply(prompt);
                 return Flux.just(antwort.substring(0, 5), antwort.substring(5))
                         .map(teil -> new ChatResponse(List.of(new Generation(new AssistantMessage(teil)))));
             }
         };
-        return new Testlauf(modell, OpenAiChatOptions::builder, meldung -> {});
     }
 }
