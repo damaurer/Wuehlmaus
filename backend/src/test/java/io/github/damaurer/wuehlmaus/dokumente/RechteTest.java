@@ -141,6 +141,7 @@ class RechteTest {
         daten.aendere(
                 "insert into seite (dokument_id, nr, text, gewinnung) values (?, 1, 'geheim', 'struktur')",
                 geheim.id());
+        daten.aendere("insert into abschnitt (dokument_id, seite, nr, text) values (?, 1, 1, 'geheim')", geheim.id());
         daten.aendere("insert into vorschau (dokument_id, jpeg) values (?, 'x')", geheim.id());
 
         // Eine Tabelle betrifft Dokumente, wenn sie so heißt oder auf Dokument oder Ordner verweist.

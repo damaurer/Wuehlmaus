@@ -1,5 +1,6 @@
 # Nur das Frontend ist im Heimnetz erreichbar. Nach außen kommt nur der Ausgang, und er lässt nur Ziele
-# durch, die in den Einstellungen stehen. Backend und Datenbank haben keinen eigenen Weg hinaus.
+# durch, die in den Einstellungen stehen. Backend, Datenbank und eingebautes Modell haben keinen eigenen
+# Weg hinaus. Einzige Ausnahme ist "modell-laden": Der Container holt beim ersten Start das Modell.
 name: wuehlmaus
 
 x-absicherung: &absicherung
@@ -7,6 +8,8 @@ x-absicherung: &absicherung
   read_only: true
   cap_drop: [ALL]
   security_opt: ['no-new-privileges:true']
+
+x-modelldatei: &modelldatei /opt/wuehlmaus/modelle/bge-m3-q8_0.gguf
 
 services:
   datenbank:
@@ -46,6 +49,7 @@ services:
       WUEHLMAUS_BESTAND_ORDNER: ${WUEHLMAUS_BESTAND:+/opt/wuehlmaus/bestand}
       WUEHLMAUS_AUSGANG_PROXY: ausgang:1080
       WUEHLMAUS_AUSGANG_ZIELE: /opt/wuehlmaus/ziele/ziele
+      WUEHLMAUS_EINGEBAUTES_MODELL_ADRESSE: http://modell:8080/v1
     volumes:
       # Bewusst kein Volume wie die Datenbank: Der Schlüssel gehört nicht in deren Sicherung.
       - ${WUEHLMAUS_SCHLUESSEL:-./schluessel}:/opt/wuehlmaus/schluessel:ro
@@ -59,6 +63,7 @@ services:
     networks:
       - intern
       - ausgang
+      - modell
     depends_on:
       datenbank:
         condition: service_healthy
@@ -106,6 +111,75 @@ services:
       retries: 10
       start_period: 30s
 
+  # Rechnet die Vektoren für die Suche nach Bedeutung, nur mit dem Prozessor.
+  modell:
+    <<: *absicherung
+    image: ghcr.io/ggml-org/llama.cpp:server-b13642
+    user: '10001:10001'
+    init: true
+    # Wartet auf die Datei, falls das Laden erst später gelingt. Der Name hinter --alias steht später an
+    # jedem Vektor: Ein anderes Modell braucht einen anderen, dann baut sich der Suchindex neu auf.
+    entrypoint:
+      - bash
+      - -c
+      - 'until [ -f "$$0" ]; do sleep 2; done; exec /app/llama-server --model "$$0" "$$@"'
+      - *modelldatei
+    command:
+      - --alias
+      - bge-m3-q8_0
+      - --embeddings
+      - --pooling
+      - cls
+      # Zwei Plätze zu 2.048 Token: Eine Suche muss nicht warten, bis der Suchindex fertig ist.
+      - --parallel
+      - '2'
+      - --ctx-size
+      - '4096'
+      - --batch-size
+      - '2048'
+      - --ubatch-size
+      - '2048'
+      - --host
+      - 0.0.0.0
+      - --port
+      - '8080'
+      - --no-ui
+      - --log-verbosity # nur Warnungen und Fehler
+      - '2'
+    volumes:
+      - modelle:/opt/wuehlmaus/modelle:ro
+    tmpfs:
+      - /tmp
+    networks:
+      - modell
+    healthcheck:
+      disable: true # Das Backend sieht selbst nach und läuft auch ohne das Modell.
+
+  # Lädt das Modell einmal herunter. Hat Internet, aber keinen Zugang zu Dokumenten, Datenbank und Backend.
+  # Danach schläft der Container nur noch: Einen beendeten hielte "docker compose up --wait" für einen Fehler.
+  modell-laden:
+    <<: *absicherung
+    image: wuehlmaus-backend # wie beim Ausgang
+    pull_policy: never
+    init: true
+    entrypoint:
+      - bash
+      - -c
+      - >-
+        until java -Xmx64m -XX:+UseSerialGC -cp wuehlmaus.jar
+        io.github.damaurer.wuehlmaus.modelle.Modelldownload "$$@"; do sleep 60; done; exec sleep infinity
+      - modell-laden
+    command:
+      - https://huggingface.co/ggml-org/bge-m3-Q8_0-GGUF/resolve/9eba04c5d75ba5a1595e45de734d36bef4e5cb98/bge-m3-q8_0.gguf
+      - aa473d51f451a22f0fcf39ba3330c14bed38a385712b1113440f69df4047a173
+      - *modelldatei
+    volumes:
+      - modelle:/opt/wuehlmaus/modelle
+    tmpfs:
+      - /tmp
+    networks:
+      - aussen
+
   frontend:
     <<: *absicherung
     image: wuehlmaus-frontend
@@ -135,6 +209,7 @@ networks:
       # Sonst wären über das Netz auch die Dienste des Geräts selbst erreichbar. Wirkt ab Docker 28.
       com.docker.network.bridge.gateway_mode_ipv4: isolated
   ausgang: *abgeschottet
+  modell: *abgeschottet
   heimnetz:
     driver_opts:
       # Geräte im Heimnetz erreichen das Frontend, es selbst bekommt von außen keine Antwort.
@@ -146,3 +221,4 @@ volumes:
   ablage:
   bestand: # bleibt immer leer
   ziele:
+  modelle: # lädt sich neu, braucht keine Sicherung

@@ -69,16 +69,21 @@ echo "1:$(openssl rand -base64 32)" >"$WUEHLMAUS_SCHLUESSEL/hauptschluessel"
 chmod 644 "$WUEHLMAUS_SCHLUESSEL/hauptschluessel"
 compose restart backend
 compose up --no-build --wait || fehler 'Mit Hauptschlüssel wird das Backend nicht bereit.'
-angemeldet -f "$adresse/api/zustand" | grep -q '"hinweise":\[\]' || fehler 'Der Hauptschlüssel wird nicht angenommen.'
+if angemeldet -f "$adresse/api/zustand" | grep -q Hauptschlüssel; then fehler 'Der Hauptschlüssel wird nicht angenommen.'; fi
 echo 'Ohne Hauptschlüssel startet die Anwendung mit einem Hinweis, mit ihm ohne.'
 
-warte_auf_hinweise() { # Muster; die Ablage wird alle 10 Sekunden geprüft
-  for _ in {1..30}; do
+warte_auf_hinweise() { # Muster, Fehlertext, Sekunden; die Ablage wird alle 10 Sekunden geprüft
+  for ((i = 0; i < ${3:-30}; i++)); do
     if angemeldet -f "$adresse/api/zustand" | grep -q "$1"; then return; fi
     sleep 1
   done
   fehler "$2"
 }
+warte_auf_hinweise '"hinweise":\[\]' 'Das eingebaute Modell wird nicht bereit.' 600
+compose exec -T modell-laden bash -c '! pidof java && [ ! -e /opt/wuehlmaus/ablage/.wuehlmaus-ablage ]' >/dev/null ||
+  fehler 'Der Container, der das Modell lädt, läuft danach weiter oder sieht die Dokumente.'
+echo 'Das eingebaute Modell wird einmal geladen und ist bereit, die Anwendung läuft schon vorher.'
+
 java_angaben=$(compose exec -T backend java -XshowSettings:properties -version 2>&1)
 grep -q 'sun.jnu.encoding = UTF-8' <<<"$java_angaben" ||
   fehler 'Das Backend kann keine Dateinamen mit Umlauten anlegen.'
@@ -122,12 +127,17 @@ direkt ausgang "$geraet" "$WUEHLMAUS_PORT" || fehler 'Die Gegenprobe scheitert: 
 for rechner in "$geraet" 1.1.1.1 example.com; do
   [ "$(ueber_ausgang "$rechner" "$WUEHLMAUS_PORT")" = 2 ] || fehler "Der Ausgang lässt $rechner durch."
 done
-for dienst in datenbank backend; do
-  for netz in aussen heimnetz intern ausgang; do
+for dienst in datenbank backend modell; do
+  for netz in aussen heimnetz intern ausgang modell; do
     if direkt "$dienst" "$(geraet_in "$netz")" "$WUEHLMAUS_PORT"; then fehler "$dienst kommt am Ausgang vorbei zum Gerät."; fi
   done
   if direkt "$dienst" 1.1.1.1 443; then fehler "$dienst kommt am Ausgang vorbei ins Internet."; fi
 done
+direkt modell 127.0.0.1 8080 || fehler 'Die Gegenprobe scheitert: Im Container des Modells geht keine Verbindung.'
+for rechner in datenbank ausgang example.com; do
+  if compose exec -T modell getent hosts "$rechner" >/dev/null; then fehler "Das eingebaute Modell findet $rechner."; fi
+done
+echo 'Das eingebaute Modell hat keinen Weg ins Internet, zum Gerät, zur Datenbank und zum Ausgang.'
 [ "$(sende DELETE /api/llm '')" = 204 ] || fehler 'Das LLM lässt sich nicht entfernen.'
 [ "$(ueber_ausgang host.docker.internal "$WUEHLMAUS_PORT")" = 2 ] ||
   fehler 'Ein entferntes Ziel bleibt über den Ausgang erreichbar.'
@@ -159,6 +169,18 @@ done
 [ "$(sql "SELECT count(*) FROM seite JOIN datei USING (dokument_id)
            WHERE pfad LIKE 'beleg.%' AND text LIKE '%Rechnung Nummer 471%' AND NOT unsicher")" = 4 ] ||
   fehler 'Der Text von Scans und Fotos wird nicht erkannt.'
+for _ in {1..90}; do
+  # Mindestens ein Abschnitt je Seite mit Text, und jeder mit einem Vektor
+  index=$(sql "SELECT count(DISTINCT (dokument_id, seite)) = (SELECT count(*) FROM seite WHERE text <> ''),
+                      count(*) FILTER (WHERE vektor IS NULL OR vektor_modell <> 'bge-m3-q8_0') FROM abschnitt")
+  [ "$index" = 't|0' ] && break
+  sleep 1
+done
+[ "$index" = 't|0' ] || fehler "Der Suchindex ist nicht vollständig: $index"
+[ "$(sql "SELECT count(*) FROM abschnitt JOIN datei USING (dokument_id)
+           WHERE pfad = 'Bescheid.pdf' AND volltext @@ websearch_to_tsquery('deutsch', 'Grundstücke')")" -gt 0 ] ||
+  fehler 'Der Volltext eines Abschnitts fehlt.'
+echo 'Jeder Abschnitt hat Volltext und Vektor.'
 [ "$(bestand_stand)" = "$bestand_vorher" ] || fehler 'Das Einlesen hat den Bestand verändert.'
 echo 'Vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, ihr Ordner bleibt unverändert.'
 
@@ -186,7 +208,7 @@ grep -q '/api/gibt-es-nicht' <<<"$protokoll" || fehler 'nginx schreibt keine Auf
 if grep -E 'geheim-(eins|zwei|drei|vier|fuenf)' <<<"$protokoll"; then fehler 'Im Protokoll stehen Inhalte.'; fi
 echo 'Fehlerantworten sind einheitlich, das Protokoll enthält keine Inhalte.'
 
-for dienst in datenbank backend ausgang frontend; do
+for dienst in datenbank backend ausgang modell modell-laden frontend; do
   container=$(compose ps --quiet "$dienst")
   ports=$(docker port "$container")
   netze=$(docker inspect --format '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}} {{end}}' "$container")
@@ -196,14 +218,16 @@ for dienst in datenbank backend ausgang frontend; do
     [ -z "$ports" ] || fehler "$dienst veröffentlicht einen Port: $ports"
     case $dienst in
       datenbank) erlaubt='wuehlmaus-pruefung_intern ' ;;
-      backend) erlaubt='wuehlmaus-pruefung_ausgang wuehlmaus-pruefung_intern ' ;;
+      backend) erlaubt='wuehlmaus-pruefung_ausgang wuehlmaus-pruefung_intern wuehlmaus-pruefung_modell ' ;;
       ausgang) erlaubt='wuehlmaus-pruefung_ausgang wuehlmaus-pruefung_aussen ' ;;
+      modell) erlaubt='wuehlmaus-pruefung_modell ' ;;
+      modell-laden) erlaubt='wuehlmaus-pruefung_aussen ' ;;
     esac
     [ "$netze" = "$erlaubt" ] || fehler "$dienst hängt in anderen Netzen: $netze"
   fi
   [ "$(compose exec -T "$dienst" id -u)" != 0 ] || fehler "$dienst läuft als root."
 done
-for netz in intern ausgang; do
+for netz in intern ausgang modell; do
   [ "$(docker network inspect --format '{{.Internal}}' "wuehlmaus-pruefung_$netz")" = true ] ||
     fehler "Das Netz \"$netz\" ist nicht abgeschottet."
 done
@@ -213,6 +237,7 @@ sql "CREATE TABLE neustart_pruefung AS SELECT 'noch da' AS inhalt"
 compose down
 compose up --no-build --wait || fehler 'Die Container werden nach dem Neustart nicht bereit.'
 [ "$(sql 'SELECT inhalt FROM neustart_pruefung')" = 'noch da' ] || fehler 'Der Neustart hat Daten verloren.'
-warte_auf_hinweise '"hinweise":\[\]' 'Die Dateiablage wird nach dem Neustart nicht erkannt.'
+warte_auf_hinweise '"hinweise":\[\]' 'Nach dem Neustart fehlt die Dateiablage oder das eingebaute Modell.' 60
+if compose logs modell-laden | grep -q 'geladen von'; then fehler 'Das Modell wird bei jedem Start neu geladen.'; fi
 angemeldet -f "$adresse/api/personen" >/dev/null || fehler 'Der Neustart hat Geräte abgemeldet.'
 echo 'Die Daten sind nach dem Neustart noch da, Geräte bleiben angemeldet.'

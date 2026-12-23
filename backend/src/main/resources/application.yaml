@@ -56,6 +56,11 @@ wuehlmaus:
     nachsehen: 30s
     # So lange misst der Verbindungstest höchstens die Textlänge.
     textlaenge-messen: 3m
+  # Rechnet die Vektoren für die Suche nach Bedeutung. Ohne Adresse gibt es nur die nach dem Wortlaut.
+  eingebautes-modell:
+    adresse: ''
+    # So oft wird nachgesehen, ob es bereit ist und ob dem Suchindex etwas fehlt.
+    nachsehen: 30s
 
 management:
   endpoints:

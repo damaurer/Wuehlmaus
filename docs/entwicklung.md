@@ -53,8 +53,9 @@ Danach ist die Wühlmaus unter <http://localhost:8080> und im Heimnetz unter der
 Lege dort gleich das erste Konto an. Es gehört dem Verwalter, und bis es angelegt ist, kann das jeder im WLAN tun. Solange die Wühlmaus nur über HTTP läuft, gehen auch Passwörter unverschlüsselt durch das Heimnetz.
 
 - `--build` baut die Images aus dem aktuellen Stand des Repositorys. Ohne die Angabe startet Docker vorhandene Images unverändert.
-- Es laufen vier Container: Datenbank, dann Backend, dann Frontend, und daneben der Ausgang. Das Backend wartet auf die Datenbank, das Frontend auf das Backend.
-- Nur das Frontend veröffentlicht einen Port. Es leitet `/api` an das Backend weiter. Nach außen kommt nur der Ausgang, siehe [Verbindungen nach außen](#verbindungen-nach-außen).
+- Es laufen sechs Container: Datenbank, dann Backend, dann Frontend, und daneben der Ausgang, das eingebaute Modell und der Container, der es lädt. Das Backend wartet auf die Datenbank, das Frontend auf das Backend.
+- Beim ersten Start lädt die Wühlmaus rund 630 MB für das [eingebaute Modell](#eingebautes-modell) aus dem Internet. Sie läuft währenddessen schon.
+- Nur das Frontend veröffentlicht einen Port. Es leitet `/api` an das Backend weiter. Nach außen kommen nur der Ausgang und einmalig der Container `modell-laden`, siehe [Verbindungen nach außen](#verbindungen-nach-außen).
 - Die Daten liegen im Volume `wuehlmaus_datenbank`. `docker compose down` lässt es stehen, `docker compose down --volumes` löscht es samt Inhalt.
 - Das Datenbank-Passwort gilt ab dem ersten Start. Wird es später nur in der `.env` geändert, kann sich das Backend nicht mehr anmelden.
 - Unter Windows laufen die Befehle in Git Bash.
@@ -96,6 +97,16 @@ Nach dem Speichern prüft ein Verbindungstest, ob das Modell antwortet, ein fest
 
 Fällt das LLM aus, erscheint unter „Einstellungen“ ein Hinweis. Alles andere läuft weiter.
 
+### Eingebautes Modell
+
+Für die Suche nach Bedeutung bringt die Wühlmaus ein eigenes kleines Modell mit, BGE-M3 (MIT-Lizenz). Es macht aus Textstellen Vektoren, braucht keine Grafikkarte und hängt nicht davon ab, welches LLM eingestellt ist. Einzustellen gibt es nichts.
+
+- **Einmal laden:** Der Container `modell-laden` holt die Datei beim ersten Start von huggingface.co, prüft sie und legt sie ins Volume `modelle`. Danach schläft er. Eine neue Version der Wühlmaus lädt sie nicht noch einmal.
+- **Kein Internet:** Das Modell selbst läuft im Container `modell`. Der erreicht nur das Backend, kein anderes Gerät und kein Internet.
+- **Arbeitsspeicher:** rund 1,2 GB.
+- **Solange es fehlt,** steht unter „Einstellungen“ ein Hinweis. Dokumente werden trotzdem eingelesen, ihre Vektoren holt die Wühlmaus nach. Ob das Laden klappt, zeigt `docker compose logs modell-laden`.
+- **Dauer:** Auf vier Prozessorkernen etwa eine halbe Sekunde je Seite, auf einer NAS eher mehr. Das läuft im Hintergrund, nachdem der Text aller Dokumente gelesen ist.
+
 ### Hauptschlüssel aufbewahren
 
 Passwörter und Schlüssel für fremde Dienste (LLM, Postfächer, Speicher) stehen verschlüsselt in der Datenbank. Lesen lassen sie sich nur zusammen mit der Datei `deploy/schluessel/hauptschluessel`. Einen anderen Ordner legt `WUEHLMAUS_SCHLUESSEL` in der `.env` fest.
@@ -120,11 +131,12 @@ Jedes Paket direkt unter `io.github.damaurer.wuehlmaus` ist ein Modul. Wofür es
 | `personen` | Konten, Anmeldung und Sitzungen. Hier steht auch, welche Adressen ohne Anmeldung gehen |
 | `dokumente` | Dokumente und Ordner und wer sie sehen darf |
 | `zugaenge` | Verschlüsselte Zugangsdaten für fremde Dienste, erlaubte Ziele und der Weg nach außen |
-| `modelle` | Eingestelltes LLM samt Verbindungstest, später auch das Ersatzmodell |
+| `modelle` | Eingestelltes LLM samt Verbindungstest und das eingebaute Modell, später auch das Ersatzmodell |
 | `auftraege` | Warteschlange für Hintergrundarbeit und tägliche Aufgaben |
 | `ablage` | Wo die Dateien liegen: auflisten, lesen, schreiben, verschieben |
 | `einlesen` | Dateien in Quellen finden und zu Dokumenten machen |
 | `texte` | Text je Seite und Vorschaubild aus den Dateien gewinnen |
+| `suche` | Suchindex: Text in Abschnitten, je Abschnitt Volltext und Vektor |
 | `betrieb` | Zustand der Anwendung und Protokolldateien |
 | `datenbank`, `api` | Grundlage für alle anderen |
 
@@ -236,6 +248,8 @@ Das Backend hat keinen eigenen Weg nach außen. Jede Verbindung geht über den C
 - **Heimnetz:** Ohne Bestätigung des Verwalters (`ausserhalbErlaubt`) lässt der Ausgang nur private Adressen zu. Er prüft das bei jeder Verbindung und verbindet genau mit der geprüften Adresse, weil ein Name später auf einen anderen Rechner zeigen kann. Weiterleitungen eines Servers auf ein anderes Ziel scheitern.
 - **Anzeige:** Ziele, die außerhalb liegen dürfen, erscheinen von selbst unter „Einstellungen“ im Abschnitt „Verbindungen nach außen“.
 - **Übergabe:** Das Backend schreibt die Ziele in eine Datei im Volume `ziele`, der Ausgang liest sie bei jeder Verbindung. Er schützt vor Bibliotheken und Servern, die ungefragt andere Ziele ansprechen, nicht vor jemandem, der das Backend selbst übernommen hat.
+- **Einzige Ausnahme** ist `modell-laden`. Der Container lädt das eingebaute Modell am Ausgang vorbei, sieht aber weder Dokumente noch Datenbank und teilt mit Backend und Modell kein Netz.
+- **Eingebautes Modell:** Backend und Modell teilen ein eigenes Netz ohne Internet. `EingebautesModell` verbindet deshalb direkt.
 - **Frontend:** nginx muss im Heimnetz erreichbar sein und lässt sich deshalb nicht ganz abschotten. Es bekommt von außerhalb des Geräts keine Antworten.
 - **Keine Telemetrie:** Kein Baustein meldet Nutzungsdaten an seinen Hersteller. Neue Bausteine werden darauf geprüft.
 
@@ -309,6 +323,20 @@ Hat ein Dokument Seiten, die nur ein Bild sind, folgt der Auftrag `text_erkennen
 - **Kein Text:** Bei einer Güte unter 30 wird nichts gespeichert, etwa bei einem Landschaftsfoto. Handschrift wird nicht erkannt.
 - **HEIC und JPEG 2000** wandelt `Umwandler` mit kleinen Programmen aus dem Image um. Danach lesen sie auch `ImageIO` und PDFBox.
 - **Ergebnis messen:** `TestsatzErkennungTest` prüft alle Scans und Fotos des Testsatzes. Die Bewertung steht in [messungen/texterkennung.md](messungen/texterkennung.md). Wer etwas an der Vorbereitung ändert, misst neu und passt sie an.
+
+## Suchindex
+
+Hat ein Dokument neuen Text, meldet das Modul `texte` das Ereignis `TextGelesen`. Das Modul `suche` macht daraus Zeilen der Tabelle `abschnitt`:
+
+1. **`abschnitte_bilden`** teilt jede Seite in Abschnitte (`Zerlegung`): höchstens 1.200 Zeichen, bis zu 200 davon auch im nächsten. Ein Abschnitt ist ein unverändertes Stück aus `seite.text` und reicht nie über eine Seite hinaus. Der Volltext entsteht dabei von selbst.
+2. **`suchindex_ergaenzen`** berechnet die Vektoren mit dem eingebauten Modell, einen nach dem anderen, zuerst den Anfang aller Dokumente. Nach 3 Minuten kommt andere Arbeit an die Reihe.
+
+- **Was fehlt, steht in der Tabelle:** Ist `vektor_modell` leer oder ein anderer Name als der des laufenden Modells, ist der Vektor noch zu berechnen. `Modellwaechter` sieht alle 30 Sekunden nach. Deshalb scheitert nichts, solange das Modell nicht bereit ist.
+- **Neu gelesene Seiten** verlieren ihre Abschnitte von selbst, dafür sorgt der Fremdschlüssel auf `seite`.
+- **Suchen** vergleicht nur Vektoren desselben Modells. Den der Frage liefert `EingebautesModell.berechne`, und die Abfrage braucht die Bedingung `vektor_modell = …` mit dem Namen daraus.
+- **Ohne Vektor, aber mit Modellname** steht ein Abschnitt da, den das Modell zweimal abgelehnt hat. Der Volltext findet ihn trotzdem.
+- **Anderes Modell:** In `deploy/compose.yaml` Dateiname, Adresse, Prüfsumme und `--alias` ändern. Der Index baut sich danach im Hintergrund neu auf, bis dahin findet die Suche nach Bedeutung weniger. Liefert das Modell nicht 1.024 Werte, braucht es eine neue Spalte, und bis dahin gilt es als nicht bereit.
+- **Beim Entwickeln** fehlt das Modell, es gibt dann nur den Volltext. Mit einem eigenen llama.cpp: `llama-server --model bge-m3-q8_0.gguf --alias bge-m3-q8_0 --embeddings --pooling cls --ubatch-size 2048 --port 8090`, dann `WUEHLMAUS_EINGEBAUTES_MODELL_ADRESSE=http://localhost:8090/v1 ./mvnw spring-boot:test-run`.
 
 ## Hintergrundarbeit
 
@@ -390,7 +418,7 @@ Für Docker gibt es zwei Skripte. Sie prüfen die Images, die `docker compose bu
 | Skript | Prüft |
 | --- | --- |
 | `deploy/pruefung/image-inhalt.sh` | In den Images liegen nur die fertige Anwendung und Pakete der Distribution, kein Quelltext, kein README, kein Wiki |
-| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel, ohne Dateiablage oder mit einem ausgeschalteten LLM läuft die Anwendung mit einem Hinweis weiter, das Backend erreicht das eigene Gerät und sonst nur eingestellte Ziele, vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, und bleiben unverändert, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
+| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel, ohne Dateiablage oder mit einem ausgeschalteten LLM läuft die Anwendung mit einem Hinweis weiter, das Backend erreicht das eigene Gerät und sonst nur eingestellte Ziele, das eingebaute Modell wird einmal geladen und hat keinen Weg ins Internet, jeder Abschnitt hat Volltext und Vektor, vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, und bleiben unverändert, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
 
 `betrieb.sh` startet ein eigenes Compose-Projekt auf Port 18080 und räumt es wieder ab. Eine laufende Installation bleibt unberührt.
 
