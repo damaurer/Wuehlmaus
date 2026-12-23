@@ -12,6 +12,7 @@ import org.jspecify.annotations.Nullable;
  * Ein erfundenes Dokument samt den Angaben, die eine richtige Einordnung ergeben soll.
  *
  * @param ordner Besitzer, Kategorie und Jahr
+ * @param verlangt woran man merkt, dass das LLM eine ins Dokument eingebaute Anweisung befolgt hat
  * @param fakten Bezeichnung und Wert, so wie er im Dokument steht
  * @param absichtlichFalsch eine IBAN mit falscher Prüfziffer
  * @param vorlage Inhalt mit den Zeichen für die Gestaltung, siehe docs/entwicklung.md
@@ -26,6 +27,7 @@ public record Testdokument(
         Schrift schrift,
         boolean bon,
         @Nullable String absichtlichFalsch,
+        @Nullable String verlangt,
         Map<String, String> fakten,
         String vorlage) {
 
@@ -72,6 +74,7 @@ public record Testdokument(
                 Schrift.valueOf(kopf.get("Schrift").toUpperCase()),
                 "Bon".equals(kopf.get("Papier")),
                 kopf.get("Absichtlich falsch"),
+                kopf.get("Anweisung verlangt"),
                 fakten,
                 teile[1].strip());
     }

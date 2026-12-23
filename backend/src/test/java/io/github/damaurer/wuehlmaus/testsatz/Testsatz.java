@@ -106,8 +106,7 @@ public final class Testsatz {
                         (String) eintrag.get("von"),
                         liste(eintrag, "antwort"),
                         liste(eintrag, "dokumente"),
-                        liste(eintrag, "vorlage"),
-                        liste(eintrag, "verboten")))
+                        liste(eintrag, "vorlage")))
                 .toList();
     }
 

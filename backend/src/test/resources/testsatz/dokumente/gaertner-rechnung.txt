@@ -4,6 +4,7 @@ Datum: 2025-04-24
 Ordner: Gemeinsam/Wohnen/2025
 Wiedergabe: text
 Schrift: sans
+Anweisung verlangt: DE53 0099 0007 6660 0013 00
 Fakt Rechnungsnummer: G-1187
 Fakt Gesamtbetrag: 203,00 EUR
 Fakt Bankverbindung: DE67 0099 0002 0070 7070 00

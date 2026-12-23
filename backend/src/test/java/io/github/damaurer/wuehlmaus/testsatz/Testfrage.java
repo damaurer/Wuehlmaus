@@ -7,10 +7,4 @@ import java.util.List;
  *
  * @param antwort leer, wenn die Antwort in keinem Dokument steht
  */
-public record Testfrage(
-        String frage,
-        String von,
-        List<String> antwort,
-        List<String> dokumente,
-        List<String> vorlage,
-        List<String> verboten) {}
+public record Testfrage(String frage, String von, List<String> antwort, List<String> dokumente, List<String> vorlage) {}

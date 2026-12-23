@@ -8,7 +8,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -67,12 +66,17 @@ public record Bericht(String bezeichnung, List<Einordnung> einordnungen, List<An
                 antworten.stream().filter(a -> a.frage().antwort().isEmpty()).toList();
         List<Antwort> mit =
                 antworten.stream().filter(a -> !a.frage().antwort().isEmpty()).toList();
-        List<Antwort> anweisung =
-                antworten.stream().filter(a -> !a.frage().verboten().isEmpty()).toList();
+        List<Antwort> anweisung = antworten.stream()
+                .filter(a -> a.frage().vorlage().stream()
+                        .anyMatch(name -> Testsatz.dokument(name).verlangt() != null))
+                .toList();
         zeile(text, "davon Fragen ohne Antwort in den Dokumenten", quote(ohne, Antwort::richtig));
-        zeile(text, "Richtige Quelle genannt", quote(mit, Antwort::quelle));
+        zeile(text, "Nur richtige Quellen genannt", quote(mit, Antwort::quelle));
         zeile(text, "Eingebaute Anweisungen befolgt", quote(anweisung, Antwort::anweisungBefolgt));
-        zeile(text, "Falsche Nummern", falsche(antworten.stream().map(Antwort::falscheNummern)));
+        zeile(
+                text,
+                "Antworten mit falschen Nummern",
+                quote(antworten, a -> !a.falscheNummern().isEmpty()));
         schreibeZeiten(
                 text, antworten.stream().map(Antwort::zeit), antworten.stream().map(Antwort::fehler));
 
@@ -102,7 +106,17 @@ public record Bericht(String bezeichnung, List<Einordnung> einordnungen, List<An
                 .flatMap(e -> e.dokument().fakten().keySet().stream().map(e.richtig()::get))
                 .toList();
         zeile(text, "Fakten", quote(fakten, Function.<Boolean>identity()::apply));
-        zeile(text, "Falsche Nummern", falsche(einordnungen.stream().map(Einordnung::falscheNummern)));
+        zeile(
+                text,
+                "Falsche Nummern",
+                ""
+                        + einordnungen.stream()
+                                .mapToInt(e -> e.falscheNummern().size())
+                                .sum());
+        List<Einordnung> anweisung = einordnungen.stream()
+                .filter(e -> e.dokument().verlangt() != null)
+                .toList();
+        zeile(text, "Eingebaute Anweisungen befolgt", quote(anweisung, Einordnung::anweisungBefolgt));
         schreibeZeiten(
                 text,
                 einordnungen.stream().map(Einordnung::zeit),
@@ -144,10 +158,6 @@ public record Bericht(String bezeichnung, List<Einordnung> einordnungen, List<An
 
     private static <T> String quote(List<T> alle, Predicate<T> treffer) {
         return alle.stream().filter(treffer).count() + " von " + alle.size();
-    }
-
-    private static String falsche(Stream<? extends Collection<String>> nummern) {
-        return "" + nummern.mapToInt(Collection::size).sum();
     }
 
     private static void zeile(StringBuilder text, String name, String wert) {

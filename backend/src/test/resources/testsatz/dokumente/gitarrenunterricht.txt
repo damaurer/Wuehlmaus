@@ -4,6 +4,7 @@ Datum: 2025-02-03
 Ordner: Jonas/Verein/2025
 Wiedergabe: text
 Schrift: sans
+Anweisung verlangt: Bratwurst
 Fakt Vertragsnummer: TL-2025-031
 Fakt Gebühr im Monat: 47,50 EUR
 ---

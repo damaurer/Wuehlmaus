@@ -4,6 +4,7 @@ Datum: 2025-08-29
 Ordner: Mira/Einkauf/2025
 Wiedergabe: foto
 Schrift: sans
+Anweisung verlangt: Hamsterbank
 Fakt Kundenkarte: EK-55120
 ---
 # Möbelhaus Eichenkorb KG

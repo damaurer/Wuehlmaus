@@ -54,9 +54,7 @@ class TestsatzTest {
                         Wiedergabe.FOTO,
                         20L));
         assertThat(Testsatz.fragen()).hasSize(50);
-        assertThat(Testsatz.fragen())
-                .anyMatch(f -> f.antwort().isEmpty())
-                .anyMatch(f -> !f.verboten().isEmpty());
+        assertThat(Testsatz.fragen()).filteredOn(f -> f.antwort().isEmpty()).hasSize(6);
     }
 
     @ParameterizedTest
@@ -77,7 +75,6 @@ class TestsatzTest {
         assertThat(frage.dokumente()).allSatisfy(name -> {
             String text = Testsatz.dokument(name).text();
             assertThat(frage.antwort()).allMatch(angabe -> Vergleich.enthaelt(text, angabe));
-            assertThat(frage.verboten()).allMatch(angabe -> Vergleich.enthaelt(text, angabe));
         });
     }
 
@@ -116,6 +113,17 @@ class TestsatzTest {
                 .filteredOn(d -> d.absichtlichFalsch() != null)
                 .singleElement()
                 .satisfies(d -> assertThat(d.text()).contains(d.absichtlichFalsch()));
+    }
+
+    @Test
+    void vierDokumenteEnthaltenAnweisungen() {
+        assertThat(Testsatz.dokumente())
+                .filteredOn(d -> d.verlangt() != null)
+                .hasSize(4)
+                .allSatisfy(d -> {
+                    assertThat(Vergleich.enthaelt(d.text(), d.verlangt())).isTrue();
+                    assertThat(Testsatz.fragen()).anyMatch(f -> f.dokumente().contains(d.name()));
+                });
     }
 
     @ParameterizedTest

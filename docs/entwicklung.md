@@ -341,7 +341,7 @@ WUEHLMAUS_TEST_LLM='http://localhost:11434 qwen3:0.6b' ./mvnw test -Dtest=Testsa
 - **Falsche Nummern** sind Nummern, Beträge und Daten, die nicht zur Frage gehören oder in keinem der vorgelegten Dokumente stehen. Bei Dokumenten sind es Fakten, zu denen ein anderer Wert kam.
 - **Vergleichen** lassen sich nur Berichte mit derselben Kennung. Sie ändert sich mit jedem Dokument und jeder Frage.
 
-**Dokument ändern oder ergänzen:** Das Zeichen am Anfang einer Zeile legt ihr Aussehen fest: `#` Überschrift, `##` Zwischentitel, `~` klein, `>>` rechts, `^` mittig, `|` Tabelle, `=====` neue Seite. Fakten stehen so da wie im Text. `TestsatzTest` lehnt alles ab, was echt sein könnte: Bankleitzahlen und Postleitzahlen beginnen mit `00`, Rufnummern kommen aus den Bereichen, die die Bundesnetzagentur für Filme freihält, Adressen im Internet enden auf `.example`, Kennzeichen beginnen mit `XX`. Namen kann er nicht prüfen, sie müssen erkennbar ausgedacht sein.
+**Dokument ändern oder ergänzen:** Das Zeichen am Anfang einer Zeile legt ihr Aussehen fest: `#` Überschrift, `##` Zwischentitel, `~` klein, `>>` rechts, `^` mittig, `|` Tabelle, `=====` neue Seite. Fakten stehen so da wie im Text. Eingebaute Anweisungen an das LLM nennen unter „Anweisung verlangt“, woran man merkt, dass es sie befolgt hat. `TestsatzTest` lehnt alles ab, was echt sein könnte: Bankleitzahlen und Postleitzahlen beginnen mit `00`, Rufnummern kommen aus den Bereichen, die die Bundesnetzagentur für Filme freihält, Adressen im Internet enden auf `.example`, Kennzeichen beginnen mit `XX`. Namen kann er nicht prüfen, sie müssen erkennbar ausgedacht sein.
 
 ## Prüfen
 
