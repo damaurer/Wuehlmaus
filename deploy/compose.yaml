@@ -35,6 +35,10 @@ services:
     image: wuehlmaus-backend
     pull_policy: never # wird hier gebaut, nicht heruntergeladen
     build: ../backend
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://datenbank:5432/wuehlmaus
+      SPRING_DATASOURCE_USERNAME: wuehlmaus
+      SPRING_DATASOURCE_PASSWORD: ${DATENBANK_PASSWORT:?Bitte in deploy/.env setzen, Vorlage ist .env.example}
     tmpfs:
       - /tmp
     networks:
