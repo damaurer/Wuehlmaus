@@ -314,7 +314,7 @@ final class OrdnerAblage implements Ablage {
      * alte Name weg war, oder das Dateisystem unterscheidet Groß- und Kleinschreibung nicht. Im
      * zweiten Fall gibt es nur einen Namen, und Löschen träfe die einzige Datei.
      */
-    private static void vollende(Path quelle, Path ziel) throws IOException {
+    private void vollende(Path quelle, Path ziel) throws IOException {
         if (!Files.isSameFile(quelle.getParent(), ziel.getParent())) {
             Files.delete(quelle);
             return;
@@ -338,7 +338,25 @@ final class OrdnerAblage implements Ablage {
         if (altDa && neuDa) {
             Files.delete(quelle);
         } else {
-            Files.move(quelle, ziel, StandardCopyOption.ATOMIC_MOVE);
+            aendereSchreibweise(quelle, ziel);
+        }
+    }
+
+    /**
+     * Direkt umzubenennen bliebe ohne Wirkung und ohne Fehler: Linux hält beide Namen für dieselbe Datei.
+     * Der Zwischenname ist absichtlich sichtbar, damit die Datei auch nach einem Absturz genau hier
+     * beim Auflisten auftaucht.
+     */
+    private void aendereSchreibweise(Path quelle, Path ziel) throws IOException {
+        Path zwischen = quelle.resolveSibling("Umbenennung-" + UUID.randomUUID());
+        verlege(quelle, zwischen);
+        try {
+            verlege(zwischen, ziel);
+        } catch (IOException e) {
+            if (Files.exists(zwischen)) {
+                verlege(zwischen, quelle);
+            }
+            throw e;
         }
     }
 

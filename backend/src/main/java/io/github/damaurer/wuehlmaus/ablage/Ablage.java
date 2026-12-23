@@ -44,6 +44,8 @@ public interface Ablage {
      * Verschiebt eine Datei oder benennt sie um, fehlende Ordner entstehen dabei. Bricht das ab, ist
      * die Datei vollständig unter mindestens einem der beiden Pfade vorhanden. Ein zweiter Versuch
      * vollendet es, oder er meldet das Ziel als belegt, wenn dort schon eine Kopie liegt.
+     * Ausnahme: Ändert sich nur die Groß- und Kleinschreibung und unterscheidet der Speicher sie nicht,
+     * kann die Datei nach einem Absturz unter einem Zwischennamen im selben Ordner liegen.
      *
      * @throws FileAlreadyExistsException wenn es unter dem Ziel schon etwas anderes gibt. Beides bleibt
      *     unverändert.
