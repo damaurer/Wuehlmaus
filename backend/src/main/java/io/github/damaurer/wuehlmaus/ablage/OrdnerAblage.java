@@ -349,12 +349,15 @@ final class OrdnerAblage implements Ablage {
      */
     private void aendereSchreibweise(Path quelle, Path ziel) throws IOException {
         Path zwischen = quelle.resolveSibling("Umbenennung-" + UUID.randomUUID());
-        verlege(quelle, zwischen);
+        // Über den neuen Namen, sonst hält ihn der Zwischenspeicher einer Freigabe noch kurz für belegt.
+        verlege(ziel, zwischen);
         try {
             verlege(zwischen, ziel);
         } catch (IOException e) {
-            if (Files.exists(zwischen)) {
+            try {
                 verlege(zwischen, quelle);
+            } catch (IOException zurueck) {
+                e.addSuppressed(zurueck);
             }
             throw e;
         }
