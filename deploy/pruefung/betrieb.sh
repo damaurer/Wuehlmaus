@@ -8,6 +8,7 @@ export DATENBANK_PASSWORT=nur-fuer-die-pruefung
 export WUEHLMAUS_PORT=${PRUEF_PORT:-18080}
 WUEHLMAUS_SCHLUESSEL=$(mktemp -d)
 export WUEHLMAUS_SCHLUESSEL
+export WUEHLMAUS_ABLAGE=ablage # das Volume, auch wenn die .env einen echten Ordner nennt
 chmod 755 "$WUEHLMAUS_SCHLUESSEL"
 adresse="http://127.0.0.1:$WUEHLMAUS_PORT"
 
@@ -39,6 +40,22 @@ compose restart backend
 compose up --no-build --wait || fehler 'Mit Hauptschlüssel wird das Backend nicht bereit.'
 curl -fsS "$adresse/api/zustand" | grep -q '"hinweise":\[\]' || fehler 'Der Hauptschlüssel wird nicht angenommen.'
 echo 'Ohne Hauptschlüssel startet die Anwendung mit einem Hinweis, mit ihm ohne.'
+
+warte_auf_hinweise() { # Muster; die Ablage wird alle 10 Sekunden geprüft
+  for _ in {1..30}; do
+    if curl -fsS "$adresse/api/zustand" | grep -q "$1"; then return; fi
+    sleep 1
+  done
+  fehler "$2"
+}
+compose exec -T backend java -XshowSettings:properties -version 2>&1 | grep -q 'sun.jnu.encoding = UTF-8' ||
+  fehler 'Das Backend kann keine Dateinamen mit Umlauten anlegen.'
+kennzeichen=ablage/.wuehlmaus-ablage
+compose exec -T backend mv "$kennzeichen" ablage/verlegt
+warte_auf_hinweise '"bereit":true.*Kennzeichen' 'Ohne Dateiablage fehlt der Hinweis, oder die Anwendung steht still.'
+compose exec -T backend mv ablage/verlegt "$kennzeichen"
+warte_auf_hinweise '"hinweise":\[\]' 'Die Dateiablage wird nicht wieder erkannt.'
+echo 'Ohne Dateiablage läuft die Anwendung mit einem Hinweis weiter.'
 
 kopfzeilen() { curl -fsS -o /dev/null -D - "$adresse$1" | tr -d '\r'; }
 kopfzeilen /api/zustand | grep -qix 'cache-control: no-store' || fehler 'Geräte dürfen API-Antworten aufheben.'
@@ -82,4 +99,5 @@ sql "CREATE TABLE neustart_pruefung AS SELECT 'noch da' AS inhalt"
 compose down
 compose up --no-build --wait || fehler 'Die Container werden nach dem Neustart nicht bereit.'
 [ "$(sql 'SELECT inhalt FROM neustart_pruefung')" = 'noch da' ] || fehler 'Der Neustart hat Daten verloren.'
+warte_auf_hinweise '"hinweise":\[\]' 'Die Dateiablage wird nach dem Neustart nicht erkannt.'
 echo 'Die Daten sind nach dem Neustart noch da.'

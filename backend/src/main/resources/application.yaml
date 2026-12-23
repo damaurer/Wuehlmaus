@@ -17,6 +17,8 @@ spring:
 # Datei mit dem Hauptschlüssel für gespeicherte Zugangsdaten, siehe docs/entwicklung.md
 wuehlmaus:
   hauptschluessel: schluessel/hauptschluessel
+  # Ordner mit den Dokumenten, siehe docs/entwicklung.md
+  ablage: ablage
   # Gilt für Uhrzeiten und Tage, die Uhr im Container läuft in UTC.
   zeitzone: Europe/Berlin
   auftraege:

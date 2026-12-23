@@ -1,5 +1,6 @@
 package io.github.damaurer.wuehlmaus.betrieb;
 
+import io.github.damaurer.wuehlmaus.ablage.Dateiablage;
 import io.github.damaurer.wuehlmaus.auftraege.Auftraege;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.zugaenge.Zugaenge;
@@ -20,11 +21,13 @@ class ZustandController {
 
     private final HealthEndpoint gesundheit;
     private final Zugaenge zugaenge;
+    private final Dateiablage dateiablage;
     private final Auftraege auftraege;
 
-    ZustandController(HealthEndpoint gesundheit, Zugaenge zugaenge, Auftraege auftraege) {
+    ZustandController(HealthEndpoint gesundheit, Zugaenge zugaenge, Dateiablage dateiablage, Auftraege auftraege) {
         this.gesundheit = gesundheit;
         this.zugaenge = zugaenge;
+        this.dateiablage = dateiablage;
         this.auftraege = auftraege;
     }
 
@@ -35,7 +38,7 @@ class ZustandController {
         Optional<String> gescheitert = bereit ? Zugriff.alsDienst(auftraege::hinweis) : Optional.empty();
         return new Zustand(
                 bereit,
-                Stream.of(zugaenge.hinweis(), gescheitert)
+                Stream.of(zugaenge.hinweis(), dateiablage.hinweis(), gescheitert)
                         .flatMap(Optional::stream)
                         .toList());
     }

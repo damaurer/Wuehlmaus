@@ -10,7 +10,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.test.context.DynamicPropertyRegistrar;
 
-/** Startet das Backend samt Wegwerf-Datenbank und Wegwerf-Schlüssel: {@code ./mvnw spring-boot:test-run}. */
+/** Startet das Backend samt Wegwerf-Datenbank, -Schlüssel und -Ablage: {@code ./mvnw spring-boot:test-run}. */
 public class WuehlmausEntwicklung {
 
     @TestConfiguration(proxyBeanMethods = false)
@@ -27,9 +27,19 @@ public class WuehlmausEntwicklung {
         }
     }
 
+    @TestConfiguration(proxyBeanMethods = false)
+    static class Wegwerfablage {
+
+        @Bean
+        DynamicPropertyRegistrar ablage() throws IOException {
+            Path ordner = Files.createTempDirectory("wuehlmaus-ablage");
+            return angaben -> angaben.add("wuehlmaus.ablage", ordner::toString);
+        }
+    }
+
     public static void main(String[] args) {
         SpringApplication.from(WuehlmausAnwendung::main)
-                .with(Datenbankcontainer.class, Wegwerfschluessel.class)
+                .with(Datenbankcontainer.class, Wegwerfschluessel.class, Wegwerfablage.class)
                 .run(args);
     }
 }
