@@ -4,6 +4,7 @@ import com.openai.client.OpenAIClient;
 import com.openai.client.OpenAIClientAsync;
 import com.openai.core.RequestOptions;
 import com.openai.core.Timeout;
+import com.openai.models.embeddings.EmbeddingCreateParams;
 import com.openai.models.models.Model;
 import io.micrometer.observation.ObservationRegistry;
 import java.net.Proxy;
@@ -15,7 +16,7 @@ import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.ai.openai.setup.OpenAiSetup;
 
-/** Der Weg zum Server des eingestellten LLM. */
+/** Der Weg zu einem Server mit OpenAI-kompatibler Schnittstelle. */
 final class Verbindung {
 
     /** Auf einem Gerät ohne Grafikkarte dauert eine Antwort Minuten. */
@@ -35,7 +36,7 @@ final class Verbindung {
 
     /**
      * @param schluessel leer, wenn der Server keinen braucht
-     * @param weg lässt nur das eingestellte Ziel durch, auch wenn der Server weiterleitet
+     * @param weg der Ausgang, er lässt nur das eingestellte Ziel durch, auch wenn der Server weiterleitet
      */
     Verbindung(URI adresse, String modell, String schluessel, Proxy weg) {
         this.adresse = adresse;
@@ -84,6 +85,23 @@ final class Verbindung {
     /** Welche Modelle der Server nennt. Antwortet schnell oder gar nicht und belastet das LLM nicht. */
     List<String> modelle() {
         return client.models().list(KURZ).data().stream().map(Model::id).toList();
+    }
+
+    /** Wartet auf die Antwort, auch wenn der Server gerade anderes rechnet. */
+    float[] vektor(String text) {
+        List<Float> werte = client.embeddings()
+                .create(EmbeddingCreateParams.builder()
+                        .model(modell)
+                        .input(text)
+                        .build())
+                .data()
+                .getFirst()
+                .embedding();
+        float[] ergebnis = new float[werte.size()];
+        for (int i = 0; i < ergebnis.length; i++) {
+            ergebnis[i] = werte.get(i);
+        }
+        return ergebnis;
     }
 
     ChatModel chatModell(boolean zusatzangaben) {

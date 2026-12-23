@@ -4,6 +4,7 @@ import io.github.damaurer.wuehlmaus.ablage.Dateiablage;
 import io.github.damaurer.wuehlmaus.auftraege.Auftraege;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.einlesen.Bestandsueberwachung;
+import io.github.damaurer.wuehlmaus.modelle.EingebautesModell;
 import io.github.damaurer.wuehlmaus.modelle.Llm;
 import io.github.damaurer.wuehlmaus.zugaenge.Ausgang;
 import io.github.damaurer.wuehlmaus.zugaenge.Zugaenge;
@@ -33,6 +34,7 @@ class ZustandController {
     private final Bestandsueberwachung bestand;
     private final Ausgang ausgang;
     private final Llm llm;
+    private final EingebautesModell eingebautesModell;
     private final Auftraege auftraege;
 
     ZustandController(
@@ -42,6 +44,7 @@ class ZustandController {
             Bestandsueberwachung bestand,
             Ausgang ausgang,
             Llm llm,
+            EingebautesModell eingebautesModell,
             Auftraege auftraege) {
         this.gesundheit = gesundheit;
         this.zugaenge = zugaenge;
@@ -49,6 +52,7 @@ class ZustandController {
         this.bestand = bestand;
         this.ausgang = ausgang;
         this.llm = llm;
+        this.eingebautesModell = eingebautesModell;
         this.auftraege = auftraege;
     }
 
@@ -68,6 +72,7 @@ class ZustandController {
                                 bestand.hinweis(),
                                 ausgang.hinweis(),
                                 llm.hinweis(),
+                                eingebautesModell.hinweis(),
                                 gescheitert)
                         .flatMap(Optional::stream)
                         .toList());

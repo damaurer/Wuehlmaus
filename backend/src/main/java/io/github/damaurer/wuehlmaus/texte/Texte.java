@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -24,11 +25,13 @@ class Texte {
     private final JdbcClient jdbc;
     private final JdbcTemplate schuebe;
     private final Dokumentaufnahme aufnahme;
+    private final ApplicationEventPublisher ereignisse;
 
-    Texte(JdbcClient jdbc, JdbcTemplate schuebe, Dokumentaufnahme aufnahme) {
+    Texte(JdbcClient jdbc, JdbcTemplate schuebe, Dokumentaufnahme aufnahme, ApplicationEventPublisher ereignisse) {
         this.jdbc = jdbc;
         this.schuebe = schuebe;
         this.aufnahme = aufnahme;
+        this.ereignisse = ereignisse;
     }
 
     /** Ob der jetzige Inhalt des Dokuments schon gelesen ist, mit welchem Ergebnis auch immer. */
@@ -69,6 +72,7 @@ class Texte {
         if (lesung.mime() != null) {
             aufnahme.setzeMime(dokument, inhalt, lesung.mime());
         }
+        ereignisse.publishEvent(new TextGelesen(dokument));
     }
 
     /** Seiten, die ein Bild sind und deren Text noch niemand erkannt hat, der Reihe nach. */
@@ -106,6 +110,7 @@ class Texte {
                                  woerter = ?::jsonb
                  where dokument_id = ? and nr = ? and gewinnung is null
                 """, zeilen);
+        ereignisse.publishEvent(new TextGelesen(dokument));
     }
 
     /** Hält zwei Lesungen desselben Dokuments auseinander, sonst könnte die ältere gewinnen. */
