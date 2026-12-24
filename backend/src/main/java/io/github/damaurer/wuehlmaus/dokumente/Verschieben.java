@@ -86,6 +86,7 @@ public class Verschieben implements Aktionsart<Verschieben.Angaben> {
     private final Zuordnungen zuordnungen;
     private final Ordnerschema schema;
     private final Archivierung archivierung;
+    private final Regeln regeln;
 
     Verschieben(
             JdbcClient jdbc,
@@ -94,7 +95,8 @@ public class Verschieben implements Aktionsart<Verschieben.Angaben> {
             Vorschlaege vorschlaege,
             Zuordnungen zuordnungen,
             Ordnerschema schema,
-            Archivierung archivierung) {
+            Archivierung archivierung,
+            Regeln regeln) {
         this.jdbc = jdbc;
         this.transaktion = transaktion;
         this.dokumente = dokumente;
@@ -102,6 +104,7 @@ public class Verschieben implements Aktionsart<Verschieben.Angaben> {
         this.zuordnungen = zuordnungen;
         this.schema = schema;
         this.archivierung = archivierung;
+        this.regeln = regeln;
     }
 
     /**
@@ -338,6 +341,14 @@ public class Verschieben implements Aktionsart<Verschieben.Angaben> {
                         """)
                 .params(dokument, nachher.ordner(), ich, vorher.zuordnung())
                 .update();
+        // Ohne Einordnung davor gab es nichts zu berichtigen.
+        if (vorher.zuordnung() != null) {
+            regeln.lerne(
+                    dokument,
+                    !Objects.equals(vorher.kategorie(), nachher.kategorie()),
+                    vorher.gemeinsam() != nachher.gemeinsam()
+                            || !vorher.besitzer().equals(nachher.besitzer()));
+        }
         archivierung.veranlasse(dokument);
         Set<UUID> sehen = werSieht(dokument);
         Set<UUID> neu = new TreeSet<>(sehen);

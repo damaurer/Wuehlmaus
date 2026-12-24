@@ -6,6 +6,7 @@ import io.github.damaurer.wuehlmaus.auftraege.Auftragsart;
 import io.github.damaurer.wuehlmaus.auftraege.NeuerAuftrag;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumentaufnahme;
 import io.github.damaurer.wuehlmaus.dokumente.Kategorien;
+import io.github.damaurer.wuehlmaus.dokumente.Regeln;
 import io.github.damaurer.wuehlmaus.dokumente.Zuordnungen;
 import io.github.damaurer.wuehlmaus.dokumente.Zuordnungen.Vorschlag;
 import io.github.damaurer.wuehlmaus.einordnung.Haushalt.Person;
@@ -66,6 +67,7 @@ class Einordnung implements Auftragsart {
     private final Zuordnungen zuordnungen;
     private final Kategorien kategorien;
     private final Bestaetigte bestaetigte;
+    private final Regeln regeln;
     private final Llm llm;
     private final Dokumentaufnahme aufnahme;
     private final Auftraege auftraege;
@@ -76,6 +78,7 @@ class Einordnung implements Auftragsart {
             Zuordnungen zuordnungen,
             Kategorien kategorien,
             Bestaetigte bestaetigte,
+            Regeln regeln,
             Llm llm,
             Dokumentaufnahme aufnahme,
             Auftraege auftraege,
@@ -84,6 +87,7 @@ class Einordnung implements Auftragsart {
         this.zuordnungen = zuordnungen;
         this.kategorien = kategorien;
         this.bestaetigte = bestaetigte;
+        this.regeln = regeln;
         this.llm = llm;
         this.aufnahme = aufnahme;
         this.auftraege = auftraege;
@@ -149,7 +153,12 @@ class Einordnung implements Auftragsart {
             }
             LOG.warn("Dokument {} ist ohne Hilfe des LLM eingeordnet, dessen Antwort war unbrauchbar", dokument);
         }
-        Vorschlag vorschlag = pruefung.vorschlag(angaben, bestaetigte.zu(dokument, auszug.text()));
+        Vorschlag vorschlag = pruefung.vorschlag(
+                angaben,
+                bestaetigte.zu(dokument, auszug.text()),
+                regeln.fuer(
+                        pruefung.absender(angaben.absender()).orElse(null),
+                        pruefung.art(angaben.art()).orElse(null)));
         return () -> zuordnungen.ordneZu(dokument, vorschlag);
     }
 

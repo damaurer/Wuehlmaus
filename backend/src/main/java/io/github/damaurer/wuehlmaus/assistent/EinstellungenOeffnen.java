@@ -29,6 +29,8 @@ class EinstellungenOeffnen implements Springen {
     private static final String ABLAGE =
             "(?:(?:den|die) )?(?:ablage|dateiablage|speicherort)(?: (?:der|meiner|für die) (?:dokumente|dateien))?";
 
+    private static final String REGELN = "(?:(?:die|deine|meine) )?(?:gelernten? )?regeln";
+
     private record Weg(
             List<Pattern> muster, Text text, @Nullable Sprungziel ziel, boolean nurVerwalter) {}
 
@@ -72,6 +74,18 @@ class EinstellungenOeffnen implements Springen {
                     false),
             new Weg(
                     Auftrag.muster(
+                            "(?:welche regeln|was) hast du (?:bisher )?(?:aus .+ )?gelernt",
+                            "welche regeln (?:gibt es|kennst du|gelten)",
+                            ANFANG + "(?:öffne|zeige?)(?: mir)?(?: bitte)? " + REGELN + "(?: an)?",
+                            ANFANG + "(?:ändere|lösche?|schalte?) (?:bitte )?" + REGELN + "(?: (?:ab|aus|an|ein))?",
+                            ANFANG + REGELN
+                                    + " (?:öffnen|zeigen|anzeigen|ansehen|ändern|abschalten|ausschalten|einschalten|löschen)",
+                            "wo (?:sind|finde ich|stehen) " + REGELN),
+                    Text.von("chat.weg.regeln"),
+                    Sprungziel.REGELN,
+                    false),
+            new Weg(
+                    Auftrag.muster(
                             "einstellungen",
                             ANFANG + "(?:öffne|zeige?)(?: mir)?(?: bitte)? (?:die |deine )?einstellungen(?: an)?",
                             ANFANG + "(?:die )?einstellungen (?:öffnen|zeigen|anzeigen|ändern)",
@@ -98,7 +112,10 @@ class EinstellungenOeffnen implements Springen {
                 "Setze das Passwort von Max zurück",
                 "Wo kann ich das LLM einstellen?",
                 "Ändere den API-Schlüssel",
-                "Wechsle die Ablage");
+                "Wechsle die Ablage",
+                "Was hast du gelernt?",
+                "Zeig mir die Regeln",
+                "Wo kann ich die Regeln ändern?");
     }
 
     @Override

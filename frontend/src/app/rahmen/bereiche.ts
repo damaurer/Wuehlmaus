@@ -52,6 +52,13 @@ export const BEREICHE: readonly Bereich[] = [
     menue: true,
     leiste: true,
     laden: () => import('../eingang/eingang').then((m) => m.Eingang),
+    unterseiten: [
+      {
+        path: 'regeln',
+        title: 'regel.titel' satisfies Schluessel,
+        loadComponent: () => import('../eingang/regeln').then((m) => m.Regeln),
+      },
+    ],
   },
   { adresse: 'ueberblick', name: 'bereich.ueberblick', menue: true, leiste: true },
   { adresse: 'ablageorte', name: 'bereich.ablageorte', menue: true, leiste: false },

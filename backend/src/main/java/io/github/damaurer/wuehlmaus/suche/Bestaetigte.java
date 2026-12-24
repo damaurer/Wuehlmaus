@@ -44,6 +44,9 @@ public class Bestaetigte {
      * <p>Einzeln beschränkte Dokumente zählen nicht mit: Sonst verriete die Einordnung eines anderen, dass es
      * sie gibt. Bei beschränkten Ordnern ist das unnötig, was ihnen ähnelt, landet auch darin.
      *
+     * <p>Hat jemand eine Regel zu diesem Absender abgeschaltet, zählen auch ihre Vorbilder nicht. Sonst käme das
+     * nächste Dokument trotzdem dorthin.
+     *
      * @return das ähnlichste zuerst
      */
     public List<Aehnliches> zu(UUID dokument, String anfang) {
@@ -67,7 +70,11 @@ public class Bestaetigte {
                             join abschnitt a on a.dokument_id = d.id and a.nr = 1 and a.vektor_modell = :modell
                              and a.seite = (select min(e.seite) from abschnitt e where e.dokument_id = d.id)
                            where z.zustand in ('bestaetigt', 'geaendert') and d.id <> :dokument
-                             and d.kategorie_id is not null and not d.beschraenkt_selbst) v
+                             and d.kategorie_id is not null and not d.beschraenkt_selbst
+                             and not exists (
+                               select from einordnungsregel r
+                                where r.absender_id = d.absender_id and not r.aktiv
+                                  and (r.dokumenttyp_id is null or r.dokumenttyp_id = d.dokumenttyp_id))) v
                          where aehnlichkeit >= :ab order by aehnlichkeit desc limit :hoechstens
                         """)
                 .param("vektor", Arrays.toString(vektor.werte()))

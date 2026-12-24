@@ -3,6 +3,7 @@ package io.github.damaurer.wuehlmaus.einordnung;
 import static java.util.function.Predicate.not;
 
 import io.github.damaurer.wuehlmaus.dokumente.Kategorien.Kategorie;
+import io.github.damaurer.wuehlmaus.dokumente.Regeln.Vorgabe;
 import io.github.damaurer.wuehlmaus.dokumente.Zuordnungen.Grund;
 import io.github.damaurer.wuehlmaus.dokumente.Zuordnungen.Grundart;
 import io.github.damaurer.wuehlmaus.dokumente.Zuordnungen.Vorschlag;
@@ -59,7 +60,8 @@ record Pruefung(Auszug auszug, Haushalt haushalt, List<String> arten, List<Kateg
         return kategorie(angaben.kategorie()).isPresent();
     }
 
-    Vorschlag vorschlag(Angaben angaben, List<Aehnliches> aehnliche) {
+    /** @param vorgabe was die Regeln zu diesem Absender sagen. Das zählt mehr als alles andere */
+    Vorschlag vorschlag(Angaben angaben, List<Aehnliches> aehnliche, Vorgabe vorgabe) {
         List<Grund> gruende = new ArrayList<>();
         List<Grund> zweifel = new ArrayList<>();
         if (auszug.mitAnweisung()) {
@@ -84,7 +86,13 @@ record Pruefung(Auszug auszug, Haushalt haushalt, List<String> arten, List<Kateg
             alternativen.add(ziel);
             ziel = bestaetigt.get();
         }
-        if (bestaetigt.isPresent()) {
+        Optional<Ziel> geregelt = geregelt(ziel, vorgabe);
+        if (geregelt.isPresent()) {
+            alternativen.addFirst(ziel);
+            ziel = geregelt.get();
+            gruende.add(new Grund(Grundart.REGEL, null));
+        }
+        if (bestaetigt.equals(Optional.of(ziel))) {
             gruende.add(new Grund(Grundart.AEHNLICHE, null));
         }
         UUID besitzer = ziel.besitzer();
@@ -104,10 +112,7 @@ record Pruefung(Auszug auszug, Haushalt haushalt, List<String> arten, List<Kateg
         gruende.addAll(zweifel);
         Ziel endgueltig = ziel;
         return new Vorschlag(
-                arten.stream()
-                        .filter(art -> art.equalsIgnoreCase(angaben.art()))
-                        .findFirst()
-                        .orElse(null),
+                art(angaben.art()).orElse(null),
                 absender(angaben.absender()).orElse(null),
                 datum,
                 jahr,
@@ -160,6 +165,26 @@ record Pruefung(Auszug auszug, Haushalt haushalt, List<String> arten, List<Kateg
         return orte.size() == 1 ? Optional.of(orte.getFirst()) : Optional.empty();
     }
 
+    /** Einer Person gehört auch nach einer Regel nichts, was nur andere aus dem Haushalt nennt. Leer ohne Regel. */
+    private Optional<Ziel> geregelt(Ziel ziel, Vorgabe vorgabe) {
+        UUID kategorie = vorgabe.kategorie() == null ? ziel.kategorie() : vorgabe.kategorie();
+        List<Person> genannte = haushalt.genannte(auszug.text());
+        boolean besitzPasst = vorgabe.besitzer() != null
+                && (vorgabe.besitzer().person() == null
+                        || genannte.isEmpty()
+                        || genannte.stream()
+                                .anyMatch(person ->
+                                        person.id().equals(vorgabe.besitzer().person())));
+        return vorgabe.kategorie() != null || besitzPasst
+                ? Optional.of(new Ziel(besitzPasst ? vorgabe.besitzer().person() : ziel.besitzer(), kategorie))
+                : Optional.empty();
+    }
+
+    /** Nur eine vorhandene. */
+    Optional<String> art(String angabe) {
+        return arten.stream().filter(art -> art.equalsIgnoreCase(angabe)).findFirst();
+    }
+
     private Optional<UUID> kategorie(String name) {
         return kategorien.stream()
                 .filter(k -> k.name().equalsIgnoreCase(name))
@@ -198,7 +223,7 @@ record Pruefung(Auszug auszug, Haushalt haushalt, List<String> arten, List<Kateg
     }
 
     /** Mindestens die Hälfte der Wörter muss im Dokument stehen. */
-    private Optional<String> absender(String angabe) {
+    Optional<String> absender(String angabe) {
         return Optional.of(angabe)
                 .filter(name -> name.length() <= ABSENDER_HOECHSTENS)
                 .filter(name -> anteilImText(name) >= 0.5);

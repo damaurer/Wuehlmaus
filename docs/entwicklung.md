@@ -233,7 +233,7 @@ Bereich/Besitzer/Kategorie/Jahr/Datum Absender - Titel
 | `app/bausteine/` | Wiederverwendbare Teile: `app-seite` (Überschrift und Inhalt), `app-knopf`, `app-symbol`, `app-formular` und `app-eingabe` |
 | `app/anmeldung/` | Wer angemeldet ist, und alles, was vor dem Menü steht |
 | `app/dokumente/` | Suche, Trefferliste, die Karte eines gefundenen Dokuments (`app-dokumentkarte`), die eines ausgelesenen Werts (`app-faktkarte`) mit seinem Ausschnitt aus dem Bild und der Auswahl, wem eine Nummer gehört (`app-inhaberwahl`), Betrachter, die Seite eines Dokuments und der Stand des Einlesens |
-| `app/eingang/` | Offene [Vorschläge](#vorschläge) und ihr Zähler im Menü. Das Formular für einen anderen Ordner (`app-ordnerwahl`) liegt bei den Dokumenten |
+| `app/eingang/` | Offene [Vorschläge](#vorschläge), ihr Zähler im Menü und die [gelernten Regeln](#gelernte-regeln). Das Formular für einen anderen Ordner (`app-ordnerwahl`) liegt bei den Dokumenten |
 | `app/neuigkeiten/` | Die Zeilen über jeder Ansicht mit dem, was [seit dem letzten Besuch](#neuigkeiten) dazukam |
 | `app/assistent/` | Gespräche, Eingabefeld, die Antwort, während sie entsteht, und die Bestätigungskarte (`app-aktionskarte`) |
 | `sprachen/`, `app/sprache/` | [Texte und Sprachen](#texte-und-sprachen) |
@@ -514,6 +514,7 @@ Sobald ein Dokument gelesen ist, stellt das Modul `einordnung` den Auftrag `doku
 
 - **Immer ein Ziel:** Auch unsichere Dokumente werden eingeordnet. `zuordnung` hält `unsicher`, die Gründe (`Grundart`) und `teilweise_gelesen` fest, `zuordnung_alternative` die anderen möglichen Orte. Danach ist die Einordnung eine Woche lang ein [Vorschlag](#vorschläge).
 - **Im Zweifel beschränkt:** Kommt auch eine Alternative infrage und ist nur ihr Ordner beschränkt, gewinnt sie.
+- **Regeln gehen vor:** Gibt es zu Absender und Art eine [gelernte Regel](#gelernte-regeln), zählt sie mehr als das LLM und ähnliche Dokumente. Wohin diese es gelegt hätten, bleibt als Alternative stehen.
 - **Ähnliche Dokumente:** Liegen die ähnlichsten, die ein Mensch bestätigt hat (`zuordnung.zustand` ist `bestaetigt` oder `geaendert`), alle am selben Ort, zählt das mehr als die Antwort des LLM. Einzeln beschränkte zählen nicht mit, sonst verriete die Einordnung, dass es sie gibt. Von selbst angenommene zählen auch nicht, denn niemand hat sie angesehen.
 - **Was ein Mensch angibt, bleibt:** ein bestätigter Ort, ein geänderter Titel (`dokument.titel_von_hand`) und eine nachgetragene Kategorie.
 - **Unbrauchbare Antwort:** Nach dem zweiten Versuch kommt das Dokument ohne Hilfe des LLM nach `Sonstiges` und gilt als unsicher.
@@ -546,6 +547,26 @@ Eine Einordnung wirkt sofort und bleibt sieben Tage ein Vorschlag (`Zuordnungen.
 | `GET /vorschlaege/anzahl` | Zähler im Menü, nur zu den eigenen Dokumenten |
 | `POST /vorschlaege/bestaetigung` | Einen oder mehrere bestätigen |
 | `POST /dokumente/verschiebung` | Ein oder mehrere Dokumente in einen anderen Ordner legen |
+
+## Gelernte Regeln
+
+Legt jemand ein Dokument in einen anderen Ordner, entsteht daraus eine Regel, zum Beispiel „Rechnungen der Stadtwerke gehören zu Energie“ (`Regeln.lerne`, Tabelle `einordnungsregel`). Unter „Eingang“ führt „Gelernte Regeln“ zu allen.
+
+- **Eine Regel, eine Aussage:** Sie nennt entweder die Kategorie oder den Besitzer. Gelernt wird nur, was sich geändert hat, ein anderes Jahr also nicht.
+- **Für Absender und Art:** Eine Steuerbescheinigung der Bank sagt nichts über deren Kontoauszüge. Auf alle Dokumente eines Absenders weitet sie nur ein Mensch aus. Die Regel für die Art geht dann vor.
+- **Ohne Absender oder Art** entsteht keine Regel, ebenso wenn es vor der Änderung noch keine Einordnung gab.
+- **Vorbilder** (Sicht `vorbild`) sind Dokumente, deren Ort ein Mensch bestätigt oder gewählt hat. Von selbst angenommene zählen nicht.
+- **Ob eine Regel wirkt,** rechnet die Sicht `regel_geltung` jedes Mal neu aus. Eine gelernte wirkt, solange ihr Dokument noch so liegt und kein anderes Vorbild widerspricht. Wird die Änderung zurückgenommen, verschwindet sie. Widersprechen sich Vorbilder, ruht sie, und die Seite sagt das.
+- **Von Hand festgelegt** ist eine Regel, sobald sie jemand ändert oder wieder einschaltet. Sie gilt dann auch gegen Vorbilder, und keine spätere Änderung überschreibt sie.
+- **Abgeschaltet** bleibt abgeschaltet. Auch als ähnliche Dokumente zählen die Vorbilder dieses Absenders dann nicht mehr, sonst käme das nächste trotzdem dorthin.
+- **Besitzer:** Einer Person gibt eine Regel nur, was sie nennt oder was niemanden aus dem Haushalt nennt.
+- **Beschränktes:** Aus beschränkten Dokumenten lernt die Wühlmaus nichts, auch nicht, wenn sie es erst später werden. Eine Regel sieht nur, wer Absender, Art und Kategorie aus Dokumenten kennt. Im Zweifel gewinnt weiterhin der beschränkte Ordner, auch gegen eine Regel.
+
+| Adresse unter `/api` | Zweck |
+| --- | --- |
+| `GET /regeln` | Alle Regeln und ob sie wirken |
+| `PUT /regeln/{id}` | Kategorie oder Besitzer festlegen, auf Wunsch für alle Arten |
+| `PUT /regeln/{id}/aktiv` | Ab- und einschalten |
 
 ## Neuigkeiten
 
@@ -793,7 +814,7 @@ Für Docker gibt es zwei Skripte. Sie prüfen die Images, die `docker compose bu
 | Skript | Prüft |
 | --- | --- |
 | `deploy/pruefung/image-inhalt.sh` | In den Images liegen nur die fertige Anwendung und Pakete der Distribution, kein Quelltext, kein README, kein Wiki |
-| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel, ohne Dateiablage oder mit einem ausgeschalteten LLM läuft die Anwendung mit einem Hinweis weiter, das Backend erreicht das eigene Gerät und sonst nur eingestellte Ziele, das eingebaute Modell wird einmal geladen und hat keinen Weg ins Internet, jeder Abschnitt hat Volltext und Vektor, die Suche findet ein Dokument nach seiner Bedeutung, vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, und bleiben unverändert, Dateien im Eingang werden von selbst zu Dokumenten und lassen sich zurücklegen, im Browser lassen sie sich suchen, öffnen und herunterladen, eine beschädigte Datei steht nur beim Stand des Einlesens und lässt sich ergänzen, im Chat erscheint eine Antwort Wort für Wort und übersteht das Neuladen, Dokumente sind von selbst eingeordnet, Vorschläge lassen sich im Eingang bestätigen und ändern, wer ein Dokument bekommt, erfährt das beim Öffnen der App genau einmal, ein Dokument lässt sich im Chat umbenennen und wieder zurück, der Chat zeigt ein Dokument und den Stand des Einlesens und führt in die Einstellungen, eine Steuernummer von einem Scan steht auch ohne LLM sofort da und lässt sich berichtigen und umhängen, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
+| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel, ohne Dateiablage oder mit einem ausgeschalteten LLM läuft die Anwendung mit einem Hinweis weiter, das Backend erreicht das eigene Gerät und sonst nur eingestellte Ziele, das eingebaute Modell wird einmal geladen und hat keinen Weg ins Internet, jeder Abschnitt hat Volltext und Vektor, die Suche findet ein Dokument nach seiner Bedeutung, vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, und bleiben unverändert, Dateien im Eingang werden von selbst zu Dokumenten und lassen sich zurücklegen, im Browser lassen sie sich suchen, öffnen und herunterladen, eine beschädigte Datei steht nur beim Stand des Einlesens und lässt sich ergänzen, im Chat erscheint eine Antwort Wort für Wort und übersteht das Neuladen, Dokumente sind von selbst eingeordnet, Vorschläge lassen sich im Eingang bestätigen und ändern, daraus entstehen Regeln, wer ein Dokument bekommt, erfährt das beim Öffnen der App genau einmal, ein Dokument lässt sich im Chat umbenennen und wieder zurück, der Chat zeigt ein Dokument und den Stand des Einlesens und führt in die Einstellungen, eine Steuernummer von einem Scan steht auch ohne LLM sofort da und lässt sich berichtigen und umhängen, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
 
 `betrieb.sh` startet ein eigenes Compose-Projekt auf Port 18080 und räumt es wieder ab. Eine laufende Installation bleibt unberührt. Es braucht Node.js, `npm ci` in `frontend/` und einmal `npx playwright install chromium`.
 

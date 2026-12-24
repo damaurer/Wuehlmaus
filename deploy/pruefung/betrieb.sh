@@ -191,7 +191,7 @@ grep -q '"nurWortlaut":false,"treffer":\[{"dokument":{[^}]*"titel":"Bescheid"' <
 echo 'Die Suche findet Dokumente nach ihrer Bedeutung.'
 # Je eine für jede Breite des Browsertests
 compose exec -T backend bash -c 'for breite in PC Handy; do
-  echo "Rechnung über einen Laubbläser, Breite $breite" >"ablage/Eingang/Scan $breite.txt"; done' ||
+  echo "Rechnung über einen Laubbläser, Breite $breite, Gartenhaus $breite" >"ablage/Eingang/Scan $breite.txt"; done' ||
   fehler 'Der Ordner "Eingang" fehlt in der Dateiablage.'
 for _ in {1..120}; do
   # Aufgenommen, mit Text und im Suchindex

@@ -38,6 +38,8 @@ public class Zuordnungen {
         AN_MEHRERE,
         /** So liegen ähnliche Dokumente, die ein Mensch bestätigt hat */
         AEHNLICHE,
+        /** Eine Regel zu diesem Absender verlangt es, siehe {@link Regeln} */
+        REGEL,
         /** Zur Wahl stand auch ein Ordner, den alle sehen */
         LIEBER_BESCHRAENKT,
         LLM_UNSICHER,
@@ -81,8 +83,15 @@ public class Zuordnungen {
 
     private record Stand(@Nullable UUID kategorieId, boolean ergaenzt, boolean titelVonHand) {}
 
-    private static final String RECHTSFORM =
+    static final String RECHTSFORM =
             "[ ,]+(gmbh( & co\\.? kg)?|mbh|ag|kg|kgaa|ohg|gbr|ug|se|eg|e\\. ?k\\.?|e\\. ?v\\.?|a\\. ?g\\.?)$";
+
+    /** Findet einen bekannten Absender, mit den Parametern {@code name} und {@code form}. */
+    static final String ABSENDER = """
+            select id from absender
+             where regexp_replace(lower(name), :form, '') = regexp_replace(lower(:name), :form, '')
+             order by id limit 1
+            """;
 
     private final JdbcClient jdbc;
     private final Ordnerschema schema;
@@ -312,11 +321,7 @@ public class Zuordnungen {
 
     /** Derselbe Absender steht oft einmal mit und einmal ohne Rechtsform da. Es bleibt beim ersten Namen. */
     private UUID absender(String name) {
-        return jdbc.sql("""
-                        select id from absender
-                         where regexp_replace(lower(name), :form, '') = regexp_replace(lower(:name), :form, '')
-                         order by id limit 1
-                        """)
+        return jdbc.sql(ABSENDER)
                 .param("form", RECHTSFORM)
                 .param("name", name)
                 .query(UUID.class)
