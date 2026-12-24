@@ -5,7 +5,12 @@ RUN --mount=type=cache,target=/root/.npm npm ci
 COPY . .
 RUN npm run build
 
-FROM nginxinc/nginx-unprivileged:1.30.6-alpine3.24
+# Von ghcr.io, weil neue Versionen auf Docker Hub Wochen später oder gar nicht erscheinen
+FROM ghcr.io/nginx/nginx-unprivileged:1.30.9-alpine3.24-slim
+# Korrekturen, die seit dem Bau des Basis-Images erschienen sind
+USER root
+RUN apk upgrade --no-cache
+USER 101
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=bau /bau/dist/frontend/browser/ /usr/share/nginx/html/
 # Lizenzhinweise der fremden Bausteine gehören zur ausgelieferten Anwendung.

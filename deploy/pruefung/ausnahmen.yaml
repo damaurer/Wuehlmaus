@@ -1,0 +1,8 @@
+# Lücken, die den Bau trotz vorhandener Korrektur nicht scheitern lassen, siehe docs/entwicklung.md.
+# Jede Ausnahme braucht eine Begründung und ein Ablaufdatum. Ab diesem Tag scheitert der Bau wieder.
+#
+#   - id: CVE-2026-12345
+#     purls: ['pkg:maven/org.beispiel/baustein']
+#     statement: Der betroffene Teil wird nicht benutzt.
+#     expired_at: 2027-01-31
+vulnerabilities: []

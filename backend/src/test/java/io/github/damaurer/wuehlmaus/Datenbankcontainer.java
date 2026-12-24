@@ -32,9 +32,9 @@ public class Datenbankcontainer {
     }
 
     private static String imageImBetrieb() throws IOException {
-        String compose = Files.readString(Path.of("..", "deploy", "compose.yaml"));
-        return Pattern.compile("image: (pgvector/\\S+)")
-                .matcher(compose)
+        String dockerfile = Files.readString(Path.of("..", "deploy", "datenbank", "Dockerfile"));
+        return Pattern.compile("FROM (pgvector/\\S+)")
+                .matcher(dockerfile)
                 .results()
                 .findFirst()
                 .orElseThrow()

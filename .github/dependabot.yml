@@ -1,0 +1,79 @@
+# Aktualisierungen kommen einmal in der Woche als Pull Requests gegen develop, je Bereich gebündelt.
+# GitHub liest diese Datei nur aus dem Hauptzweig main.
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /backend
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+      time: '05:00'
+      timezone: Europe/Berlin
+    # Neue Versionen erst nach einer Woche: Untergeschobene fallen meist in den ersten Tagen auf.
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 3
+    groups:
+      kleine-spruenge:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /frontend
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+      time: '05:00'
+      timezone: Europe/Berlin
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 3
+    groups:
+      # Angular gehört zusammen und lässt sich nur gemeinsam anheben.
+      angular:
+        patterns: ['@angular/*', typescript]
+      kleine-spruenge:
+        update-types: [minor, patch]
+
+  - package-ecosystem: docker
+    directories: [/backend, /frontend, /deploy/datenbank]
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+      time: '05:00'
+      timezone: Europe/Berlin
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 3
+    groups:
+      kleine-spruenge:
+        update-types: [minor, patch]
+
+  - package-ecosystem: docker-compose
+    directory: /deploy
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+      time: '05:00'
+      timezone: Europe/Berlin
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 2
+
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+      time: '05:00'
+      timezone: Europe/Berlin
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 2
+    groups:
+      actions:
+        patterns: ['*']

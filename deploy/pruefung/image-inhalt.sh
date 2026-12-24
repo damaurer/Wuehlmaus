@@ -15,16 +15,23 @@ dateien_im_image() { # Image; alles außer Verzeichnissen
   docker rm "$container" >/dev/null
 }
 
-dateien_aus_paketen() { # Image; was laut dpkg zu einem Paket gehört, dazu dessen eigene Verwaltung
+dateien_aus_paketen() { # Image; was laut dpkg oder apk zu einem Paket gehört
   local container
   container=$(docker create "$1")
-  docker export "$container" | tar -x -C "$arbeit" --wildcards 'var/lib/dpkg/info/*.list' 2>/dev/null || true
+  docker export "$container" | tar -x -C "$arbeit" --wildcards 'var/lib/dpkg/info/*.list' lib/apk/db/installed 2>/dev/null || true
   docker rm "$container" >/dev/null
-  if [ -d "$arbeit/var" ]; then
-    # Manche Pakete nennen noch /lib statt /usr/lib.
-    find "$arbeit/var/lib/dpkg/info" -name '*.list' -exec cat {} + | sed -E 's#^/((s?bin|lib|lib64)/)?#\1#; s#^(s?bin|lib|lib64)/#usr/&#'
-    rm -r "$arbeit/var"
-  fi | LC_ALL=C sort -u
+  {
+    if [ -d "$arbeit/var" ]; then
+      # Manche Pakete nennen noch /lib statt /usr/lib.
+      find "$arbeit/var/lib/dpkg/info" -name '*.list' -exec cat {} + | sed -E 's#^/((s?bin|lib|lib64)/)?#\1#; s#^(s?bin|lib|lib64)/#usr/&#'
+      rm -r "$arbeit/var"
+    fi
+    if [ -d "$arbeit/lib" ]; then
+      # F: nennt den Ordner, jedes folgende R: eine Datei darin.
+      awk '/^F:/ { ordner = substr($0, 3) } /^R:/ { print (ordner == "" ? "" : ordner "/") substr($0, 3) }' "$arbeit/lib/apk/db/installed"
+      rm -r "$arbeit/lib"
+    fi
+  } | LC_ALL=C sort -u
 }
 
 pruefe_liste() { # Name, Datei mit der Liste, erlaubtes Muster, Datei, die vorhanden sein muss

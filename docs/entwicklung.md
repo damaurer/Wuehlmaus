@@ -53,6 +53,7 @@ Danach ist die Wühlmaus unter <http://localhost:8080> und im Heimnetz unter der
 Lege dort gleich das erste Konto an. Es gehört dem Verwalter, und bis es angelegt ist, kann das jeder im WLAN tun. Solange die Wühlmaus nur über HTTP läuft, gehen auch Passwörter unverschlüsselt durch das Heimnetz.
 
 - `--build` baut die Images aus dem aktuellen Stand des Repositorys. Ohne die Angabe startet Docker vorhandene Images unverändert.
+- `docker compose build --pull --no-cache` holt vor dem Start auch Korrekturen für die Pakete in den Images. Sonst nimmt Docker dafür den Stand vom ersten Bauen.
 - Es laufen sechs Container: Datenbank, dann Backend, dann Frontend, und daneben der Ausgang, das eingebaute Modell und der Container, der es lädt. Das Backend wartet auf die Datenbank, das Frontend auf das Backend.
 - Beim ersten Start lädt die Wühlmaus rund 630 MB für das [eingebaute Modell](#eingebautes-modell) aus dem Internet. Sie läuft währenddessen schon.
 - Nur das Frontend veröffentlicht einen Port. Es leitet `/api` an das Backend weiter. Nach außen kommen nur der Ausgang und einmalig der Container `modell-laden`, siehe [Verbindungen nach außen](#verbindungen-nach-außen).
@@ -298,7 +299,7 @@ Die Struktur entsteht aus den Migrationen in `backend/src/main/resources/db/migr
 
 - **Neue Tabellen:** Jedes Issue bringt eine eigene Datei mit der nächsten freien Nummer mit, zum Beispiel `V4__ordner.sql`. Eine übernommene Migration wird nicht mehr geändert, eine Korrektur ist eine neue Migration.
 - **Zugriff:** Spring Data JDBC, für die Suche reines SQL. Enums stehen kleingeschrieben in der Tabelle, `VERWALTER` also als `verwalter`.
-- **Tests** laufen mit `@Import(Datenbankcontainer.class)` gegen das PostgreSQL-Image aus `deploy/compose.yaml`.
+- **Tests** laufen mit `@Import(Datenbankcontainer.class)` gegen das PostgreSQL-Image aus `deploy/datenbank/Dockerfile`.
 
 Die Anwendung meldet sich mit einer von zwei Rollen an. Welche gilt, legt `Zugriff` fest:
 
@@ -809,11 +810,12 @@ Der Verbindungstest gegen einen echten LLM-Server läuft nur, wenn du Adresse un
 WUEHLMAUS_TEST_LLM='http://localhost:11434 qwen3:0.6b' ./mvnw test -Dtest=EchterServerTest
 ```
 
-Für Docker gibt es zwei Skripte. Sie prüfen die Images, die `docker compose build` in `deploy/` gebaut hat:
+Für Docker gibt es drei Skripte. Sie prüfen die Images, die `docker compose build` in `deploy/` gebaut hat:
 
 | Skript | Prüft |
 | --- | --- |
 | `deploy/pruefung/image-inhalt.sh` | In den Images liegen nur die fertige Anwendung und Pakete der Distribution, kein Quelltext, kein README, kein Wiki |
+| `deploy/pruefung/sicherheit.sh` | Bekannte Lücken in Images und Bausteinen, Geheimnisse im Verlauf, siehe [Sicherheitslücken](#sicherheitslücken) |
 | `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel, ohne Dateiablage oder mit einem ausgeschalteten LLM läuft die Anwendung mit einem Hinweis weiter, das Backend erreicht das eigene Gerät und sonst nur eingestellte Ziele, das eingebaute Modell wird einmal geladen und hat keinen Weg ins Internet, jeder Abschnitt hat Volltext und Vektor, die Suche findet ein Dokument nach seiner Bedeutung, vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, und bleiben unverändert, Dateien im Eingang werden von selbst zu Dokumenten und lassen sich zurücklegen, im Browser lassen sie sich suchen, öffnen und herunterladen, eine beschädigte Datei steht nur beim Stand des Einlesens und lässt sich ergänzen, im Chat erscheint eine Antwort Wort für Wort und übersteht das Neuladen, Dokumente sind von selbst eingeordnet, Vorschläge lassen sich im Eingang bestätigen und ändern, daraus entstehen Regeln, wer ein Dokument bekommt, erfährt das beim Öffnen der App genau einmal, ein Dokument lässt sich im Chat umbenennen und wieder zurück, der Chat zeigt ein Dokument und den Stand des Einlesens und führt in die Einstellungen, eine Steuernummer von einem Scan steht auch ohne LLM sofort da und lässt sich berichtigen und umhängen, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
 
 `betrieb.sh` startet ein eigenes Compose-Projekt auf Port 18080 und räumt es wieder ab. Eine laufende Installation bleibt unberührt. Es braucht Node.js, `npm ci` in `frontend/` und einmal `npx playwright install chromium`.
@@ -821,6 +823,29 @@ Für Docker gibt es zwei Skripte. Sie prüfen die Images, die `docker compose bu
 **Browsertest:** `frontend/browsertest/` bedient die laufende Anwendung in PC- und Handybreite. `betrieb.sh` startet ihn mit seinem Konto und seinen Dokumenten. Mit `WUEHLMAUS_ADRESSE=http://localhost:4200 WUEHLMAUS_GERAET=localhost npm run test:browser` geht er auch gegen `npm start`, wenn dort dasselbe angelegt ist. Für den Chat startet er selbst ein erfundenes LLM und stellt es ein.
 
 `npm test` im Frontend lässt die Tests bei jeder Änderung neu laufen.
+
+### Sicherheitslücken
+
+Jeder Pull Request und jeder Stand von `develop` und `main` wird geprüft (`.github/workflows/sicherheit.yml`), beide Zweige außerdem jeden Tag, weil neue Lücken auch ohne Änderung am Code bekannt werden. Den täglichen Lauf startet GitHub nur, wenn die Datei in `main` liegt, und schaltet ihn ab, wenn sich im Repository 60 Tage lang nichts tut.
+
+| Prüfung | Werkzeug | Lässt den Bau scheitern |
+| --- | --- | --- |
+| Alle Images aus `deploy/compose.yaml`, darin auch die Bibliotheken des Backends | Trivy | hohe und kritische Lücken, für die es eine Korrektur gibt |
+| Bausteine des Frontends samt Werkzeugen zum Bauen | Trivy | ebenso |
+| Geheimnisse in allen Commits des Zweigs | Gitleaks | jeder Fund |
+| Eigener Code | CodeQL | Funde ab Schwere 7,0, außer in Tests |
+
+Alles andere steht nur in der Ausgabe. Gefunden wird nur, was öffentlich bekannt ist. Nicht geprüft werden Bibliotheken, die nur die Tests oder das Bauen des Backends brauchen, und die Images, in denen gebaut wird. Beides wird nicht ausgeliefert.
+
+`deploy/pruefung/sicherheit.sh` läuft auch auf dem eigenen Rechner (Linux, x86-64), mit `quellen` ohne Images und mit `images` nur für diese. Trivy und Gitleaks lädt es selbst und vergleicht die Prüfsumme.
+
+**Was tun, wenn die Prüfung rot ist?**
+
+1. Die Version anheben. Pakete der Distribution holen die eigenen Images beim Bauen selbst nach.
+2. Geht das nicht, kommt eine Ausnahme mit Begründung und Ablaufdatum in `deploy/pruefung/ausnahmen.yaml`, für eigenen Code in `ausnahmen-code.json` daneben (`regel`, `datei`, `grund`, `bis`). Ab diesem Datum ist der Bau wieder rot. Mehr als drei Monate sollten es nicht sein.
+3. Ein Geheimnis im Verlauf gilt als bekannt: sperren und ersetzen. Löschen reicht nicht. Tests erzeugen Schlüssel und Passwörter beim Lauf oder nehmen erkennbar erfundene.
+
+**Aktualisierungen** schlägt Dependabot jeden Montag als Pull Requests gegen `develop` vor, je Bereich gebündelt (`.github/dependabot.yml`). Auch das beginnt erst, wenn die Datei in `main` liegt. Von Hand angehoben werden Trivy und Gitleaks samt Prüfsumme in `sicherheit.sh`. Actions stehen überall mit dem ganzen Commit statt mit einer Versionsnummer, weil sich eine Nummer nachträglich auf anderen Code umbiegen lässt.
 
 ## Regeln
 

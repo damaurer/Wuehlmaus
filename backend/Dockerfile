@@ -8,11 +8,14 @@ RUN java -Djarmode=tools -jar target/wuehlmaus-backend-*.jar extract --layers --
     && mv schichten/application/*.jar schichten/application/wuehlmaus.jar
 
 FROM eclipse-temurin:25.0.5.1_2-jre-resolute
-# Texterkennung mit deutschem Sprachpaket, dazu Umwandler für HEIC und JPEG 2000
+# Erst Korrekturen, die seit dem Bau des Basis-Images erschienen sind. Dann Texterkennung mit deutschem
+# Sprachpaket und Umwandler für HEIC und JPEG 2000. pebble ist ein Dienstverwalter aus dem Basis-Image,
+# den hier nichts braucht.
 RUN apt-get update \
+    && apt-get upgrade -y \
     && apt-get install -y --no-install-recommends \
         tesseract-ocr tesseract-ocr-deu libheif-examples libheif-plugin-libde265 libopenjp2-tools \
-    && rm -rf /var/lib/apt/lists/* /var/cache/ldconfig/* /var/log/*
+    && rm -rf /var/lib/apt/lists/* /var/cache/ldconfig/* /var/log/* /usr/bin/pebble
 WORKDIR /opt/wuehlmaus
 # Bibliotheken zuerst: Sie ändern sich selten und bleiben so im Zwischenspeicher.
 COPY --from=bau /bau/schichten/dependencies/ ./
