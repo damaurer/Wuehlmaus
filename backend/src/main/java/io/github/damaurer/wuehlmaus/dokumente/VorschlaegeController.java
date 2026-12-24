@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 class VorschlaegeController {
 
-    record Bestaetigung(List<Auswahl> dokumente) {}
+    record Vorschlagsbestaetigung(List<Auswahl> dokumente) {}
 
     /**
      * Was fehlt, bleibt, wie es ist.
@@ -69,7 +69,7 @@ class VorschlaegeController {
 
     @PostMapping("/vorschlaege/bestaetigung")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void bestaetige(@AuthenticationPrincipal Angemeldet ich, @RequestBody Bestaetigung bestaetigung) {
+    void bestaetige(@AuthenticationPrincipal Angemeldet ich, @RequestBody Vorschlagsbestaetigung bestaetigung) {
         vorschlaege.bestaetige(ich.id(), bestaetigung.dokumente());
     }
 

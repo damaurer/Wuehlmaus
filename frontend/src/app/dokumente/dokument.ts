@@ -11,7 +11,8 @@ import { AngabenFormular } from './angaben-formular';
 import { besitzerVon } from './besitzer';
 import { Betrachter } from './betrachter';
 import { Faktkarte } from './faktkarte';
-import { begruende, ordnerpfad } from './einordnung';
+import { ordnerpfad } from './einordnung';
+import { EinordnungAbschnitt } from './einordnung-abschnitt';
 import { Texte, angabe } from '../sprache/texte';
 import { Umzuege } from './umzuege';
 
@@ -40,7 +41,16 @@ const FAKTEN_ZUERST = 6;
 /** Ein Dokument mit Betrachter, Ort, Herkunft und Verlauf. */
 @Component({
   selector: 'app-dokument',
-  imports: [AngabenFormular, Betrachter, Faktkarte, Knopf, RouterLink, Seite, Umzuege],
+  imports: [
+    AngabenFormular,
+    Betrachter,
+    EinordnungAbschnitt,
+    Faktkarte,
+    Knopf,
+    RouterLink,
+    Seite,
+    Umzuege,
+  ],
   templateUrl: './dokument.html',
   styleUrl: './dokument.css',
 })
@@ -55,8 +65,6 @@ export class Dokumentseite {
   protected readonly fehlertext = fehlertext;
   protected readonly teile = this.texte.teile;
   protected readonly kalendertag = this.texte.kalendertag;
-  protected readonly begruende = begruende;
-  protected readonly ordnerpfad = ordnerpfad;
   /** Bei einer Adresse ohne Nummer gibt es nichts zu laden. */
   protected readonly nummer = computed(() => {
     const nummer = this.pfad().get('nummer') ?? '';
@@ -112,14 +120,6 @@ export class Dokumentseite {
     this.einzelheiten.hasValue() ? besitzerVon(this.einzelheiten.value().dokument, this.texte) : '',
   );
 
-  protected readonly alternativen = computed(() =>
-    this.einzelheiten.hasValue()
-      ? (this.einzelheiten.value().einordnung?.alternativen ?? [])
-          .map(({ besitzer, kategorie }) => ordnerpfad([besitzer, kategorie], this.t))
-          .join(', ')
-      : '',
-  );
-
   protected readonly unlesbar = computed(() => {
     const ergebnis = this.inhalt.hasValue() ? this.inhalt.value().ergebnis : undefined;
     return ergebnis && ergebnis !== 'GELESEN' ? UNLESBAR[ergebnis] : undefined;
@@ -137,7 +137,7 @@ export class Dokumentseite {
     if (!this.einzelheiten.hasValue()) {
       return [];
     }
-    const { eingaenge, dateien } = this.einzelheiten.value();
+    const { eingaenge, dateien, einordnungen } = this.einzelheiten.value();
     const gelesenAm = this.inhalt.hasValue() ? this.inhalt.value().gelesenAm : undefined;
     return [
       ...eingaenge.map(({ am, quelle }, i) => ({
@@ -147,6 +147,7 @@ export class Dokumentseite {
           : this.t('dokument.aufgenommen'),
       })),
       ...(gelesenAm ? [{ am: gelesenAm, was: this.t('dokument.inhaltGelesen') }] : []),
+      ...einordnungen.flatMap((wechsel) => this.schritte(wechsel)),
       ...dateien.flatMap(({ vermisstSeit, pfad }) =>
         vermisstSeit
           ? [{ am: vermisstSeit, was: this.t('dokument.nichtMehrAnIhremPlatz', { pfad }) }]
@@ -156,6 +157,29 @@ export class Dokumentseite {
       .sort((a, b) => a.am.localeCompare(b.am))
       .map(({ am, was }) => ({ was, am: this.texte.zeitpunkt(am) }));
   });
+
+  /** Wohin es kam und, wenn das später geschah, dass es dabei blieb. */
+  private schritte({
+    am,
+    ordner: namen,
+    vonHand,
+    zurueck,
+    person: name,
+    entschiedenAm,
+  }: components['schemas']['Ordnerwechsel']) {
+    const ordner = ordnerpfad(namen, this.t);
+    const was = zurueck
+      ? this.t('vorschlag.verlauf.zurueck', { ordner })
+      : !vonHand
+        ? this.t('vorschlag.verlauf.vonSelbst', { ordner })
+        : name
+          ? this.t('vorschlag.verlauf.vonPerson', { ordner, name })
+          : this.t('vorschlag.verlauf.vonHand', { ordner });
+    const danach = name
+      ? this.t('vorschlag.verlauf.bestaetigt', { name })
+      : this.t('vorschlag.verlauf.angenommen');
+    return [{ am, was }, ...(entschiedenAm ? [{ am: entschiedenAm, was: danach }] : [])];
+  }
 
   protected groesse(bytes: number) {
     if (bytes < 1000) {

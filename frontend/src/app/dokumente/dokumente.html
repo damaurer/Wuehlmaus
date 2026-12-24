@@ -16,23 +16,7 @@
     </div>
   </form>
 
-  <div class="wahl" role="group" [attr.aria-label]="t('suche.wessen')">
-    <button type="button" [attr.aria-pressed]="!wer()" (click)="waehle({ wer: null })">
-      {{ t('suche.meine') }}
-    </button>
-    @for (person of andere(); track person.id) {
-      <button
-        type="button"
-        [attr.aria-pressed]="wer() === person.id"
-        (click)="waehle({ wer: person.id })"
-      >
-        {{ person.name }}
-      </button>
-    }
-    <button type="button" [attr.aria-pressed]="wer() === alle" (click)="waehle({ wer: alle })">
-      {{ t('suche.alle') }}
-    </button>
-  </div>
+  <app-personenwahl [wer]="wer()" (gewaehlt)="waehle({ wer: $event })" />
 
   @if (ordner(); as ordner) {
     <div class="ordner">

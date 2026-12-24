@@ -13,15 +13,17 @@ import { Texte } from '../sprache/texte';
   template: `
     <form [app-formular]="speichere" (input)="neueKategorie.set(undefined)">
       <app-eingabe [titel]="t('dokument.titel')" feld="titel" [hoechstens]="200" [wert]="titel()" />
-      <app-eingabe
-        [titel]="t('dokument.kategorie')"
-        feld="kategorie"
-        [pflicht]="false"
-        [hoechstens]="60"
-        [wert]="kategorie()"
-        [vorschlaege]="kategorien.hasValue() ? kategorien.value() : []"
-        [hilfe]="t('dokument.kategorieHilfe')"
-      />
+      @if (mitKategorie()) {
+        <app-eingabe
+          [titel]="t('dokument.kategorie')"
+          feld="kategorie"
+          [pflicht]="false"
+          [hoechstens]="60"
+          [wert]="kategorie()"
+          [vorschlaege]="kategorien.hasValue() ? kategorien.value() : []"
+          [hilfe]="t('dokument.kategorieHilfe')"
+        />
+      }
       <button type="submit" app-knopf>
         {{ t(neueKategorie() === undefined ? 'allgemein.speichern' : 'dokument.neueKategorie') }}
       </button>
@@ -41,6 +43,8 @@ export class AngabenFormular {
   readonly nummer = input.required<number>();
   readonly titel = input.required<string>();
   readonly kategorie = input('');
+  /** Liegt es schon in einem Ordner, gehört die Kategorie zu dem und ändert sich mit ihm. */
+  readonly mitKategorie = input(true);
   /** Meldet den neuen Titel. */
   readonly gespeichert = output<string>();
 
@@ -50,7 +54,7 @@ export class AngabenFormular {
   protected readonly neueKategorie = signal<string | undefined>(undefined);
 
   protected readonly speichere = async ({ titel, kategorie }: Record<string, string>) => {
-    const neueKategorie = kategorie === this.neueKategorie();
+    const neueKategorie = !!kategorie && kategorie === this.neueKategorie();
     try {
       await this.aenderung.sende('put', '/api/dokumente/{nummer}/angaben', {
         pfad: { nummer: this.nummer() },

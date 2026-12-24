@@ -1197,7 +1197,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/Bestaetigung"
+                "$ref" : "#/components/schemas/Vorschlagsbestaetigung"
               }
             }
           },
@@ -1413,14 +1413,11 @@
       "Bestaetigung" : {
         "type" : "object",
         "properties" : {
-          "dokumente" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/Auswahl"
-            }
+          "pruefwert" : {
+            "type" : "string"
           }
         },
-        "required" : [ "dokumente" ]
+        "required" : [ "pruefwert" ]
       },
       "Dateiort" : {
         "type" : "object",
@@ -1653,7 +1650,7 @@
           "einordnungen" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/Schritt"
+              "$ref" : "#/components/schemas/Ordnerwechsel"
             }
           },
           "kategorie" : {
@@ -2141,6 +2138,35 @@
         },
         "required" : [ "passwort" ]
       },
+      "Ordnerwechsel" : {
+        "type" : "object",
+        "properties" : {
+          "am" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "entschiedenAm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "ordner" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "person" : {
+            "type" : "string"
+          },
+          "vonHand" : {
+            "type" : "boolean"
+          },
+          "zurueck" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "am", "ordner", "vonHand", "zurueck" ]
+      },
       "Passwortwechsel" : {
         "type" : "object",
         "properties" : {
@@ -2400,6 +2426,18 @@
           }
         },
         "required" : [ "dokument", "einordnung", "ordner" ]
+      },
+      "Vorschlagsbestaetigung" : {
+        "type" : "object",
+        "properties" : {
+          "dokumente" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Auswahl"
+            }
+          }
+        },
+        "required" : [ "dokumente" ]
       },
       "Vorschlagsliste" : {
         "type" : "object",

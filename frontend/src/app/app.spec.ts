@@ -1,5 +1,6 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TitleStrategy, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -10,11 +11,13 @@ import { DEUTSCH } from '../sprachen/sprachen';
 import { sitzungBeobachten } from './anmeldung/anmeldung';
 import { App } from './app';
 import { routes } from './app.routes';
+import { OffeneVorschlaege } from './eingang/offene-vorschlaege';
 import { heimnetzBeobachten } from './rahmen/heimnetz';
 import { Seitentitel } from './rahmen/seitentitel';
 import { Texte } from './sprache/texte';
 
 describe('App', () => {
+  const offeneVorschlaege = signal(0);
   const versionen = new Subject<{ type: string }>();
 
   const erika = {
@@ -32,6 +35,7 @@ describe('App', () => {
         provideHttpClientTesting(),
         provideRouter(routes),
         { provide: TitleStrategy, useClass: Seitentitel },
+        { provide: OffeneVorschlaege, useValue: { anzahl: offeneVorschlaege } },
         {
           provide: SwUpdate,
           useValue: { versionUpdates: versionen, unrecoverable: new Subject() },
@@ -60,12 +64,20 @@ describe('App', () => {
   }
 
   it('zeigt im Menü nur Bereiche mit Inhalt', async () => {
-    const { seite } = await starte();
+    const { ansicht, seite } = await starte();
     const namen = (form: string) =>
       [...seite.querySelectorAll(`app-navigation.${form} a`)].map((a) => a.textContent?.trim());
 
-    expect(namen('liste')).toEqual(['Assistent', 'Dokumente', 'Einstellungen']);
-    expect(namen('leiste')).toEqual(['Assistent', 'Dokumente']);
+    expect(namen('liste')).toEqual(['Assistent', 'Dokumente', 'Eingang', 'Einstellungen']);
+    expect(namen('leiste')).toEqual(['Assistent', 'Dokumente', 'Eingang']);
+
+    const eingang = () => seite.querySelector('app-navigation.leiste a[href="/eingang"]')!;
+    expect(eingang().getAttribute('aria-label')).toBeNull();
+    offeneVorschlaege.set(120);
+    await ansicht.whenStable();
+    expect(eingang().querySelector('.zaehler')?.textContent).toBe('99+');
+    expect(eingang().getAttribute('aria-label')).toBe('Eingang, 120 offene Vorschläge');
+    offeneVorschlaege.set(0);
   });
 
   it('zeigt ohne Anmeldung weder Menü noch Ansicht', async () => {

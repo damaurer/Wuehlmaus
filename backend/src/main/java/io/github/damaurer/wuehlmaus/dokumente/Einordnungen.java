@@ -85,7 +85,7 @@ public class Einordnungen {
      * @param person Name dessen, der den Ordner gewählt oder bestätigt hat. Fehlt, wenn es niemand war
      * @param entschiedenAm wann sie bestätigt oder von selbst angenommen wurde, fehlt, wenn das nicht geschah
      */
-    public record Schritt(
+    public record Ordnerwechsel(
             Instant am,
             List<String> ordner,
             boolean vonHand,
@@ -158,7 +158,7 @@ public class Einordnungen {
     }
 
     /** Die älteste zuerst. Ordner, die die Person nicht sehen darf, fehlen samt ihrer Einordnung. */
-    List<Schritt> verlauf(UUID dokument) {
+    List<Ordnerwechsel> verlauf(UUID dokument) {
         // Wer eine Änderung zurücknimmt, übernimmt eine alte Entscheidung. Sie steht schon weiter oben.
         return jdbc.sql("""
                         select z.erstellt_am, ordnerpfad(z.ordner_id) as ordner, z.von_hand,
@@ -169,7 +169,7 @@ public class Einordnungen {
                          where z.dokument_id = ? order by z.erstellt_am, z.id
                         """)
                 .param(dokument)
-                .query((satz, nr) -> new Schritt(
+                .query((satz, nr) -> new Ordnerwechsel(
                         satz.getObject("erstellt_am", OffsetDateTime.class).toInstant(),
                         List.of((String[]) satz.getArray("ordner").getArray()),
                         satz.getBoolean("von_hand"),

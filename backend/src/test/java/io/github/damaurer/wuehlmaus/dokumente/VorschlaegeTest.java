@@ -12,7 +12,7 @@ import io.github.damaurer.wuehlmaus.api.Deutsch;
 import io.github.damaurer.wuehlmaus.auftraege.Auftrag;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Einzelheiten;
-import io.github.damaurer.wuehlmaus.dokumente.Einordnungen.Schritt;
+import io.github.damaurer.wuehlmaus.dokumente.Einordnungen.Ordnerwechsel;
 import io.github.damaurer.wuehlmaus.dokumente.Einordnungen.Zustand;
 import io.github.damaurer.wuehlmaus.dokumente.Vorschlaege.Anzahl;
 import io.github.damaurer.wuehlmaus.dokumente.Vorschlaege.Vorschlagsliste;
@@ -175,12 +175,12 @@ class VorschlaegeTest {
             assertThat(einordnung(dokument).zustand()).isEqualTo(Zustand.GEAENDERT);
             assertThat(einordnung(dokument).entschiedenVon()).isEqualTo(erikasName);
         }
-        List<Schritt> verlauf = einzelheiten(dokument).einordnungen();
+        List<Ordnerwechsel> verlauf = einzelheiten(dokument).einordnungen();
         assertThat(verlauf)
                 .extracting(schritt -> schritt.ordner().get(1))
                 .containsExactly("Bank", "Versicherung", "Steuern", "Bank");
-        assertThat(verlauf).extracting(Schritt::vonHand).containsExactly(false, true, true, true);
-        assertThat(verlauf).extracting(Schritt::person).containsExactly(null, erikasName, erikasName, erikasName);
+        assertThat(verlauf).extracting(Ordnerwechsel::vonHand).containsExactly(false, true, true, true);
+        assertThat(verlauf).extracting(Ordnerwechsel::person).containsExactly(null, erikasName, erikasName, erikasName);
     }
 
     @Test

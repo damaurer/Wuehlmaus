@@ -6,7 +6,7 @@ import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.dokumente.Aehnliche.Aehnliches;
 import io.github.damaurer.wuehlmaus.dokumente.Einordnungen.Einordnung;
-import io.github.damaurer.wuehlmaus.dokumente.Einordnungen.Schritt;
+import io.github.damaurer.wuehlmaus.dokumente.Einordnungen.Ordnerwechsel;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
@@ -150,7 +150,7 @@ public class Dokumente {
             @Nullable String kategorie,
             List<String> ordner,
             @Nullable Einordnung einordnung,
-            List<Schritt> einordnungen,
+            List<Ordnerwechsel> einordnungen,
             boolean unlesbar,
             @Nullable String eingeliefertVon,
             List<Dateiort> dateien,
@@ -224,6 +224,9 @@ public class Dokumente {
     /** Wie {@link #finde(UUID, long)}, dazu Kategorie, Herkunft und alle Orte der Datei. */
     public Einzelheiten einzelheiten(UUID ich, long nummer) {
         Dokument dokument = finde(ich, nummer);
+        // Vor den Dateien: Endet dazwischen ein Umzug, gilt er hier noch als geplant, und die Oberfläche lädt neu.
+        // Umgekehrt stünde die Datei am alten Ort, obwohl der Umzug fertig ist, und dabei bliebe es.
+        List<Dateiweg> bewegungen = bewegungen(ich, dokument.id());
         String eingeliefertVon = jdbc.sql(
                         "select p.name from dokument d join person p on p.id = d.eingeliefert_von where d.id = ?")
                 .param(dokument.id())
@@ -278,7 +281,7 @@ public class Dokumente {
                 eingeliefertVon,
                 dateien,
                 eingaenge,
-                bewegungen(ich, dokument.id()),
+                bewegungen,
                 aehnliche.zu(ich, dokument.id()));
     }
 

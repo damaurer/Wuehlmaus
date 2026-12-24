@@ -32,31 +32,6 @@ input {
   font: inherit;
 }
 
-.wahl {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.wahl button {
-  min-width: 64px;
-  min-height: var(--bedienhoehe);
-  padding: 0 14px;
-  color: var(--farbe-text);
-  background: var(--farbe-grund);
-  border: 1px solid var(--farbe-rand);
-  border-radius: var(--rundung);
-  font: inherit;
-  cursor: pointer;
-}
-
-.wahl [aria-pressed='true'] {
-  color: var(--farbe-haupt);
-  background: var(--farbe-auswahl);
-  border-color: var(--farbe-haupt);
-  font-weight: 600;
-}
-
 .neben {
   color: var(--farbe-nebentext);
   font-size: 0.9375rem;
