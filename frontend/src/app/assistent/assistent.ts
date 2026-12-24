@@ -19,6 +19,7 @@ import { Seite } from '../bausteine/seite';
 import { aufzaehlung, wessen } from '../dokumente/besitzer';
 import { Dokumentkarte } from '../dokumente/dokumentkarte';
 import { Heimnetz } from '../rahmen/heimnetz';
+import { Aktionskarte } from './aktionskarte';
 import { Antworttext } from './antworttext';
 import { type Karte, type Nachricht, verfolge } from './antwortstrom';
 
@@ -36,7 +37,7 @@ const FRAGE_HOECHSTENS = 500;
 /** Gespräche mit dem Assistenten. Welches offen ist, steht als `gespraech` in der Adresse. */
 @Component({
   selector: 'app-assistent',
-  imports: [Antworttext, Dokumentkarte, Knopf, RouterLink, Seite],
+  imports: [Aktionskarte, Antworttext, Dokumentkarte, Knopf, RouterLink, Seite],
   templateUrl: './assistent.html',
   styleUrl: './assistent.css',
   host: { '(window:scroll)': 'merkeStelle()' },
@@ -215,8 +216,14 @@ export class Assistent {
     });
   }
 
-  /** Womit die App gesucht hat. Solange das nicht feststeht, die Frage, so lang, wie die Suche sie nimmt. */
+  /**
+   * Womit die App gesucht hat. Solange das nicht feststeht, die Frage, so lang, wie die Suche sie nimmt. Bei
+   * einem Auftrag gab es nichts zu suchen.
+   */
   protected frageZu(gespraech: Gespraech, antwort: Nachricht) {
+    if (antwort.auftrag) {
+      return undefined;
+    }
     const stelle = gespraech.nachrichten.indexOf(antwort);
     return (
       antwort.gesucht?.text ?? gespraech.nachrichten[stelle - 1]?.text.slice(0, FRAGE_HOECHSTENS)

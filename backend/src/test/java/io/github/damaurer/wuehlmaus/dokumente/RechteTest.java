@@ -71,7 +71,11 @@ class RechteTest {
             "DELETE /api/gespraeche/{id}",
             "POST /api/gespraeche/{id}/fragen",
             "GET /api/gespraeche/{id}/antworten/{nachricht}",
-            "POST /api/gespraeche/{id}/antworten/{nachricht}/abbruch");
+            "POST /api/gespraeche/{id}/antworten/{nachricht}/abbruch",
+            // Dass es fremde Karten und solche zu gesperrten Dokumenten nicht gibt, zeigt AenderungImChatTest.
+            "POST /api/aktionen/{id}/ausfuehrung",
+            "POST /api/aktionen/{id}/ablehnung",
+            "POST /api/aktionen/{id}/ruecknahme");
 
     /** Dieses Wort und dieses Jahr gibt es nur beim geheimen Dokument. */
     private static final String INHALT = "Zaunkönigsteuer";
@@ -224,6 +228,13 @@ class RechteTest {
                         .params(antwort, geheim.id())
                         .update());
 
+        Zugriff.alsPerson(
+                besitzerin,
+                () -> jdbc.sql("""
+                                insert into aktion (person_id, nachricht_id, art, angaben, vorschau, dokumente, gueltig_bis)
+                                values (?, ?, 'x', '{}', '{}', array[?], now())
+                                """).params(besitzerin, antwort, geheim.id()).update());
+
         // Eine Tabelle betrifft Dokumente, wenn sie so heißt oder auf Dokument oder Ordner verweist.
         List<String> tabellen =
                 Zugriff.alsDienst(() -> jdbc.sql("""
@@ -232,9 +243,9 @@ class RechteTest {
                            and has_any_column_privilege('wm_person', c.oid, 'select')
                            and (c.relname in ('dokument', 'ordner') or exists (
                              select from pg_attribute a
-                              where a.attrelid = c.oid and a.attname in ('dokument_id', 'ordner_id')))
+                              where a.attrelid = c.oid and a.attname in ('dokument_id', 'ordner_id', 'dokumente')))
                         """).query(String.class).list());
-        assertThat(tabellen).contains("dokument", "ordner", "datei", "herkunft", "dokument_sichtbar");
+        assertThat(tabellen).contains("dokument", "ordner", "datei", "herkunft", "dokument_sichtbar", "aktion");
         for (String tabelle : tabellen) {
             String abfrage = "select count(*) from " + tabelle + " t where t::text like any (array[?, ?])";
             Object[] gesucht = {"%" + geheim.id() + "%", "%" + ordner + "%"};

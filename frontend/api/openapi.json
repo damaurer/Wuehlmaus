@@ -9,6 +9,76 @@
     "url" : "http://localhost"
   } ],
   "paths" : {
+    "/api/aktionen/{id}/ablehnung" : {
+      "post" : {
+        "operationId" : "lehneAb",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "aktionen-controller" ]
+      }
+    },
+    "/api/aktionen/{id}/ausfuehrung" : {
+      "post" : {
+        "operationId" : "fuehreAus",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Bestaetigung"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "aktionen-controller" ]
+      }
+    },
+    "/api/aktionen/{id}/ruecknahme" : {
+      "post" : {
+        "operationId" : "nimmZurueck",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "aktionen-controller" ]
+      }
+    },
     "/api/anmeldung" : {
       "delete" : {
         "operationId" : "meldeAb",
@@ -962,6 +1032,49 @@
   },
   "components" : {
     "schemas" : {
+      "Aenderung" : {
+        "type" : "object",
+        "properties" : {
+          "nachher" : {
+            "type" : "string"
+          },
+          "vorher" : {
+            "type" : "string"
+          },
+          "was" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "was" ]
+      },
+      "Aktionskarte" : {
+        "type" : "object",
+        "properties" : {
+          "dokumente" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "gueltigBis" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "pruefwert" : {
+            "type" : "string"
+          },
+          "vorschau" : {
+            "$ref" : "#/components/schemas/Vorschau"
+          },
+          "zustand" : {
+            "type" : "string",
+            "enum" : [ "OFFEN", "AUSGEFUEHRT", "ABGELEHNT", "ABGELAUFEN", "ZURUECKGENOMMEN" ]
+          }
+        },
+        "required" : [ "dokumente", "gueltigBis", "id", "pruefwert", "vorschau", "zustand" ]
+      },
       "Angaben" : {
         "type" : "object",
         "properties" : {
@@ -1018,6 +1131,15 @@
           }
         },
         "required" : [ "adresse", "inhalt", "zweck" ]
+      },
+      "Bestaetigung" : {
+        "type" : "object",
+        "properties" : {
+          "pruefwert" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "pruefwert" ]
       },
       "Dateiort" : {
         "type" : "object",
@@ -1421,6 +1543,12 @@
       "Nachricht" : {
         "type" : "object",
         "properties" : {
+          "aktion" : {
+            "$ref" : "#/components/schemas/Aktionskarte"
+          },
+          "auftrag" : {
+            "type" : "boolean"
+          },
           "beleglage" : {
             "type" : "string",
             "enum" : [ "BELEGT", "OHNE_QUELLE", "NICHTS_GEFUNDEN" ]
@@ -1463,7 +1591,7 @@
             "enum" : [ "LAEUFT", "FERTIG", "ABGEBROCHEN", "GESCHEITERT" ]
           }
         },
-        "required" : [ "erstelltAm", "id", "karten", "rolle", "text", "unbelegt", "zustand" ]
+        "required" : [ "auftrag", "erstelltAm", "id", "karten", "rolle", "text", "unbelegt", "zustand" ]
       },
       "NeuesKonto" : {
         "type" : "object",
@@ -1668,6 +1796,21 @@
           }
         },
         "required" : [ "schritte", "testLaeuft", "zustand" ]
+      },
+      "Vorschau" : {
+        "type" : "object",
+        "properties" : {
+          "aenderungen" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Aenderung"
+            }
+          },
+          "titel" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "aenderungen", "titel" ]
       },
       "Zuruecksetzung" : {
         "type" : "object",

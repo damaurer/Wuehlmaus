@@ -108,6 +108,9 @@
                   <p class="hinweis">Abgebrochen, die Antwort ist nicht vollständig.</p>
                 }
               }
+              @if (nachricht.aktion; as aktion) {
+                <app-aktionskarte [aktion]="aktion" (veraltet)="quelle.reload()" />
+              }
               @if (gesuchtBei(nachricht); as wo) {
                 <p class="neben">{{ wo }}</p>
               }
@@ -135,7 +138,7 @@
                   </div>
                 </details>
               }
-              @if (nachricht.karten.length) {
+              @if (nachricht.karten.length && !nachricht.auftrag) {
                 <a
                   routerLink="/dokumente"
                   [queryParams]="{
@@ -161,6 +164,10 @@
             Ich antworte aus deinen Dokumenten und nenne sie als Quelle. Prüfe Wichtiges dort nach,
             auch ein LLM verliest sich. Alle Dokumente findest du unter
             <a routerLink="/dokumente">Dokumente</a>.
+          </p>
+          <p class="neben">
+            Du kannst auch Titel ändern, zum Beispiel: Benenne Dokument 12 in „Mietvertrag“ um. Das
+            gilt erst, wenn du es bestätigst.
           </p>
         </div>
       }

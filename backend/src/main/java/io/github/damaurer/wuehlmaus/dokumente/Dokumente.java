@@ -223,12 +223,8 @@ public class Dokumente {
      */
     public void ergaenze(UUID ich, long nummer, @Nullable String titel, @Nullable String kategorie) {
         UUID dokument = finde(ich, nummer).id();
-        String neuerTitel = bereinige(titel);
+        String neuerTitel = pruefeTitel(titel);
         String neueKategorie = bereinige(kategorie);
-        if (neuerTitel.isEmpty() || neuerTitel.length() > TITEL_HOECHSTENS) {
-            throw new Abgelehnt(
-                    HttpStatus.BAD_REQUEST, "Titel ungültig", "Gib einen Titel mit höchstens 200 Zeichen an.");
-        }
         if (neueKategorie.length() > KATEGORIE_HOECHSTENS) {
             throw new Abgelehnt(
                     HttpStatus.BAD_REQUEST, "Kategorie ungültig", "Die Kategorie darf höchstens 60 Zeichen haben.");
@@ -258,6 +254,66 @@ public class Dokumente {
         }));
     }
 
+    /**
+     * Ändert nur den Titel. Läuft in einer Transaktion mit {@code Zugriff.alsDienst} und prüft die Rechte selbst.
+     *
+     * @param bisher lautet er inzwischen anders, bleibt er stehen
+     */
+    void benenneUm(UUID ich, UUID dokument, String bisher, String titel) {
+        String jetzt = jdbc.sql("select d.titel from dokument d where d.id = :dokument and " + SICHTBAR
+                        + " for no key update of d")
+                .param("dokument", dokument)
+                .param("ich", ich)
+                .query(String.class)
+                .optional()
+                .orElseThrow(NichtGefunden::new);
+        if (!jetzt.equals(bisher)) {
+            throw new Abgelehnt(
+                    HttpStatus.CONFLICT, "Titel geändert", "Jemand hat den Titel inzwischen geändert. Er bleibt so.");
+        }
+        jdbc.sql("""
+                        with neu as (
+                          update dokument set titel = :titel where id = :dokument returning nummer)
+                        insert into protokoll (person_id, art, vorher, nachher)
+                        select :ich, 'dokument_umbenannt',
+                               jsonb_build_object('dokument', nummer, 'titel', :bisher::text),
+                               jsonb_build_object('dokument', nummer, 'titel', :titel::text)
+                          from neu
+                        """)
+                .param("titel", titel)
+                .param("bisher", bisher)
+                .param("dokument", dokument)
+                .param("ich", ich)
+                .update();
+    }
+
+    /**
+     * Sucht nach dem Titel. Heißt eines genau so, zählen nur solche, sonst alle, deren Titel jedes Wort
+     * enthält. Groß- und Kleinschreibung ist egal.
+     *
+     * @param besitzer wie bei {@link #liste}
+     */
+    public List<Dokument> mitTitel(UUID ich, @Nullable UUID besitzer, String titel, int hoechstens) {
+        String auswahl = """
+                 from (
+                   select d.*, lower(d.titel) = lower(:titel) as genau,
+                          bool_or(lower(d.titel) = lower(:titel)) over () as eines_genau
+                     from dokument d
+                    where not exists (select from regexp_split_to_table(lower(:titel), '\\s+') wort
+                                       where position(wort in lower(d.titel)) = 0)
+                      and %s and %s) d
+                where d.genau or not d.eines_genau
+                order by d.nummer desc limit :hoechstens
+                """.formatted(SICHTBAR, GEHOERT);
+        return jdbc.sql(SPALTEN + auswahl)
+                .param("ich", ich)
+                .param("besitzer", besitzer)
+                .param("titel", titel.strip())
+                .param("hoechstens", hoechstens)
+                .query(Dokumente::lies)
+                .list();
+    }
+
     private UUID kategorie(String name) {
         jdbc.sql("insert into kategorie (name) values (?) on conflict do nothing")
                 .param(name)
@@ -266,6 +322,15 @@ public class Dokumente {
                 .param(name)
                 .query(UUID.class)
                 .single();
+    }
+
+    static String pruefeTitel(@Nullable String eingabe) {
+        String titel = bereinige(eingabe);
+        if (titel.isEmpty() || titel.length() > TITEL_HOECHSTENS) {
+            throw new Abgelehnt(
+                    HttpStatus.BAD_REQUEST, "Titel ungültig", "Gib einen Titel mit höchstens 200 Zeichen an.");
+        }
+        return titel;
     }
 
     /** Eine Zeile ohne Steuerzeichen und ohne Leerraum an den Enden. */

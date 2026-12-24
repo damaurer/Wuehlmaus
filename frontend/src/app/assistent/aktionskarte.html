@@ -1,0 +1,55 @@
+<section [attr.aria-label]="aktion().vorschau.titel" [attr.aria-busy]="laeuft()">
+  <h3>{{ aktion().vorschau.titel }}</h3>
+  <dl>
+    @for (zeile of aktion().vorschau.aenderungen; track $index) {
+      <div>
+        <dt>{{ zeile.was }} bisher</dt>
+        <dd>{{ zeile.vorher ?? 'nichts' }}</dd>
+      </div>
+      <div>
+        <dt>{{ zeile.was }} neu</dt>
+        <dd class="neu">{{ zeile.nachher ?? 'nichts' }}</dd>
+      </div>
+    }
+  </dl>
+  <p class="neben">
+    {{
+      aktion().dokumente === 1
+        ? 'Betrifft ein Dokument.'
+        : 'Betrifft ' + aktion().dokumente + ' Dokumente.'
+    }}
+  </p>
+  <p #stand class="stand" tabindex="-1" role="status">
+    @switch (zustand()) {
+      @case ('OFFEN') {
+        Noch nicht ausgeführt. Du kannst dich bis {{ zeitpunkt(aktion().gueltigBis) }} entscheiden.
+      }
+      @case ('AUSGEFUEHRT') {
+        Ausgeführt.
+      }
+      @case ('ABGELEHNT') {
+        Verworfen. Es hat sich nichts geändert.
+      }
+      @case ('ABGELAUFEN') {
+        Abgelaufen. Es hat sich nichts geändert. Schreib deine Nachricht noch einmal, wenn du die
+        Änderung noch willst.
+      }
+      @case ('ZURUECKGENOMMEN') {
+        Rückgängig gemacht.
+      }
+    }
+  </p>
+  @if (fehler()) {
+    <p role="alert" class="hinweis">{{ fehler() }}</p>
+  }
+  @if (zustand() === 'OFFEN') {
+    <div class="knoepfe">
+      <button type="button" app-knopf (click)="fuehreAus()">Ausführen</button>
+      <button type="button" app-knopf (click)="lehneAb()">Verwerfen</button>
+    </div>
+  } @else if (zustand() === 'AUSGEFUEHRT') {
+    <div class="knoepfe">
+      <button type="button" app-knopf (click)="nimmZurueck()">Rückgängig machen</button>
+    </div>
+  }
+</section>
