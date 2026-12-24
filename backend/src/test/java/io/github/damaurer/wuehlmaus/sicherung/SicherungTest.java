@@ -295,6 +295,7 @@ class SicherungTest {
         assertThat(vorher.get("einrichtbar").asBoolean()).isTrue();
         assertThat(vorher.get("ordner").asString()).isEqualTo("/mnt/anderes gerät");
         assertThat(vorher.has("warnung")).isFalse();
+        assertThat(vorher.has("zeile")).isFalse();
         sende(post("/api/sicherung"), 409);
 
         richteEin();

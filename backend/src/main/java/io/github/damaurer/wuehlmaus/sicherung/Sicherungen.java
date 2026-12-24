@@ -234,7 +234,8 @@ public class Sicherungen {
         if (zustand == Zustand.KEINES) {
             return "WUEHLMAUS_SICHERUNG=" + BEISPIEL;
         }
-        return zustand == Zustand.BEREIT || ordner.isEmpty() ? null : "WUEHLMAUS_SICHERUNG=" + ordner;
+        boolean inOrdnung = zustand == Zustand.BEREIT || zustand == Zustand.NEU;
+        return inOrdnung || ordner.isEmpty() ? null : "WUEHLMAUS_SICHERUNG=" + ordner;
     }
 
     private List<String> befehle(Zustand zustand) {
