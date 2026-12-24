@@ -168,8 +168,8 @@ class VieleDokumenteTest {
                         """)
                 .param("frage", frage)
                 .param("person", person)
-                .param("besitzer", besitzer)
-                .param("jahr", jahr)
+                .param("besitzer", besitzer == null ? null : new UUID[] {besitzer})
+                .param("jahre", jahr == null ? null : new Integer[] {jahr})
                 .param("anzahl", TREFFER)
                 .query(UUID.class)
                 .list());
@@ -190,11 +190,11 @@ class VieleDokumenteTest {
                 person,
                 () -> jdbc.sql("""
                         select abschnitt_id from suche_bedeutung(
-                          cast(:vektor as vector), 'm', :besitzer, :jahr, null, null, :anzahl)
+                          cast(:vektor as vector), 'm', :besitzer, :jahre, null, null, null, :anzahl)
                         """)
                         .param("vektor", vektor)
-                        .param("besitzer", besitzer)
-                        .param("jahr", jahr)
+                        .param("besitzer", besitzer == null ? null : new UUID[] {besitzer})
+                        .param("jahre", jahr == null ? null : new Integer[] {jahr})
                         .param("anzahl", TREFFER)
                         .query(UUID.class)
                         .list());
@@ -208,10 +208,10 @@ class VieleDokumenteTest {
         return Zugriff.alsPerson(
                 person,
                 () -> jdbc.sql("""
-                        select abschnitt_id from suche_wortlaut(:frage, :besitzer, null, null, null, :anzahl)
+                        select abschnitt_id from suche_wortlaut(:frage, :besitzer, null, null, null, null, :anzahl)
                         """)
                         .param("frage", frage)
-                        .param("besitzer", besitzer)
+                        .param("besitzer", besitzer == null ? null : new UUID[] {besitzer})
                         .param("anzahl", anzahl)
                         .query(UUID.class)
                         .list());

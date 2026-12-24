@@ -1,9 +1,13 @@
 package io.github.damaurer.wuehlmaus.assistent;
 
+import io.github.damaurer.wuehlmaus.assistent.Fragedeutung.Person;
+import io.github.damaurer.wuehlmaus.assistent.Fragedeutung.Suchauftrag;
+import io.github.damaurer.wuehlmaus.assistent.Fragedeutung.Vorher;
+import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Gesucht;
 import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Karte;
+import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Umfang;
 import io.github.damaurer.wuehlmaus.modelle.Llm;
 import io.github.damaurer.wuehlmaus.suche.Suche;
-import io.github.damaurer.wuehlmaus.suche.Suche.Filter;
 import io.github.damaurer.wuehlmaus.suche.Suche.Marke;
 import io.github.damaurer.wuehlmaus.suche.Suche.Treffer;
 import java.time.LocalDate;
@@ -11,9 +15,11 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.messages.AssistantMessage;
@@ -60,8 +66,14 @@ class Grundlagen {
      * @param karten die gefundenen Dokumente, ihre Nummern sind die der Vorlage
      * @param nachrichten für das LLM, zuletzt die Frage mit den Textstellen
      * @param bekannt Nummern daraus gelten in der Antwort als belegt
+     * @param gesucht fehlt, wenn es nichts zu suchen gab
      */
-    record Grundlage(List<Karte> karten, Vorlage vorlage, List<Message> nachrichten, String bekannt) {}
+    record Grundlage(
+            List<Karte> karten,
+            Vorlage vorlage,
+            List<Message> nachrichten,
+            String bekannt,
+            @Nullable Gesucht gesucht) {}
 
     private final JdbcClient jdbc;
     private final Suche suche;
@@ -79,13 +91,19 @@ class Grundlagen {
      * Wirft nichts. Geht beim Suchen etwas schief, bekommt das LLM nur die Frage.
      *
      * @param frueher die älteste Runde zuerst
+     * @param vorige woran die Frage anknüpfen könnte, fehlt am Anfang eines Gesprächs
      */
-    Grundlage ermittle(UUID ich, UUID antwort, String frage, List<Runde> frueher) {
+    Grundlage ermittle(UUID ich, UUID antwort, String frage, List<Runde> frueher, @Nullable UUID vorige) {
         int zeichen =
                 (int) (llm.textlaenge().orElse(Integer.MAX_VALUE) * ZEICHEN_JE_TOKEN - TOKEN_FREI * ZEICHEN_JE_TOKEN);
         zeichen = Math.clamp(zeichen, MINDESTENS, STELLEN_HOECHSTENS + VERLAUF_HOECHSTENS);
         try {
-            List<Treffer> treffer = suche(ich, frage);
+            Fragedeutung deutung = deutung(ich);
+            Suchauftrag auftrag = deute(deutung, frage, vorige);
+            Gesucht gesucht = auftrag == null ? null : merke(ich, antwort, auftrag);
+            List<Treffer> treffer = auftrag == null
+                    ? List.of()
+                    : suche.passende(ich, deutung.ohneNamen(auftrag), auftrag.bei(), auftrag.jahre(), DOKUMENTE);
             Vorlage vorlage = Vorlage.aus(treffer, Math.min(STELLEN_HOECHSTENS, zeichen));
             int rest = zeichen - vorlage.alles().length();
             List<Runde> runden = letzte(frueher, Math.min(VERLAUF_HOECHSTENS, rest));
@@ -100,22 +118,55 @@ class Grundlagen {
             return new Grundlage(
                     speichere(antwort, treffer),
                     vorlage,
-                    nachrichten(ich, frage, vorlage, runden),
-                    bekannt(frage, runden));
+                    nachrichten(ich, frage, kontext(auftrag, gesucht, vorlage), vorlage, runden),
+                    bekannt(frage, runden),
+                    gesucht);
         } catch (RuntimeException e) {
             LOG.warn("Zu einer Frage ließen sich keine Dokumente suchen", e);
-            return new Grundlage(List.of(), Vorlage.LEER, List.of(new UserMessage(frage)), bekannt(frage, List.of()));
+            return new Grundlage(
+                    List.of(), Vorlage.LEER, List.of(new UserMessage(frage)), bekannt(frage, List.of()), null);
         }
     }
 
-    private List<Treffer> suche(UUID ich, String frage) {
+    private Fragedeutung deutung(UUID ich) {
+        List<Person> personen = jdbc.sql("select id, name from person order by id")
+                .query(Person.class)
+                .list();
+        return new Fragedeutung(ich, personen, LocalDate.now(zeitzone).getYear());
+    }
+
+    /** @return {@code null}, wenn es nichts zu suchen gibt */
+    private @Nullable Suchauftrag deute(Fragedeutung deutung, String frage, @Nullable UUID vorige) {
         String gesucht = Passwortfilter.ohneErsatz(frage).strip();
-        if (gesucht.length() > Suche.ZEICHEN_HOECHSTENS) {
-            gesucht = gesucht.substring(0, Suche.ZEICHEN_HOECHSTENS);
-        }
         return gesucht.isEmpty() || NUR_HOEFLICH.matcher(gesucht).matches()
-                ? List.of()
-                : suche.passende(ich, gesucht, new Filter(ich, null, null, null), DOKUMENTE);
+                ? null
+                : deutung.deute(gesucht, vorige == null ? null : vorher(vorige), Suche.ZEICHEN_HOECHSTENS);
+    }
+
+    private Vorher vorher(UUID antwort) {
+        return jdbc.sql("""
+                        select gesucht, coalesce(gesucht_bei, '{}') as bei, coalesce(nachrichtentext(id), '') as text
+                          from nachricht where id = ?
+                        """)
+                .param(antwort)
+                .query((zeile, nr) -> new Vorher(
+                        zeile.getString("gesucht"),
+                        Set.of((UUID[]) zeile.getArray("bei").getArray()),
+                        Quellen.entferne(zeile.getString("text"))))
+                .single();
+    }
+
+    /** Merkt sich, wonach für diese Antwort gesucht wird. */
+    private Gesucht merke(UUID ich, UUID antwort, Suchauftrag auftrag) {
+        UUID[] bei = auftrag.bei().toArray(UUID[]::new);
+        jdbc.sql("update nachricht set gesucht = ?, gesucht_bei = nullif(?, '{}'::uuid[]) where id = ?")
+                .params(auftrag.text(), bei, antwort)
+                .update();
+        List<String> namen = jdbc.sql("select name from person where id = any (?) order by lower(name)")
+                .param(bei)
+                .query(String.class)
+                .list();
+        return Gesucht.aus(ich, auftrag.text(), auftrag.bei(), namen);
     }
 
     private List<Karte> speichere(UUID antwort, List<Treffer> treffer) {
@@ -146,7 +197,31 @@ class Grundlagen {
         return frueher.subList(ab, frueher.size());
     }
 
-    private List<Message> nachrichten(UUID ich, String frage, Vorlage vorlage, List<Runde> runden) {
+    /** Kleine Modelle verwechseln sonst, um wen und worum es geht. Steht alles in der Frage, ist er leer. */
+    private static String kontext(@Nullable Suchauftrag auftrag, @Nullable Gesucht gesucht, Vorlage vorlage) {
+        if (auftrag == null || gesucht == null) {
+            return "";
+        }
+        StringBuilder text = new StringBuilder();
+        if (!vorlage.leer()) {
+            text.append(fehlendes(auftrag.text(), vorlage));
+        }
+        String personen = String.join(" und ", gesucht.personen());
+        if (gesucht.umfang() == Umfang.ALLE) {
+            text.append("\n\nGesucht ist in den Dokumenten aller Personen. Sage dazu, wem das Dokument gehört.");
+        } else if (gesucht.personen().size() > 1) {
+            text.append("\n\nGefragt ist nach ").append(personen).append(". Sage bei jeder Angabe, zu wem sie gehört.");
+        } else if (gesucht.umfang() == Umfang.PERSONEN || auftrag.nachfrage()) {
+            text.append("\n\nGefragt ist nach ").append(personen).append(", nach niemandem sonst.");
+        }
+        if (auftrag.nachfrage()) {
+            text.append("\n\nDie Nachricht knüpft an eine frühere an. Zusammen geht es um: ")
+                    .append(auftrag.text());
+        }
+        return text.toString();
+    }
+
+    private List<Message> nachrichten(UUID ich, String frage, String kontext, Vorlage vorlage, List<Runde> runden) {
         List<Message> ergebnis = new ArrayList<>();
         for (Runde runde : runden) {
             ergebnis.add(new UserMessage(runde.frage()));
@@ -158,9 +233,9 @@ class Grundlagen {
                 .single();
         String stellen = vorlage.leer()
                 ? "Zu dieser Nachricht hat die Suche keine Textstelle gefunden."
-                : "Textstellen aus den Dokumenten:\n\n" + vorlage.alles() + fehlendes(frage, vorlage);
-        ergebnis.add(new UserMessage("Heute ist der %s. Es schreibt %s.\n\n%s\n\nNachricht von %2$s: %4$s"
-                .formatted(heute(), name, stellen, frage)));
+                : "Textstellen aus den Dokumenten:\n\n" + vorlage.alles();
+        ergebnis.add(new UserMessage("Heute ist der %s. Es schreibt %s.\n\n%s%s\n\nNachricht von %2$s: %5$s"
+                .formatted(heute(), name, stellen, kontext, frage)));
         return ergebnis;
     }
 

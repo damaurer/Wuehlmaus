@@ -8,11 +8,12 @@ const GERAET = process.env['WUEHLMAUS_GERAET'] ?? 'host.docker.internal';
 const KURZ = 'Guten Tag, ich bin die Wühlmaus und antworte Wort für Wort.';
 const LANG = Array.from({ length: 60 }, (_, i) => `Satz ${i + 1} einer langen Antwort.`).join(' ');
 
+const NICHTS = 'Dazu habe ich nichts gefunden.';
 const MIT_QUELLE = 'Der Bescheid liegt vor [1]. Er kostet 98.765,43 EUR.';
 
 /**
  * Ein LLM, das alle 25 Millisekunden ein Wort schreibt. Auf „ausführlich“ antwortet es lang, auf „Quelle“ mit
- * einem Verweis und einem erfundenen Betrag.
+ * einem Verweis und einem erfundenen Betrag, auf „Luftschiff“ findet es nichts.
  */
 let llm: Server;
 let zuletztGefragt = '';
@@ -48,7 +49,13 @@ test.beforeAll(async () => {
       zuletztGefragt = messages.at(-1).content;
       const frage = zuletztGefragt.split('Nachricht von ').at(-1)!;
       const woerter = (
-        frage.includes('ausführlich') ? LANG : frage.includes('Quelle') ? MIT_QUELLE : KURZ
+        frage.includes('ausführlich')
+          ? LANG
+          : frage.includes('Quelle')
+            ? MIT_QUELLE
+            : frage.includes('Luftschiff')
+              ? NICHTS
+              : KURZ
       ).split(/(?<= )/);
       antwort.setHeader('Content-Type', 'text/event-stream');
       const uhr = setInterval(() => {
@@ -223,4 +230,16 @@ test('eine Antwort verweist auf ihr Dokument und markiert, was dort nicht steht'
   await page.reload();
   await antwort.getByRole('link', { name: /^Quelle 1: / }).click();
   await expect(page).toHaveURL(/\/dokumente\/\d+\?frage=/);
+});
+
+test('findet sich nichts, geht die Suche auf Wunsch bei allen weiter', async ({ page }) => {
+  await schreibe(page, 'Was kostet mein Luftschiff?');
+  const antwort = nachrichten(page).last();
+  await expect(antwort).toContainText('Gesucht in deinen und den gemeinsamen Dokumenten.');
+  await passtInDieBreite(page);
+  await antwort.getByRole('button', { name: 'Bei allen suchen' }).click();
+  await expect(nachrichten(page)).toHaveCount(4);
+  await expect(antwort).toContainText('Gesucht in den Dokumenten aller Personen.');
+  expect(zuletztGefragt).toContain('Zusammen geht es um: Was kostet mein Luftschiff?');
+  await expect(page.getByRole('button', { name: 'Bei allen suchen' })).toHaveCount(0);
 });

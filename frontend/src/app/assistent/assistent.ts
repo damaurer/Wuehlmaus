@@ -16,6 +16,7 @@ import { Aenderung, fehlertext, lies } from '../api/api';
 import type { components } from '../api/beschreibung';
 import { Knopf } from '../bausteine/knopf';
 import { Seite } from '../bausteine/seite';
+import { aufzaehlung, wessen } from '../dokumente/besitzer';
 import { Dokumentkarte } from '../dokumente/dokumentkarte';
 import { Heimnetz } from '../rahmen/heimnetz';
 import { Antworttext } from './antworttext';
@@ -49,6 +50,7 @@ export class Assistent {
 
   protected readonly tag = tag;
   protected readonly fehlertext = fehlertext;
+  protected readonly wessen = wessen;
   protected readonly id = computed(() => this.angaben().get('gespraech') ?? undefined);
 
   protected readonly liste = lies('/api/gespraeche');
@@ -151,9 +153,20 @@ export class Assistent {
   }
 
   protected async frage(feld: HTMLTextAreaElement) {
-    const text = feld.value.trim();
+    if (await this.sende(feld.value.trim())) {
+      feld.value = '';
+    }
+  }
+
+  /** Dasselbe geht auch, indem man es schreibt. */
+  protected sucheBeiAllen() {
+    return this.sende('Suche bei allen');
+  }
+
+  /** @returns ob die Nachricht angekommen ist */
+  private async sende(text: string) {
     if (!text || this.sendet() || this.laufend()) {
-      return;
+      return false;
     }
     this.sendet.set(true);
     this.fehler.set('');
@@ -165,7 +178,6 @@ export class Assistent {
             inhalt: { text },
           })
         : await this.aenderung.sende('post', '/api/gespraeche', { inhalt: { text } });
-      feld.value = '';
       this.liste.reload();
       // Vielleicht ist inzwischen ein anderes Gespräch offen.
       if (this.id() === id) {
@@ -175,8 +187,10 @@ export class Assistent {
           await this.router.navigate([], { queryParams: { gespraech: gespraech.id } });
         }
       }
+      return true;
     } catch (fehler) {
       this.fehler.set(fehlertext(fehler));
+      return false;
     } finally {
       this.sendet.set(false);
     }
@@ -201,10 +215,38 @@ export class Assistent {
     });
   }
 
-  /** Die Frage zu einer Antwort, so lang, wie die Suche sie nimmt. */
+  /** Womit die App gesucht hat. Solange das nicht feststeht, die Frage, so lang, wie die Suche sie nimmt. */
   protected frageZu(gespraech: Gespraech, antwort: Nachricht) {
     const stelle = gespraech.nachrichten.indexOf(antwort);
-    return gespraech.nachrichten[stelle - 1]?.text.slice(0, FRAGE_HOECHSTENS);
+    return (
+      antwort.gesucht?.text ?? gespraech.nachrichten[stelle - 1]?.text.slice(0, FRAGE_HOECHSTENS)
+    );
+  }
+
+  /** In wessen Dokumenten gesucht wurde. Bei den eigenen steht es nur da, wenn sich nichts fand. */
+  protected gesuchtBei({ gesucht, beleglage }: Nachricht) {
+    switch (gesucht?.umfang) {
+      case 'ALLE':
+        return 'Gesucht in den Dokumenten aller Personen.';
+      case 'PERSONEN':
+        return `Gesucht in den Dokumenten von ${aufzaehlung(gesucht.personen)} und den gemeinsamen.`;
+      case 'EIGENE':
+        return beleglage === 'NICHTS_GEFUNDEN'
+          ? 'Gesucht in deinen und den gemeinsamen Dokumenten.'
+          : undefined;
+      default:
+        return undefined;
+    }
+  }
+
+  /** Immer, wenn sich nichts fand. Ob es woanders etwas gibt, weiß die App hier noch nicht. */
+  protected kannBeiAllenSuchen(gespraech: Gespraech, antwort: Nachricht) {
+    return (
+      antwort.beleglage === 'NICHTS_GEFUNDEN' &&
+      antwort.gesucht !== undefined &&
+      antwort.gesucht.umfang !== 'ALLE' &&
+      antwort === gespraech.nachrichten.at(-1)
+    );
   }
 
   /**

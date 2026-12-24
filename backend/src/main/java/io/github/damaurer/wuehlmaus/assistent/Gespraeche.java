@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.IntStream;
@@ -74,6 +75,29 @@ public class Gespraeche {
         NICHTS_GEFUNDEN
     }
 
+    /** In wessen Dokumenten gesucht wurde. Gemeinsame sind immer dabei. */
+    public enum Umfang {
+        EIGENE,
+        /** Mindestens eine andere Person war gemeint. */
+        PERSONEN,
+        ALLE
+    }
+
+    /**
+     * Wonach die App für eine Antwort gesucht hat.
+     *
+     * @param text die Frage, bei einer Nachfrage ergänzt um das, worauf sie sich bezieht
+     * @param personen Namen, leer bei allen
+     */
+    public record Gesucht(String text, Umfang umfang, List<String> personen) {
+
+        /** @param bei leer für alle */
+        static Gesucht aus(UUID ich, String text, Set<UUID> bei, List<String> namen) {
+            Umfang umfang = bei.isEmpty() ? Umfang.ALLE : bei.equals(Set.of(ich)) ? Umfang.EIGENE : Umfang.PERSONEN;
+            return new Gesucht(text, umfang, namen);
+        }
+    }
+
     public record Gespraechszeile(UUID id, String titel, Instant geaendertAm) {}
 
     /**
@@ -92,6 +116,7 @@ public class Gespraeche {
      * @param karten das beste zuerst, nur bei Antworten und nur, was die Person jetzt sehen darf
      * @param beleglage fehlt, wenn es nichts zu belegen gab
      * @param unbelegt Nummern, Beträge und Daten in {@code text}, die in keiner Textstelle stehen
+     * @param gesucht fehlt, wenn es nichts zu suchen gab, etwa nach einem Gruß
      */
     public record Nachricht(
             UUID id,
@@ -102,7 +127,8 @@ public class Gespraeche {
             Instant erstelltAm,
             List<Karte> karten,
             @Nullable Beleglage beleglage,
-            List<Marke> unbelegt) {}
+            List<Marke> unbelegt,
+            @Nullable Gesucht gesucht) {}
 
     /** @param nachrichten die älteste zuerst, auf jede Frage folgt eine Antwort */
     public record Gespraech(UUID id, String titel, List<Nachricht> nachrichten) {}
@@ -172,11 +198,16 @@ public class Gespraeche {
             throw e;
         }
         List<Runde> frueher = frueher(ergebnis.nachrichten());
+        UUID vorige = ergebnis.nachrichten().reversed().stream()
+                .filter(n -> n.gesucht() != null)
+                .map(Nachricht::id)
+                .findFirst()
+                .orElse(null);
         Nachricht antwort = ergebnis.nachrichten().getLast();
         Thread.ofVirtual()
                 .name("antwort")
                 .start(() -> Zugriff.alsPerson(ich, () -> {
-                    Grundlage grundlage = grundlagen.ermittle(ich, antwort.id(), frage, frueher);
+                    Grundlage grundlage = grundlagen.ermittle(ich, antwort.id(), frage, frueher, vorige);
                     lauf[0].zeige(grundlage.karten());
                     antworten.antworte(
                             lauf[0],
@@ -288,7 +319,8 @@ public class Gespraeche {
                                 pruefung.quellen().contains(k.nr())))
                         .toList(),
                 pruefung.beleglage(),
-                pruefung.unbelegt());
+                pruefung.unbelegt(),
+                grundlage.gesucht());
         try {
             transaktion.executeWithoutResult(status -> {
                 jdbc.sql("""
@@ -323,7 +355,8 @@ public class Gespraeche {
                     fertig.erstelltAm(),
                     fertig.karten(),
                     fertig.beleglage(),
-                    fertig.unbelegt());
+                    fertig.unbelegt(),
+                    fertig.gesucht());
         }
     }
 
@@ -351,7 +384,8 @@ public class Gespraeche {
                                 n.erstelltAm(),
                                 n.karten(),
                                 n.beleglage(),
-                                n.unbelegt())
+                                n.unbelegt(),
+                                n.gesucht())
                         : n)
                 .toList();
     }
@@ -359,12 +393,14 @@ public class Gespraeche {
     private List<Nachricht> ausDatenbank(UUID ich, UUID gespraech) {
         List<Nachricht> nachrichten = jdbc.sql("""
                         select n.id, n.rolle, n.zustand, n.hinweis, n.erstellt_am, n.beleglage, n.unbelegt,
-                               nachrichtentext(n.id) as text
+                               nachrichtentext(n.id) as text, n.gesucht, coalesce(n.gesucht_bei, '{}') as gesucht_bei,
+                               array(select p.name from person p where p.id = any (n.gesucht_bei)
+                                      order by lower(p.name)) as gesucht_namen
                           from nachricht n join gespraech g on g.id = n.gespraech_id
                          where g.id = ? and g.person_id = ? order by n.id
                         """)
                 .params(gespraech, ich)
-                .query((zeile, nr) -> lies(zeile))
+                .query((zeile, nr) -> lies(ich, zeile))
                 .list();
         // Erst danach: Sonst fehlten einer Antwort, die gerade fertig wird, ihre Quellen.
         Map<UUID, List<Karte>> karten = karten(ich, gespraech);
@@ -378,7 +414,8 @@ public class Gespraeche {
                         n.erstelltAm(),
                         karten.getOrDefault(n.id(), List.of()),
                         n.beleglage(),
-                        n.unbelegt()))
+                        n.unbelegt(),
+                        n.gesucht()))
                 .toList();
     }
 
@@ -442,11 +479,18 @@ public class Gespraeche {
     }
 
     /** Noch ohne Karten. */
-    private static Nachricht lies(ResultSet zeile) throws SQLException {
+    private static Nachricht lies(UUID ich, ResultSet zeile) throws SQLException {
         UUID id = zeile.getObject("id", UUID.class);
         String text = zeile.getString("text");
         Rolle rolle = Rolle.valueOf(zeile.getString("rolle").toUpperCase(Locale.ROOT));
         Zustand zustand = Zustand.valueOf(zeile.getString("zustand").toUpperCase(Locale.ROOT));
+        Gesucht gesucht = zeile.getString("gesucht") == null
+                ? null
+                : Gesucht.aus(
+                        ich,
+                        zeile.getString("gesucht"),
+                        Set.of((UUID[]) zeile.getArray("gesucht_bei").getArray()),
+                        List.of((String[]) zeile.getArray("gesucht_namen").getArray()));
         if (text == null) {
             // Ein Dokument dahinter ist beschränkt oder gelöscht. Was davon, bleibt offen.
             return new Nachricht(
@@ -458,7 +502,8 @@ public class Gespraeche {
                     zeit(zeile, "erstellt_am"),
                     List.of(),
                     null,
-                    List.of());
+                    List.of(),
+                    null);
         }
         String lage = zeile.getString("beleglage");
         Integer[] grenzen = (Integer[]) zeile.getArray("unbelegt").getArray();
@@ -473,7 +518,8 @@ public class Gespraeche {
                 lage == null ? null : Beleglage.valueOf(lage.toUpperCase(Locale.ROOT)),
                 IntStream.range(0, grenzen.length / 2)
                         .mapToObj(i -> new Marke(grenzen[2 * i], grenzen[2 * i + 1]))
-                        .toList());
+                        .toList(),
+                gesucht);
     }
 
     private static Instant zeit(ResultSet zeile, String spalte) throws SQLException {

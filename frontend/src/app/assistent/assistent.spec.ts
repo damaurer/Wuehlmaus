@@ -206,6 +206,56 @@ describe('Assistent', () => {
     expect(text('summary')).toEqual(['Ähnliche Dokumente (1)']);
   });
 
+  it('bietet die Suche bei allen an, wenn sich bei den eigenen nichts fand', async () => {
+    await oeffne('/assistent?gespraech=g1');
+    const antwort = {
+      ...offen,
+      zustand: 'FERTIG',
+      text: 'Dazu habe ich nichts gefunden.',
+      beleglage: 'NICHTS_GEFUNDEN',
+      gesucht: { text: 'Hallo', umfang: 'EIGENE', personen: ['Erika'] },
+    };
+    await beantworte('GET', '/api/gespraeche/g1', { ...gespraech, nachrichten: [frage, antwort] });
+    expect(text('li > .neben')).toContain('Gesucht in deinen und den gemeinsamen Dokumenten.');
+
+    knopf('Bei allen suchen')!.click();
+    const neu = { ...frage, id: 'f2', text: 'Suche bei allen' };
+    const nachrichten = [frage, antwort, neu, { ...offen, id: 'a2' }];
+    const anfrage = await beantworte('POST', '/api/gespraeche/g1/fragen', {
+      ...gespraech,
+      nachrichten,
+    });
+    expect(anfrage.body).toEqual({ text: 'Suche bei allen' });
+    expect(knopf('Bei allen suchen')).toBeUndefined();
+
+    Strom.alle.at(-1)!.schicke('ende', {
+      ...antwort,
+      id: 'a2',
+      gesucht: { text: 'Hallo', umfang: 'ALLE', personen: [] },
+    });
+    await zeichne();
+    expect(text('li > .neben').at(-1)).toBe('Gesucht in den Dokumenten aller Personen.');
+    expect(knopf('Bei allen suchen')).toBeUndefined();
+  });
+
+  it('nennt, wessen Dokument die Antwort enthält', async () => {
+    await oeffne('/assistent?gespraech=g1');
+    const dokument = { id: 'd1', nummer: 7, titel: 'Brief', gemeinsam: false, erstelltAm: am };
+    const antwort = {
+      ...offen,
+      zustand: 'FERTIG',
+      text: 'Sie lautet 12 [1].',
+      karten: [{ nr: 1, dokument: { ...dokument, besitzer: ['Anna'] }, seite: 1, quelle: true }],
+      beleglage: 'BELEGT',
+      gesucht: { text: 'Annas Nummer vom Vorjahr', umfang: 'PERSONEN', personen: ['Anna'] },
+    };
+    await beantworte('GET', '/api/gespraeche/g1', { ...gespraech, nachrichten: [frage, antwort] });
+    expect(text('section .neben')).toEqual(['Quelle 1, Dokument von Anna']);
+    expect(text('li > .neben')[0]).toBe('Gesucht in den Dokumenten von Anna und den gemeinsamen.');
+    const mehr = seite().querySelector('li > a.neben')!.getAttribute('href');
+    expect(mehr).toBe('/dokumente?frage=Annas%20Nummer%20vom%20Vorjahr&wer=alle');
+  });
+
   it('nimmt eine laufende Antwort nach dem Neuladen wieder auf und bricht sie ab', async () => {
     await oeffne('/assistent?gespraech=g1');
     await beantworte('GET', '/api/gespraeche/g1', gespraech);

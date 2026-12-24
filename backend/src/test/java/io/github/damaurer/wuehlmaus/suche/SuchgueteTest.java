@@ -11,6 +11,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -103,11 +104,12 @@ class SuchgueteTest {
             UUID ich = personen.get(frage.von());
             boolean nenntAndere = personen.keySet().stream()
                     .anyMatch(name -> !name.equals(frage.von()) && frage.frage().contains(name));
-            Filter filter = new Filter(nenntAndere ? null : ich, null, null, null);
+            Set<UUID> besitzer = nenntAndere ? Set.of() : Set.of(ich);
             long beginn = System.nanoTime();
-            List<String> gefunden = Zugriff.alsPerson(ich, () -> suche.passende(ich, frage.frage(), filter, 5)).stream()
-                    .map(treffer -> namen.get(treffer.dokument().id()))
-                    .toList();
+            List<String> gefunden =
+                    Zugriff.alsPerson(ich, () -> suche.passende(ich, frage.frage(), besitzer, Set.of(), 5)).stream()
+                            .map(treffer -> namen.get(treffer.dokument().id()))
+                            .toList();
             laengste = Math.max(laengste, System.nanoTime() - beginn);
             if (!frage.dokumente().isEmpty() && gefunden.stream().noneMatch(frage.dokumente()::contains)) {
                 verfehlt.add(frage.frage());
@@ -120,7 +122,7 @@ class SuchgueteTest {
 
     private List<String> suche(String person, String frage, boolean nurEigene) {
         UUID ich = personen.get(person);
-        Filter filter = new Filter(nurEigene ? ich : null, null, null, null);
+        Filter filter = nurEigene ? Filter.bei(Set.of(ich)) : Filter.ALLES;
         return Zugriff.alsPerson(ich, () -> suche.suche(ich, frage, filter)).treffer().stream()
                 .map(treffer -> namen.get(treffer.dokument().id()))
                 .toList();

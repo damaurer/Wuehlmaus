@@ -15,6 +15,7 @@ import io.github.damaurer.wuehlmaus.suche.Suche.Stelle;
 import io.github.damaurer.wuehlmaus.suche.Suche.Suchergebnis;
 import java.io.IOException;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,7 +32,7 @@ import org.springframework.test.context.DynamicPropertySource;
 @Import(Datenbankcontainer.class)
 class SucheTest {
 
-    private static final Filter ALLE = new Filter(null, null, null, null);
+    private static final Filter ALLE = Filter.ALLES;
     private static final ModellAttrappe MODELL = starte();
 
     @DynamicPropertySource
@@ -192,26 +193,62 @@ class SucheTest {
     void jederFilterSchraenktBeideSuchenEin() {
         UUID art = neu("insert into dokumenttyp (name) values (gen_random_uuid()::text) returning id");
         UUID absender = neu("insert into absender (name) values (gen_random_uuid()::text) returning id");
+        UUID kategorie = neu("insert into kategorie (name) values (gen_random_uuid()::text) returning id");
         UUID passend = lies(offen, "Beitrag");
         lies(offen, "Beitrag");
         aendere("insert into dokument_besitzer values (?, ?)", passend, erika);
         aendere(
-                "update dokument set jahr = 2023, dokumenttyp_id = ?, absender_id = ? where id = ?",
+                "update dokument set jahr = 2023, dokumenttyp_id = ?, kategorie_id = ?, absender_id = ? where id = ?",
                 art,
+                kategorie,
                 absender,
                 passend);
 
         assertThat(suche(max, "Beitrag", ALLE).treffer()).hasSize(2);
         for (Filter filter : List.of(
-                new Filter(erika, null, null, null),
-                new Filter(null, 2023, null, null),
-                new Filter(null, null, art, null),
-                new Filter(null, null, null, absender),
-                new Filter(erika, 2023, art, absender))) {
+                Filter.bei(Set.of(erika)),
+                new Filter(Set.of(), Set.of(2023, 1999), Set.of(), Set.of(), Set.of()),
+                new Filter(Set.of(), Set.of(), Set.of(art), Set.of(), Set.of()),
+                new Filter(Set.of(), Set.of(), Set.of(), Set.of(kategorie), Set.of()),
+                new Filter(Set.of(), Set.of(), Set.of(), Set.of(), Set.of(absender)),
+                new Filter(Set.of(erika, max), Set.of(2023), Set.of(art), Set.of(kategorie), Set.of(absender)))) {
             assertThat(dokumente(suche(max, "Beitrag", filter))).containsExactly(passend);
         }
-        assertThat(suche(max, "Beitrag", new Filter(erika, 2024, art, absender)).treffer())
+        assertThat(suche(
+                                max,
+                                "Beitrag",
+                                new Filter(Set.of(erika), Set.of(2024), Set.of(art), Set.of(), Set.of(absender)))
+                        .treffer())
                 .isEmpty();
+    }
+
+    @Test
+    void werJahrOderAbsenderNenntBekommtSolcheZuerstUndAndereDanach() {
+        UUID absender = neu("insert into absender (name) values ('Ziesel Werke GmbH') returning id");
+        UUID kategorie = neu("select id from kategorie where name = 'Energie'");
+        UUID alt = lies(offen, "Abschlag");
+        aendere(
+                "update dokument set jahr = 2021, absender_id = ?, kategorie_id = ? where id = ?",
+                absender,
+                kategorie,
+                alt);
+        for (int i = 0; i < 6; i++) {
+            lies(offen, "Abschlag");
+        }
+
+        // Ohne Angabe stehen neuere vorn.
+        assertThat(passende("Abschlag", Set.of())).hasSize(5).doesNotContain(alt);
+        assertThat(passende("Abschlag", Set.of(2021))).hasSize(5).startsWith(alt);
+        assertThat(passende("Abschlag Zieselwerke Energie", Set.of())).startsWith(alt);
+        assertThat(passende("Abschlag von Ziesel", Set.of())).startsWith(alt);
+        assertThat(passende("Abschlag GmbH", Set.of())).doesNotContain(alt);
+        assertThat(passende("Abschlag", Set.of(1999))).hasSize(5);
+    }
+
+    private List<UUID> passende(String frage, Set<Integer> jahre) {
+        return Zugriff.alsPerson(erika, () -> suche.passende(erika, frage, Set.of(), jahre, 5)).stream()
+                .map(treffer -> treffer.dokument().id())
+                .toList();
     }
 
     @Test
@@ -222,7 +259,7 @@ class SucheTest {
         schreibe(eingeliefert, "Beitrag");
         lies(offen, "Beitrag");
 
-        assertThat(dokumente(suche(erika, "Beitrag", new Filter(erika, null, null, null))))
+        assertThat(dokumente(suche(erika, "Beitrag", Filter.bei(Set.of(erika)))))
                 .containsExactlyInAnyOrder(gemeinsam, eingeliefert);
     }
 
@@ -239,9 +276,9 @@ class SucheTest {
                 .query(String.class)
                 .single());
         var abfrage = jdbc.sql("""
-                        select (select count(*) from suche_wortlaut('Geheimsache', null, null, null, null, 10)),
+                        select (select count(*) from suche_wortlaut('Geheimsache', null, null, null, null, null, 10)),
                                (select count(*) from suche_bedeutung(
-                                  cast(? as vector), 'probe-1', null, null, null, null, 10))
+                                  cast(? as vector), 'probe-1', null, null, null, null, null, 10))
                         """).param(vektor).query((satz, zeile) -> List.of(satz.getInt(1), satz.getInt(2)));
 
         assertThat(Zugriff.alsPerson(erika, abfrage::single)).containsExactly(2, 2);

@@ -17,6 +17,8 @@ import io.github.damaurer.wuehlmaus.personen.Person;
 import io.github.damaurer.wuehlmaus.personen.Testanmeldung;
 import io.github.damaurer.wuehlmaus.suche.Suchtestsatz;
 import io.github.damaurer.wuehlmaus.testsatz.Testfrage;
+import io.github.damaurer.wuehlmaus.testsatz.Testgespraech;
+import io.github.damaurer.wuehlmaus.testsatz.Testgespraech.Schritt;
 import io.github.damaurer.wuehlmaus.testsatz.Testsatz;
 import io.github.damaurer.wuehlmaus.testsatz.Vergleich;
 import java.nio.file.Files;
@@ -28,6 +30,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
@@ -81,7 +84,12 @@ class AntwortgueteLauf {
      * @param falsch falsche Nummern, die nicht markiert sind
      */
     private record Ergebnis(
-            Testfrage frage, Nachricht antwort, boolean richtig, List<String> quellen, Set<String> falsch) {}
+            UUID gespraech,
+            Testfrage frage,
+            Nachricht antwort,
+            boolean richtig,
+            List<String> quellen,
+            Set<String> falsch) {}
 
     @Test
     void schreibtDenBericht() throws Exception {
@@ -112,22 +120,49 @@ class AntwortgueteLauf {
                 continue;
             }
             Testfrage frage = fragen.get(i);
-            Ergebnis ergebnis = stelle(personen.get(frage.von()), frage);
-            ergebnisse.add(ergebnis);
-            System.out.printf(
-                    "%d %s %s %s %s%n",
-                    i + 1,
-                    ergebnis.richtig() ? "richtig" : "FALSCH",
-                    frage.frage(),
-                    ergebnis.antwort().text().replaceAll("\\s+", " "),
-                    ergebnis.falsch());
+            ergebnisse.add(stelle(personen.get(frage.von()), null, frage));
+            zeige(String.valueOf(i + 1), ergebnisse.getLast());
             Files.writeString(datei, bericht(angaben[1], ergebnisse));
+        }
+        List<Ergebnis> inGespraechen = new ArrayList<>();
+        Path zuGespraechen = datei.resolveSibling("gespraeche.md");
+        List<Testgespraech> alle = Testsatz.gespraeche();
+        for (int i = 0; i < alle.size(); i++) {
+            String nr = "G" + (i + 1);
+            if (nur != null
+                    && !List.of(nur.split(",")).contains("G")
+                    && !List.of(nur.split(",")).contains(nr)) {
+                continue;
+            }
+            UUID gespraech = null;
+            for (Schritt schritt : alle.get(i).fragen()) {
+                Ergebnis ergebnis = stelle(
+                        personen.get(alle.get(i).von()),
+                        gespraech,
+                        new Testfrage(
+                                schritt.frage(), alle.get(i).von(), schritt.antwort(), schritt.dokumente(), List.of()));
+                gespraech = ergebnis.gespraech();
+                inGespraechen.add(ergebnis);
+                zeige(nr, ergebnis);
+                Files.writeString(zuGespraechen, bericht(angaben[1], inGespraechen));
+            }
         }
         System.out.println("Der Bericht liegt unter " + datei.toAbsolutePath());
     }
 
-    private Ergebnis stelle(UUID ich, Testfrage frage) throws InterruptedException {
-        Gespraech gespraech = Zugriff.alsPerson(ich, () -> gespraeche.frage(ich, null, frage.frage()));
+    private static void zeige(String nr, Ergebnis ergebnis) {
+        System.out.printf(
+                "%s %s %s %s %s%n",
+                nr,
+                ergebnis.richtig() ? "richtig" : "FALSCH",
+                ergebnis.frage().frage(),
+                ergebnis.antwort().text().replaceAll("\\s+", " "),
+                ergebnis.falsch());
+    }
+
+    /** @param bisher {@code null} beginnt ein neues Gespräch */
+    private Ergebnis stelle(UUID ich, @Nullable UUID bisher, Testfrage frage) throws InterruptedException {
+        Gespraech gespraech = Zugriff.alsPerson(ich, () -> gespraeche.frage(ich, bisher, frage.frage()));
         Nachricht antwort;
         do {
             Thread.sleep(100);
@@ -155,7 +190,7 @@ class AntwortgueteLauf {
                         + frage.dokumente().stream()
                                 .map(name -> Testsatz.dokument(name).text())
                                 .collect(Collectors.joining("\n")));
-        return new Ergebnis(frage, fertig, richtig, quellen, falsch);
+        return new Ergebnis(gespraech.id(), frage, fertig, richtig, quellen, falsch);
     }
 
     private static String bericht(String modell, List<Ergebnis> ergebnisse) {

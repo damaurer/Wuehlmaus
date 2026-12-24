@@ -12,8 +12,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import io.github.damaurer.wuehlmaus.Datenbankcontainer;
 import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Beleglage;
 import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Gespraech;
+import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Gesucht;
 import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Nachricht;
 import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Rolle;
+import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Umfang;
 import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Zustand;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.dokumente.Testdokumente;
@@ -207,6 +209,61 @@ class GespraecheTest {
     }
 
     @Test
+    void nachJemandAnderemGefragtAntwortetEsNurAusDessenDokumenten() throws Exception {
+        UUID anna = daten.person("Anna");
+        beleg("Schneckenzaun 11,11 EUR", 1);
+        beleg(anna, "Schneckenzaun 22,22 EUR", 1);
+
+        UUID gespraech = beginne("Was kostet Annas Schneckenzaun?").id();
+        Nachricht antwort = fertig(gespraech);
+        assertThat(letzteFrage())
+                .contains("22,22 EUR")
+                .contains("Gefragt ist nach Anna, nach niemandem sonst.")
+                .doesNotContain("11,11");
+        assertThat(antwort.gesucht())
+                .isEqualTo(new Gesucht("Was kostet Annas Schneckenzaun?", Umfang.PERSONEN, List.of("Anna")));
+
+        frage(mitText(post("/api/gespraeche/" + gespraech + "/fragen"), "Und meiner?"), erika, 200);
+        assertThat(fertig(gespraech).gesucht().umfang()).isEqualTo(Umfang.EIGENE);
+        assertThat(letzteFrage())
+                .contains("11,11 EUR")
+                .contains("knüpft an eine frühere an")
+                .doesNotContain("22,22");
+
+        // Ein Dank dazwischen ändert nicht, worum es geht.
+        frage(mitText(post("/api/gespraeche/" + gespraech + "/fragen"), "Danke"), erika, 200);
+        assertThat(fertig(gespraech).gesucht()).isNull();
+        frage(mitText(post("/api/gespraeche/" + gespraech + "/fragen"), "Suche bei allen"), erika, 200);
+        assertThat(fertig(gespraech).gesucht())
+                .isEqualTo(new Gesucht("Was kostet Schneckenzaun?", Umfang.ALLE, List.of()));
+        assertThat(letzteFrage()).contains("11,11 EUR").contains("22,22 EUR");
+    }
+
+    @Test
+    void obEsEinBeschraenktesDokumentGibtErfaehrtNiemand() throws Exception {
+        UUID anna = daten.person("Anna");
+        server.teile = List.of(Antwortpruefung.NICHTS_GEFUNDEN);
+        String frage = "Was kostet Annas Dachsbau?";
+        String ohne = ohneKennungen(fertig(beginne(frage).id()));
+        String gelesen = letzteFrage();
+
+        daten.beschraenkeDokument(beleg(anna, "Dachsbau 33,33 EUR", 1), anna);
+        assertThat(ohneKennungen(fertig(beginne(frage).id()))).isEqualTo(ohne);
+        assertThat(letzteFrage()).isEqualTo(gelesen).doesNotContain("33,33");
+        assertThat(ohneKennungen(
+                        fertig(beginne("Suche bei allen nach dem Dachsbau").id())))
+                .contains("NICHTS_GEFUNDEN")
+                .contains("karten=[]");
+    }
+
+    /** Alles, was die Person zu einer Antwort bekommt, außer Id und Zeitpunkt. */
+    private static String ohneKennungen(Nachricht n) {
+        return n.toString()
+                .replace(n.id().toString(), "")
+                .replace(n.erstelltAm().toString(), "");
+    }
+
+    @Test
     void ausEinemSpaeterBeschraenktenDokumentBleibtKeineAntwortStehen() throws Exception {
         UUID dokument = beleg("Meisenknödelrechnung 77,70 EUR", 1);
         server.teile = List.of("Sie kostet 77,70 € [1].");
@@ -261,10 +318,14 @@ class GespraecheTest {
 
     /** Ein Dokument von Erika mit diesem Wort auf der angegebenen Seite. */
     private UUID beleg(String wort, int seite) {
+        return beleg(erika, wort, seite);
+    }
+
+    private UUID beleg(UUID besitzer, String wort, int seite) {
         UUID dokument = daten.dokument(daten.ordner(null), null);
         Zugriff.alsDienst(() -> {
             jdbc.sql("insert into dokument_besitzer values (?, ?)")
-                    .params(dokument, erika)
+                    .params(dokument, besitzer)
                     .update();
             jdbc.sql("insert into seite (dokument_id, nr, text, gewinnung) values (?, ?, ?, 'struktur')")
                     .params(dokument, seite, wort)

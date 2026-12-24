@@ -1,6 +1,7 @@
 package io.github.damaurer.wuehlmaus.suche;
 
 import static java.util.stream.Collectors.toMap;
+import static java.util.stream.Collectors.toSet;
 
 import io.github.damaurer.wuehlmaus.api.Abgelehnt;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente;
@@ -15,6 +16,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -70,17 +72,27 @@ public class Suche {
     private static final int DOKUMENTE = 20;
     private static final int STELLEN_JE_DOKUMENT = 3;
 
+    /** So viele Dokumente stehen höchstens vorn, nur weil Jahr, Absender oder Kategorie zur Frage passen. */
+    private static final int BEVORZUGT = 3;
+
+    /** Sie stehen in vielen Namen und sagen nichts über den Absender. */
+    private static final String RECHTSFORMEN = "\\m(gmbh|mbh|ag|kg|kgaa|ohg|gbr|ug|se|eg|e\\.? ?v|co|deutsche[rs]?)\\M";
+
     /**
      * Leere Angaben schränken nicht ein.
      *
-     * @param besitzer nur Dokumente dieser Person samt den gemeinsamen
-     * @param jahr dem das Dokument zugeordnet ist
+     * @param besitzer nur Dokumente dieser Personen samt den gemeinsamen
+     * @param jahre denen das Dokument zugeordnet ist, eines davon genügt
      */
     public record Filter(
-            @Nullable UUID besitzer,
-            @Nullable Integer jahr,
-            @Nullable UUID art,
-            @Nullable UUID absender) {}
+            Set<UUID> besitzer, Set<Integer> jahre, Set<UUID> arten, Set<UUID> kategorien, Set<UUID> absender) {
+
+        public static final Filter ALLES = bei(Set.of());
+
+        public static Filter bei(Set<UUID> besitzer) {
+            return new Filter(besitzer, Set.of(), Set.of(), Set.of(), Set.of());
+        }
+    }
 
     /**
      * Ein Wort, das zur Frage passt, auch in anderer Beugung.
@@ -136,38 +148,79 @@ public class Suche {
         String gesucht = pruefe(frage);
         Optional<Vektor> vektor = modell.berechneFrage(gesucht);
         return new Suchergebnis(
-                vektor.isEmpty(), treffer(ich, gesucht, vektor.orElse(null), filter, fund -> true, DOKUMENTE));
+                vektor.isEmpty(),
+                treffer(ich, gesucht, funde(gesucht, vektor.orElse(null), filter), Set.of(), fund -> true, DOKUMENTE));
     }
 
     /**
      * Wie {@link #suche}, aber nur, was wirklich zur Frage passt. Zu einem Gruß ist das nichts. Gefundene
      * Dokumente enthalten trotzdem nicht unbedingt die Antwort.
+     *
+     * <p>Nennt die Frage einen Absender oder eine Kategorie, stehen solche Dokumente vorn, ebenso die zu den
+     * Jahren. Andere fallen nicht weg, denn bei vielen Dokumenten fehlen diese Angaben, und die Antwort kann
+     * auch in einem aus einem anderen Jahr stehen.
+     *
+     * @param besitzer nur Dokumente dieser Personen samt den gemeinsamen, leer für alle
+     * @param jahre um die es in der Frage geht
      */
-    public List<Treffer> passende(UUID ich, String frage, Filter filter, int hoechstens) {
+    public List<Treffer> passende(UUID ich, String frage, Set<UUID> besitzer, Set<Integer> jahre, int hoechstens) {
         String gesucht = pruefe(frage);
         Vektor vektor = modell.berechneFrage(gesucht).orElse(null);
         Predicate<Fund> passt = vektor == null
                 ? fund -> fund.wortlaut() >= PASST_AB_WORTLAUT
                 // Nummern und Namen allein haben kaum Bedeutung, dafür stehen sie wörtlich da.
                 : fund -> fund.wortlaut() == 1 || fund.aehnlichkeit() != null && fund.aehnlichkeit() >= PASST_AB;
-        return treffer(ich, gesucht, vektor, filter, passt, hoechstens);
+        List<Fund> funde = funde(gesucht, vektor, Filter.bei(besitzer));
+        Filter genauer =
+                new Filter(besitzer, jahre, Set.of(), genannte("kategorie", gesucht), genannte("absender", gesucht));
+        List<Fund> bevorzugt = genauer.equals(Filter.bei(besitzer)) ? List.of() : funde(gesucht, vektor, genauer);
+        return treffer(
+                ich,
+                gesucht,
+                Stream.concat(funde.stream(), bevorzugt.stream()).distinct().toList(),
+                bevorzugt.stream().map(Fund::dokument).collect(toSet()),
+                passt,
+                hoechstens);
     }
 
+    /** Welche Absender oder Kategorien die Frage nennt. Die Hälfte der Wörter eines Namens genügt. */
+    private Set<UUID> genannte(String tabelle, String frage) {
+        return Set.copyOf(jdbc.sql("""
+                        select n.id from %s n where (
+                          select avg((to_tsvector('deutsch', :frage) @@ wort)::int)
+                            from suchwoerter(regexp_replace(n.name, :ohne, ' ', 'gi')) wort) >= 0.5
+                        """.formatted(tabelle))
+                .param("frage", frage)
+                .param("ohne", RECHTSFORMEN)
+                .query(UUID.class)
+                .list());
+    }
+
+    /** @param bevorzugt einige dieser Dokumente stehen vorn, auch wenn andere mehr Punkte haben */
     private List<Treffer> treffer(
-            UUID ich, String gesucht, @Nullable Vektor vektor, Filter filter, Predicate<Fund> passt, int hoechstens) {
-        Map<UUID, List<Fund>> stellen = new LinkedHashMap<>();
-        bewerte(funde(gesucht, vektor, filter))
+            UUID ich, String gesucht, List<Fund> funde, Set<UUID> bevorzugt, Predicate<Fund> passt, int hoechstens) {
+        List<Fund> beste = bewerte(funde)
                 .sorted(Comparator.comparingDouble(Bewertet::punkte).reversed())
                 .map(Bewertet::fund)
                 .filter(passt)
-                .forEach(fund -> {
-                    if (stellen.size() < hoechstens || stellen.containsKey(fund.dokument())) {
-                        List<Fund> bisher = stellen.computeIfAbsent(fund.dokument(), id -> new ArrayList<>());
-                        if (bisher.size() < STELLEN_JE_DOKUMENT) {
-                            bisher.add(fund);
-                        }
-                    }
-                });
+                .toList();
+        Map<UUID, List<Fund>> stellen = new LinkedHashMap<>();
+        Stream.concat(
+                        beste.stream()
+                                .map(Fund::dokument)
+                                .filter(bevorzugt::contains)
+                                .distinct()
+                                .limit(BEVORZUGT),
+                        beste.stream().map(Fund::dokument))
+                .distinct()
+                .limit(hoechstens)
+                .forEach(dokument -> stellen.put(dokument, new ArrayList<>()));
+        for (Fund fund : beste) {
+            List<Fund> bisher = stellen.get(fund.dokument());
+            if (bisher != null && bisher.size() < STELLEN_JE_DOKUMENT) {
+                bisher.add(fund);
+            }
+        }
         Map<UUID, List<Marke>> marken =
                 marken(gesucht, stellen.values().stream().flatMap(List::stream).toList());
         Map<UUID, Dokument> gefunden =
@@ -293,11 +346,12 @@ public class Suche {
         return jdbc.sql("""
                         with wortlaut as (
                           select abschnitt_id as id
-                            from suche_wortlaut(:frage, :besitzer, :jahr, :art, :absender, :anzahl)),
+                            from suche_wortlaut(:frage, :besitzer, :jahre, :arten, :kategorien, :absender, :anzahl)),
                         bedeutung as (
                           select abschnitt_id as id
                             from suche_bedeutung(
-                              cast(:vektor as vector), :modell, :besitzer, :jahr, :art, :absender, :anzahl))
+                              cast(:vektor as vector), :modell, :besitzer, :jahre, :arten, :kategorien, :absender,
+                              :anzahl))
                         """ + FUND + """
                           from (select id from wortlaut union select id from bedeutung) f
                           join abschnitt a using (id)
@@ -307,10 +361,11 @@ public class Suche {
                 .param("frage", frage)
                 .param("vektor", vektor == null ? null : Arrays.toString(vektor.werte()))
                 .param("modell", vektor == null ? null : vektor.modell())
-                .param("besitzer", filter.besitzer())
-                .param("jahr", filter.jahr())
-                .param("art", filter.art())
-                .param("absender", filter.absender())
+                .param("besitzer", filter.besitzer().toArray(UUID[]::new))
+                .param("jahre", filter.jahre().toArray(Integer[]::new))
+                .param("arten", filter.arten().toArray(UUID[]::new))
+                .param("kategorien", filter.kategorien().toArray(UUID[]::new))
+                .param("absender", filter.absender().toArray(UUID[]::new))
                 .param("anzahl", ABSCHNITTE)
                 .query(Fund.class)
                 .list();
