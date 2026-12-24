@@ -27,7 +27,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
-import java.util.function.Supplier;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
@@ -336,22 +335,12 @@ public class Gespraeche {
     }
 
     private List<Nachricht> nachrichten(UUID ich, UUID gespraech) {
-        Map<UUID, List<Karte>> karten = karten(ich, gespraech);
-        Supplier<List<Nachricht>> ausDatenbank = () -> jdbc.sql("""
-                        select n.id, n.rolle, n.zustand, n.hinweis, n.erstellt_am, n.beleglage, n.unbelegt,
-                               nachrichtentext(n.id) as text
-                          from nachricht n join gespraech g on g.id = n.gespraech_id
-                         where g.id = ? and g.person_id = ? order by n.id
-                        """)
-                .params(gespraech, ich)
-                .query((zeile, nr) -> lies(zeile, karten))
-                .list();
-        List<Nachricht> nachrichten = ausDatenbank.get();
+        List<Nachricht> nachrichten = ausDatenbank(ich, gespraech);
         if (nachrichten.stream().noneMatch(this::verwaist)) {
             return nachrichten;
         }
         // Vielleicht endete die Antwort genau zwischen Datenbank und Nachsehen, dann steht sie jetzt da.
-        return ausDatenbank.get().stream()
+        return ausDatenbank(ich, gespraech).stream()
                 .map(n -> verwaist(n)
                         ? new Nachricht(
                                 n.id(),
@@ -367,7 +356,33 @@ public class Gespraeche {
                 .toList();
     }
 
-    /** Je Antwort die gespeicherten Karten, soweit die Person die Dokumente noch sehen darf. */
+    private List<Nachricht> ausDatenbank(UUID ich, UUID gespraech) {
+        List<Nachricht> nachrichten = jdbc.sql("""
+                        select n.id, n.rolle, n.zustand, n.hinweis, n.erstellt_am, n.beleglage, n.unbelegt,
+                               nachrichtentext(n.id) as text
+                          from nachricht n join gespraech g on g.id = n.gespraech_id
+                         where g.id = ? and g.person_id = ? order by n.id
+                        """)
+                .params(gespraech, ich)
+                .query((zeile, nr) -> lies(zeile))
+                .list();
+        // Erst danach: Sonst fehlten einer Antwort, die gerade fertig wird, ihre Quellen.
+        Map<UUID, List<Karte>> karten = karten(ich, gespraech);
+        return nachrichten.stream()
+                .map(n -> new Nachricht(
+                        n.id(),
+                        n.rolle(),
+                        n.text(),
+                        n.zustand(),
+                        n.hinweis(),
+                        n.erstelltAm(),
+                        karten.getOrDefault(n.id(), List.of()),
+                        n.beleglage(),
+                        n.unbelegt()))
+                .toList();
+    }
+
+    /** Je Antwort, die es noch gibt, die gespeicherten Karten, soweit die Person die Dokumente noch sehen darf. */
     private Map<UUID, List<Karte>> karten(UUID ich, UUID gespraech) {
         record Zeile(UUID nachrichtId, int nr, UUID dokumentId, int seite, boolean quelle) {}
         List<Zeile> zeilen =
@@ -375,7 +390,8 @@ public class Gespraeche {
                         select k.nachricht_id, k.nr, k.dokument_id, k.seite, k.quelle
                           from nachricht_dokument k join nachricht n on n.id = k.nachricht_id
                           join gespraech g on g.id = n.gespraech_id
-                         where g.id = ? and g.person_id = ? order by k.nachricht_id, k.nr
+                         where g.id = ? and g.person_id = ? and nachrichtentext(n.id) is not null
+                         order by k.nachricht_id, k.nr
                         """).params(gespraech, ich).query(Zeile.class).list();
         if (zeilen.isEmpty()) {
             return Map.of();
@@ -425,7 +441,8 @@ public class Gespraeche {
         return zeile.substring(0, ende) + " …";
     }
 
-    private static Nachricht lies(ResultSet zeile, Map<UUID, List<Karte>> karten) throws SQLException {
+    /** Noch ohne Karten. */
+    private static Nachricht lies(ResultSet zeile) throws SQLException {
         UUID id = zeile.getObject("id", UUID.class);
         String text = zeile.getString("text");
         Rolle rolle = Rolle.valueOf(zeile.getString("rolle").toUpperCase(Locale.ROOT));
@@ -452,7 +469,7 @@ public class Gespraeche {
                 zustand,
                 zeile.getString("hinweis"),
                 zeit(zeile, "erstellt_am"),
-                karten.getOrDefault(id, List.of()),
+                List.of(),
                 lage == null ? null : Beleglage.valueOf(lage.toUpperCase(Locale.ROOT)),
                 IntStream.range(0, grenzen.length / 2)
                         .mapToObj(i -> new Marke(grenzen[2 * i], grenzen[2 * i + 1]))

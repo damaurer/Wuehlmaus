@@ -33,7 +33,7 @@ public final class Vergleich {
     private static final Pattern MONATSNAME =
             Pattern.compile("(?:(\\d{1,2})\\.? )?(" + String.join("|", MONATE) + ") (\\d{4})");
     private static final Pattern DATUM =
-            Pattern.compile("(?<![\\d.])(\\d{1,2})\\.\\s?(\\d{1,2})\\.\\s?(\\d{4})(?!\\d)");
+            Pattern.compile("(?<![\\d.])(\\d{1,2})\\.\\s?(\\d{1,2})\\.\\s?(\\d{4}|\\d{2}(?![.,]\\d))(?!\\d)");
     private static final Pattern ISO = Pattern.compile("(?<![\\d-])(\\d{4})-(\\d{2})-(\\d{2})(?![\\d-])");
     private static final Pattern MONAT = Pattern.compile("(?<![\\d./-])(\\d{1,2})/(\\d{4})(?!\\d)");
     private static final Pattern ZAHL = Pattern.compile(
@@ -145,7 +145,7 @@ public final class Vergleich {
     }
 
     private static String tag(String jahr, String monat, String tag) {
-        String ergebnis = "%s-%02d".formatted(jahr, Integer.parseInt(monat));
+        String ergebnis = "%s-%02d".formatted(jahr.length() == 2 ? "20" + jahr : jahr, Integer.parseInt(monat));
         return tag == null ? ergebnis : ergebnis + "-%02d".formatted(Integer.parseInt(tag));
     }
 
