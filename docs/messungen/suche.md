@@ -30,7 +30,7 @@ Der Wortlaut hilft bei ganzen Fragen kaum: Wörter wie „hoch“ und „lautet�
 
 ## Ab wann ein Dokument passt
 
-Der Assistent zeigt höchstens drei Karten, und nur Dokumente, deren bester Abschnitt eine Ähnlichkeit von mindestens 0,5 hat oder alle Wörter der Frage enthält. Zum Vergleich die höchste Ähnlichkeit je Eingabe, in allen Dokumenten gesucht:
+Der Assistent liest höchstens fünf Dokumente, und nur solche, deren bester Abschnitt eine Ähnlichkeit von mindestens 0,5 hat oder alle Wörter der Frage enthält. Zum Vergleich die höchste Ähnlichkeit je Eingabe, in allen Dokumenten gesucht:
 
 | Eingabe | Höchste Ähnlichkeit |
 | --- | --- |
@@ -38,8 +38,8 @@ Der Assistent zeigt höchstens drei Karten, und nur Dokumente, deren bester Absc
 | 6 Fragen ohne Antwort im Bestand | 0,47 bis 0,58 |
 | 15 Grüße, Dank und Plaudereien | 0,32 bis 0,50 |
 
-- **Unter den drei Karten** ist bei 41 von 44 Fragen das richtige Dokument. Das prüft `SuchgueteTest`.
-- **Ob die Antwort im Bestand steht,** lässt sich so nicht erkennen: Zu den Fragen ohne Antwort erscheinen meistens trotzdem Karten.
+- **Unter diesen fünf** ist, wie schon unter den ersten drei, bei 41 von 44 Fragen das richtige Dokument. Das prüft `SuchgueteTest`.
+- **Ob die Antwort im Bestand steht,** lässt sich so nicht erkennen: Zu den Fragen ohne Antwort gibt es meistens trotzdem Treffer. Das erkennt erst das LLM, siehe [antworten.md](antworten.md).
 - **Dauer** von der Frage bis zu den Karten, mit dem echten Modell und 45 Dateien auf vier Prozessorkernen: 0,1 bis 0,4 Sekunden.
 
 ## Geschwindigkeit

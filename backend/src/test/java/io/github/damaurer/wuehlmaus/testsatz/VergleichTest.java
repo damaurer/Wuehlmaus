@@ -14,6 +14,7 @@ class VergleichTest {
             value = {
                 "Bis zum 24. Oktober 2025.; 24.10.2025",
                 "Am 2025-10-24; 24.10.2025",
+                "Bis zum 24.10.25.; 24.10.2025",
                 "Am 1.7.2025 geht es los; 01.07.2025",
                 "Im Juli 2027; 07/2027",
                 "Es sind 1149 €.; 1.149,00 EUR",

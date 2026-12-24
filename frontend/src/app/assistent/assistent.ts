@@ -18,6 +18,7 @@ import { Knopf } from '../bausteine/knopf';
 import { Seite } from '../bausteine/seite';
 import { Dokumentkarte } from '../dokumente/dokumentkarte';
 import { Heimnetz } from '../rahmen/heimnetz';
+import { Antworttext } from './antworttext';
 import { type Karte, type Nachricht, verfolge } from './antwortstrom';
 
 type Gespraech = components['schemas']['Gespraech'];
@@ -25,13 +26,16 @@ type Gespraech = components['schemas']['Gespraech'];
 /** So nah am Ende der Seite gilt die Ansicht als ganz unten. */
 const NAHE = 80;
 
+/** Mehr Karten füllen am Handy mehrere Bildschirme. */
+const KARTEN_HOECHSTENS = 3;
+
 /** So viele Zeichen nimmt die Suche in den Dokumenten an. */
 const FRAGE_HOECHSTENS = 500;
 
 /** Gespräche mit dem Assistenten. Welches offen ist, steht als `gespraech` in der Adresse. */
 @Component({
   selector: 'app-assistent',
-  imports: [Dokumentkarte, Knopf, RouterLink, Seite],
+  imports: [Antworttext, Dokumentkarte, Knopf, RouterLink, Seite],
   templateUrl: './assistent.html',
   styleUrl: './assistent.css',
   host: { '(window:scroll)': 'merkeStelle()' },
@@ -201,6 +205,24 @@ export class Assistent {
   protected frageZu(gespraech: Gespraech, antwort: Nachricht) {
     const stelle = gespraech.nachrichten.indexOf(antwort);
     return gespraech.nachrichten[stelle - 1]?.text.slice(0, FRAGE_HOECHSTENS);
+  }
+
+  /**
+   * Welche Karten gleich zu sehen sind. Nennt die Antwort Quellen, sind es diese. Hat sich nichts gefunden, sind
+   * alle nur auf Wunsch zu sehen, denn sie enthalten die Antwort nicht.
+   */
+  protected auswahlVon({ karten, beleglage }: Nachricht) {
+    const quellen = karten.filter((karte) => karte.quelle);
+    const gezeigt = quellen.length
+      ? quellen
+      : beleglage === 'NICHTS_GEFUNDEN'
+        ? []
+        : karten.slice(0, KARTEN_HOECHSTENS);
+    return {
+      gezeigt,
+      quellen: quellen.length > 0,
+      weitere: karten.filter((karte) => !gezeigt.includes(karte)),
+    };
   }
 
   private zeige(nachricht: string, karten: Karte[]) {

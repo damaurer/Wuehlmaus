@@ -259,10 +259,11 @@ class RechteTest {
                 .isZero();
     }
 
-    /** Solche Funktionen umgehen den Zeilenschutz und müssen die Rechte selbst prüfen. Das zeigen SucheTest und EinlesestandTest. */
+    /** Solche Funktionen umgehen den Zeilenschutz und müssen die Rechte selbst prüfen. Das zeigen SucheTest, EinlesestandTest und GespraecheTest. */
     @Test
     void funktionenOhneZeilenschutzSindAufgenommen() {
-        Set<String> geprueft = Set.of("suche_wortlaut", "suche_bedeutung", "einlesestand");
+        Set<String> geprueft =
+                Set.of("suche_wortlaut", "suche_bedeutung", "einlesestand", "merke_belege", "nachrichtentext");
         assertThat(Zugriff.alsDienst(() -> jdbc.sql("""
                                 select p.proname from pg_proc p
                                  where p.pronamespace = 'public'::regnamespace and p.prosecdef

@@ -55,34 +55,80 @@
           @for (nachricht of offen.nachrichten; track nachricht.id) {
             <li [class.person]="nachricht.rolle === 'PERSON'">
               <p class="wer">{{ nachricht.rolle === 'PERSON' ? 'Du' : 'Wühlmaus' }}</p>
-              @if (nachricht.karten.length) {
-                <section class="karten" aria-label="Gefundene Dokumente">
-                  @for (karte of nachricht.karten; track karte.dokument.id) {
+              @let auswahl = auswahlVon(nachricht);
+              @if (auswahl.gezeigt.length) {
+                <section
+                  class="karten"
+                  [attr.aria-label]="auswahl.quellen ? 'Quellen' : 'Gefundene Dokumente'"
+                >
+                  @for (karte of auswahl.gezeigt; track karte.dokument.id) {
+                    @if (auswahl.quellen) {
+                      <p class="neben">Quelle {{ karte.nr }}</p>
+                    }
                     <app-dokumentkarte
                       [dokument]="karte.dokument"
                       [seite]="karte.seite"
                       [frage]="frageZu(offen, nachricht)"
                     />
                   }
-                  <a
-                    routerLink="/dokumente"
-                    [queryParams]="{ frage: frageZu(offen, nachricht) }"
-                    class="neben"
-                    >Mehr dazu in den Dokumenten suchen</a
-                  >
                 </section>
               }
               @if (nachricht.zustand === 'LAEUFT') {
-                <p class="text">{{ entsteht() || '…' }}</p>
+                <p>
+                  <app-antworttext
+                    [text]="entsteht() || '…'"
+                    [karten]="nachricht.karten"
+                    [frage]="frageZu(offen, nachricht)"
+                  />
+                </p>
               } @else {
-                @if (nachricht.text) {
+                @if (nachricht.rolle === 'PERSON') {
                   <p class="text">{{ nachricht.text }}</p>
+                } @else if (nachricht.text) {
+                  <p>
+                    <app-antworttext
+                      [text]="nachricht.text"
+                      [karten]="nachricht.karten"
+                      [unbelegt]="nachricht.unbelegt"
+                      [frage]="frageZu(offen, nachricht)"
+                    />
+                  </p>
+                }
+                @if (nachricht.unbelegt.length) {
+                  <p class="hinweis">
+                    Die markierten Angaben stehen so in keiner gefundenen Textstelle. Prüfe sie im
+                    Dokument, bevor du sie verwendest.
+                  </p>
+                } @else if (nachricht.beleglage === 'OHNE_QUELLE') {
+                  <p class="neben">Zu dieser Antwort ist kein Dokument als Quelle genannt.</p>
                 }
                 @if (nachricht.hinweis) {
                   <p class="hinweis">{{ nachricht.hinweis }}</p>
                 } @else if (nachricht.zustand === 'ABGEBROCHEN') {
                   <p class="hinweis">Abgebrochen, die Antwort ist nicht vollständig.</p>
                 }
+              }
+              @if (auswahl.weitere.length) {
+                <details>
+                  <summary>Ähnliche Dokumente ({{ auswahl.weitere.length }})</summary>
+                  <div class="karten">
+                    @for (karte of auswahl.weitere; track karte.dokument.id) {
+                      <app-dokumentkarte
+                        [dokument]="karte.dokument"
+                        [seite]="karte.seite"
+                        [frage]="frageZu(offen, nachricht)"
+                      />
+                    }
+                  </div>
+                </details>
+              }
+              @if (nachricht.karten.length) {
+                <a
+                  routerLink="/dokumente"
+                  [queryParams]="{ frage: frageZu(offen, nachricht) }"
+                  class="neben"
+                  >Mehr dazu in den Dokumenten suchen</a
+                >
               }
             </li>
           }
@@ -96,8 +142,9 @@
         <div class="anfang">
           <p>Womit kann ich dir helfen? Deine Gespräche siehst nur du.</p>
           <p class="neben">
-            Zu deiner Frage zeige ich dir die passenden Dokumente und wo sie liegen. Lesen kann ich
-            sie noch nicht. Alle findest du unter <a routerLink="/dokumente">Dokumente</a>.
+            Ich antworte aus deinen Dokumenten und nenne sie als Quelle. Prüfe Wichtiges dort nach,
+            auch ein LLM verliest sich. Alle Dokumente findest du unter
+            <a routerLink="/dokumente">Dokumente</a>.
           </p>
         </div>
       }

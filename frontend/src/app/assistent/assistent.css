@@ -136,6 +136,17 @@ ol li {
   white-space: pre-wrap;
 }
 
+details {
+  width: 100%;
+}
+
+summary {
+  min-height: var(--bedienhoehe);
+  align-content: center;
+  color: var(--farbe-haupt);
+  cursor: pointer;
+}
+
 .hinweis {
   padding: 10px 12px;
   color: var(--farbe-warnung);

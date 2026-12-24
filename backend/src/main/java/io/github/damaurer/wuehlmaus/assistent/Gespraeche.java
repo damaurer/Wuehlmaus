@@ -9,11 +9,12 @@ import static java.util.stream.Collectors.toSet;
 import io.github.damaurer.wuehlmaus.api.Abgelehnt;
 import io.github.damaurer.wuehlmaus.api.NichtGefunden;
 import io.github.damaurer.wuehlmaus.assistent.Antwortlauf.Stand;
+import io.github.damaurer.wuehlmaus.assistent.Grundlagen.Grundlage;
+import io.github.damaurer.wuehlmaus.assistent.Grundlagen.Runde;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Dokument;
-import io.github.damaurer.wuehlmaus.suche.Suche;
-import io.github.damaurer.wuehlmaus.suche.Suche.Filter;
+import io.github.damaurer.wuehlmaus.suche.Suche.Marke;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Duration;
@@ -26,14 +27,11 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
-import java.util.function.Supplier;
-import java.util.regex.Pattern;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.ai.chat.messages.AssistantMessage;
-import org.springframework.ai.chat.messages.Message;
-import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -51,17 +49,7 @@ public class Gespraeche {
     private static final int FRAGE_HOECHSTENS = 4000;
     private static final int TITEL_HOECHSTENS = 80;
 
-    /** So viel vom bisherigen Gespräch bekommt das LLM mit, in Zeichen. Das sind rund 3.000 Token. */
-    private static final int VERLAUF_HOECHSTENS = 10_000;
-
-    /** Mehr stehen in der Suche. Am Handy füllen schon drei den Bildschirm. */
-    private static final int KARTEN_HOECHSTENS = 3;
-
-    /** Hier ist nichts zu suchen, auch wenn „Danke“ in manchem Brief steht. */
-    private static final Pattern NUR_HOEFLICH = Pattern.compile(
-            "((hallo|hi|hey|moin|guten|morgen|tag|abend|danke|dank|vielen|schön|sehr|ok|okay|super|prima|ja|nein"
-                    + "|bitte|tschüss)[^\\p{L}\\p{N}]*)+",
-            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final String NICHT_MEHR_VERFUEGBAR = "Diese Antwort ist nicht mehr verfügbar.";
 
     /** Steht kleingeschrieben in der Datenbank. */
     public enum Rolle {
@@ -77,20 +65,33 @@ public class Gespraeche {
         GESCHEITERT
     }
 
+    /** Woher eine Antwort stammt. Steht kleingeschrieben in der Datenbank. */
+    public enum Beleglage {
+        /** Sie nennt mindestens ein Dokument. */
+        BELEGT,
+        /** Es gab passende Textstellen, aber die Antwort nennt keine. */
+        OHNE_QUELLE,
+        NICHTS_GEFUNDEN
+    }
+
     public record Gespraechszeile(UUID id, String titel, Instant geaendertAm) {}
 
     /**
      * Ein Dokument, das zur Frage passt. Alles daran kommt aus der Datenbank, nie vom LLM.
      *
+     * @param nr so nennt der Text der Antwort dieses Dokument, etwa {@code [2]}
      * @param seite mit der Fundstelle
+     * @param quelle die Antwort beruft sich darauf. Steht erst fest, wenn sie fertig ist
      */
-    public record Karte(Dokument dokument, int seite) {}
+    public record Karte(int nr, Dokument dokument, int seite, boolean quelle) {}
 
     /**
      * @param text bei einer laufenden Antwort noch leer, sie kommt über {@link #verfolge}
      * @param hinweis warum die Antwort fehlt oder unvollständig ist. Fehlt, wenn die Person selbst
      *     abgebrochen hat
      * @param karten das beste zuerst, nur bei Antworten und nur, was die Person jetzt sehen darf
+     * @param beleglage fehlt, wenn es nichts zu belegen gab
+     * @param unbelegt Nummern, Beträge und Daten in {@code text}, die in keiner Textstelle stehen
      */
     public record Nachricht(
             UUID id,
@@ -99,7 +100,9 @@ public class Gespraeche {
             Zustand zustand,
             @Nullable String hinweis,
             Instant erstelltAm,
-            List<Karte> karten) {}
+            List<Karte> karten,
+            @Nullable Beleglage beleglage,
+            List<Marke> unbelegt) {}
 
     /** @param nachrichten die älteste zuerst, auf jede Frage folgt eine Antwort */
     public record Gespraech(UUID id, String titel, List<Nachricht> nachrichten) {}
@@ -107,15 +110,19 @@ public class Gespraeche {
     private final JdbcClient jdbc;
     private final TransactionTemplate transaktion;
     private final Antworten antworten;
-    private final Suche suche;
+    private final Grundlagen grundlagen;
     private final Dokumente dokumente;
 
     Gespraeche(
-            JdbcClient jdbc, TransactionTemplate transaktion, Antworten antworten, Suche suche, Dokumente dokumente) {
+            JdbcClient jdbc,
+            TransactionTemplate transaktion,
+            Antworten antworten,
+            Grundlagen grundlagen,
+            Dokumente dokumente) {
         this.jdbc = jdbc;
         this.transaktion = transaktion;
         this.antworten = antworten;
-        this.suche = suche;
+        this.grundlagen = grundlagen;
         this.dokumente = dokumente;
     }
 
@@ -164,52 +171,20 @@ public class Gespraeche {
             }
             throw e;
         }
-        List<Message> verlauf = verlauf(ergebnis.nachrichten());
+        List<Runde> frueher = frueher(ergebnis.nachrichten());
         Nachricht antwort = ergebnis.nachrichten().getLast();
         Thread.ofVirtual()
                 .name("antwort")
                 .start(() -> Zugriff.alsPerson(ich, () -> {
-                    lauf[0].zeige(sucheKarten(ich, frage, antwort.id()));
+                    Grundlage grundlage = grundlagen.ermittle(ich, antwort.id(), frage, frueher);
+                    lauf[0].zeige(grundlage.karten());
                     antworten.antworte(
                             lauf[0],
-                            verlauf,
-                            (inhalt, zustand, hinweis) ->
-                                    speichere(antwort, inhalt, zustand, hinweis, lauf[0].karten()));
+                            grundlage.nachrichten(),
+                            (inhalt, zustand, hinweis) -> speichere(antwort, inhalt, zustand, hinweis, grundlage));
                     return null;
                 }));
         return ergebnis;
-    }
-
-    /** Die Dokumente zur Frage, noch bevor das LLM etwas schreibt. Wirft nichts, ohne sie geht es auch weiter. */
-    private List<Karte> sucheKarten(UUID ich, String frage, UUID antwort) {
-        String gesucht = Passwortfilter.ohneErsatz(frage).strip();
-        if (gesucht.length() > Suche.ZEICHEN_HOECHSTENS) {
-            gesucht = gesucht.substring(0, Suche.ZEICHEN_HOECHSTENS);
-        }
-        if (gesucht.isEmpty() || NUR_HOEFLICH.matcher(gesucht).matches()) {
-            return List.of();
-        }
-        try {
-            List<Karte> karten =
-                    suche.passende(ich, gesucht, new Filter(ich, null, null, null), KARTEN_HOECHSTENS).stream()
-                            .map(treffer -> new Karte(
-                                    treffer.dokument(),
-                                    treffer.stellen().getFirst().seite()))
-                            .toList();
-            for (int i = 0; i < karten.size(); i++) {
-                jdbc.sql("insert into nachricht_dokument (nachricht_id, nr, dokument_id, seite) values (?, ?, ?, ?)")
-                        .params(
-                                antwort,
-                                i + 1,
-                                karten.get(i).dokument().id(),
-                                karten.get(i).seite())
-                        .update();
-            }
-            return karten;
-        } catch (RuntimeException e) {
-            LOG.warn("Zu einer Frage ließen sich keine Dokumente suchen", e);
-            return List.of();
-        }
     }
 
     /** Was eine Antwort bisher ergeben hat. Das Warten übernimmt der Aufrufer mit dem Ergebnis. */
@@ -293,28 +268,63 @@ public class Gespraeche {
                 .single();
     }
 
+    /** Vergleicht die Antwort vorher mit den Textstellen, auch wenn sie nicht vollständig ist. */
     private Nachricht speichere(
-            Nachricht antwort, String text, Zustand zustand, @Nullable String hinweis, List<Karte> karten) {
-        String inhalt = text.replace("\0", "");
+            Nachricht antwort, String text, Zustand zustand, @Nullable String hinweis, Grundlage grundlage) {
+        Antwortpruefung pruefung =
+                Antwortpruefung.pruefe(text.replace("\0", ""), grundlage.vorlage(), grundlage.bekannt());
+        Nachricht fertig = new Nachricht(
+                antwort.id(),
+                antwort.rolle(),
+                pruefung.text(),
+                zustand,
+                hinweis,
+                antwort.erstelltAm(),
+                grundlage.karten().stream()
+                        .map(k -> new Karte(
+                                k.nr(),
+                                k.dokument(),
+                                k.seite(),
+                                pruefung.quellen().contains(k.nr())))
+                        .toList(),
+                pruefung.beleglage(),
+                pruefung.unbelegt());
         try {
-            jdbc.sql("update nachricht set text = :text, zustand = :zustand, hinweis = :hinweis where id = :id")
-                    .param("text", inhalt)
-                    .param("zustand", klein(zustand))
-                    .param("hinweis", hinweis)
-                    .param("id", antwort.id())
-                    .update();
+            transaktion.executeWithoutResult(status -> {
+                jdbc.sql("""
+                                update nachricht set text = :text, zustand = :zustand, hinweis = :hinweis,
+                                       beleglage = :beleglage, unbelegt = :unbelegt
+                                 where id = :id
+                                """)
+                        .param("text", fertig.text())
+                        .param("zustand", klein(zustand))
+                        .param("hinweis", hinweis)
+                        .param("beleglage", fertig.beleglage() == null ? null : klein(fertig.beleglage()))
+                        .param(
+                                "unbelegt",
+                                fertig.unbelegt().stream()
+                                        .flatMap(marke -> Stream.of(marke.anfang(), marke.ende()))
+                                        .toArray(Integer[]::new))
+                        .param("id", antwort.id())
+                        .update();
+                jdbc.sql("update nachricht_dokument set quelle = true where nachricht_id = ? and nr = any (?)")
+                        .params(antwort.id(), pruefung.quellen().toArray(Integer[]::new))
+                        .update();
+            });
+            return fertig;
         } catch (RuntimeException e) {
             LOG.error("Eine Antwort ließ sich nicht speichern", e);
             return new Nachricht(
-                    antwort.id(),
-                    antwort.rolle(),
-                    inhalt,
+                    fertig.id(),
+                    fertig.rolle(),
+                    fertig.text(),
                     Zustand.ABGEBROCHEN,
                     "Die Antwort ließ sich nicht speichern.",
-                    antwort.erstelltAm(),
-                    karten);
+                    fertig.erstelltAm(),
+                    fertig.karten(),
+                    fertig.beleglage(),
+                    fertig.unbelegt());
         }
-        return new Nachricht(antwort.id(), antwort.rolle(), inhalt, zustand, hinweis, antwort.erstelltAm(), karten);
     }
 
     private Nachricht finde(UUID ich, UUID gespraech, UUID nachricht) {
@@ -325,36 +335,63 @@ public class Gespraeche {
     }
 
     private List<Nachricht> nachrichten(UUID ich, UUID gespraech) {
-        Map<UUID, List<Karte>> karten = karten(ich, gespraech);
-        Supplier<List<Nachricht>> ausDatenbank = () -> jdbc.sql("""
-                        select n.* from nachricht n join gespraech g on g.id = n.gespraech_id
-                         where g.id = ? and g.person_id = ? order by n.id
-                        """)
-                .params(gespraech, ich)
-                .query((zeile, nr) -> lies(zeile, karten))
-                .list();
-        List<Nachricht> nachrichten = ausDatenbank.get();
+        List<Nachricht> nachrichten = ausDatenbank(ich, gespraech);
         if (nachrichten.stream().noneMatch(this::verwaist)) {
             return nachrichten;
         }
         // Vielleicht endete die Antwort genau zwischen Datenbank und Nachsehen, dann steht sie jetzt da.
-        return ausDatenbank.get().stream()
+        return ausDatenbank(ich, gespraech).stream()
                 .map(n -> verwaist(n)
                         ? new Nachricht(
-                                n.id(), n.rolle(), n.text(), Zustand.ABGEBROCHEN, null, n.erstelltAm(), n.karten())
+                                n.id(),
+                                n.rolle(),
+                                n.text(),
+                                Zustand.ABGEBROCHEN,
+                                null,
+                                n.erstelltAm(),
+                                n.karten(),
+                                n.beleglage(),
+                                n.unbelegt())
                         : n)
                 .toList();
     }
 
-    /** Je Antwort die gespeicherten Karten, soweit die Person die Dokumente noch sehen darf. */
+    private List<Nachricht> ausDatenbank(UUID ich, UUID gespraech) {
+        List<Nachricht> nachrichten = jdbc.sql("""
+                        select n.id, n.rolle, n.zustand, n.hinweis, n.erstellt_am, n.beleglage, n.unbelegt,
+                               nachrichtentext(n.id) as text
+                          from nachricht n join gespraech g on g.id = n.gespraech_id
+                         where g.id = ? and g.person_id = ? order by n.id
+                        """)
+                .params(gespraech, ich)
+                .query((zeile, nr) -> lies(zeile))
+                .list();
+        // Erst danach: Sonst fehlten einer Antwort, die gerade fertig wird, ihre Quellen.
+        Map<UUID, List<Karte>> karten = karten(ich, gespraech);
+        return nachrichten.stream()
+                .map(n -> new Nachricht(
+                        n.id(),
+                        n.rolle(),
+                        n.text(),
+                        n.zustand(),
+                        n.hinweis(),
+                        n.erstelltAm(),
+                        karten.getOrDefault(n.id(), List.of()),
+                        n.beleglage(),
+                        n.unbelegt()))
+                .toList();
+    }
+
+    /** Je Antwort, die es noch gibt, die gespeicherten Karten, soweit die Person die Dokumente noch sehen darf. */
     private Map<UUID, List<Karte>> karten(UUID ich, UUID gespraech) {
-        record Zeile(UUID nachrichtId, UUID dokumentId, int seite) {}
+        record Zeile(UUID nachrichtId, int nr, UUID dokumentId, int seite, boolean quelle) {}
         List<Zeile> zeilen =
                 jdbc.sql("""
-                        select k.nachricht_id, k.dokument_id, k.seite
+                        select k.nachricht_id, k.nr, k.dokument_id, k.seite, k.quelle
                           from nachricht_dokument k join nachricht n on n.id = k.nachricht_id
                           join gespraech g on g.id = n.gespraech_id
-                         where g.id = ? and g.person_id = ? order by k.nachricht_id, k.nr
+                         where g.id = ? and g.person_id = ? and nachrichtentext(n.id) is not null
+                         order by k.nachricht_id, k.nr
                         """).params(gespraech, ich).query(Zeile.class).list();
         if (zeilen.isEmpty()) {
             return Map.of();
@@ -366,7 +403,10 @@ public class Gespraeche {
                 .filter(zeile -> sichtbar.containsKey(zeile.dokumentId()))
                 .collect(groupingBy(
                         Zeile::nachrichtId,
-                        mapping(zeile -> new Karte(sichtbar.get(zeile.dokumentId()), zeile.seite()), toList())));
+                        mapping(
+                                zeile -> new Karte(
+                                        zeile.nr(), sichtbar.get(zeile.dokumentId()), zeile.seite(), zeile.quelle()),
+                                toList())));
     }
 
     /** Das Backend wurde beendet, während diese Antwort entstand. */
@@ -374,27 +414,14 @@ public class Gespraeche {
         return nachricht.zustand() == Zustand.LAEUFT && !antworten.laeuft(nachricht.id());
     }
 
-    /**
-     * Die letzten Fragen samt ihren Antworten und die neue Frage. Fragen ohne Antwort fehlen, denn viele
-     * Modelle verlangen, dass sich beide abwechseln.
-     */
-    static List<Message> verlauf(List<Nachricht> nachrichten) {
-        List<Message> ergebnis = new ArrayList<>();
-        int neue = nachrichten.size() - 2;
-        ergebnis.add(new UserMessage(nachrichten.get(neue).text()));
-        int laenge = 0;
-        for (int i = neue - 2; i >= 0; i -= 2) {
-            String frage = nachrichten.get(i).text();
-            String antwort = nachrichten.get(i + 1).text();
-            if (antwort.isBlank()) {
-                continue;
+    /** Fragen ohne Antwort fehlen, denn viele Modelle verlangen, dass sich beide abwechseln. */
+    private static List<Runde> frueher(List<Nachricht> nachrichten) {
+        List<Runde> ergebnis = new ArrayList<>();
+        for (int i = 0; i < nachrichten.size() - 2; i += 2) {
+            Nachricht antwort = nachrichten.get(i + 1);
+            if (!antwort.text().isBlank()) {
+                ergebnis.add(new Runde(antwort.id(), nachrichten.get(i).text(), antwort.text(), antwort.unbelegt()));
             }
-            laenge += frage.length() + antwort.length();
-            if (laenge > VERLAUF_HOECHSTENS) {
-                break;
-            }
-            ergebnis.addFirst(new AssistantMessage(antwort));
-            ergebnis.addFirst(new UserMessage(frage));
         }
         return ergebnis;
     }
@@ -414,16 +441,39 @@ public class Gespraeche {
         return zeile.substring(0, ende) + " …";
     }
 
-    private static Nachricht lies(ResultSet zeile, Map<UUID, List<Karte>> karten) throws SQLException {
+    /** Noch ohne Karten. */
+    private static Nachricht lies(ResultSet zeile) throws SQLException {
         UUID id = zeile.getObject("id", UUID.class);
+        String text = zeile.getString("text");
+        Rolle rolle = Rolle.valueOf(zeile.getString("rolle").toUpperCase(Locale.ROOT));
+        Zustand zustand = Zustand.valueOf(zeile.getString("zustand").toUpperCase(Locale.ROOT));
+        if (text == null) {
+            // Ein Dokument dahinter ist beschränkt oder gelöscht. Was davon, bleibt offen.
+            return new Nachricht(
+                    id,
+                    rolle,
+                    "",
+                    zustand,
+                    NICHT_MEHR_VERFUEGBAR,
+                    zeit(zeile, "erstellt_am"),
+                    List.of(),
+                    null,
+                    List.of());
+        }
+        String lage = zeile.getString("beleglage");
+        Integer[] grenzen = (Integer[]) zeile.getArray("unbelegt").getArray();
         return new Nachricht(
                 id,
-                Rolle.valueOf(zeile.getString("rolle").toUpperCase(Locale.ROOT)),
-                zeile.getString("text"),
-                Zustand.valueOf(zeile.getString("zustand").toUpperCase(Locale.ROOT)),
+                rolle,
+                text,
+                zustand,
                 zeile.getString("hinweis"),
                 zeit(zeile, "erstellt_am"),
-                karten.getOrDefault(id, List.of()));
+                List.of(),
+                lage == null ? null : Beleglage.valueOf(lage.toUpperCase(Locale.ROOT)),
+                IntStream.range(0, grenzen.length / 2)
+                        .mapToObj(i -> new Marke(grenzen[2 * i], grenzen[2 * i + 1]))
+                        .toList());
     }
 
     private static Instant zeit(ResultSet zeile, String spalte) throws SQLException {

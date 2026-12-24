@@ -2,6 +2,7 @@ package io.github.damaurer.wuehlmaus.assistent;
 
 import static io.github.damaurer.wuehlmaus.personen.Testanmeldung.angemeldet;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -9,6 +10,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 import io.github.damaurer.wuehlmaus.Datenbankcontainer;
+import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Beleglage;
 import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Gespraech;
 import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Nachricht;
 import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Rolle;
@@ -163,6 +165,100 @@ class GespraecheTest {
                 .isEmpty();
     }
 
+    @Test
+    void dasLlmLiestDieTextstellenUndDieAntwortWirdDamitVerglichen() throws Exception {
+        beleg("Vogeltränkenrechnung 48,50 EUR", 1);
+        server.teile = List.of("Sie kostet 48,50 € ", "[1], nicht 84,50 € [7].");
+        Nachricht antwort =
+                fertig(beginne("Was kostet die Vogeltränkenrechnung?").id());
+
+        assertThat(letzteFrage())
+                .contains("Es schreibt Erika.")
+                .contains("gehört Erika\nSeite 1:\nVogeltränkenrechnung 48,50 EUR")
+                .endsWith("Was kostet die Vogeltränkenrechnung?");
+        assertThat(antwort.text()).isEqualTo("Sie kostet 48,50 € [1], nicht 84,50 €.");
+        assertThat(antwort.beleglage()).isEqualTo(Beleglage.BELEGT);
+        assertThat(antwort.karten())
+                .singleElement()
+                .satisfies(karte -> assertThat(karte.quelle()).isTrue());
+        assertThat(antwort.unbelegt())
+                .singleElement()
+                .satisfies(marke -> assertThat(antwort.text().substring(marke.anfang(), marke.ende()))
+                        .isEqualTo("84,50"));
+    }
+
+    @Test
+    void dasLlmErfaehrtWennEinJahrAusDerFrageNirgendsSteht() throws Exception {
+        beleg("Starenkastenrechnung von 2022", 1);
+        fertig(beginne("Starenkastenrechnung 2020").id());
+        assertThat(letzteFrage()).contains("In keiner Textstelle steht 2020.");
+        fertig(beginne("Starenkastenrechnung 2022").id());
+        assertThat(letzteFrage()).doesNotContain("In keiner Textstelle");
+    }
+
+    @Test
+    void wasDiePersonNichtSehenDarfBekommtAuchDasLlmNicht() throws Exception {
+        UUID dokument = beleg("Igelhausrechnung 999,99 EUR", 1);
+        daten.beschraenkeDokument(dokument);
+        Nachricht antwort = fertig(beginne("Igelhausrechnung").id());
+        assertThat(letzteFrage()).contains("keine Textstelle gefunden").doesNotContain("999,99");
+        assertThat(letzteFrage()).doesNotContain("Hinweis");
+        assertThat(antwort.karten()).isEmpty();
+    }
+
+    @Test
+    void ausEinemSpaeterBeschraenktenDokumentBleibtKeineAntwortStehen() throws Exception {
+        UUID dokument = beleg("Meisenknödelrechnung 77,70 EUR", 1);
+        server.teile = List.of("Sie kostet 77,70 € [1].");
+        UUID gespraech = beginne("Meisenknödelrechnung").id();
+        UUID erste = fertig(gespraech).id();
+        // Die zweite Antwort hat das Dokument nur über die erste gesehen.
+        server.teile = List.of("Wie gesagt 77,70 €.");
+        frage(mitText(post("/api/gespraeche/" + gespraech + "/fragen"), "Danke"), erika, 200);
+        assertThat(fertig(gespraech).text()).contains("77,70");
+        assertThat(server.letzteAnfrage.toString()).contains("Sie kostet 77,70 €.");
+
+        daten.beschraenkeDokument(dokument);
+        assertVerschwunden(gespraech, erste);
+        // Was danach kommt, hat mit dem Dokument nichts mehr zu tun und bleibt.
+        server.teile = List.of("Gern.");
+        frage(mitText(post("/api/gespraeche/" + gespraech + "/fragen"), "Danke"), erika, 200);
+        assertThat(fertig(gespraech).text()).isEqualTo("Gern.");
+        assertThat(server.letzteAnfrage.toString()).doesNotContain("77,70");
+
+        // Auch gelöscht taucht nichts wieder auf.
+        Zugriff.alsDienst(() ->
+                jdbc.sql("delete from dokument where id = ?").param(dokument).update());
+        assertVerschwunden(gespraech, erste);
+    }
+
+    private void assertVerschwunden(UUID gespraech, UUID antwort) throws Exception {
+        assertThat(frage(get("/api/gespraeche/" + gespraech), erika, 200)).doesNotContain("77,70");
+        assertThat(strom(gespraech, antwort)).doesNotContain("77,70");
+        List<Nachricht> nachrichten = lies(gespraech).nachrichten();
+        assertThat(List.of(nachrichten.get(1), nachrichten.get(3))).allSatisfy(n -> {
+            assertThat(n.text()).isEmpty();
+            assertThat(n.karten()).isEmpty();
+            assertThat(n.hinweis()).isEqualTo("Diese Antwort ist nicht mehr verfügbar.");
+        });
+        // Am Text vorbei an der Funktion lässt die Datenbank niemanden.
+        assertThatThrownBy(() -> Zugriff.alsPerson(erika, () -> anzahl("select count(text) from nachricht")))
+                .hasStackTraceContaining("permission denied");
+        assertThatThrownBy(() -> Zugriff.alsPerson(erika, () -> anzahl("select count(*) from nachricht_beleg")))
+                .hasStackTraceContaining("permission denied");
+    }
+
+    /** Was das LLM als letzte Nachricht bekommen hat. */
+    private String letzteFrage() {
+        return server.letzteAnfrage
+                .path("messages")
+                .valueStream()
+                .toList()
+                .getLast()
+                .path("content")
+                .asString();
+    }
+
     /** Ein Dokument von Erika mit diesem Wort auf der angegebenen Seite. */
     private UUID beleg(String wort, int seite) {
         UUID dokument = daten.dokument(daten.ordner(null), null);
@@ -217,7 +313,7 @@ class GespraecheTest {
                 .extracting(n -> n.path("role").asString())
                 .containsExactly("system", "user", "assistant", "user");
         assertThat(server.letzteAnfrage.path("messages").path(3).path("content").asString())
-                .isEqualTo("Und weiter?");
+                .endsWith(": Und weiter?");
     }
 
     @Test
@@ -305,7 +401,8 @@ class GespraecheTest {
                 .doesNotContain("Zaun7");
         assertThat(Zugriff.alsPerson(
                         erika,
-                        () -> jdbc.sql("select string_agg(g::text || n::text, '') from gespraech g, nachricht n")
+                        () -> jdbc.sql(
+                                        "select string_agg(g::text || nachrichtentext(n.id), '') from gespraech g, nachricht n")
                                 .query(String.class)
                                 .single()))
                 .contains(Passwortfilter.ERSATZ)

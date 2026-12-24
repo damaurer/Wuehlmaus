@@ -8,7 +8,12 @@ const GERAET = process.env['WUEHLMAUS_GERAET'] ?? 'host.docker.internal';
 const KURZ = 'Guten Tag, ich bin die Wühlmaus und antworte Wort für Wort.';
 const LANG = Array.from({ length: 60 }, (_, i) => `Satz ${i + 1} einer langen Antwort.`).join(' ');
 
-/** Ein LLM, das alle 25 Millisekunden ein Wort schreibt. Auf „ausführlich“ antwortet es lang. */
+const MIT_QUELLE = 'Der Bescheid liegt vor [1]. Er kostet 98.765,43 EUR.';
+
+/**
+ * Ein LLM, das alle 25 Millisekunden ein Wort schreibt. Auf „ausführlich“ antwortet es lang, auf „Quelle“ mit
+ * einem Verweis und einem erfundenen Betrag.
+ */
 let llm: Server;
 let zuletztGefragt = '';
 
@@ -41,7 +46,10 @@ test.beforeAll(async () => {
         return;
       }
       zuletztGefragt = messages.at(-1).content;
-      const woerter = (zuletztGefragt.includes('ausführlich') ? LANG : KURZ).split(/(?<= )/);
+      const frage = zuletztGefragt.split('Nachricht von ').at(-1)!;
+      const woerter = (
+        frage.includes('ausführlich') ? LANG : frage.includes('Quelle') ? MIT_QUELLE : KURZ
+      ).split(/(?<= )/);
       antwort.setHeader('Content-Type', 'text/event-stream');
       const uhr = setInterval(() => {
         const content = woerter.shift();
@@ -124,7 +132,8 @@ test('eine Antwort bleibt gespeichert, ein Passwort nicht', async ({ page }) => 
   const antwort = nachrichten(page).last();
   await expect(antwort).toContainText(KURZ);
   await expect(nachrichten(page).first()).toContainText('[Passwort entfernt]');
-  expect(zuletztGefragt).toBe('Hallo, wer bist du? Mein Passwort ist [Passwort entfernt]');
+  expect(zuletztGefragt).toContain('Hallo, wer bist du? Mein Passwort ist [Passwort entfernt]');
+  expect(zuletztGefragt).not.toContain('Zaun7König');
   await passtInDieBreite(page);
 
   await page.reload();
@@ -139,11 +148,11 @@ test('die Antwort erscheint Wort für Wort, auch nach dem Neuladen mittendrin', 
   await expect(nachrichten(page).last()).toContainText('Satz 2 ');
   await expect(nachrichten(page).last()).not.toContainText('Satz 60', { timeout: 1 });
   await page.reload();
-  await expect(nachrichten(page).last()).toContainText('Satz 60 einer langen Antwort.', {
+  await expect(nachrichten(page).last()).toContainText('60 (nicht belegt) einer langen Antwort.', {
     timeout: 20_000,
   });
   await expect(nachrichten(page).last()).toContainText('Satz 1 ');
-  await expect(page.getByText('Satz 60')).toBeInViewport();
+  await expect(page.getByText('60 (nicht belegt)')).toBeInViewport();
   await passtInDieBreite(page);
 });
 
@@ -197,4 +206,21 @@ test('passende Dokumente stehen da, bevor das LLM antwortet, und auch ganz ohne'
   await expect(nachrichten(page)).toHaveCount(4);
   await expect(karte).toBeVisible();
   await expect(antwort).toContainText('LLM');
+});
+
+test('eine Antwort verweist auf ihr Dokument und markiert, was dort nicht steht', async ({
+  page,
+}) => {
+  await schreibe(page, 'Gebührenbescheid mit Quelle');
+  const antwort = nachrichten(page).last();
+  await expect(antwort.locator('mark')).toHaveText('98.765,43 (nicht belegt)');
+  await expect(antwort).toContainText('stehen so in keiner gefundenen Textstelle');
+  expect(zuletztGefragt).toContain('[1] ');
+  await expect(antwort.getByRole('region', { name: 'Quellen' }).getByRole('article')).toHaveCount(
+    1,
+  );
+  await passtInDieBreite(page);
+  await page.reload();
+  await antwort.getByRole('link', { name: /^Quelle 1: / }).click();
+  await expect(page).toHaveURL(/\/dokumente\/\d+\?frage=/);
 });

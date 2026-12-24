@@ -1335,12 +1335,19 @@
           "dokument" : {
             "$ref" : "#/components/schemas/Dokument"
           },
+          "nr" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "quelle" : {
+            "type" : "boolean"
+          },
           "seite" : {
             "type" : "integer",
             "format" : "int32"
           }
         },
-        "required" : [ "dokument", "seite" ]
+        "required" : [ "dokument", "nr", "quelle", "seite" ]
       },
       "Konto" : {
         "type" : "object",
@@ -1395,6 +1402,10 @@
       "Nachricht" : {
         "type" : "object",
         "properties" : {
+          "beleglage" : {
+            "type" : "string",
+            "enum" : [ "BELEGT", "OHNE_QUELLE", "NICHTS_GEFUNDEN" ]
+          },
           "erstelltAm" : {
             "type" : "string",
             "format" : "date-time"
@@ -1419,12 +1430,18 @@
           "text" : {
             "type" : "string"
           },
+          "unbelegt" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Marke"
+            }
+          },
           "zustand" : {
             "type" : "string",
             "enum" : [ "LAEUFT", "FERTIG", "ABGEBROCHEN", "GESCHEITERT" ]
           }
         },
-        "required" : [ "erstelltAm", "id", "karten", "rolle", "text", "zustand" ]
+        "required" : [ "erstelltAm", "id", "karten", "rolle", "text", "unbelegt", "zustand" ]
       },
       "NeuesKonto" : {
         "type" : "object",
