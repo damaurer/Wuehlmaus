@@ -95,7 +95,13 @@ test('eine beschädigte Datei steht nur beim Stand des Einlesens, bis jemand sie
 
   await eintrag.getByRole('button', { name: 'Titel und Kategorie' }).click();
   await eintrag.getByRole('textbox', { name: 'Titel' }).fill(titel);
-  await eintrag.getByRole('combobox', { name: 'Kategorie' }).fill('Wohnen');
+  const kategorie = eintrag.getByRole('combobox', { name: 'Kategorie' });
+  await kategorie.fill('Wohnungen');
+  await eintrag.getByRole('button', { name: 'Speichern' }).click();
+  await expect(eintrag.getByRole('alert')).toContainText('Meinst du „Wohnen“?');
+  await expect(eintrag.getByRole('button', { name: 'Neue Kategorie anlegen' })).toBeVisible();
+  await passtInDieBreite(page);
+  await kategorie.fill('Wohnen');
   await passtInDieBreite(page);
   await eintrag.getByRole('button', { name: 'Speichern' }).click();
   await expect(page.getByText(`„${titel}“ steht jetzt bei den Dokumenten.`)).toBeVisible();

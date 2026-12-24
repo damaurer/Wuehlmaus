@@ -243,12 +243,41 @@ describe('Dokumente', () => {
       knopf('Speichern').click();
 
       const anfrage = await beantworte('/api/dokumente/8/angaben', null);
-      expect(anfrage.request.body).toEqual({ titel: 'Mietvertrag', kategorie: 'Wohnen' });
+      expect(anfrage.request.body).toEqual({
+        titel: 'Mietvertrag',
+        kategorie: 'Wohnen',
+        neueKategorie: false,
+      });
       await zeichne();
       expect(text('section [role=status]')).toEqual([
         '„Mietvertrag“ steht jetzt bei den Dokumenten.',
       ]);
       expect(seite().querySelector('form')).toBeNull();
+    });
+
+    it('entsteht eine neue Kategorie erst nach einer Bestätigung', async () => {
+      knopf('Titel und Kategorie angeben für scan').click();
+      await beantworte('/api/kategorien', ['Wohnen']);
+      const kategorie = seite().querySelectorAll('input')[1];
+      const tippe = async (wert: string) => {
+        kategorie.value = wert;
+        kategorie.dispatchEvent(new Event('input', { bubbles: true }));
+        await zeichne();
+      };
+      await tippe('Wohnungen');
+      knopf('Speichern').click();
+      await beantworte('/api/dokumente/8/angaben', 409);
+      expect(knopf('Speichern')).toBeUndefined();
+
+      // Wer etwas anderes einträgt, hat das Neue nicht bestätigt.
+      await tippe('Haustiere');
+      knopf('Speichern').click();
+      const ohne = await beantworte('/api/dokumente/8/angaben', 409);
+      expect(ohne.request.body).toMatchObject({ kategorie: 'Haustiere', neueKategorie: false });
+
+      knopf('Neue Kategorie anlegen').click();
+      const mit = await beantworte('/api/dokumente/8/angaben', null);
+      expect(mit.request.body).toMatchObject({ kategorie: 'Haustiere', neueKategorie: true });
     });
 
     it('lässt sich ein neuer Versuch nur einmal auslösen', async () => {

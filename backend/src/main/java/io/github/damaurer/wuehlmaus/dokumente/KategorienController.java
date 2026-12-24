@@ -7,14 +7,14 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 class KategorienController {
 
-    private final Dokumente dokumente;
+    private final Kategorien kategorien;
 
-    KategorienController(Dokumente dokumente) {
-        this.dokumente = dokumente;
+    KategorienController(Kategorien kategorien) {
+        this.kategorien = kategorien;
     }
 
     @GetMapping("/kategorien")
     List<String> kategorien() {
-        return dokumente.kategorien();
+        return kategorien.alle();
     }
 }

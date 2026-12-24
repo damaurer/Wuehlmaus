@@ -1,4 +1,5 @@
-import { Component, inject, input, output } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, inject, input, output, signal } from '@angular/core';
 import { Aenderung, lies } from '../api/api';
 import { Eingabe } from '../bausteine/eingabe';
 import { Formular } from '../bausteine/formular';
@@ -9,7 +10,7 @@ import { Knopf } from '../bausteine/knopf';
   selector: 'app-angaben-formular',
   imports: [Eingabe, Formular, Knopf],
   template: `
-    <form [app-formular]="speichere">
+    <form [app-formular]="speichere" (input)="neueKategorie.set(undefined)">
       <app-eingabe titel="Titel" feld="titel" [hoechstens]="200" [wert]="titel()" />
       <app-eingabe
         titel="Kategorie"
@@ -20,7 +21,9 @@ import { Knopf } from '../bausteine/knopf';
         [vorschlaege]="kategorien.hasValue() ? kategorien.value() : []"
         hilfe="Wähle eine vorhandene oder schreib eine neue. Du kannst das Feld auch leer lassen."
       />
-      <button type="submit" app-knopf>Speichern</button>
+      <button type="submit" app-knopf>
+        {{ neueKategorie() === undefined ? 'Speichern' : 'Neue Kategorie anlegen' }}
+      </button>
     </form>
   `,
   styles: `
@@ -41,11 +44,22 @@ export class AngabenFormular {
 
   protected readonly kategorien = lies('/api/kategorien');
 
+  /** Diese kennt die Wühlmaus noch nicht. Der nächste Tipp auf den Knopf legt sie an. */
+  protected readonly neueKategorie = signal<string | undefined>(undefined);
+
   protected readonly speichere = async ({ titel, kategorie }: Record<string, string>) => {
-    await this.aenderung.sende('put', '/api/dokumente/{nummer}/angaben', {
-      pfad: { nummer: this.nummer() },
-      inhalt: { titel, kategorie },
-    });
+    const neueKategorie = kategorie === this.neueKategorie();
+    try {
+      await this.aenderung.sende('put', '/api/dokumente/{nummer}/angaben', {
+        pfad: { nummer: this.nummer() },
+        inhalt: { titel, kategorie, neueKategorie },
+      });
+    } catch (fehler) {
+      if (fehler instanceof HttpErrorResponse && fehler.status === 409) {
+        this.neueKategorie.set(kategorie);
+      }
+      throw fehler;
+    }
     this.gespeichert.emit(titel.trim());
   };
 }

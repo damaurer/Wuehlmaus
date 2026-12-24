@@ -1293,6 +1293,9 @@
           "kategorie" : {
             "type" : "string"
           },
+          "neueKategorie" : {
+            "type" : "boolean"
+          },
           "titel" : {
             "type" : "string"
           }

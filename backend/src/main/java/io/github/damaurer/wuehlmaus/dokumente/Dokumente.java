@@ -123,9 +123,11 @@ public class Dokumente {
 
     private final JdbcClient jdbc;
     private final TransactionTemplate transaktion;
+    private final Kategorien kategorien;
 
-    Dokumente(JdbcClient jdbc, TransactionTemplate transaktion) {
+    Dokumente(JdbcClient jdbc, TransactionTemplate transaktion, Kategorien kategorien) {
         this.jdbc = jdbc;
+        this.kategorien = kategorien;
         this.transaktion = transaktion;
     }
 
@@ -209,28 +211,27 @@ public class Dokumente {
         return new Einzelheiten(dokument, kategorie, unlesbar, eingeliefertVon, dateien, eingaenge);
     }
 
-    /** Die vorgegebenen Kategorien und die von Dokumenten, die die Person sehen darf. */
-    public List<String> kategorien() {
-        return jdbc.sql("select name from kategorie order by lower(name)")
-                .query(String.class)
-                .list();
-    }
-
     /**
      * Titel und Kategorie, von Hand angegeben. Danach steht auch ein unlesbares Dokument in der Liste.
      *
      * @param kategorie eine vorhandene in beliebiger Schreibweise oder eine neue, leer für keine
+     * @param neueKategorie die Person hat bestätigt, dass sie eine neue anlegen will. Sonst wird eine, die sie
+     *     nicht kennt, abgelehnt
      */
-    public void ergaenze(UUID ich, long nummer, @Nullable String titel, @Nullable String kategorie) {
+    public void ergaenze(
+            UUID ich, long nummer, @Nullable String titel, @Nullable String kategorie, boolean neueKategorie) {
         UUID dokument = finde(ich, nummer).id();
         String neuerTitel = pruefeTitel(titel);
-        String neueKategorie = bereinige(kategorie);
-        if (neueKategorie.length() > KATEGORIE_HOECHSTENS) {
+        String kategorieName = bereinige(kategorie);
+        if (kategorieName.length() > KATEGORIE_HOECHSTENS) {
             throw new Abgelehnt(
                     HttpStatus.BAD_REQUEST, "Kategorie ungültig", "Die Kategorie darf höchstens 60 Zeichen haben.");
         }
+        if (!kategorieName.isEmpty() && !neueKategorie && !kategorien.gibtEs(kategorieName)) {
+            throw new Abgelehnt(HttpStatus.CONFLICT, "Neue Kategorie", rueckfrage(kategorien.aehnliche(kategorieName)));
+        }
         Zugriff.alsDienst(() -> transaktion.execute(status -> {
-            UUID kategorieId = neueKategorie.isEmpty() ? null : kategorie(neueKategorie);
+            UUID kategorieId = kategorieName.isEmpty() ? null : kategorien.findeOderLegeAn(kategorieName);
             jdbc.sql("""
                             with vorher as (
                               select d.id, d.nummer, d.titel, d.kategorie_id from dokument d where d.id = :dokument
@@ -314,14 +315,10 @@ public class Dokumente {
                 .list();
     }
 
-    private UUID kategorie(String name) {
-        jdbc.sql("insert into kategorie (name) values (?) on conflict do nothing")
-                .param(name)
-                .update();
-        return jdbc.sql("select id from kategorie where lower(name) = lower(?)")
-                .param(name)
-                .query(UUID.class)
-                .single();
+    /** Auch wenn es sie gibt und die Person das nur nicht wissen darf. */
+    private static String rueckfrage(List<String> aehnliche) {
+        String vorschlag = aehnliche.isEmpty() ? "" : " Meinst du „" + String.join("“ oder „", aehnliche) + "“?";
+        return "Diese Kategorie gibt es noch nicht." + vorschlag + " Wähle eine vorhandene oder lege sie neu an.";
     }
 
     static String pruefeTitel(@Nullable String eingabe) {

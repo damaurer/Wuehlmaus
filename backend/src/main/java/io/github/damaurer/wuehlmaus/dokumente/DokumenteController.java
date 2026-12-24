@@ -32,7 +32,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/dokumente")
 class DokumenteController {
 
-    record Ergaenzung(String titel, @Nullable String kategorie) {}
+    /** @param neueKategorie nur dann entsteht eine Kategorie, die es noch nicht gibt */
+    record Ergaenzung(
+            String titel,
+            @Nullable String kategorie,
+            @Nullable Boolean neueKategorie) {}
 
     private final Dokumente dokumente;
     private final Originale originale;
@@ -59,12 +63,20 @@ class DokumenteController {
         return dokumente.einzelheiten(ich.id(), nummer);
     }
 
-    /** Titel und Kategorie, von Hand angegeben. Ohne Kategorie hat das Dokument danach keine. */
+    /**
+     * Titel und Kategorie, von Hand angegeben. Ohne Kategorie hat das Dokument danach keine. Die Antwort
+     * 409 fragt nach, ob eine neue entstehen soll.
+     */
     @PutMapping("/{nummer}/angaben")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void ergaenze(
             @AuthenticationPrincipal Angemeldet ich, @PathVariable long nummer, @RequestBody Ergaenzung ergaenzung) {
-        dokumente.ergaenze(ich.id(), nummer, ergaenzung.titel(), ergaenzung.kategorie());
+        dokumente.ergaenze(
+                ich.id(),
+                nummer,
+                ergaenzung.titel(),
+                ergaenzung.kategorie(),
+                Boolean.TRUE.equals(ergaenzung.neueKategorie()));
     }
 
     /** Das Original zum Speichern. Es öffnet sich nie im Browser, denn darin könnten Skripte stecken. */
