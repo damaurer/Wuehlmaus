@@ -4,7 +4,7 @@ title: Startseite
 hero:
   name: Wühlmaus
   text: Findet deine Dokumente und die Antwort darin
-  tagline: Hier steht, wie du Wühlmaus startest, benutzt und einstellst. Das Projekt ist noch in Planung, eine lauffähige Version gibt es noch nicht.
+  tagline: Entwickelt für dein Heimnetz, nicht für das öffentliche Internet. Hier steht, wie du Wühlmaus startest, benutzt und einstellst. Das Projekt ist noch in Planung, eine lauffähige Version gibt es noch nicht.
   image:
     src: /maskottchen.webp
     alt: Eine Wühlmaus mit Stirnlampe sitzt zwischen Ordnern und hält ein Blatt Papier hoch

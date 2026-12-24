@@ -14,6 +14,10 @@ Eine Frage und die Antwort könnten so aussehen (erfundenes Beispiel):
 
 Du bekommst also dreierlei: die Information selbst, das Dokument zum Öffnen und den Platz, an dem das Papier liegt.
 
+::: warning Nur für das Heimnetz
+Wühlmaus wird für den Betrieb im eigenen Heimnetz entwickelt, nicht für das öffentliche Internet. Mach es nicht von außen erreichbar, weder über eine Portfreigabe noch auf einem öffentlichen Server.
+:::
+
 ## Was Wühlmaus übernimmt
 
 - **Einlesen:** Dokumente kommen vom Handy, vom PC, aus überwachten Ordnern, E-Mail-Postfächern und Cloud-Speichern. [Dokumente hinzufügen](/benutzung/hinzufuegen)
@@ -26,7 +30,6 @@ Du bekommst also dreierlei: die Information selbst, das Dokument zum Öffnen und
 - Es verschickt nichts ohne deine Bestätigung und überweist kein Geld.
 - Es bringt kein großes Sprachmodell mit. Du verbindest ein vorhandenes; ohne dieses arbeitet ein kleines eingebautes Modell mit einfacheren Antworten.
 - Es ruft keine Kundenportale von Banken oder Versicherungen ab. Von dort lädst du Dokumente selbst herunter.
-- Es ist nicht dafür gedacht, aus dem Internet erreichbar zu sein.
 
 ## So liest du dieses Wiki
 

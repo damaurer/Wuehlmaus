@@ -2,6 +2,10 @@
 
 Wühlmaus startet mit einer Docker-Compose-Datei. Weil es noch keine lauffähige Version gibt, zeigt diese Seite nur den vorgesehenen Ablauf. Die genauen Befehle kommen dazu, sobald sie ausprobiert sind.
 
+::: warning Nicht ins öffentliche Netz stellen
+Wühlmaus ist nur für das Heimnetz entwickelt. Installiere es auf einem Gerät zu Hause und richte im Router keine Portfreigabe dafür ein.
+:::
+
 ## Vorgesehener Ablauf
 
 1. **Voraussetzungen prüfen.** Docker und Docker Compose laufen auf dem Gerät. [Voraussetzungen](/start/voraussetzungen)

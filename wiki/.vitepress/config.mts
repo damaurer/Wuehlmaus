@@ -38,6 +38,7 @@ export default defineConfig({
           { text: 'Dokumente hinzufügen', link: '/benutzung/hinzufuegen' },
           { text: 'Eingang und Einordnung', link: '/benutzung/eingang' },
           { text: 'Papieroriginale', link: '/benutzung/papieroriginale' },
+          { text: 'Passende Aktenschränke', link: '/benutzung/aktenschraenke' },
           { text: 'Formulare', link: '/benutzung/formulare' },
           { text: 'E-Mails beantworten', link: '/benutzung/emails' },
           { text: 'Überblick im Alltag', link: '/benutzung/alltag' },

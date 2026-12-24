@@ -1,5 +1,7 @@
 # Datenschutz und Sicherheit
 
+Wühlmaus ist nur für das Heimnetz entwickelt, nicht für das öffentliche Internet. Einen Betrieb, bei dem Fremde die Anmeldeseite erreichen, sieht das Projekt nicht vor.
+
 Liegen Sprachmodell und Speicherort im Heimnetz, bleiben Dokumente, Fragen und Antworten dort. Verbindungen nach außen gibt es nur zu Zielen, die du selbst einrichtest.
 
 ## Was das Heimnetz verlassen kann

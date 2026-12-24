@@ -18,7 +18,7 @@ Ja, solange Speicherort und Sprachmodell im Heimnetz liegen. Postfächer, Cloud-
 
 ## Kann ich von unterwegs zugreifen?
 
-Nur über ein VPN in dein Heimnetz. Eine Freigabe im Router ist nicht vorgesehen.
+Nur über ein VPN in dein Heimnetz. Wühlmaus ist nicht für das öffentliche Internet entwickelt: Richte keine Portfreigabe ein und betreibe es nicht auf einem öffentlichen Server.
 
 ## Was passiert mit meinen Dateien, wenn ich aufhöre?
 

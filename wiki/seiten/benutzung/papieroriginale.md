@@ -18,6 +18,8 @@ Keller
 
 Zieht ein Ordner um, änderst du nur seinen Ort. Alle Dokumente darin ziehen mit.
 
+Welche Schränke und Regale sich eignen, steht unter [Passende Aktenschränke](/benutzung/aktenschraenke).
+
 ## QR-Etiketten
 
 Wühlmaus erzeugt Etiketten als PDF für normales Papier. Der QR-Code enthält nur eine Adresse mit einer Nummer. Er öffnet den Inhalt des Ordners, aber nur im Heimnetz und nach der Anmeldung.
