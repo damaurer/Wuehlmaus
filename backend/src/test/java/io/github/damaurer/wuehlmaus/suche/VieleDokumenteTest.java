@@ -168,8 +168,8 @@ class VieleDokumenteTest {
                         """)
                 .param("frage", frage)
                 .param("person", person)
-                .param("besitzer", besitzer == null ? null : new UUID[] {besitzer})
-                .param("jahre", jahr == null ? null : new Integer[] {jahr})
+                .param("besitzer", besitzer)
+                .param("jahr", jahr)
                 .param("anzahl", TREFFER)
                 .query(UUID.class)
                 .list());
