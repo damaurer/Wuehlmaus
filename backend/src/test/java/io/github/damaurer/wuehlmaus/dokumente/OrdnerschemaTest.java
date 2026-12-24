@@ -164,6 +164,8 @@ class OrdnerschemaTest {
         assertThat(aehnliche(person, "Kfz-Versicherung")).first().isEqualTo("Versicherung");
         assertThat(aehnliche(person, "Autoversicherung")).first().isEqualTo("Versicherung");
         assertThat(aehnliche(person, "Versichrung")).first().isEqualTo("Versicherung");
+        assertThat(aehnliche(person, "Wohnungen")).first().isEqualTo("Wohnen");
+        assertThat(aehnliche(person, "Steuerberater")).first().isEqualTo("Steuern");
         assertThat(aehnliche(person, "Strom")).containsExactly("Energie");
         assertThat(aehnliche(person, "Miete")).containsExactly("Wohnen");
         assertThat(aehnliche(person, "Haustiere")).isEmpty();

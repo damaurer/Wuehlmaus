@@ -39,7 +39,7 @@ public class Kategorien {
 
     /**
      * Vorhandene, die vermutlich dasselbe meinen, die ähnlichste zuerst: andere Beugung, Tippfehler, ein
-     * zusammengesetztes Wort wie Autoversicherung, oder etwas, das ausdrücklich dazugehört.
+     * verwandtes oder zusammengesetztes Wort wie Wohnung oder Autoversicherung, oder etwas, das ausdrücklich dazugehört.
      */
     public List<String> aehnliche(String name) {
         return jdbc.sql("""
@@ -49,8 +49,8 @@ public class Kategorien {
                                    select from suchwoerter(k.name) v, suchwoerter(:name) n,
                                           lateral (select trim('''' from v::text) as da, trim('''' from n::text) as neu) w
                                     where da = neu
-                                       or length(da) >= 4 and right(neu, length(da)) = da
-                                       or length(neu) >= 4 and right(da, length(neu)) = neu) as wort,
+                                       or length(da) >= 4 and (starts_with(neu, da) or right(neu, length(da)) = da)
+                                       or length(neu) >= 4 and (starts_with(da, neu) or right(da, length(neu)) = neu)) as wort,
                                  exists (
                                    select from suchwoerter(:name) n where to_tsvector('deutsch', k.umfasst) @@ n) as umfasst
                             from kategorie k) k
