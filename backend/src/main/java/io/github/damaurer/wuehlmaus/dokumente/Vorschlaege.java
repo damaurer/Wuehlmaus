@@ -7,6 +7,8 @@ import io.github.damaurer.wuehlmaus.auftraege.Auftragsart;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Dokument;
 import io.github.damaurer.wuehlmaus.dokumente.Einordnungen.Einordnung;
+import io.github.damaurer.wuehlmaus.dokumente.Protokoll.Aenderung;
+import io.github.damaurer.wuehlmaus.dokumente.Verlaufsarten.Entscheidung;
 import java.time.LocalTime;
 import java.util.Comparator;
 import java.util.List;
@@ -58,8 +60,15 @@ public class Vorschlaege implements Auftragsart {
     private final TransactionTemplate transaktion;
     private final Dokumente dokumente;
     private final Einordnungen einordnungen;
+    private final Protokoll protokoll;
 
-    Vorschlaege(JdbcClient jdbc, TransactionTemplate transaktion, Dokumente dokumente, Einordnungen einordnungen) {
+    Vorschlaege(
+            JdbcClient jdbc,
+            TransactionTemplate transaktion,
+            Dokumente dokumente,
+            Einordnungen einordnungen,
+            Protokoll protokoll) {
+        this.protokoll = protokoll;
         this.jdbc = jdbc;
         this.transaktion = transaktion;
         this.dokumente = dokumente;
@@ -129,23 +138,17 @@ public class Vorschlaege implements Auftragsart {
 
     /** Läuft in einer Transaktion mit {@code Zugriff.alsDienst}. Ob die Person das darf, prüft der Aufrufer. */
     void bestaetige(UUID ich, UUID dokument, @Nullable UUID einordnung) {
-        boolean geaendert = jdbc.sql("""
-                                update zuordnung set zustand = 'bestaetigt', person_id = :ich, entschieden_am = :jetzt
-                                 where id = :id and dokument_id = :dokument and zustand in ('vorgeschlagen', 'automatisch')
-                                """)
-                        .param("ich", ich)
-                        .param("jetzt", einordnungen.jetzt())
-                        .param("id", einordnung)
-                        .param("dokument", dokument)
-                        .update()
-                == 1;
-        if (geaendert) {
-            jdbc.sql("""
-                            insert into protokoll (person_id, art, nachher)
-                            select ?, 'einordnung_bestaetigt',
-                                   jsonb_build_object('dokument', nummer, 'ordner', ordner_id)
-                              from dokument where id = ?
-                            """).params(ich, dokument).update();
+        jdbc.sql("select from dokument where id = ? for no key update")
+                .param(dokument)
+                .query((satz, nr) -> true)
+                .optional();
+        String zustand = jdbc.sql("select zustand from zuordnung where id = ? and dokument_id = ?")
+                .params(einordnung, dokument)
+                .query(String.class)
+                .optional()
+                .orElse("");
+        if (zustand.equals("vorgeschlagen") || zustand.equals("automatisch")) {
+            entscheide(ich, dokument, true, null);
         } else if (!jdbc.sql("select exists (select from zuordnung"
                         + " where id = ? and dokument_id = ? and zustand <> 'ersetzt')")
                 .params(einordnung, dokument)
@@ -153,6 +156,42 @@ public class Vorschlaege implements Auftragsart {
                 .single()) {
             throw veraltet();
         }
+    }
+
+    /**
+     * Bestätigt die jetzige Einordnung oder nimmt die Bestätigung zurück. Danach ist sie wieder ein Vorschlag mit
+     * der Frist von damals. Das Dokument ist gesperrt.
+     *
+     * @param nimmtZurueck Eintrag im Protokoll, {@code null}, wenn jemand den Vorschlag selbst bestätigt
+     */
+    void entscheide(UUID ich, UUID dokument, boolean bestaetigt, @Nullable UUID nimmtZurueck) {
+        record Bisher(UUID id, UUID ordner, String zustand) {}
+        Bisher bisher = jdbc.sql(
+                        "select id, ordner_id as ordner, zustand from zuordnung where dokument_id = ? and zustand <> 'ersetzt'")
+                .param(dokument)
+                .query(Bisher.class)
+                .single();
+        String zustand = bestaetigt ? "bestaetigt" : "vorgeschlagen";
+        jdbc.sql("""
+                        update zuordnung set zustand = :zustand,
+                               person_id = case when :bestaetigt then cast(:ich as uuid) end,
+                               entschieden_am = case when :bestaetigt then cast(:jetzt as timestamptz) end
+                         where id = :id
+                        """)
+                .param("zustand", zustand)
+                .param("bestaetigt", bestaetigt)
+                .param("ich", ich)
+                .param("jetzt", einordnungen.jetzt())
+                .param("id", bisher.id())
+                .update();
+        protokoll.schreibe(new Aenderung(
+                ich,
+                Verlaufsarten.BESTAETIGT,
+                dokument,
+                bisher.id(),
+                new Entscheidung(bisher.ordner(), bisher.zustand()),
+                new Entscheidung(bisher.ordner(), zustand),
+                nimmtZurueck));
     }
 
     /** Nach Nummern, damit zwei Vorgänge nicht über Kreuz aufeinander warten. */
@@ -191,10 +230,11 @@ public class Vorschlaege implements Auftragsart {
         jdbc.sql("""
                         with angenommen as (
                           update zuordnung set zustand = 'automatisch', entschieden_am = frist_bis
-                           where zustand = 'vorgeschlagen' and frist_bis <= ? returning dokument_id, ordner_id)
-                        insert into protokoll (art, nachher)
-                        select 'einordnung_angenommen', jsonb_build_object('dokument', d.nummer, 'ordner', a.ordner_id)
-                          from angenommen a join dokument d on d.id = a.dokument_id
+                           where zustand = 'vorgeschlagen' and frist_bis <= ? returning id, dokument_id, ordner_id)
+                        insert into protokoll (art, dokument_id, vorgang_id, nachher)
+                        select 'einordnung_angenommen', dokument_id, id,
+                               jsonb_build_object('ordner', ordner_id, 'zustand', 'automatisch')
+                          from angenommen
                         """).param(einordnungen.jetzt()).update();
     }
 }

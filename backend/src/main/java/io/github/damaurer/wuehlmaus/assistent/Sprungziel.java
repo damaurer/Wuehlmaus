@@ -8,6 +8,7 @@ import org.jspecify.annotations.Nullable;
 enum Sprungziel {
     EINGANG(Text.von("sprung.eingang"), "/eingang", null),
     REGELN(Text.von("sprung.regeln"), "/eingang/regeln", null),
+    VERLAUF(Text.von("sprung.verlauf"), "/dokumente/verlauf", null),
     EINLESESTAND(Text.von("sprung.einlesestand"), "/dokumente/einlesen", null),
     EINSTELLUNGEN(Text.von("sprung.einstellungen"), "/einstellungen", null),
     KONTO(Text.von("sprung.konto"), "/einstellungen", "konto"),

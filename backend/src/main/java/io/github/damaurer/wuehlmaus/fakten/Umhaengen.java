@@ -12,8 +12,10 @@ import io.github.damaurer.wuehlmaus.api.NichtGefunden;
 import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente;
+import io.github.damaurer.wuehlmaus.dokumente.Protokoll;
 import io.github.damaurer.wuehlmaus.fakten.Faktenauskunft.Fund;
 import io.github.damaurer.wuehlmaus.fakten.Faktenauskunft.Kennung;
+import io.github.damaurer.wuehlmaus.fakten.Faktenverlauf.Inhaberstand;
 import io.github.damaurer.wuehlmaus.personen.Konten;
 import io.github.damaurer.wuehlmaus.personen.Konten.Mitglied;
 import java.util.ArrayList;
@@ -23,6 +25,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -78,13 +81,16 @@ public class Umhaengen implements Aktionsart<Umhaengen.Angaben> {
     private final Dokumente dokumente;
     private final Faktenauskunft auskunft;
     private final Konten konten;
+    private final Protokoll protokoll;
 
     Umhaengen(
             JdbcClient jdbc,
             TransactionTemplate transaktion,
             Dokumente dokumente,
             Faktenauskunft auskunft,
-            Konten konten) {
+            Konten konten,
+            Protokoll protokoll) {
+        this.protokoll = protokoll;
         this.jdbc = jdbc;
         this.transaktion = transaktion;
         this.dokumente = dokumente;
@@ -103,7 +109,7 @@ public class Umhaengen implements Aktionsart<Umhaengen.Angaben> {
         List<Kennung> kennungen = kennungen(ich, fund, auchGleiche);
         Zugriff.alsDienst(() -> transaktion.execute(status -> {
             sperre(kennungen);
-            kennungen.forEach(kennung -> setze(ich, kennung, neu));
+            kennungen.forEach(kennung -> setze(ich, kennung, neu, null));
             return null;
         }));
     }
@@ -190,7 +196,37 @@ public class Umhaengen implements Aktionsart<Umhaengen.Angaben> {
                 throw new Abgelehnt(HttpStatus.CONFLICT, Text.von("fakt.fehler.inzwischenZugeordnet"));
             }
         }
-        angaben.bisher().forEach(stelle -> setze(ich, stelle.kennung(), hin ? angaben.neu() : stelle.inhaber()));
+        for (Bisher stelle : angaben.bisher()) {
+            Kennung kennung = stelle.kennung();
+            if (hin) {
+                setze(ich, kennung, angaben.neu(), null);
+            } else {
+                UUID eintrag = protokoll.finde(
+                        kennung.dokument(),
+                        Faktenverlauf.ZUGEORDNET,
+                        new Inhaberstand(kennung, stelle.inhaber()),
+                        new Inhaberstand(kennung, angaben.neu()));
+                setze(ich, kennung, stelle.inhaber(), eintrag);
+            }
+        }
+    }
+
+    boolean giltNoch(UUID dokument, Inhaberstand stand) {
+        return inhaber(kennung(dokument, stand)).equals(stand.inhaber());
+    }
+
+    /**
+     * Für den Verlauf. Läuft in einer Transaktion mit {@code Zugriff.alsDienst}. Ob die Person das darf, prüft der
+     * Aufrufer.
+     *
+     * @param nimmtZurueck Eintrag im Protokoll
+     */
+    void stelleHer(UUID ich, UUID dokument, Inhaberstand stand, UUID nimmtZurueck) {
+        setze(ich, kennung(dokument, stand), stand.inhaber(), nimmtZurueck);
+    }
+
+    private static Kennung kennung(UUID dokument, Inhaberstand stand) {
+        return new Kennung(dokument, Faktart.aus(stand.art()), stand.gelesen());
     }
 
     /** Je Dokument nur eine, denn dort gilt die Entscheidung für alle Lesarten der Nummer. */
@@ -206,7 +242,8 @@ public class Umhaengen implements Aktionsart<Umhaengen.Angaben> {
         return ergebnis;
     }
 
-    private void setze(UUID ich, Kennung kennung, Inhaber neu) {
+    private void setze(UUID ich, Kennung kennung, Inhaber neu, @Nullable UUID nimmtZurueck) {
+        Inhaber vorher = inhaber(kennung);
         String art = kennung.art().gespeichert();
         jdbc.sql("delete from faktinhaber where" + DIESELBE)
                 .param("dokument", kennung.dokument())
@@ -225,12 +262,14 @@ public class Umhaengen implements Aktionsart<Umhaengen.Angaben> {
                             ich)
                     .update();
         }
-        // Ohne die Nummer: Das Protokoll bleibt lesbar, auch wenn das Dokument später beschränkt ist.
-        jdbc.sql("""
-                        insert into protokoll (person_id, art, nachher)
-                        select ?, 'nummer_zugeordnet', jsonb_build_object('dokument', nummer, 'art', ?::text, 'wem', ?::text)
-                          from dokument where id = ?
-                        """).params(ich, art, klein(neu.wem()), kennung.dokument()).update();
+        protokoll.schreibe(new Protokoll.Aenderung(
+                ich,
+                Faktenverlauf.ZUGEORDNET,
+                kennung.dokument(),
+                null,
+                new Inhaberstand(kennung, vorher),
+                new Inhaberstand(kennung, neu),
+                nimmtZurueck));
     }
 
     /** Immer in derselben Reihenfolge, damit sich zwei Vorgänge nicht gegenseitig blockieren. */
@@ -280,7 +319,8 @@ public class Umhaengen implements Aktionsart<Umhaengen.Angaben> {
                 : Text.von("fakt.wem.ungeklaert");
     }
 
-    private Text nachher(Inhaber neu) {
+    /** Wem eine Nummer damit gehört, in Worten. */
+    Text nachher(Inhaber neu) {
         return switch (neu.wem()) {
             case PERSONEN ->
                 wortlaut(konten.mitglieder().stream()

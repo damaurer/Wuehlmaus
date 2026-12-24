@@ -125,6 +125,10 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
       await expect(page.locator('app-ordnerwahl select').first()).toBeVisible();
       await istBenutzbar(page, code, richtung);
 
+      await page.goto('/dokumente/verlauf?wer=alle');
+      await expect(page.locator('app-verlaufsliste li').first()).toBeVisible();
+      await istBenutzbar(page, code, richtung);
+
       await page.goto('/eingang/regeln');
       await page.locator('main li button').first().click();
       await expect(page.locator('main li select')).toBeVisible();

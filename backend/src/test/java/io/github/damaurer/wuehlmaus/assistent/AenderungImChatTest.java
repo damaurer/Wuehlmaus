@@ -122,7 +122,8 @@ class AenderungImChatTest {
         assertThat(Zugriff.alsPerson(
                         erika,
                         () -> jdbc.sql(
-                                        "select nachher ->> 'titel' from protokoll where art = 'dokument_umbenannt' order by id")
+                                        "select nachher ->> 'titel' from protokoll where dokument_id = ? order by id")
+                                .param(dokument)
                                 .query(String.class)
                                 .list()))
                 .containsExactly("Mietvertrag", "Scan 004");

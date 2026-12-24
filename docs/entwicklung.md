@@ -107,7 +107,7 @@ In der Dateiablage legt die Wühlmaus den Ordner `Eingang` an. Was darin landet,
 - **Freigabe für andere Geräte:** Damit ein Scanner oder PC dort hineinschreiben kann, muss `WUEHLMAUS_ABLAGE` ein eigener Ordner sein. Gib nur den Unterordner `Eingang` frei.
 - **Rechte:** Das Backend muss die Dateien lesen und aus ihrem Ordner entfernen dürfen. Unter Linux heißt das Schreibrecht der Kennung 10001 auch auf Unterordner, die ein anderes Programm anlegt. Ordner, die sich nicht lesen lassen, zählt ein Hinweis unter „Einstellungen“.
 - **Einordnen braucht ein LLM.** Ohne bleiben die Dateien in `Intern`. Suchen und öffnen lassen sie sich trotzdem.
-- **Rückgängig machen:** Beim Dokument steht unter „Umzüge der Datei“ jeder alte und neue Ort. Mit „Zurücklegen“ kommt die Datei an den vorigen Ort, unter ihrem alten Namen.
+- **Rückgängig machen:** Was sich sonst an einem Dokument geändert hat, steht dort unter „Verlauf“, siehe [Verlauf](#verlauf). Unter „Umzüge der Datei“ steht jeder alte und neue Ort. Mit „Zurücklegen“ kommt die Datei an den vorigen Ort, unter ihrem alten Namen.
 
 ### Vorhandene Dokumente einlesen
 
@@ -181,7 +181,7 @@ Jedes Paket direkt unter `io.github.damaurer.wuehlmaus` ist ein Modul. Wofür es
 | Modul | Inhalt |
 | --- | --- |
 | `personen` | Konten, Anmeldung und Sitzungen. Hier steht auch, welche Adressen ohne Anmeldung gehen |
-| `dokumente` | Dokumente, Kategorien, Ordner und Dateinamen, das Verschieben der Dateien und wer was sehen darf |
+| `dokumente` | Dokumente, Kategorien, Ordner und Dateinamen, das Verschieben der Dateien, wer was sehen darf und der [Verlauf](#verlauf) |
 | `zugaenge` | Verschlüsselte Zugangsdaten für fremde Dienste, erlaubte Ziele und der Weg nach außen |
 | `modelle` | Eingestelltes LLM samt Verbindungstest und das eingebaute Modell, später auch das Ersatzmodell |
 | `auftraege` | Warteschlange für Hintergrundarbeit und tägliche Aufgaben |
@@ -217,7 +217,7 @@ Jedes Paket direkt unter `io.github.damaurer.wuehlmaus` ist ein Modul. Wofür es
 - **Sitzung:** Im Cookie steckt ein Zufallswert, in der Tabelle `sitzung` nur dessen SHA-256. Jede Anfrage liest dort nach, deshalb wirken Abmelden und Sperren sofort. Nach 30 Tagen ohne Nutzung endet die Sitzung.
 - **Ändern** geht nur mit dem Wert aus dem Cookie `XSRF-TOKEN` im Kopf `X-XSRF-TOKEN`. Angular schickt ihn von selbst mit.
 - **Vorläufiges Passwort:** Vergibt der Verwalter ein Passwort, kann die Person damit nur ein eigenes festlegen. Bis dahin hat sie keine Rolle.
-- **Protokoll:** Kontoänderungen nennen, wer gehandelt hat (`person_id`) und wen es betrifft (`betroffene_person_id`). Beide dürfen den Eintrag lesen. Fehlt `person_id` bei einer Kontoänderung, geschah sie mit einem Befehl am Gerät.
+- **Protokoll:** Einträge zu einem Dokument liest jeder, der das Dokument sieht, siehe [Verlauf](#verlauf). Kontoänderungen nennen, wer gehandelt hat (`person_id`) und wen es betrifft (`betroffene_person_id`). Beide dürfen den Eintrag lesen. Fehlt `person_id` bei einer Kontoänderung, geschah sie mit einem Befehl am Gerät.
 - **Durchprobieren:** Ab dem fünften falschen Versuch für ein Konto wächst die Wartezeit von 30 Sekunden auf höchstens 5 Minuten. Ein neues Passwort oder ein Neustart des Backends setzt sie zurück. Für den Einrichtungscode gilt dasselbe, dort setzt ein neuer Code sie zurück.
 - **Befehle am Gerät** laufen als eigener Prozess neben dem Backend: `WuehlmausAnwendung.main` erkennt ihren Namen, bevor Spring startet. Ihre Klassen sind keine Komponenten, damit weder API noch Chat sie erreichen. Beispiele sind `Zugangsbefehl` und `Einrichtungsbefehl`, die Datenbank bekommen sie über `Geraetebefehl`. Geheimnisse stehen nur in ihrer Ausgabe, nie in der Befehlszeile oder im Protokoll.
 - **Erstes Konto:** `/api/anmeldung/ersteinrichtung` verlangt den Einrichtungscode, den der Befehl `einrichtungscode` am Gerät zeigt. In der Datenbank steht nur sein SHA-256. Eingelöst wird er zusammen mit dem Anlegen des Kontos, danach bleibt die Ersteinrichtung geschlossen. In Tests liefert ihn `Testeinrichtung.code`.
@@ -274,7 +274,7 @@ Bereich/Besitzer/Kategorie/Jahr/Datum Absender - Titel
 | `app/bausteine/` | Wiederverwendbare Teile: `app-seite` (Überschrift und Inhalt), `app-knopf`, `app-symbol`, `app-formular` und `app-eingabe` |
 | `app/anmeldung/` | Wer angemeldet ist, und alles, was vor dem Menü steht |
 | `app/einrichtung/` | Die [Einrichtung](#einrichtung) nach dem ersten Konto, die Prüfung des Geräts und die offenen Punkte in den Einstellungen |
-| `app/dokumente/` | Suche, Trefferliste, die Karte eines gefundenen Dokuments (`app-dokumentkarte`), die eines ausgelesenen Werts (`app-faktkarte`) mit seinem Ausschnitt aus dem Bild und der Auswahl, wem eine Nummer gehört (`app-inhaberwahl`), Betrachter, die Seite eines Dokuments und der Stand des Einlesens |
+| `app/dokumente/` | Suche, Trefferliste, die Karte eines gefundenen Dokuments (`app-dokumentkarte`), die eines ausgelesenen Werts (`app-faktkarte`) mit seinem Ausschnitt aus dem Bild und der Auswahl, wem eine Nummer gehört (`app-inhaberwahl`), Betrachter, die Seite eines Dokuments, der [Verlauf](#verlauf) (`app-verlaufsliste`) und der Stand des Einlesens |
 | `app/eingang/` | Offene [Vorschläge](#vorschläge), ihr Zähler im Menü und die [gelernten Regeln](#gelernte-regeln). Das Formular für einen anderen Ordner (`app-ordnerwahl`) liegt bei den Dokumenten |
 | `app/neuigkeiten/` | Die Zeilen über jeder Ansicht mit dem, was [seit dem letzten Besuch](#neuigkeiten) dazukam |
 | `app/assistent/` | Gespräche, Eingabefeld, die Antwort, während sie entsteht, und die Bestätigungskarte (`app-aktionskarte`) |
@@ -574,14 +574,14 @@ Eine Einordnung wirkt sofort und bleibt sieben Tage ein Vorschlag (`Zuordnungen.
 | `bestaetigt` | Jemand hat zugestimmt (`Vorschlaege.bestaetige`) |
 | `geaendert` | Jemand hat einen anderen Ordner gewählt (`Verschieben`) |
 | `automatisch` | Die Frist ist vorbei, niemand hat etwas geändert |
-| `ersetzt` | Danach kam eine andere. Diese bleiben als Verlauf |
+| `ersetzt` | Danach kam eine andere. Diese bleiben, damit sich das Verschieben zurücknehmen lässt |
 
 - **Ablauf:** Jede Abfrage behandelt einen Vorschlag mit abgelaufener Frist als `automatisch`. Der tägliche Auftrag `vorschlaege_annehmen` trägt das nur nach und schreibt es ins Protokoll. Die Zeit kommt aus der Bean `Clock`, `VorschlaegeTest` stellt sie vor.
 - **Verschieben geht immer,** auch nach der Frist und bevor es einen Vorschlag gibt. Jeder darf es, der das Dokument sieht. Gewählt werden Besitzer, vorhandene Kategorie und Jahr, was fehlt, bleibt. In einer anderen Kategorie ergibt sich das Jahr aus dem Datum.
 - **Hat ein Mensch vor der Wühlmaus entschieden,** trägt sie später nur noch Titel, Absender, Datum und Art nach.
 - **Wer es danach sieht:** Die Änderung wird in ihrer Transaktion ausprobiert, und die Datenbank rechnet aus, wer das Dokument vorher und nachher sieht. Kommt jemand dazu oder verliert die Person selbst den Zugriff, antwortet die API mit 409 und sagt das. Erst mit `sichtBestaetigt` geschieht es. Auch das erste Einordnen eines Dokuments im Eingang gehört dazu.
 - **Gleichzeitig:** Jede Entscheidung nennt die Id der Einordnung, die die Person vor sich hat. Gilt inzwischen eine andere, kommt 412 und nichts ändert sich. Bei mehreren Dokumenten gilt alles oder nichts.
-- **Rückgängig** geht das Verschieben auf der Karte im Chat. Der frühere Stand kommt als Kopie zurück, samt laufender Frist.
+- **Rückgängig** gehen Verschieben und Bestätigen im [Verlauf](#verlauf), das Verschieben auch auf der Karte im Chat. Der frühere Stand kommt als Kopie zurück, samt laufender Frist.
 
 | Adresse unter `/api` | Zweck |
 | --- | --- |
@@ -589,6 +589,24 @@ Eine Einordnung wirkt sofort und bleibt sieben Tage ein Vorschlag (`Zuordnungen.
 | `GET /vorschlaege/anzahl` | Zähler im Menü, nur zu den eigenen Dokumenten |
 | `POST /vorschlaege/bestaetigung` | Einen oder mehrere bestätigen |
 | `POST /dokumente/verschiebung` | Ein oder mehrere Dokumente in einen anderen Ordner legen |
+
+## Verlauf
+
+Was mit einem Dokument geschieht, steht im Protokoll und erscheint unter „Dokumente“, „Verlauf“ und beim Dokument selbst. Geändertes lässt sich dort rückgängig machen. Verschieben, Umbenennen, Bestätigen und alles andere trägt die Änderung in ihrer eigenen Transaktion mit `Protokoll.schreibe` ein, samt dem Stand davor und danach als JSON.
+
+- **Neue Änderung an Dokumenten:** eine Bean vom Typ `Verlaufsart` in dem Modul, dem die Änderung gehört, Beispiele in `Verlaufsarten` und `Faktenverlauf`. Sie sagt, wie der Eintrag lautet, ob er sich zurücknehmen lässt und was dagegen spricht. `VerlaufTest` verlangt ein Beispiel für jede `Aktionsart` und jede Adresse, die etwas ändert.
+- **Wer was sieht:** Einen Eintrag liest nur, wer das Dokument jetzt sieht. Das prüft die Datenbank (Regel `lesen`), auch bei eigenen Änderungen von früher. Führte ein Verschieben in einen Ordner, den die Person nicht sehen darf, fehlt der Eintrag ganz. Darf sie nur den Ordner davor nicht sehen, steht allein der neue da. Werte aus dem Dokument gehören nicht in den Text eines Eintrags.
+- **Rückgängig** darf jeder, der das Dokument sieht. Einträge zum selben Gegenstand, etwa dem Titel oder dem Ordner, bauen aufeinander auf und gehen nur vom neuesten an zurück. Außerdem muss noch gelten, was der Eintrag bewirkt hat. Sonst nennt die Liste den Grund, und die API antwortet mit 412.
+- **Auch das steht im Verlauf:** Ein Zurücknehmen ist selbst ein Eintrag mit `nimmt_zurueck` und lässt sich ebenso zurücknehmen. Das gilt auch, wenn es auf der Karte im Chat geschah.
+- **Wer es danach sieht:** Sehen danach andere das Dokument, fragt die API wie beim Verschieben mit 409 nach.
+- **Nicht rückgängig** geht, was die Wühlmaus selbst entscheidet, also Einordnung, Annahme nach sieben Tagen und Nachgetragenes. Dafür gibt es am Dokument „Anderen Ordner wählen“.
+- **Vor V34** fehlte im Protokoll der Stand davor. Diese Einträge stehen im Verlauf, nur Umzüge der Datei gehen noch zurück.
+- **Nicht im Verlauf** stehen Konten, das LLM und Regeln, weil sie kein Dokument betreffen.
+
+| Adresse unter `/api` | Zweck |
+| --- | --- |
+| `GET /verlauf` | Das Neueste zuerst, je 50 Einträge. Ohne Angabe zu den eigenen Dokumenten, sonst mit `besitzer`, `alle` oder `dokument`, auf Wunsch `nurPersonen`. Mit `vor` geht es bei älteren weiter |
+| `POST /dokumente/{nummer}/verlauf/{eintrag}/ruecknahme` | Rückgängig machen |
 
 ## Gelernte Regeln
 
@@ -656,9 +674,9 @@ Steht der ganze Text eines Dokuments fest, sucht das Modul `fakten` darin nach A
 - **Unbrauchbare Antwort:** Nach dem zweiten Versuch bleibt es für diesen Teil bei dem, was die Muster gefunden haben.
 - **Bösartiger Text:** Zeilen, die sich an eine KI wenden, bekommt das LLM nicht zu sehen, und die Muster überspringen sie. Alles andere, was ein Dokument behauptet, kann als Fakt entstehen, aber immer mit seiner Fundstelle.
 - **Nachschlagen:** `Faktenauskunft` liest im Namen einer Person. `schlageNach` nennt je Person den neuesten Wert, der heute gilt, bei Kundennummern und Ähnlichem je Absender. Es zählt `gilt_ab`: Ein alter, erst heute eingelesener Brief verdrängt keinen neueren Wert. Ein unbekanntes Datum steht hinten, eine falsche Prüfziffer kommt nur infrage, wenn es sonst nichts gibt. Fremde und ungeklärte Nummern nennt sie nie.
-- **Bestätigen und berichtigen:** `Angabenpruefung` speichert in `faktpruefung`, was ein Mensch im Dokument nachgesehen hat. `fakt_geltung` liefert dann seinen Wert mit der Prüfung `mensch`. Der Eintrag hängt am Dokument und am abgelesenen Wert statt am Fakt und gilt deshalb auch nach neuem Lesen. Prüfziffer und Form müssen stimmen. Das darf jeder, der das Dokument sieht. Im Protokoll steht `angabe_geprueft`, aber nicht der Wert.
+- **Bestätigen und berichtigen:** `Angabenpruefung` speichert in `faktpruefung`, was ein Mensch im Dokument nachgesehen hat. `fakt_geltung` liefert dann seinen Wert mit der Prüfung `mensch`. Der Eintrag hängt am Dokument und am abgelesenen Wert statt am Fakt und gilt deshalb auch nach neuem Lesen. Prüfziffer und Form müssen stimmen. Das darf jeder, der das Dokument sieht. Im Protokoll steht `angabe_geprueft` mit dem Wert, der [Verlauf](#verlauf) nennt ihn nicht.
 - **Wem sie wirklich gehört:** `Umhaengen` speichert in `faktinhaber`, was ein Mensch dazu gesagt hat: eine oder mehrere Personen, die Besitzer des Dokuments oder niemand mit Konto. Das geht nur bei Nummern, auch bei ungeklärten und fremden, und hängt wie die Prüfung am abgelesenen Wert. `fakt_geltung` lässt es vorgehen und setzt `zugeordnet`. Die Ziffern gelten damit nicht als geprüft, und wer nur die Ziffern prüft, ordnet nichts zu.
-- **Nur dieses Dokument:** Steht dieselbe Nummer in anderen Dokumenten bei denselben Personen, bietet die Oberfläche an, sie dort mit umzuhängen (`auchGleiche`), im Chat geht das mit „überall“. Gezählt und geändert wird nur, was die Person sieht. Sichtbar wird durch das Umhängen kein Dokument. Im Protokoll steht `nummer_zugeordnet` ohne die Nummer.
+- **Nur dieses Dokument:** Steht dieselbe Nummer in anderen Dokumenten bei denselben Personen, bietet die Oberfläche an, sie dort mit umzuhängen (`auchGleiche`), im Chat geht das mit „überall“. Gezählt und geändert wird nur, was die Person sieht. Sichtbar wird durch das Umhängen kein Dokument. Im Protokoll steht `nummer_zugeordnet`, der [Verlauf](#verlauf) nennt die Nummer nicht.
 - **Kinder und andere ohne Konto** lassen sich nicht auswählen. Ihre Nummern gehören „niemandem von uns“.
 - **Messen:** `WUEHLMAUS_TEST_LLM='http://localhost:11434 gemma4:e4b' ./mvnw test -Dtest=FaktengueteLauf` liest alle Testdokumente aus. Der Bericht liegt danach unter `backend/target/testsatz/<Modell>/fakten.md`. Mit `WUEHLMAUS_TEST_TEXT=dateien` liest der Lauf statt des fehlerfreien Textes die PDF-Dateien, Scans und Fotos, dafür muss Tesseract installiert sein. `WUEHLMAUS_TEST_DOKUMENTE=mietvertrag,hoffest-2025` nimmt nur diese. Die Bewertung steht in [messungen/fakten.md](messungen/fakten.md).
 
@@ -731,7 +749,7 @@ Aus dem Chat ändert sich nur etwas über eine Bestätigungskarte. `Aktionen` sp
 - **Nur einmal:** Zustand, Änderung und Protokoll stehen in einer Transaktion. Wer gleichzeitig noch einmal tippt, wartet und wird dann abgelehnt.
 - **Genau diese Karte:** Die Oberfläche schickt den `pruefwert` der Karte mit, einen Hash über alles Gespeicherte. Passt er nicht, wird nichts ausgeführt.
 - **Rechte:** Fremde Karten gibt es nicht. Darf die Person eines der Dokumente nicht mehr sehen, gibt es auch ihre Karte nicht mehr. Beim Ausführen prüft die Aktion die Rechte noch einmal selbst.
-- **Protokoll:** `aktion_ausgefuehrt`, `aktion_abgelehnt` und `aktion_zurueckgenommen` mit der Id der Karte als `vorgang_id`, dazu der Eintrag der Änderung selbst.
+- **Protokoll:** `aktion_ausgefuehrt`, `aktion_abgelehnt` und `aktion_zurueckgenommen` mit der Id der Karte als `vorgang_id`, dazu der Eintrag der Änderung selbst für den [Verlauf](#verlauf).
 - **Neue Aktion:** eine Bean vom Typ `Aktionsart` in dem Modul, dem die Änderung gehört, Beispiel `Titelaenderung`. Ihre Angaben enthalten auch den Stand davor. Weicht er beim Ausführen oder Zurücknehmen ab, lehnt sie ab. Die Vorschau nennt alles, was sich ändert, jeden Wert als `Text`.
 - **Nur auf einen Auftrag:** Eine Karte hängt immer an einer Antwort der App selbst. Hat die App für die Antwort in Dokumenten gesucht, lehnt auch die Datenbank die Karte ab.
 

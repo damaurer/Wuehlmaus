@@ -46,7 +46,7 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 class RechteTest {
 
     /** Antwortet nie mit etwas, das von Dokumenten oder Ordnern abhängt. */
-    private static final Set<String> OHNE_DOKUMENTE = Set.of(
+    static final Set<String> OHNE_DOKUMENTE = Set.of(
             "GET /api/zustand",
             "GET /api/anmeldung",
             "POST /api/anmeldung",
@@ -174,6 +174,20 @@ class RechteTest {
                             List.of(
                                     geheim -> get("/api/vorschlaege?alle=true"),
                                     geheim -> get("/api/vorschlaege?besitzer=" + geheim.besitzerin()))),
+                    Map.entry(
+                            "GET /api/verlauf",
+                            List.of(
+                                    geheim -> get("/api/verlauf?alle=true"),
+                                    geheim -> get("/api/verlauf?besitzer=" + geheim.besitzerin()),
+                                    geheim -> get("/api/verlauf?dokument=" + geheim.nummer()))),
+                    // Der Eintrag hat die Id des Dokuments. Zurücknehmen geht nicht, das erfährt nur die Besitzerin.
+                    Map.entry(
+                            "POST /api/dokumente/{nummer}/verlauf/{eintrag}/ruecknahme",
+                            List.of(geheim -> post("/api/dokumente/" + geheim.nummer() + "/verlauf/" + geheim.id()
+                                            + "/ruecknahme")
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{}")
+                                    .with(csrf()))),
                     // Die Regel hat die Id des Dokuments und nennt seinen Absender.
                     Map.entry("GET /api/regeln", List.of(geheim -> get("/api/regeln"))),
                     Map.entry(
@@ -341,7 +355,8 @@ class RechteTest {
                         "fakt_geltung",
                         "faktpruefung",
                         "faktinhaber",
-                        "nachricht_fakt");
+                        "nachricht_fakt",
+                        "protokoll");
         for (String tabelle : tabellen) {
             if (tabelle.equals("vorbild")) {
                 continue; // enthält nur, was alle sehen dürfen, siehe RegelnTest
@@ -457,6 +472,11 @@ class RechteTest {
                 select dokument_id, id, pfad, 'anderswo.pdf', sha256, 'ausgefuehrt', now()
                   from datei where dokument_id = ?
                 """, dokument);
+        // Die Änderung stammt sogar von der Unbefugten, als sie das Dokument noch sehen durfte.
+        daten.aendere("""
+                insert into protokoll (id, person_id, art, dokument_id, nachher)
+                values (?, ?, 'dokument_umbenannt', ?, jsonb_build_object('titel', ?::text))
+                """, dokument, unbefugt, dokument, INHALT);
         daten.aendere("insert into vorschau (dokument_id, jpeg) values (?, 'x')", dokument);
         UUID kategorie = daten.neu("insert into kategorie (name) values (gen_random_uuid()::text) returning id");
         daten.aendere("update dokument set kategorie_id = ? where id = ?", kategorie, dokument);
@@ -497,6 +517,7 @@ class RechteTest {
                         .replace("/api/suche/" + geheim.nummer(), "/api/suche/…")
                         .replace("/api/regeln/" + geheim.id(), "/api/regeln/…")
                         .replace("/gescheitert/" + geheim.id(), "/gescheitert/…")
+                        .replace("/verlauf/" + geheim.id(), "/verlauf/…")
                         .replace("/bewegungen/" + geheim.id(), "/bewegungen/…");
                 ergebnis.put(adresse.getKey() + " " + i, antwort.getStatus() + " " + inhalt);
             }

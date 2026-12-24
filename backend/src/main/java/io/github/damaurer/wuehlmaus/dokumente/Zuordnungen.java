@@ -1,5 +1,7 @@
 package io.github.damaurer.wuehlmaus.dokumente;
 
+import io.github.damaurer.wuehlmaus.dokumente.Protokoll.Aenderung;
+import io.github.damaurer.wuehlmaus.dokumente.Verlaufsarten.Entscheidung;
 import java.sql.Types;
 import java.time.Clock;
 import java.time.Duration;
@@ -98,8 +100,16 @@ public class Zuordnungen {
     private final JsonMapper json;
     private final Archivierung archivierung;
     private final Clock uhr;
+    private final Protokoll protokoll;
 
-    Zuordnungen(JdbcClient jdbc, Ordnerschema schema, JsonMapper json, Archivierung archivierung, Clock uhr) {
+    Zuordnungen(
+            JdbcClient jdbc,
+            Ordnerschema schema,
+            JsonMapper json,
+            Archivierung archivierung,
+            Clock uhr,
+            Protokoll protokoll) {
+        this.protokoll = protokoll;
         this.uhr = uhr;
         this.jdbc = jdbc;
         this.schema = schema;
@@ -149,6 +159,8 @@ public class Zuordnungen {
         }
         if (entschieden(dokument)) {
             speichereAngaben(dokument, vorschlag);
+            protokoll.schreibe(new Aenderung(
+                    null, Verlaufsarten.NACHGETRAGEN, dokument, null, null, new Verlaufsarten.Nichts(), null));
             archivierung.veranlasse(dokument);
             return;
         }
@@ -188,11 +200,6 @@ public class Zuordnungen {
                 ziel.besitzer() == null,
                 ziel.kategorie(),
                 jahr);
-        jdbc.sql("""
-                        insert into protokoll (art, nachher)
-                        select 'dokument_eingeordnet', jsonb_build_object('dokument', nummer, 'ordner', ordner_id)
-                          from dokument where id = ?
-                        """).param(dokument).update();
         ersetze(dokument);
         UUID zuordnung = jdbc.sql("""
                         insert into zuordnung (dokument_id, ordner_id, zustand, unsicher, teilweise_gelesen, gruende,
@@ -208,6 +215,14 @@ public class Zuordnungen {
                 .param("frist", OffsetDateTime.now(uhr).plus(FRIST))
                 .query(UUID.class)
                 .single();
+        protokoll.schreibe(new Aenderung(
+                null,
+                Verlaufsarten.EINGEORDNET,
+                dokument,
+                zuordnung,
+                null,
+                new Entscheidung(ordner, "vorgeschlagen"),
+                null));
         for (int i = 0; i < moeglich.size(); i++) {
             jdbc.sql("insert into zuordnung_alternative values (?, ?, cast(? as uuid), ?)")
                     .params(

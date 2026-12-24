@@ -7,6 +7,7 @@ import io.github.damaurer.wuehlmaus.aktionen.Vorschau.Aenderung;
 import io.github.damaurer.wuehlmaus.api.Abgelehnt;
 import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Dokument;
+import io.github.damaurer.wuehlmaus.dokumente.Verlaufsarten.Titelstand;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -20,8 +21,10 @@ public class Titelaenderung implements Aktionsart<Titelaenderung.Angaben> {
     record Angaben(UUID dokument, String alt, String neu) {}
 
     private final Dokumente dokumente;
+    private final Protokoll protokoll;
 
-    Titelaenderung(Dokumente dokumente) {
+    Titelaenderung(Dokumente dokumente, Protokoll protokoll) {
+        this.protokoll = protokoll;
         this.dokumente = dokumente;
     }
 
@@ -52,11 +55,16 @@ public class Titelaenderung implements Aktionsart<Titelaenderung.Angaben> {
 
     @Override
     public void fuehreAus(UUID ich, Angaben angaben) {
-        dokumente.benenneUm(ich, angaben.dokument(), angaben.alt(), angaben.neu());
+        dokumente.benenneUm(ich, angaben.dokument(), angaben.alt(), angaben.neu(), null);
     }
 
     @Override
     public void nimmZurueck(UUID ich, Angaben angaben) {
-        dokumente.benenneUm(ich, angaben.dokument(), angaben.neu(), angaben.alt());
+        UUID eintrag = protokoll.finde(
+                angaben.dokument(),
+                Verlaufsarten.UMBENANNT,
+                new Titelstand(angaben.alt()),
+                new Titelstand(angaben.neu()));
+        dokumente.benenneUm(ich, angaben.dokument(), angaben.neu(), angaben.alt(), eintrag);
     }
 }

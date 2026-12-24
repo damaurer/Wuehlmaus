@@ -76,23 +76,6 @@ public class Einordnungen {
             List<Grund> gruende,
             List<Alternative> alternativen) {}
 
-    /**
-     * Eine Einordnung im Verlauf.
-     *
-     * @param ordner Namen, der oberste zuerst
-     * @param vonHand ein Mensch hat den Ordner gewählt
-     * @param zurueck stellt den Stand vor einer Änderung wieder her
-     * @param person Name dessen, der den Ordner gewählt oder bestätigt hat. Fehlt, wenn es niemand war
-     * @param entschiedenAm wann sie bestätigt oder von selbst angenommen wurde, fehlt, wenn das nicht geschah
-     */
-    public record Ordnerwechsel(
-            Instant am,
-            List<String> ordner,
-            boolean vonHand,
-            boolean zurueck,
-            @Nullable String person,
-            @Nullable Instant entschiedenAm) {}
-
     private final JdbcClient jdbc;
     private final JsonMapper json;
     private final Clock uhr;
@@ -155,28 +138,6 @@ public class Einordnungen {
                 .list()
                 .stream()
                 .collect(toMap(Zeile::dokument, Zeile::einordnung));
-    }
-
-    /** Die älteste zuerst. Ordner, die die Person nicht sehen darf, fehlen samt ihrer Einordnung. */
-    List<Ordnerwechsel> verlauf(UUID dokument) {
-        // Wer eine Änderung zurücknimmt, übernimmt eine alte Entscheidung. Sie steht schon weiter oben.
-        return jdbc.sql("""
-                        select z.erstellt_am, ordnerpfad(z.ordner_id) as ordner, z.von_hand,
-                               z.nimmt_zurueck is not null as zurueck, p.name,
-                               case when z.von_hand or z.entschieden_am < z.erstellt_am then null
-                                    else z.entschieden_am end as entschieden_am
-                          from zuordnung z left join person p on p.id = z.person_id
-                         where z.dokument_id = ? order by z.erstellt_am, z.id
-                        """)
-                .param(dokument)
-                .query((satz, nr) -> new Ordnerwechsel(
-                        satz.getObject("erstellt_am", OffsetDateTime.class).toInstant(),
-                        List.of((String[]) satz.getArray("ordner").getArray()),
-                        satz.getBoolean("von_hand"),
-                        satz.getBoolean("zurueck"),
-                        satz.getString("name"),
-                        zeitpunkt(satz, "entschieden_am")))
-                .list();
     }
 
     private static @Nullable Instant zeitpunkt(ResultSet satz, String spalte) throws SQLException {

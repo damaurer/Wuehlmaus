@@ -485,11 +485,8 @@ class EingangTest {
     private List<String> protokoll(UUID dokument) {
         return daten(() -> jdbc.sql("""
                         select (vorher ->> 'pfad') || ' > ' || (nachher ->> 'pfad') from protokoll
-                         where art = 'datei_verschoben' and nachher ->> 'dokument' = ? order by id
-                        """)
-                .param(Long.toString(daten.nummer(dokument)))
-                .query(String.class)
-                .list());
+                         where art = 'datei_verschoben' and dokument_id = ? order by id
+                        """).param(dokument).query(String.class).list());
     }
 
     /** Alle Dateien der Ablage mit genau diesem Inhalt. */

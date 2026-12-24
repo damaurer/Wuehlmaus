@@ -3,12 +3,13 @@ package io.github.damaurer.wuehlmaus.dokumente;
 import io.github.damaurer.wuehlmaus.aktionen.Aktionsart;
 import io.github.damaurer.wuehlmaus.aktionen.Plan;
 import io.github.damaurer.wuehlmaus.aktionen.Vorschau;
-import io.github.damaurer.wuehlmaus.aktionen.Vorschau.Aenderung;
 import io.github.damaurer.wuehlmaus.api.Abgelehnt;
 import io.github.damaurer.wuehlmaus.api.NichtGefunden;
 import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Dokument;
+import io.github.damaurer.wuehlmaus.dokumente.Protokoll.Aenderung;
+import io.github.damaurer.wuehlmaus.dokumente.Verlaufsarten.Ortsstand;
 import io.github.damaurer.wuehlmaus.dokumente.Vorschlaege.Auswahl;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -87,6 +88,7 @@ public class Verschieben implements Aktionsart<Verschieben.Angaben> {
     private final Ordnerschema schema;
     private final Archivierung archivierung;
     private final Regeln regeln;
+    private final Protokoll protokoll;
 
     Verschieben(
             JdbcClient jdbc,
@@ -96,7 +98,9 @@ public class Verschieben implements Aktionsart<Verschieben.Angaben> {
             Zuordnungen zuordnungen,
             Ordnerschema schema,
             Archivierung archivierung,
-            Regeln regeln) {
+            Regeln regeln,
+            Protokoll protokoll) {
+        this.protokoll = protokoll;
         this.jdbc = jdbc;
         this.transaktion = transaktion;
         this.dokumente = dokumente;
@@ -163,7 +167,7 @@ public class Verschieben implements Aktionsart<Verschieben.Angaben> {
             if (liegtSchonDort(vorher, nachher)) {
                 throw new Abgelehnt(HttpStatus.CONFLICT, Text.von("vorschlag.fehler.schonDort"));
             }
-            Aenderung aenderung = new Aenderung(
+            Vorschau.Aenderung aenderung = new Vorschau.Aenderung(
                     Text.von("vorschlag.ordner"),
                     vorher.ordner() == null ? null : pfad(vorher.ordner()),
                     pfad(nachher.ordner()));
@@ -217,24 +221,53 @@ public class Verschieben implements Aktionsart<Verschieben.Angaben> {
         if (!eigene) {
             throw Vorschlaege.veraltet();
         }
+        stelleHer(ich, dokument, jetzt, vorher, protokoll.zuVorgang(Verlaufsarten.VERSCHOBEN, jetzt.zuordnung()));
+    }
+
+    /** Ob ein Dokument seitdem weder umgezogen ist noch den Besitzer gewechselt hat. */
+    boolean liegtNochDort(UUID ich, UUID dokument, Stand erwartet) {
+        Stand jetzt = stand(ich, dokument);
+        return liegtSchonDort(jetzt, erwartet)
+                && Objects.equals(jetzt.kategorie(), erwartet.kategorie())
+                && Objects.equals(jetzt.jahr(), erwartet.jahr());
+    }
+
+    /**
+     * Nimmt ein Verschieben aus dem Verlauf zurück. Prüft die Rechte und fragt wie {@link #verschiebe} nach, wenn
+     * andere das Dokument danach sehen.
+     *
+     * @param nimmtZurueck Eintrag im Protokoll
+     */
+    void stelleHer(UUID ich, UUID dokument, Stand vorher, UUID nimmtZurueck, boolean sichtBestaetigt) {
+        Set<UUID> sahen = werSieht(dokument);
+        stelleHer(ich, dokument, stand(ich, dokument), vorher, nimmtZurueck);
+        Sicht sicht = sicht(ich, sahen, werSieht(dokument));
+        if (!sicht.equals(Sicht.GLEICH) && !sichtBestaetigt) {
+            throw new Abgelehnt(HttpStatus.CONFLICT, hinweis(sicht, 1));
+        }
+    }
+
+    private void stelleHer(UUID ich, UUID dokument, Stand jetzt, Stand vorher, @Nullable UUID nimmtZurueck) {
         sperre(ich, dokument, jetzt);
-        speichere(ich, dokument, jetzt, vorher);
+        speichere(ich, dokument, vorher);
         // Eine Kopie, damit der Verlauf stimmt. Sie behält auch die Frist.
-        jdbc.sql("""
-                        with neu as (
-                          insert into zuordnung (dokument_id, ordner_id, zustand, unsicher, teilweise_gelesen, gruende,
-                                                 frist_bis, von_hand, person_id, entschieden_am, nimmt_zurueck)
-                          select dokument_id, ordner_id, :zustand, unsicher, teilweise_gelesen, gruende,
-                                 frist_bis, von_hand, person_id, entschieden_am, :zurueckgenommen
-                            from zuordnung where id = :alt returning id)
-                        insert into zuordnung_alternative
-                        select neu.id, a.nr, a.person_id, a.kategorie_id
-                          from neu, zuordnung_alternative a where a.zuordnung_id = :alt
+        UUID neu = jdbc.sql("""
+                        insert into zuordnung (dokument_id, ordner_id, zustand, unsicher, teilweise_gelesen, gruende,
+                                               frist_bis, von_hand, person_id, entschieden_am, nimmt_zurueck)
+                        select dokument_id, ordner_id, :zustand, unsicher, teilweise_gelesen, gruende,
+                               frist_bis, von_hand, person_id, entschieden_am, :zurueckgenommen
+                          from zuordnung where id = :alt returning id
                         """)
                 .param("zustand", vorher.zustand())
                 .param("zurueckgenommen", jetzt.zuordnung())
                 .param("alt", vorher.zuordnung())
-                .update();
+                .query(UUID.class)
+                .single();
+        jdbc.sql("""
+                        insert into zuordnung_alternative
+                        select ?, nr, person_id, kategorie_id from zuordnung_alternative where zuordnung_id = ?
+                        """).params(neu, vorher.zuordnung()).update();
+        protokolliere(ich, dokument, jetzt, vorher, neu, nimmtZurueck);
         archivierung.veranlasse(dokument);
     }
 
@@ -333,14 +366,16 @@ public class Verschieben implements Aktionsart<Verschieben.Angaben> {
     private Sicht bewege(UUID ich, UUID dokument, Stand vorher, Stand nachher) {
         sperre(ich, dokument, vorher);
         Set<UUID> sahen = werSieht(dokument);
-        speichere(ich, dokument, vorher, nachher);
-        jdbc.sql("""
+        speichere(ich, dokument, nachher);
+        UUID neueZuordnung = jdbc.sql("""
                         insert into zuordnung (dokument_id, ordner_id, zustand, unsicher, teilweise_gelesen, gruende,
                                                von_hand, person_id, entschieden_am, vorige_id)
-                        values (?, ?, 'geaendert', false, false, '[]', true, ?, now(), ?)
+                        values (?, ?, 'geaendert', false, false, '[]', true, ?, now(), ?) returning id
                         """)
                 .params(dokument, nachher.ordner(), ich, vorher.zuordnung())
-                .update();
+                .query(UUID.class)
+                .single();
+        protokolliere(ich, dokument, vorher, nachher, neueZuordnung, null);
         // Ohne Einordnung davor gab es nichts zu berichtigen.
         if (vorher.zuordnung() != null) {
             regeln.lerne(
@@ -350,13 +385,16 @@ public class Verschieben implements Aktionsart<Verschieben.Angaben> {
                             || !vorher.besitzer().equals(nachher.besitzer()));
         }
         archivierung.veranlasse(dokument);
-        Set<UUID> sehen = werSieht(dokument);
+        return sicht(ich, sahen, werSieht(dokument));
+    }
+
+    private static Sicht sicht(UUID ich, Set<UUID> sahen, Set<UUID> sehen) {
         Set<UUID> neu = new TreeSet<>(sehen);
         neu.removeAll(sahen);
         return new Sicht(neu, !sehen.contains(ich));
     }
 
-    private void speichere(UUID ich, UUID dokument, Stand vorher, Stand nachher) {
+    private void speichere(UUID ich, UUID dokument, Stand nachher) {
         zuordnungen.speichereOrt(
                 ich,
                 dokument,
@@ -366,17 +404,26 @@ public class Verschieben implements Aktionsart<Verschieben.Angaben> {
                 nachher.kategorie(),
                 nachher.jahr());
         zuordnungen.ersetze(dokument);
-        jdbc.sql("""
-                        insert into protokoll (person_id, art, vorher, nachher)
-                        select :ich, 'dokument_verschoben',
-                               jsonb_build_object('dokument', nummer, 'ordner', cast(:vorher as uuid)),
-                               jsonb_build_object('dokument', nummer, 'ordner', ordner_id)
-                          from dokument where id = :dokument
-                        """)
-                .param("ich", ich)
-                .param("vorher", vorher.ordner())
-                .param("dokument", dokument)
-                .update();
+    }
+
+    private void protokolliere(
+            UUID ich, UUID dokument, Stand vorher, Stand nachher, UUID zuordnung, @Nullable UUID nimmtZurueck) {
+        Stand gespeichert = new Stand(
+                nachher.ordner(),
+                nachher.gemeinsam(),
+                nachher.besitzer(),
+                nachher.kategorie(),
+                nachher.jahr(),
+                zuordnung,
+                nachher.zustand() == null ? "geaendert" : nachher.zustand());
+        protokoll.schreibe(new Aenderung(
+                ich,
+                Verlaufsarten.VERSCHOBEN,
+                dokument,
+                zuordnung,
+                new Ortsstand(vorher.ordner(), vorher),
+                new Ortsstand(gespeichert.ordner(), gespeichert),
+                nimmtZurueck));
     }
 
     /** Ohne gesperrte Konten. */

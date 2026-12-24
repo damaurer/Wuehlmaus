@@ -12,8 +12,9 @@ import io.github.damaurer.wuehlmaus.api.Deutsch;
 import io.github.damaurer.wuehlmaus.auftraege.Auftrag;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Einzelheiten;
-import io.github.damaurer.wuehlmaus.dokumente.Einordnungen.Ordnerwechsel;
 import io.github.damaurer.wuehlmaus.dokumente.Einordnungen.Zustand;
+import io.github.damaurer.wuehlmaus.dokumente.Verlauf.Verlaufseintrag;
+import io.github.damaurer.wuehlmaus.dokumente.Verlauf.Verlaufsseite;
 import io.github.damaurer.wuehlmaus.dokumente.Vorschlaege.Anzahl;
 import io.github.damaurer.wuehlmaus.dokumente.Vorschlaege.Vorschlagsliste;
 import io.github.damaurer.wuehlmaus.dokumente.Zuordnungen.Ziel;
@@ -158,11 +159,13 @@ class VorschlaegeTest {
             nimmAbgelaufeneAn();
         }
         assertThat(einzelheiten(dokument).ordner()).containsExactly(erikasName, "Bank", "2025");
-        assertThat(protokoll(dokument)).containsExactly("dokument_eingeordnet", "einordnung_angenommen");
-        // Niemand hat es bestätigt, also lernt die Einordnung nicht davon.
-        assertThat(einzelheiten(dokument).einordnungen())
-                .singleElement()
-                .satisfies(schritt -> assertThat(schritt.person()).isNull());
+        String ordner = erikasName + " / Bank / 2025";
+        assertThat(verlauf(erika, dokument))
+                .containsExactly(
+                        "Vorschlag angenommen, die sieben Tage sind vorbei: " + ordner, "Eingeordnet in " + ordner);
+        assertThat(eintraege(erika, dokument))
+                .extracting(Verlaufseintrag::person)
+                .containsOnlyNulls();
     }
 
     @Test
@@ -176,12 +179,16 @@ class VorschlaegeTest {
             assertThat(einordnung(dokument).zustand()).isEqualTo(Zustand.GEAENDERT);
             assertThat(einordnung(dokument).entschiedenVon()).isEqualTo(erikasName);
         }
-        List<Ordnerwechsel> verlauf = einzelheiten(dokument).einordnungen();
-        assertThat(verlauf)
-                .extracting(schritt -> schritt.ordner().get(1))
-                .containsExactly("Bank", "Versicherung", "Steuern", "Bank");
-        assertThat(verlauf).extracting(Ordnerwechsel::vonHand).containsExactly(false, true, true, true);
-        assertThat(verlauf).extracting(Ordnerwechsel::person).containsExactly(null, erikasName, erikasName, erikasName);
+        String ordner = erikasName + " / %s / 2025";
+        assertThat(verlauf(erika, dokument))
+                .containsExactly(
+                        "Verschoben von " + ordner.formatted("Steuern") + " nach " + ordner.formatted("Bank"),
+                        "Verschoben von " + ordner.formatted("Versicherung") + " nach " + ordner.formatted("Steuern"),
+                        "Verschoben von " + ordner.formatted("Bank") + " nach " + ordner.formatted("Versicherung"),
+                        "Eingeordnet in " + ordner.formatted("Bank"));
+        assertThat(eintraege(erika, dokument))
+                .extracting(Verlaufseintrag::person)
+                .containsExactly(erikasName, erikasName, erikasName, null);
     }
 
     @Test
@@ -197,9 +204,9 @@ class VorschlaegeTest {
         // Max hat die Seite noch offen. Es bleibt dabei, ohne dass er etwas Falsches getan hätte.
         bestaetige(max, 204, List.of(auswahl));
         assertThat(einordnung(dokument).entschiedenVon()).isEqualTo(erikasName);
-        assertThat(protokoll(dokument)).containsExactly("dokument_eingeordnet", "einordnung_bestaetigt");
-        assertThat(einzelheiten(dokument).einordnungen().getFirst().entschiedenAm())
-                .isNotNull();
+        assertThat(verlauf(erika, dokument))
+                .containsExactly(
+                        "Einordnung bestätigt: Gemeinsam / Wohnen / 2025", "Eingeordnet in Gemeinsam / Wohnen / 2025");
 
         // Eine Bestätigung schließt nichts ab.
         verschiebe(max, 204, Map.of("kategorie", "Energie"), dokument);
@@ -249,7 +256,7 @@ class VorschlaegeTest {
             }
             assertThat(erfolge).isOne();
         }
-        assertThat(einzelheiten(dokument).einordnungen()).hasSize(2);
+        assertThat(verlauf(erika, dokument)).hasSize(2);
     }
 
     @Test
@@ -327,9 +334,15 @@ class VorschlaegeTest {
         verschiebe(erika, 204, Map.of("kategorie", "Gesundheit"), dokument);
         // Auch wer den Ordner davor nicht sehen darf, erfährt ihn nicht aus dem Verlauf.
         verschiebe(erika, 204, Map.of("kategorie", "Bank", "sichtBestaetigt", true), dokument);
-        assertThat(einzelheiten(max, dokument).einordnungen())
-                .extracting(schritt -> schritt.ordner().get(1))
-                .containsExactly("Bank", "Bank");
+        String offen = erikasName + " / Bank / 2025";
+        String geheim = erikasName + " / Gesundheit / 2025";
+        assertThat(verlauf(max, dokument)).containsExactly("Verschoben nach " + offen, "Verschoben nach " + offen);
+        assertThat(verlauf(erika, dokument))
+                .containsExactly(
+                        "Verschoben von " + geheim + " nach " + offen,
+                        "Verschoben von " + offen + " nach " + geheim,
+                        "Verschoben von " + geheim + " nach " + offen,
+                        "Eingeordnet in " + geheim);
     }
 
     @Test
@@ -358,6 +371,7 @@ class VorschlaegeTest {
         assertThat(einzelheiten(dokument).dokument().datum()).isEqualTo(LocalDate.of(2025, 8, 3));
         assertThat(einzelheiten(dokument).dokument().absender()).isEqualTo("Musterwerke");
         assertThat(einordnung(dokument).zustand()).isEqualTo(Zustand.GEAENDERT);
+        assertThat(verlauf(erika, dokument)).first().isEqualTo("Absender, Datum und Art neu ausgelesen");
     }
 
     @Test
@@ -479,12 +493,15 @@ class VorschlaegeTest {
         return einwert("select zustand from zuordnung where dokument_id = ? and zustand <> 'ersetzt'", dokument);
     }
 
-    private List<String> protokoll(UUID dokument) {
-        return Zugriff.alsDienst(
-                () -> jdbc.sql("select art from protokoll where (nachher ->> 'dokument')::bigint = ? order by id")
-                        .param(daten.nummer(dokument))
-                        .query(String.class)
-                        .list());
+    private List<String> verlauf(UUID ich, UUID dokument) throws Exception {
+        return eintraege(ich, dokument).stream()
+                .map(eintrag -> Deutsch.von(eintrag.text()))
+                .toList();
+    }
+
+    private List<Verlaufseintrag> eintraege(UUID ich, UUID dokument) throws Exception {
+        return json.readValue(hole(ich, "/api/verlauf?dokument=" + daten.nummer(dokument)), Verlaufsseite.class)
+                .eintraege();
     }
 
     private String einwert(String abfrage, UUID wert) {

@@ -144,7 +144,6 @@ describe('Dokumente', () => {
   const einzelheiten = {
     dokument,
     ordner: [] as string[],
-    einordnungen: [],
     dateien: [{ pfad: dokument.pfad, eigene: false, duplikat: false, groesse: 26_400 }],
     eingaenge: [{ quelle: 'BESTAND', am: '2026-01-02T10:00:00Z' }],
     bewegungen: [],
@@ -261,12 +260,6 @@ describe('Dokumente', () => {
       gruende: [],
       alternativen: [],
     };
-    const wechsel = {
-      am: '2026-01-02T10:00:00Z',
-      ordner: ['Erika', 'Bank', '2025'],
-      vonHand: false,
-      zurueck: false,
-    };
     const ordner = ['Erika', 'Bank', '2025'];
     await beantworte('/api/dokumente/7', { ...einzelheiten, ordner, einordnung });
     knopf('Passt so').click();
@@ -276,33 +269,44 @@ describe('Dokumente', () => {
       ...einzelheiten,
       ordner,
       einordnung: { ...einordnung, zustand: 'BESTAETIGT', entschiedenVon: 'Max' },
-      einordnungen: [
-        wechsel,
-        { ...wechsel, am: '2026-01-03T10:00:00Z', vonHand: true, person: 'Erika' },
-        { ...wechsel, am: '2026-01-04T10:00:00Z', zurueck: true },
-        { ...wechsel, am: '2026-01-05T10:00:00Z', entschiedenAm: '2026-01-12T10:00:00Z' },
-        {
-          ...wechsel,
-          am: '2026-01-13T10:00:00Z',
-          entschiedenAm: '2026-01-14T10:00:00Z',
-          person: 'Max',
-        },
-      ],
     });
     expect(text('app-einordnung-abschnitt [role=status]')).toEqual(['Bestätigt von Max']);
     expect(text('app-einordnung-abschnitt .hinweis')).toEqual([]);
     expect(knopf('Passt so')).toBeUndefined();
     expect(knopf('Anderen Ordner wählen')).toBeDefined();
-    expect(text('section > ol > li p:first-child')).toEqual([
-      'Aufgenommen',
-      'Von selbst eingeordnet: Erika / Bank / 2025',
-      'Verschoben von Erika: Erika / Bank / 2025',
-      'Verschieben rückgängig gemacht: Erika / Bank / 2025',
-      'Von selbst eingeordnet: Erika / Bank / 2025',
-      'Vorschlag angenommen, die sieben Tage sind vorbei',
-      'Von selbst eingeordnet: Erika / Bank / 2025',
-      'Einordnung bestätigt von Max',
+  });
+
+  it('zeigen ihren Verlauf, das Neueste zuerst', async () => {
+    await oeffne('/dokumente/7');
+    await beantworte('/api/dokumente/7', einzelheiten);
+    await beantworte('/api/dokumente/7/inhalt', { ...inhalt, gelesenAm: '2026-01-02T10:01:00Z' });
+    const eintrag = {
+      nummer: 7,
+      titel: dokument.titel,
+      art: 'dokument_umbenannt',
+      ruecknahme: 'NIE',
+      text: { schluessel: 'verlauf.umbenannt', werte: { alt: 'A', neu: 'B' } },
+    };
+    const datei = { schluessel: 'verlauf.datei', werte: { von: 'a.pdf', nach: 'b.pdf' } };
+    await beantworte('/api/verlauf?dokument=7', {
+      weitere: true,
+      letzter: 'v1',
+      eintraege: [
+        { ...eintrag, id: 'v3', am: '2026-01-04T10:00:00Z' },
+        { ...eintrag, id: 'v2', am: '2026-01-03T10:00:00Z', art: 'datei_verschoben', text: datei },
+        { ...eintrag, id: 'v1', am: '2026-01-02T10:00:30Z' },
+      ],
+    });
+    // Älteres fehlt noch. Deshalb steht auch nicht da, wann es aufgenommen wurde.
+    expect(text('app-verlaufsliste li p:first-child')).toEqual([
+      'Umbenannt von „A“ in „B“',
+      'Inhalt gelesen',
+      'Umbenannt von „A“ in „B“',
     ]);
+    const weiter = [...seite().querySelectorAll('a')].find(
+      (a) => a.textContent?.trim() === 'Ganzen Verlauf zeigen',
+    );
+    expect(weiter?.getAttribute('href')).toBe('/dokumente/verlauf?dokument=7');
   });
 
   it('nennen Duplikate und was vermutlich dasselbe ist', async () => {

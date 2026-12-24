@@ -772,7 +772,8 @@ class SofortantwortTest {
     private List<String> protokoll() {
         return Zugriff.alsPerson(
                 erika,
-                () -> jdbc.sql("select art from protokoll order by id")
+                () -> jdbc.sql("select art from protokoll where person_id = ? order by id")
+                        .param(erika)
                         .query(String.class)
                         .list());
     }

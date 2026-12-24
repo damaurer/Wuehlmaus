@@ -33,6 +33,11 @@ class EinstellungenOeffnen implements Springen {
 
     private static final String REGELN = "(?:(?:die|deine|meine) )?(?:gelernten? )?regeln";
 
+    private static final String VERLAUF = "(?:(?:den|der|meinen) )?(?:(?:ganzen|gesamten) )?verlauf";
+
+    private static final String AENDERUNG =
+            "(?:(?:das|es|alles)|(?:die|deine|meine) (?:letzten? )?änderung(?:en)?|die letzte aktion)";
+
     private record Weg(
             List<Pattern> muster, Text text, @Nullable Sprungziel ziel, boolean nurVerwalter) {}
 
@@ -88,6 +93,19 @@ class EinstellungenOeffnen implements Springen {
                     false),
             new Weg(
                     Auftrag.muster(
+                            "was hast du (?:heute |gestern |zuletzt |alles )?(?:gemacht|getan|geändert)",
+                            ANFANG + "(?:öffne|zeige?)(?: mir)?(?: bitte)? " + VERLAUF + "(?: an)?",
+                            ANFANG + "(?:zeige?)(?: mir)?(?: bitte)? die letzten änderungen(?: an)?",
+                            ANFANG + VERLAUF + " (?:öffnen|zeigen|anzeigen|ansehen)",
+                            "wo (?:ist|finde ich|steht) " + VERLAUF,
+                            ANFANG + "(?:mach(?:e)?|nimm) (?:bitte )?" + AENDERUNG
+                                    + " (?:bitte )?(?:wieder )?(?:rückgängig|zurück)",
+                            ANFANG + AENDERUNG + " (?:wieder )?(?:rückgängig machen|zurücknehmen)"),
+                    Text.von("chat.weg.verlauf"),
+                    Sprungziel.VERLAUF,
+                    false),
+            new Weg(
+                    Auftrag.muster(
                             ANFANG + "(?:öffne|starte|zeige?)(?: mir)?(?: bitte)? " + EINRICHTUNG,
                             ANFANG + EINRICHTUNG + " (?:öffnen|starten|fortsetzen|abschließen|zeigen|anzeigen)",
                             ANFANG + "(?:setze?|führe?) (?:bitte )?" + EINRICHTUNG + " fort",
@@ -128,6 +146,11 @@ class EinstellungenOeffnen implements Springen {
                 "Was hast du gelernt?",
                 "Zeig mir die Regeln",
                 "Wo kann ich die Regeln ändern?",
+                "Zeig mir den Verlauf",
+                "Was hast du gemacht?",
+                "Mach die letzte Änderung rückgängig",
+                "Mach das rückgängig",
+                "Kannst du die letzte Änderung rückgängig machen?",
                 "Öffne die Einrichtung",
                 "Setze die Einrichtung fort");
     }
