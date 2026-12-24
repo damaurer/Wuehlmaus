@@ -66,6 +66,11 @@ class RechteTest {
             "DELETE /api/llm",
             "POST /api/llm/test",
             "GET /api/ziele/ausserhalb",
+            "GET /api/einrichtung",
+            "GET /api/einrichtung/geraet",
+            "POST /api/einrichtung/{art}/bestaetigung",
+            "POST /api/einrichtung/{art}/ueberspringen",
+            "POST /api/einrichtung/abschluss",
             // Wer fremde Gespräche nicht öffnen kann, zeigt GespraecheTest.
             "GET /api/gespraeche",
             "POST /api/gespraeche",

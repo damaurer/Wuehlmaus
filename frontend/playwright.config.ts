@@ -3,6 +3,8 @@ import { defineConfig } from '@playwright/test';
 /** Prüft die laufende Anwendung im Browser. `deploy/pruefung/betrieb.sh` startet sie dafür. */
 export default defineConfig({
   testDir: 'browsertest',
+  // Braucht eine leere Installation, siehe playwright.einrichtung.config.ts.
+  testIgnore: 'einrichtung/**',
   outputDir: 'browsertest/ergebnis',
   forbidOnly: true,
   workers: 1,

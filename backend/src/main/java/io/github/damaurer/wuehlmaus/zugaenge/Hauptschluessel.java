@@ -4,6 +4,7 @@ import io.github.damaurer.wuehlmaus.api.Text;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
@@ -34,11 +35,13 @@ final class Hauptschluessel {
 
         private final Text text;
         private final boolean fehlt;
+        private final boolean verweigert;
 
-        private Unbrauchbar(Text text, boolean fehlt) {
+        private Unbrauchbar(Text text, boolean fehlt, boolean verweigert) {
             super(text.schluessel());
             this.text = text;
             this.fehlt = fehlt;
+            this.verweigert = verweigert;
         }
 
         Text text() {
@@ -47,6 +50,11 @@ final class Hauptschluessel {
 
         boolean fehlt() {
             return fehlt;
+        }
+
+        /** Dem Backend fehlen die Leserechte. */
+        boolean verweigert() {
+            return verweigert;
         }
     }
 
@@ -69,9 +77,10 @@ final class Hauptschluessel {
         try {
             zeilen = Files.readAllLines(datei, StandardCharsets.ISO_8859_1);
         } catch (NoSuchFileException e) {
-            throw new Unbrauchbar(Text.von("zugang.hauptschluesselFehlt"), true);
+            throw new Unbrauchbar(Text.von("zugang.hauptschluesselFehlt"), true, false);
         } catch (IOException e) {
-            throw new Unbrauchbar(Text.von("zugang.hauptschluesselNichtLesbar"), false);
+            throw new Unbrauchbar(
+                    Text.von("zugang.hauptschluesselNichtLesbar"), false, e instanceof AccessDeniedException);
         }
         TreeMap<Integer, SecretKey> schluessel = new TreeMap<>();
         for (int i = 0; i < zeilen.size(); i++) {
@@ -82,11 +91,11 @@ final class Hauptschluessel {
             Matcher teile = ZEILE.matcher(zeile);
             if (!teile.matches()
                     || schluessel.putIfAbsent(Integer.valueOf(teile.group(1)), ausBase64(teile.group(2))) != null) {
-                throw new Unbrauchbar(Text.von("zugang.hauptschluesselUngueltig", "zeile", i + 1), false);
+                throw new Unbrauchbar(Text.von("zugang.hauptschluesselUngueltig", "zeile", i + 1), false, false);
             }
         }
         if (schluessel.isEmpty()) {
-            throw new Unbrauchbar(Text.von("zugang.hauptschluesselLeer"), false);
+            throw new Unbrauchbar(Text.von("zugang.hauptschluesselLeer"), false, false);
         }
         return new Hauptschluessel(schluessel);
     }

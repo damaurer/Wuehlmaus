@@ -43,6 +43,11 @@
   <main>
     @if (anmeldung.schritt() === 'fertig') {
       <router-outlet />
+    } @else if (anmeldung.schritt() === 'einrichtung') {
+      <!-- Die meisten sehen sie nie, sie lädt deshalb erst bei Bedarf. -->
+      @defer (on immediate) {
+        <app-einrichtung />
+      }
     } @else {
       <app-zugang />
     }

@@ -6,6 +6,7 @@ import { Anmeldung } from './anmeldung/anmeldung';
 import { Zugang } from './anmeldung/zugang';
 import { Knopf } from './bausteine/knopf';
 import { Symbolbild } from './bausteine/symbol';
+import { Einrichtung } from './einrichtung/einrichtung';
 import { Neuigkeiten } from './neuigkeiten/neuigkeiten';
 import { Aktualisierung } from './rahmen/aktualisierung';
 import { BEREICHE, menueAus } from './rahmen/bereiche';
@@ -18,6 +19,7 @@ import { Texte } from './sprache/texte';
 
 @Component({
   imports: [
+    Einrichtung,
     KiHinweis,
     Knopf,
     Navigation,

@@ -32,6 +32,15 @@ public class Zugaenge implements SmartInitializingSingleton {
 
     private static final Logger LOG = LoggerFactory.getLogger(Zugaenge.class);
 
+    /** Was gegen {@link #hinweis()} hilft. */
+    public enum Abhilfe {
+        /** Es gibt noch keine Schlüsseldatei und nichts, was ein neuer Schlüssel unlesbar machte. */
+        ANLEGEN,
+        /** Die Datei ist da, das Backend darf sie nur nicht lesen. */
+        RECHTE,
+        VON_HAND
+    }
+
     private record Zeile(UUID id, Verschluesselt wert) {}
 
     private final JdbcClient jdbc;
@@ -40,6 +49,7 @@ public class Zugaenge implements SmartInitializingSingleton {
 
     private volatile Hauptschluessel schluessel;
     private volatile Text problem;
+    private volatile Abhilfe abhilfe = Abhilfe.VON_HAND;
 
     Zugaenge(JdbcClient jdbc, @Value("${wuehlmaus.hauptschluessel}") Path datei) {
         this.jdbc = jdbc;
@@ -62,7 +72,8 @@ public class Zugaenge implements SmartInitializingSingleton {
                 schluessel = Hauptschluessel.lies(datei);
                 stelleUm(zeilen);
             } catch (Unbrauchbar e) {
-                problem = e.text().dann(abhilfe(e, !zeilen.isEmpty()));
+                abhilfe = abhilfe(e, !zeilen.isEmpty());
+                problem = e.text().dann(anleitung(e));
             }
             return null;
         });
@@ -77,6 +88,11 @@ public class Zugaenge implements SmartInitializingSingleton {
         return unlesbar.isEmpty()
                 ? Optional.empty()
                 : Optional.of(Text.von("zugang.unlesbar", "anzahl", unlesbar.size()));
+    }
+
+    /** Gilt nur, solange es einen {@link #hinweis()} gibt. */
+    public Abhilfe abhilfe() {
+        return abhilfe;
     }
 
     public UUID speichere(Geheimnis geheimnis) {
@@ -144,10 +160,19 @@ public class Zugaenge implements SmartInitializingSingleton {
         }
     }
 
-    private static Text abhilfe(Unbrauchbar fehler, boolean schonZugangsdaten) {
+    private static Abhilfe abhilfe(Unbrauchbar fehler, boolean schonZugangsdaten) {
+        if (fehler.fehlt() && !schonZugangsdaten) {
+            return Abhilfe.ANLEGEN;
+        }
+        return fehler.verweigert() ? Abhilfe.RECHTE : Abhilfe.VON_HAND;
+    }
+
+    private Text anleitung(Unbrauchbar fehler) {
         if (!fehler.fehlt()) {
             return Text.von("zugang.abhilfe.pruefen");
         }
-        return schonZugangsdaten ? Text.von("zugang.abhilfe.zurueckspielen") : Text.von("zugang.abhilfe.anlegen");
+        return abhilfe != Abhilfe.ANLEGEN
+                ? Text.von("zugang.abhilfe.zurueckspielen")
+                : Text.von("zugang.abhilfe.anlegen");
     }
 }

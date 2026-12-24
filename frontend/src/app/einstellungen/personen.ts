@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, output, signal } from '@angular/core';
 import type { Schluessel } from '../../sprachen/sprachen';
 import { Aenderung, fehlertext, lies } from '../api/api';
 import type { components } from '../api/beschreibung';
@@ -29,6 +29,9 @@ export class Personen {
   protected readonly ich = inject(Anmeldung).person;
   protected readonly rollen = ROLLEN;
   protected readonly konten = lies('/api/personen');
+
+  /** Ein Konto kam dazu oder hat sich geändert. */
+  readonly geaendert = output();
 
   /** Welches Formular offen ist: die Id einer Person oder `neu`. */
   protected readonly offen = signal('');
@@ -77,5 +80,6 @@ export class Personen {
     this.offen.set('');
     this.meldung.set(meldung);
     this.konten.reload();
+    this.geaendert.emit();
   }
 }

@@ -9,6 +9,7 @@ export WUEHLMAUS_PORT=${PRUEF_PORT:-18080}
 WUEHLMAUS_SCHLUESSEL=$(mktemp -d)
 export WUEHLMAUS_SCHLUESSEL
 export WUEHLMAUS_ABLAGE=ablage # das Volume, auch wenn die .env einen echten Ordner nennt
+eigene_ablage=$(mktemp -d)
 WUEHLMAUS_BESTAND=$(mktemp -d)
 export WUEHLMAUS_BESTAND
 mkdir "$WUEHLMAUS_BESTAND/Verträge"
@@ -45,7 +46,7 @@ bestand_stand() { # Rechte, Größe, Zeitpunkt, Name und Inhalt von allem
 }
 bestand_vorher=$(bestand_stand)
 
-trap 'compose down --volumes >/dev/null 2>&1; rm -rf "$WUEHLMAUS_SCHLUESSEL" "$WUEHLMAUS_BESTAND" "$cookies"' EXIT
+trap 'compose down --volumes >/dev/null 2>&1; rm -rf "$WUEHLMAUS_SCHLUESSEL" "$WUEHLMAUS_BESTAND" "$cookies" "$eigene_ablage"' EXIT
 compose down --volumes >/dev/null 2>&1
 compose up --no-build --wait || fehler 'Die Container werden nicht bereit.'
 
@@ -56,10 +57,41 @@ if curl -sS "$adresse/actuator/health" | grep -q '"status"'; then
 fi
 echo 'Startseite und Zustand des Backends sind erreichbar.'
 
+code_vom_geraet() { compose exec -T backend java -jar wuehlmaus.jar einrichtungscode | awk '/^Einrichtungscode:/ { print $NF }'; }
+lege_schluessel_an() {
+  echo "1:$(openssl rand -base64 32)" >"$WUEHLMAUS_SCHLUESSEL/hauptschluessel"
+  chmod 644 "$WUEHLMAUS_SCHLUESSEL/hauptschluessel"
+}
+einrichtung() { # Breite, Teil
+  (cd ../frontend && WUEHLMAUS_ADRESSE=$adresse WUEHLMAUS_CODE=${code:-} npm run test:einrichtung -- --project "$1" "$2") ||
+    fehler "Die Einrichtung verhält sich im Browser nicht wie erwartet: $1, $2."
+}
+# Je Breite eine leere Installation. Am Handy liegt die Ablage in einem Ordner, den das Backend erst nicht
+# beschreiben darf.
+for breite in PC Handy; do
+  if [ "$breite" = Handy ]; then
+    export WUEHLMAUS_ABLAGE=$eigene_ablage
+    compose up --no-build --wait || fehler 'Mit eigenem Ordner für die Ablage wird die Anwendung nicht bereit.'
+  fi
+  code=$(code_vom_geraet)
+  einrichtung "$breite" beginn
+  lege_schluessel_an
+  chmod 777 "$eigene_ablage"
+  compose restart backend
+  compose up --no-build --wait || fehler 'Während der Einrichtung wird das Backend nach dem Neustart nicht bereit.'
+  einrichtung "$breite" fortsetzung
+  compose rm --stop --force backend datenbank
+  docker volume rm --force wuehlmaus-pruefung_datenbank wuehlmaus-pruefung_ablage >/dev/null
+  rm "$WUEHLMAUS_SCHLUESSEL/hauptschluessel"
+  chmod 700 "$eigene_ablage"
+done
+export WUEHLMAUS_ABLAGE=ablage
+compose up --no-build --wait || fehler 'Die Container werden nach der Einrichtung nicht wieder bereit.'
+echo 'Eine leere Installation lässt sich im Browser einrichten, auch in Handybreite. Nach Abbruch und Neustart geht es weiter, fehlende Rechte und ein fehlender Hauptschlüssel werden erklärt.'
+
 [ "$(curl -sS -o /dev/null -w '%{http_code}' "$adresse/api/personen")" = 401 ] ||
   fehler 'Ohne Anmeldung ist mehr als die Anmeldung erreichbar.'
 curl -fsS "$adresse/api/zustand" | grep -q '"hinweise":\[\]' || fehler 'Hinweise erscheinen auch ohne Anmeldung.'
-code_vom_geraet() { compose exec -T backend java -jar wuehlmaus.jar einrichtungscode | awk '/^Einrichtungscode:/ { print $NF }'; }
 konto() { echo "{\"code\": \"$1\", \"name\": \"Prüfung\", \"anmeldename\": \"pruefung\", \"passwort\": \"nur-fuer-die-pruefung\"}"; }
 [ "$(sende POST /api/anmeldung/ersteinrichtung "$(konto egal)")" = 403 ] ||
   fehler 'Eine Änderung geht ohne Schutz gegen fremde Seiten.'
@@ -74,12 +106,13 @@ code=$(code_vom_geraet)
 [ "$(sende POST /api/anmeldung/ersteinrichtung "$(konto "$code")")" = 409 ] || fehler 'Die Ersteinrichtung geht mehrmals.'
 angemeldet -f "$adresse/api/personen" | grep -q '"rolle":"VERWALTER"' || fehler 'Die Anmeldung gilt nicht.'
 if code_vom_geraet | grep -q .; then fehler 'Nach der Ersteinrichtung gibt es noch einen Einrichtungscode.'; fi
+angemeldet -f "$adresse/api/anmeldung" | grep -q '"einrichtungLaeuft":true' || fehler 'Nach dem ersten Konto beginnt keine Einrichtung.'
+[ "$(sende POST /api/einrichtung/abschluss '')" = 204 ] || fehler 'Die Einrichtung lässt sich nicht abschließen.'
 echo 'Ohne Anmeldung sind nur Anmeldung und Zustand erreichbar, das erste Konto entsteht einmal und nur mit dem Code vom Gerät.'
 
 angemeldet -f "$adresse/api/zustand" | grep -q '"zugang.hauptschluesselFehlt"' ||
   fehler 'Ohne Hauptschlüssel fehlt der Hinweis darauf.'
-echo "1:$(openssl rand -base64 32)" >"$WUEHLMAUS_SCHLUESSEL/hauptschluessel"
-chmod 644 "$WUEHLMAUS_SCHLUESSEL/hauptschluessel"
+lege_schluessel_an
 compose restart backend
 compose up --no-build --wait || fehler 'Mit Hauptschlüssel wird das Backend nicht bereit.'
 if angemeldet -f "$adresse/api/zustand" | grep -qi hauptschluessel; then fehler 'Der Hauptschlüssel wird nicht angenommen.'; fi
@@ -100,12 +133,6 @@ echo 'Das eingebaute Modell wird einmal geladen und ist bereit, die Anwendung l�
 java_angaben=$(compose exec -T backend java -XshowSettings:properties -version 2>&1)
 grep -q 'sun.jnu.encoding = UTF-8' <<<"$java_angaben" ||
   fehler 'Das Backend kann keine Dateinamen mit Umlauten anlegen.'
-kennzeichen=ablage/.wuehlmaus-ablage
-compose exec -T backend mv "$kennzeichen" ablage/verlegt
-warte_auf_hinweise '"bereit":true.*"ablage.kennzeichenFehlt"' 'Ohne Dateiablage fehlt der Hinweis, oder die Anwendung steht still.'
-compose exec -T backend mv ablage/verlegt "$kennzeichen"
-warte_auf_hinweise '"hinweise":\[\]' 'Die Dateiablage wird nicht wieder erkannt.'
-echo 'Ohne Dateiablage läuft die Anwendung mit einem Hinweis weiter.'
 
 llm() { echo "{\"adresse\": \"$1\", \"modell\": \"probe\", \"ausserhalbBestaetigt\": false}"; }
 [ "$(sende PUT /api/llm "$(llm https://192.0.2.1)")" = 409 ] ||
@@ -211,6 +238,15 @@ done
 [ "$(compose exec -T backend bash -c 'cd ablage && find Eingang Intern -type f | LC_ALL=C sort')" = $'Intern/Scan Handy.txt\nIntern/Scan PC.txt' ] ||
   fehler 'Dateien im Eingang werden nicht in den internen Bereich geholt.'
 echo 'Dateien im Eingang werden von selbst zu Dokumenten.'
+
+# Erst jetzt: Solange es dort keine Dokumente gibt, richtet sich die Ablage einfach neu ein.
+kennzeichen=ablage/.wuehlmaus-ablage
+compose exec -T backend mv "$kennzeichen" ablage/verlegt
+warte_auf_hinweise '"bereit":true.*"ablage.kennzeichenFehlt"' 'Ohne Dateiablage fehlt der Hinweis, oder die Anwendung steht still.'
+compose exec -T backend mv ablage/verlegt "$kennzeichen"
+warte_auf_hinweise '"hinweise":\[\]' 'Die Dateiablage wird nicht wieder erkannt.'
+echo 'Ohne Dateiablage läuft die Anwendung mit einem Hinweis weiter.'
+
 sql "UPDATE dokument SET beschraenkt_selbst = true
        WHERE id = (SELECT dokument_id FROM datei WHERE pfad = 'Verträge/Müller.txt')"
 verborgen=$(sql "SELECT nummer FROM dokument WHERE beschraenkt_selbst")

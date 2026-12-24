@@ -4,6 +4,7 @@ import io.github.damaurer.wuehlmaus.api.Abgelehnt;
 import io.github.damaurer.wuehlmaus.api.NichtGefunden;
 import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
+import io.github.damaurer.wuehlmaus.einrichtung.Einrichtungsstand;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.Comparator;
@@ -56,6 +57,7 @@ public class Konten {
     private final PersonRepository personen;
     private final Sitzungen sitzungen;
     private final Einrichtungscodes einrichtungscodes;
+    private final Einrichtungsstand einrichtungsstand;
     private final Passwoerter passwoerter;
     private final JdbcClient jdbc;
     private final TransactionTemplate transaktion;
@@ -64,12 +66,14 @@ public class Konten {
             PersonRepository personen,
             Sitzungen sitzungen,
             Einrichtungscodes einrichtungscodes,
+            Einrichtungsstand einrichtungsstand,
             Passwoerter passwoerter,
             JdbcClient jdbc,
             TransactionTemplate transaktion) {
         this.personen = personen;
         this.sitzungen = sitzungen;
         this.einrichtungscodes = einrichtungscodes;
+        this.einrichtungsstand = einrichtungsstand;
         this.passwoerter = passwoerter;
         this.jdbc = jdbc;
         this.transaktion = transaktion;
@@ -107,8 +111,16 @@ public class Konten {
             einrichtungscodes.loeseEin(code);
             UUID id = personen.save(verwalter).id();
             protokolliere(id, "konto_angelegt", id);
+            einrichtungsstand.beginne();
             return id;
         });
+    }
+
+    /** Ob die Oberfläche diese Person zuerst durch die Einrichtung führt. Das betrifft nur Verwalter. */
+    boolean einrichtungLaeuft(EigenesKonto konto) {
+        return konto.rolle() == Person.Rolle.VERWALTER
+                && !konto.passwortVorlaeufig()
+                && alsDienst(einrichtungsstand::laeuft);
     }
 
     /** @return der Wert für das Sitzungscookie */

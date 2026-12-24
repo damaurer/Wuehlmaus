@@ -143,6 +143,8 @@ class FunktionskatalogTest {
             Lege ein Konto für Lina an,       PERSONEN
             Wo kann ich das LLM einstellen?,  LLM
             Ändere den API-Schlüssel,         LLM
+            Öffne die Einrichtung,            EINRICHTUNG
+            Was muss noch eingerichtet werden?, EINRICHTUNG
             """)
     void woNurDerVerwalterEtwasDarfFuehrtDerWegNurIhnHin(String nachricht, Sprungziel ziel) {
         Ergebnis alsNutzerin = nimmAn(katalog, nachricht);

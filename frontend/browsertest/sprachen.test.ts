@@ -28,7 +28,7 @@ async function istBenutzbar(page: Page, code: string, richtung: string) {
       const breite = document.documentElement.clientWidth;
       const sichtbar = [
         ...document.querySelectorAll<HTMLElement>(
-          'main :is(a, button, input, select, h1, h2, h3, p, label), app-neuigkeiten :is(a, button), nav a',
+          'main :is(a, button, input, select, h1, h2, h3, p, label), app-neuigkeiten :is(a, button), nav a, main code',
         ),
       ].filter((e) => e.checkVisibility({ visibilityProperty: true }) && !e.closest('.schicht'));
       const hinaus = sichtbar.filter((e) => {
@@ -162,6 +162,18 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
         await expect(page.locator(`${teil} form`)).toBeVisible();
       }
       await istBenutzbar(page, code, richtung);
+
+      await page.locator('app-offene-punkte button').click();
+      const schritte = page.locator('app-einrichtung nav button');
+      await expect(schritte.first()).toBeVisible();
+      for (let i = 0; i < (await schritte.count()); i++) {
+        await schritte.nth(i).click();
+        await expect(schritte.nth(i)).toHaveAttribute('aria-current', 'step');
+        for (const klappe of await page.locator('app-einrichtung summary').all()) {
+          await klappe.click();
+        }
+        await istBenutzbar(page, code, richtung);
+      }
     });
   });
 }

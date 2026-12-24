@@ -36,6 +36,11 @@ wuehlmaus:
     # So lange muss eine neue Datei unverändert bleiben, bis sie als vollständig gilt.
     # Gilt auch für den Eingang.
     ruhe: 30s
+  # Dieselben Ordner, wie sie auf dem Gerät heißen. Nur für Zeilen und Befehle in der Einrichtung.
+  auf-dem-geraet:
+    ablage: ''
+    bestand: ''
+    schluessel: ''
   # Der Ordner „Eingang“ in der Ablage. So oft wird nachgesehen, ob etwas Neues darin liegt.
   eingang:
     takt: 10s

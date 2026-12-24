@@ -37,6 +37,8 @@ class DateiablageTest {
 
     @BeforeEach
     void vergissDieAblage() {
+        Zugriff.alsDienst(
+                () -> jdbc.sql("delete from datei where ablage_id is not null").update());
         Zugriff.alsDienst(() -> jdbc.sql("delete from ablage").update());
     }
 
@@ -65,6 +67,7 @@ class DateiablageTest {
     @Test
     void derLeereOrdnerEinerFehlendenFreigabeWirdNichtBenutzt(@TempDir Path leer) throws IOException {
         pruefe(ordner);
+        legeDokumentAn();
 
         Dateiablage ohneFreigabe = pruefe(leer);
 
@@ -76,6 +79,23 @@ class DateiablageTest {
         assertThatThrownBy(() -> ohneFreigabe.ablage().listeAuf(Ablagepfad.WURZEL))
                 .isInstanceOf(AblageNichtErreichbar.class);
         assertThat(leer).isEmptyDirectory();
+    }
+
+    @Test
+    void ohneDokumenteLaesstSichDerOrdnerNochWechseln(@TempDir Path anderer) throws IOException {
+        pruefe(ordner);
+
+        Dateiablage gewechselt = pruefe(anderer);
+
+        assertThat(gewechselt.hinweis()).isEmpty();
+        gewechselt.ablage().schreibe(new Ablagepfad("a.txt"), new ByteArrayInputStream(new byte[] {1}));
+        assertThat(anderer.resolve("a.txt")).exists();
+        assertThat(OrdnerAblage.liesKennzeichen(anderer))
+                .contains(kennungen().getFirst().toString());
+
+        // Der frühere bringt sein eigenes Kennzeichen mit.
+        assertThat(pruefe(ordner).hinweis()).isEmpty();
+        assertThat(kennungen()).hasSize(1);
     }
 
     @Test
@@ -136,6 +156,15 @@ class DateiablageTest {
         Dateiablage dateiablage = new Dateiablage(jdbc, wurzel, Duration.ofSeconds(10));
         dateiablage.pruefe();
         return dateiablage;
+    }
+
+    private void legeDokumentAn() {
+        Zugriff.alsDienst(() -> jdbc.sql("""
+                        with neu as (insert into dokument (titel) values ('Brief') returning id)
+                        insert into datei (dokument_id, ablage_id, pfad, sha256, groesse, geaendert_am, mime)
+                        select neu.id, ablage.id, 'Archiv/Brief.pdf', sha256('x'), 1, now(), 'application/pdf'
+                          from neu, ablage
+                        """).update());
     }
 
     private List<UUID> kennungen() {

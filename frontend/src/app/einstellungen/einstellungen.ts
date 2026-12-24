@@ -4,6 +4,7 @@ import { Anmeldung } from '../anmeldung/anmeldung';
 import { lies } from '../api/api';
 import { Knopf } from '../bausteine/knopf';
 import { Seite } from '../bausteine/seite';
+import { OffenePunkte } from '../einrichtung/offene-punkte';
 import { Installation } from '../rahmen/installation';
 import { MeinKonto } from './mein-konto';
 import { Personen } from './personen';
@@ -13,7 +14,7 @@ import { Texte } from '../sprache/texte';
 
 @Component({
   selector: 'app-einstellungen',
-  imports: [Knopf, MeinKonto, Personen, Seite, Sprachmodell, Ziele],
+  imports: [Knopf, MeinKonto, OffenePunkte, Personen, Seite, Sprachmodell, Ziele],
   templateUrl: './einstellungen.html',
   styleUrl: './einstellungen.css',
 })

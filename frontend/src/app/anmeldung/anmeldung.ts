@@ -24,6 +24,9 @@ export class Anmeldung {
 
   readonly person = computed(() => this.stand()?.person);
 
+  /** Hat die Person die Einrichtung geöffnet oder verlassen, gilt das bis zum Neuladen. */
+  private readonly einrichtungOffen = signal<boolean | undefined>(undefined);
+
   /** Was die Anwendung gerade zeigt. */
   readonly schritt = computed(() => {
     const stand = this.stand();
@@ -36,7 +39,10 @@ export class Anmeldung {
     if (!stand.person) {
       return 'anmelden';
     }
-    return stand.person.passwortVorlaeufig ? 'passwort' : 'fertig';
+    if (stand.person.passwortVorlaeufig) {
+      return 'passwort';
+    }
+    return (this.einrichtungOffen() ?? stand.einrichtungLaeuft) ? 'einrichtung' : 'fertig';
   });
 
   async lade() {
@@ -90,6 +96,14 @@ export class Anmeldung {
     await this.lade();
   }
 
+  oeffneEinrichtung() {
+    this.einrichtungOffen.set(true);
+  }
+
+  verlasseEinrichtung() {
+    this.einrichtungOffen.set(false);
+  }
+
   async meldeAn(anmeldename: string, passwort: string) {
     await this.aenderung.sende('post', '/api/anmeldung', { inhalt: { anmeldename, passwort } });
     await this.lade();
@@ -107,7 +121,8 @@ export class Anmeldung {
 
   /** Die Sitzung gilt nicht mehr. Damit verschwindet auch alles, was noch auf dem Bildschirm stand. */
   beendet() {
-    this.stand.update((stand) => stand && { eingerichtet: true });
+    this.einrichtungOffen.set(undefined);
+    this.stand.update((stand) => stand && { eingerichtet: true, einrichtungLaeuft: false });
     void this.texte.wechsle();
   }
 }

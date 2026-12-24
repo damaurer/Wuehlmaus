@@ -13,11 +13,14 @@ export class Seitentitel extends TitleStrategy {
   private readonly t = inject(Texte).t;
 
   override updateTitle(zustand: RouterStateSnapshot) {
-    // Vor der Anmeldung steht statt der Ansicht der Zugang da, unter derselben Adresse.
+    // Der Zugang und die Einrichtung stehen unter derselben Adresse statt der Ansicht da.
+    const schritt = this.anmeldung.schritt();
     const ansicht =
-      this.anmeldung.schritt() === 'fertig'
+      schritt === 'fertig'
         ? (this.buildTitle(zustand) as Schluessel | undefined)
-        : 'anmeldung.anmelden';
+        : schritt === 'einrichtung'
+          ? 'einrichtung.titel'
+          : 'anmeldung.anmelden';
     this.titel.setTitle(
       ansicht ? this.t('app.seitentitel', { ansicht: this.t(ansicht) }) : 'Wühlmaus',
     );

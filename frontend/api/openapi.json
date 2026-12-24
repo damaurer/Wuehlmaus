@@ -672,6 +672,96 @@
         "tags" : [ "einlesen-controller" ]
       }
     },
+    "/api/einrichtung" : {
+      "get" : {
+        "operationId" : "fortschritt",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Fortschritt"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "einrichtung-controller" ]
+      }
+    },
+    "/api/einrichtung/abschluss" : {
+      "post" : {
+        "operationId" : "schliesseAb",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "einrichtung-controller" ]
+      }
+    },
+    "/api/einrichtung/geraet" : {
+      "get" : {
+        "operationId" : "geraet",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Befund"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "geraet-controller" ]
+      }
+    },
+    "/api/einrichtung/{art}/bestaetigung" : {
+      "post" : {
+        "operationId" : "bestaetige_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "art",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "GERAET", "LLM", "PERSONEN" ]
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "einrichtung-controller" ]
+      }
+    },
+    "/api/einrichtung/{art}/ueberspringen" : {
+      "post" : {
+        "operationId" : "ueberspringe",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "art",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "GERAET", "LLM", "PERSONEN" ]
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "einrichtung-controller" ]
+      }
+    },
     "/api/gespraeche" : {
       "get" : {
         "operationId" : "liste",
@@ -1568,11 +1658,14 @@
           "eingerichtet" : {
             "type" : "boolean"
           },
+          "einrichtungLaeuft" : {
+            "type" : "boolean"
+          },
           "person" : {
             "$ref" : "#/components/schemas/EigenesKonto"
           }
         },
-        "required" : [ "eingerichtet" ]
+        "required" : [ "eingerichtet", "einrichtungLaeuft" ]
       },
       "Anzahl" : {
         "type" : "object",
@@ -1616,6 +1709,32 @@
           }
         },
         "required" : [ "nummer" ]
+      },
+      "Befund" : {
+        "type" : "object",
+        "properties" : {
+          "befehle" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "ergebnis" : {
+            "type" : "string",
+            "enum" : [ "GUT", "FREIWILLIG", "FEHLT" ]
+          },
+          "punkt" : {
+            "type" : "string",
+            "enum" : [ "ABLAGE", "BESTAND", "HAUPTSCHLUESSEL", "VERSCHLUESSELUNG" ]
+          },
+          "text" : {
+            "$ref" : "#/components/schemas/Text"
+          },
+          "zeile" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "befehle", "ergebnis", "punkt", "text" ]
       },
       "Bestaetigung" : {
         "type" : "object",
@@ -2035,6 +2154,21 @@
           }
         },
         "required" : [ "andererPerson", "angabe", "weiterer" ]
+      },
+      "Fortschritt" : {
+        "type" : "object",
+        "properties" : {
+          "laeuft" : {
+            "type" : "boolean"
+          },
+          "schritte" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Schrittstand"
+            }
+          }
+        },
+        "required" : [ "laeuft", "schritte" ]
       },
       "Frage" : {
         "type" : "object",
@@ -2552,6 +2686,22 @@
           }
         },
         "required" : [ "art", "ergebnis", "text" ]
+      },
+      "Schrittstand" : {
+        "type" : "object",
+        "properties" : {
+          "art" : {
+            "type" : "string",
+            "enum" : [ "GERAET", "LLM", "PERSONEN" ]
+          },
+          "bearbeitet" : {
+            "type" : "boolean"
+          },
+          "erledigt" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "art", "bearbeitet", "erledigt" ]
       },
       "Seiteninhalt" : {
         "type" : "object",

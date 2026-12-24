@@ -1,0 +1,52 @@
+<h2>{{ t('geraetepruefung.titel') }}</h2>
+<p class="neben">{{ t('geraetepruefung.erklaerung') }}</p>
+@if (befunde(); as befunde) {
+  <ul role="status" [attr.aria-label]="t('geraetepruefung.punkte')">
+    @for (befund of befunde; track befund.punkt) {
+      <li>
+        <h3 [class.fehlt]="befund.ergebnis === 'FEHLT'">
+          {{
+            t('geraetepruefung.punktMitErgebnis', {
+              punkt: t(punkte[befund.punkt]),
+              ergebnis: t(ergebnisse[befund.ergebnis]),
+            })
+          }}
+        </h3>
+        <p>{{ t(befund.text) }}</p>
+        @if (befund.ergebnis === 'FEHLT') {
+          @if (befund.zeile) {
+            <p>{{ t('geraetepruefung.zeilePruefen') }}</p>
+            <code dir="ltr">{{ befund.zeile }}</code>
+          }
+          @if (befund.befehle.length) {
+            <p>{{ t('geraetepruefung.nurBefehle', { anzahl: befund.befehle.length }) }}</p>
+          }
+          @for (befehl of befund.befehle; track befehl) {
+            <code dir="ltr">{{ befehl }}</code>
+          }
+        } @else if (befund.zeile) {
+          <details>
+            <summary>
+              {{
+                t(
+                  befund.punkt === 'BESTAND'
+                    ? 'geraetepruefung.bestandEinstellen'
+                    : 'geraetepruefung.eigenerOrdner'
+                )
+              }}
+            </summary>
+            <div>
+              <p>{{ t('geraetepruefung.zeile') }}</p>
+              <code dir="ltr">{{ befund.zeile }}</code>
+              <p>{{ t('geraetepruefung.befehle', { anzahl: befund.befehle.length }) }}</p>
+              @for (befehl of befund.befehle; track befehl) {
+                <code dir="ltr">{{ befehl }}</code>
+              }
+            </div>
+          </details>
+        }
+      </li>
+    }
+  </ul>
+  <p class="neben">{{ t('geraetepruefung.laufend') }}</p>
+}
