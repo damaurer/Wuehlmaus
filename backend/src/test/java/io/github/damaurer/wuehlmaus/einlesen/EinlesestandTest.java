@@ -307,7 +307,7 @@ class EinlesestandTest {
     }
 
     private List<String> titel(UUID person) {
-        return Zugriff.alsPerson(person, () -> dokumente.liste(person, null, null, 0)).dokumente().stream()
+        return Zugriff.alsPerson(person, () -> dokumente.liste(person, null, null, null, 0)).dokumente().stream()
                 .map(Dokument::titel)
                 .toList();
     }

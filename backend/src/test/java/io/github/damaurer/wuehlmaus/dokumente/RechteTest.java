@@ -54,6 +54,7 @@ class RechteTest {
             "POST /api/anmeldung/ersteinrichtung",
             "PUT /api/ich/passwort",
             "PUT /api/ich/sprache",
+            "POST /api/neuigkeiten/gesehen",
             "GET /api/personen",
             "GET /api/personen/namen",
             "POST /api/personen",
@@ -97,6 +98,7 @@ class RechteTest {
                             List.of(
                                     geheim -> get("/api/dokumente?alle=true"),
                                     geheim -> get("/api/dokumente?alle=true&verzeichnis=" + INHALT),
+                                    geheim -> get("/api/dokumente?alle=true&neuSeit=2020-01-01T00:00:00Z"),
                                     geheim -> get("/api/dokumente?besitzer=" + geheim.besitzerin()))),
                     Map.entry(
                             "GET /api/dokumente/{nummer}", List.of(geheim -> get("/api/dokumente/" + geheim.nummer()))),
@@ -167,6 +169,7 @@ class RechteTest {
                             List.of(
                                     geheim -> get("/api/vorschlaege?alle=true"),
                                     geheim -> get("/api/vorschlaege?besitzer=" + geheim.besitzerin()))),
+                    Map.entry("GET /api/neuigkeiten", List.of(geheim -> get("/api/neuigkeiten"))),
                     Map.entry("GET /api/vorschlaege/anzahl", List.of(geheim -> get("/api/vorschlaege/anzahl"))),
                     // Die Einordnung gibt es nicht. Dass es eine andere gibt, erfährt nur die Besitzerin.
                     Map.entry(
@@ -392,6 +395,13 @@ class RechteTest {
 
     private Geheim geheim(UUID dokument) {
         daten.aendere("insert into dokument_besitzer values (?, ?)", dokument, besitzerin);
+        // Auch für die Unbefugte war es einmal neu, inzwischen darf sie es nicht mehr sehen.
+        daten.aendere(
+                "insert into dokument_neu (dokument_id, person_id) values (?, ?), (?, ?) on conflict do nothing",
+                dokument,
+                besitzerin,
+                dokument,
+                unbefugt);
         UUID art = daten.neu("insert into dokumenttyp (name) values (gen_random_uuid()::text) returning id");
         UUID absender = daten.neu("insert into absender (name) values (gen_random_uuid()::text) returning id");
         daten.aendere(

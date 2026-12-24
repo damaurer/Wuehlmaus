@@ -13,6 +13,7 @@ import java.sql.Types;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
@@ -46,7 +47,7 @@ public class Dokumente {
             """;
 
     /** Was sich nicht lesen ließ, steht beim Stand des Einlesens, bis jemand die Angaben ergänzt. */
-    private static final String BRAUCHBAR = "(not d.unlesbar or d.ergaenzt_am is not null)";
+    static final String BRAUCHBAR = "(not d.unlesbar or d.ergaenzt_am is not null)";
 
     private static final int JE_SEITE = 50;
     private static final int TITEL_HOECHSTENS = 200;
@@ -61,6 +62,13 @@ public class Dokumente {
     /** Auch was in Ordnern darunter liegt. */
     private static final String LIEGT_IN =
             "(cast(:verzeichnis as text) is null or starts_with(" + PFAD + ", cast(:verzeichnis as text) || '/'))";
+
+    /** Was die Person selbst betrifft, egal wessen Dokumente sie gerade ansieht. */
+    private static final String NEU = """
+            (cast(:neuSeit as timestamptz) is null or exists (
+              select from dokument_neu n
+               where n.dokument_id = d.id and n.person_id = :ich and n.seit > :neuSeit))
+            """;
 
     /** Alles aus der Tabelle samt Absender, Besitzern und dem Ort der Datei. */
     private static final String SPALTEN = "select d.*, " + PFAD + """
@@ -189,21 +197,25 @@ public class Dokumente {
      * @param besitzer nur Dokumente dieser Person samt den gemeinsamen, {@code null} für alle
      * @param verzeichnis nur Dokumente, deren Datei in diesem Ordner oder darunter liegt, {@code null} für alle.
      *     Geschrieben wie der Anfang von {@link Dokument#pfad}, ohne Schrägstrich am Ende
+     * @param neuSeit nur Dokumente, die für {@code ich} nach diesem Zeitpunkt dazukamen, {@code null} für alle
      * @param seite beginnt bei 0
      */
-    public Dokumentliste liste(UUID ich, @Nullable UUID besitzer, @Nullable String verzeichnis, int seite) {
-        String auswahl =
-                " from dokument d where " + SICHTBAR + " and " + BRAUCHBAR + " and " + GEHOERT + " and " + LIEGT_IN;
+    public Dokumentliste liste(
+            UUID ich, @Nullable UUID besitzer, @Nullable String verzeichnis, @Nullable Instant neuSeit, int seite) {
+        String auswahl = " from dokument d where " + String.join(" and ", SICHTBAR, BRAUCHBAR, GEHOERT, LIEGT_IN, NEU);
+        OffsetDateTime seit = neuSeit == null ? null : neuSeit.atOffset(ZoneOffset.UTC);
         long gesamt = jdbc.sql("select count(*)" + auswahl)
                 .param("ich", ich)
                 .param("besitzer", besitzer)
                 .param("verzeichnis", verzeichnis)
+                .param("neuSeit", seit, Types.TIMESTAMP_WITH_TIMEZONE)
                 .query(Long.class)
                 .single();
         List<Dokument> dokumente = jdbc.sql(SPALTEN + auswahl + " order by d.nummer desc limit :anzahl offset :ab")
                 .param("ich", ich)
                 .param("besitzer", besitzer)
                 .param("verzeichnis", verzeichnis)
+                .param("neuSeit", seit, Types.TIMESTAMP_WITH_TIMEZONE)
                 .param("anzahl", JE_SEITE)
                 .param("ab", (long) Math.max(seite, 0) * JE_SEITE)
                 .query(Dokumente::lies)

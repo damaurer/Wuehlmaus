@@ -6,6 +6,7 @@ import { Anmeldung } from './anmeldung/anmeldung';
 import { Zugang } from './anmeldung/zugang';
 import { Knopf } from './bausteine/knopf';
 import { Symbolbild } from './bausteine/symbol';
+import { Neuigkeiten } from './neuigkeiten/neuigkeiten';
 import { Aktualisierung } from './rahmen/aktualisierung';
 import { BEREICHE, menueAus } from './rahmen/bereiche';
 import { Heimnetz } from './rahmen/heimnetz';
@@ -20,6 +21,7 @@ import { Texte } from './sprache/texte';
     KiHinweis,
     Knopf,
     Navigation,
+    Neuigkeiten,
     RouterLink,
     RouterOutlet,
     Symbolbild,
@@ -78,6 +80,11 @@ export class App {
       .subscribe(() =>
         setTimeout(() => this.zumInhalt(router.parseUrl(router.url).fragment ?? undefined)),
       );
+  }
+
+  /** Der Fokus stand auf etwas, das gerade verschwindet. */
+  protected nachWechsel() {
+    setTimeout(() => this.zumInhalt());
   }
 
   /** @param abschnitt dessen Überschrift, wenn es ihn gibt, sonst die der Seite */

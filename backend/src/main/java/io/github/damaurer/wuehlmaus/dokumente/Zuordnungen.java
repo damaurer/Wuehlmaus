@@ -172,6 +172,7 @@ public class Zuordnungen {
         }
         speichereAngaben(dokument, vorschlag);
         speichereOrt(
+                null,
                 dokument,
                 ordner,
                 ziel.besitzer() == null ? List.of() : List.of(ziel.besitzer()),
@@ -226,14 +227,40 @@ public class Zuordnungen {
                 .update();
     }
 
-    /** Wem es gehört und wo es liegt. Den Ordner muss es schon geben. */
+    /**
+     * Wem es gehört und wo es liegt. Den Ordner muss es schon geben. Wen es bisher nicht betraf, der erfährt beim
+     * nächsten Öffnen der App davon.
+     *
+     * @param ich wer das entscheidet, {@code null}, wenn es von selbst geschieht
+     */
     void speichereOrt(
+            @Nullable UUID ich,
             UUID dokument,
             UUID ordner,
             List<UUID> besitzer,
             boolean gemeinsam,
             @Nullable UUID kategorie,
             @Nullable Integer jahr) {
+        jdbc.sql("""
+                        insert into dokument_neu (dokument_id, person_id)
+                        select d.id, p.id from dokument d cross join person p
+                         where d.id = :dokument and (:gemeinsam or p.id = any (:besitzer))
+                           and p.id is distinct from cast(:ich as uuid)
+                           and not d.gemeinsam
+                           and not (d.ordner_id is null and d.eingeliefert_von is not distinct from p.id)
+                           and not exists (select from dokument_besitzer b
+                                            where b.dokument_id = d.id and b.person_id = p.id)
+                        on conflict do nothing
+                        """)
+                .param("dokument", dokument)
+                .param("gemeinsam", gemeinsam)
+                .param("besitzer", besitzer.toArray(UUID[]::new))
+                .param("ich", ich)
+                .update();
+        // Wer selbst entscheidet, kennt es schon.
+        jdbc.sql("delete from dokument_neu where dokument_id = ? and person_id = cast(? as uuid)")
+                .params(dokument, ich)
+                .update();
         jdbc.sql("delete from dokument_besitzer where dokument_id = ?")
                 .param(dokument)
                 .update();

@@ -1,11 +1,11 @@
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { TitleStrategy, provideRouter } from '@angular/router';
+import { Router, TitleStrategy, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { SwUpdate } from '@angular/service-worker';
-import { Subject } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import { PROBESPRACHEN } from '../sprachen/probesprachen';
 import { DEUTSCH } from '../sprachen/sprachen';
 import { sitzungBeobachten } from './anmeldung/anmeldung';
@@ -18,6 +18,8 @@ import { Texte } from './sprache/texte';
 
 describe('App', () => {
   const offeneVorschlaege = signal(0);
+  /** Was die App beim Öffnen meldet. Offene Anfragen danach hielten sonst jeden Test auf. */
+  let neuigkeiten: object[] = [];
   const versionen = new Subject<{ type: string }>();
 
   const erika = {
@@ -31,7 +33,16 @@ describe('App', () => {
   async function starte(stand: object = { eingerichtet: true, person: erika }, status = 200) {
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(withInterceptors([heimnetzBeobachten, sitzungBeobachten])),
+        provideHttpClient(
+          withInterceptors([
+            (anfrage, weiter) =>
+              anfrage.url === '/api/neuigkeiten'
+                ? of(new HttpResponse({ body: neuigkeiten }))
+                : weiter(anfrage),
+            heimnetzBeobachten,
+            sitzungBeobachten,
+          ]),
+        ),
         provideHttpClientTesting(),
         provideRouter(routes),
         { provide: TitleStrategy, useClass: Seitentitel },
@@ -213,6 +224,68 @@ describe('App', () => {
     anfrage.flush('', { status: 502, statusText: 'Bad Gateway' });
     await ansicht.whenStable();
     expect(seite.textContent).not.toContain('Keine Verbindung zur Wühlmaus.');
+  });
+
+  describe('Neuigkeiten', () => {
+    afterEach(() => (neuigkeiten = []));
+
+    const dokumente = {
+      art: 'neue_dokumente',
+      text: { schluessel: 'neuigkeit.dokumente', werte: { anzahl: 5, unsicher: 1 } },
+      adresse: '/dokumente?neuSeit=2026-01-02T10:00:00Z',
+      bis: '2026-01-03T10:00:00Z',
+    };
+    const frist = {
+      art: 'vorschlagsfrist',
+      text: { schluessel: 'neuigkeit.vorschlagsfrist', werte: { anzahl: 1, tage: 2 } },
+      adresse: '/eingang',
+      bis: '2026-01-03T10:00:00Z',
+    };
+    const zeilen = (seite: HTMLElement) =>
+      [...seite.querySelectorAll('app-neuigkeiten a')].map((a) => a.textContent?.trim());
+
+    it('stehen beim Öffnen da und führen zur Liste, jede nur einmal', async () => {
+      neuigkeiten = [dokumente, frist];
+      const { ansicht, seite, http } = await starte();
+      expect(zeilen(seite)).toEqual([
+        '5 neue Dokumente seit deinem letzten Besuch, 1 davon unsicher.',
+        'Ein Vorschlag gilt in höchstens 2 Tagen als angenommen.',
+      ]);
+
+      const verweis = seite.querySelector<HTMLAnchorElement>('app-neuigkeiten a')!;
+      expect(verweis.getAttribute('href')).toBe(dokumente.adresse);
+      verweis.click();
+      const anfrage = http.expectOne('/api/neuigkeiten/gesehen');
+      expect(anfrage.request.body).toEqual([{ art: dokumente.art, bis: dokumente.bis }]);
+      await vi.waitFor(() => expect(zeilen(seite)).toHaveLength(1));
+      await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe(dokumente.adresse));
+
+      // Kommt die Person zurück, bevor das Backend es weiß, bleibt die Zeile trotzdem weg.
+      document.dispatchEvent(new Event('visibilitychange'));
+      await new Promise((weiter) => setTimeout(weiter));
+      ansicht.detectChanges();
+      expect(zeilen(seite)).toHaveLength(1);
+      anfrage.flush(null);
+    });
+
+    it('lassen sich schließen und kommen erst mit etwas Neuem wieder', async () => {
+      neuigkeiten = [dokumente];
+      const { seite, http } = await starte();
+      seite.querySelector<HTMLButtonElement>('app-neuigkeiten button')!.click();
+      http.expectOne('/api/neuigkeiten/gesehen').flush(null);
+      await vi.waitFor(() => expect(zeilen(seite)).toEqual([]));
+
+      const weitere = {
+        ...dokumente,
+        text: { schluessel: 'neuigkeit.dokumente', werte: { anzahl: 1, unsicher: 0 } },
+        bis: '2026-01-04T10:00:00Z',
+      };
+      neuigkeiten = [weitere];
+      document.dispatchEvent(new Event('visibilitychange'));
+      await vi.waitFor(() =>
+        expect(zeilen(seite)).toEqual(['1 neues Dokument seit deinem letzten Besuch.']),
+      );
+    });
   });
 
   it('bietet eine neue Version an', async () => {

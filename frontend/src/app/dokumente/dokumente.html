@@ -33,6 +33,19 @@
     </div>
   }
 
+  @if (neuSeit(); as neuSeit) {
+    <div class="ordner">
+      <p>
+        @let satz = teile('suche.neuSeit', 'eingang', { tag: tag(neuSeit) });
+        {{ satz.davor }}<a routerLink="/eingang">{{ t('bereich.eingang') }}</a
+        >{{ satz.danach }}
+      </p>
+      <button type="button" app-knopf (click)="waehle({ neuSeit: null })">
+        {{ t('suche.neuAlle') }}
+      </button>
+    </div>
+  }
+
   <p class="neben">
     {{ einlesen() }}
     <a routerLink="/dokumente/einlesen">{{ t('einlesen.titel') }}</a>
@@ -58,7 +71,12 @@
               <h2>
                 <a
                   [routerLink]="['/dokumente', zeile.dokument.nummer]"
-                  [queryParams]="{ frage: frage() || null, wer: wer(), seite: zeile.seite }"
+                  [queryParams]="{
+                    frage: frage() || null,
+                    wer: wer(),
+                    neuSeit: neuSeit(),
+                    seite: zeile.seite,
+                  }"
                   ><bdi>{{ zeile.dokument.titel }}</bdi></a
                 >
               </h2>

@@ -93,6 +93,27 @@ describe('Dokumente', () => {
     expect(text('.ordner')).toEqual([]);
   });
 
+  it('zeigen nur, was neu ist, bis jemand auch ältere will', async () => {
+    const seit = '2026-01-02T10:00:00Z';
+    await oeffne(`/dokumente?neuSeit=${seit}`);
+    await beantworte(`/api/dokumente?neuSeit=${seit}&seite=0`, {
+      gesamt: 1,
+      dokumente: [dokument],
+    });
+    expect(text('.ordner p')).toEqual([
+      'Neu für dich seit 2. Januar 2026. Passt ein Ordner nicht, ändere ihn im Eingang.',
+    ]);
+
+    knopf('Auch ältere zeigen').click();
+    await beantworte('/api/dokumente?seite=0', { gesamt: 2, dokumente: [dokument] });
+    expect(text('.ordner')).toEqual([]);
+
+    // Was kein Zeitpunkt ist, zählt nicht.
+    await TestBed.inject(Router).navigateByUrl('/dokumente?neuSeit=gestern&teil=2');
+    await beantworte('/api/dokumente?seite=1', { gesamt: 60, dokumente: [dokument] });
+    expect(text('.ordner')).toEqual([]);
+  });
+
   it('finden Text und führen zur Fundstelle', async () => {
     await oeffne('/dokumente?frage=Kaution');
     const stelle = { seite: 3, text: 'Die Kaution beträgt', marken: [{ anfang: 4, ende: 11 }] };

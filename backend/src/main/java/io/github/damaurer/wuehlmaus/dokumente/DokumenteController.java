@@ -10,6 +10,7 @@ import io.github.damaurer.wuehlmaus.personen.Angemeldet;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.NoSuchFileException;
+import java.time.Instant;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.core.io.InputStreamResource;
@@ -48,16 +49,20 @@ class DokumenteController {
         this.originale = originale;
     }
 
-    /** Ohne Angabe nur die eigenen Dokumente. {@code alle} geht vor {@code besitzer}. */
+    /**
+     * Ohne Angabe nur die eigenen Dokumente. {@code alle} geht vor {@code besitzer}, {@code neuSeit} schränkt
+     * weiter ein.
+     */
     @GetMapping
     Dokumentliste liste(
             @AuthenticationPrincipal Angemeldet ich,
             @RequestParam(defaultValue = "false") boolean alle,
             @RequestParam(required = false) @Nullable UUID besitzer,
             @RequestParam(required = false) @Nullable String verzeichnis,
+            @RequestParam(required = false) @Nullable Instant neuSeit,
             @RequestParam(defaultValue = "0") int seite) {
         UUID vonWem = alle ? null : besitzer == null ? ich.id() : besitzer;
-        return dokumente.liste(ich.id(), vonWem, verzeichnis, seite);
+        return dokumente.liste(ich.id(), vonWem, verzeichnis, neuSeit, seite);
     }
 
     @GetMapping("/{nummer}")

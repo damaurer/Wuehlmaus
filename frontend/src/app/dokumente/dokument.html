@@ -3,7 +3,7 @@
     aktionen
     app-knopf
     routerLink="/dokumente"
-    [queryParams]="{ frage: frage() || null, wer: wer() }"
+    [queryParams]="{ frage: frage() || null, wer: wer(), neuSeit: neuSeit() }"
     >{{ t('dokument.zurueckZurListe') }}</a
   >
   @if (einzelheiten.hasValue() && einzelheiten.value().dokument.pfad) {
