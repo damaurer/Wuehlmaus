@@ -34,11 +34,14 @@ details p + p {
 code {
   display: block;
   padding: 10px 12px;
-  overflow-wrap: anywhere;
   background: var(--farbe-flaeche);
   border: 1px solid var(--farbe-linie);
   border-radius: var(--rundung);
   user-select: all;
+}
+
+code span {
+  white-space: nowrap;
 }
 
 .hinweis {

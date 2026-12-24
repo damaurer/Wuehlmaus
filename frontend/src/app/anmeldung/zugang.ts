@@ -20,7 +20,8 @@ export class Zugang {
   private readonly texte = inject(Texte);
   protected readonly t = this.texte.t;
   protected readonly anmeldung = inject(Anmeldung);
-  protected readonly befehl = BEFEHL;
+  /** Umbrochen wird nur zwischen den Wörtern, sonst wäre „-jar“ beim Abtippen nicht zu erkennen. */
+  protected readonly befehl = BEFEHL.split(' ');
 
   protected readonly zurueckgesetzt = computed(() => {
     const angabe = this.anmeldung.person()?.passwortZurueckgesetzt;

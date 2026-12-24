@@ -43,7 +43,11 @@
       <p>{{ t('anmeldung.vergessenAlsNutzer') }}</p>
       <p>{{ t('anmeldung.vergessenAlsVerwalter') }}</p>
       <p>
-        <code dir="ltr">{{ befehl }}</code>
+        <code dir="ltr">
+          @for (wort of befehl; track $index) {
+            <span>{{ wort }}</span>&ngsp;
+          }
+        </code>
       </p>
       <p>{{ t('anmeldung.vergessenBefehl') }}</p>
     </details>

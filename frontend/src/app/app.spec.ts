@@ -210,7 +210,7 @@ describe('App', () => {
     const hilfe = seite.querySelector('details')!;
     expect(hilfe.open).toBe(false);
     expect(hilfe.querySelector('summary')?.textContent).toBe('Passwort vergessen?');
-    const befehl = hilfe.querySelector('code')!.textContent!;
+    const befehl = hilfe.querySelector('code')!.textContent!.trim();
     // Derselbe Aufruf, mit dem die Prüfung im fertigen Image wieder hineinkommt.
     const pruefung = readFileSync('../deploy/pruefung/betrieb.sh', 'utf8');
     expect(pruefung).toContain(befehl.replace('docker compose exec', 'compose exec -T'));
