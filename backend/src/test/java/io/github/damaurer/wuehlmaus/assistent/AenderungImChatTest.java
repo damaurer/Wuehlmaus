@@ -121,8 +121,7 @@ class AenderungImChatTest {
         assertThat(protokoll(karte)).containsExactly("aktion_ausgefuehrt", "aktion_zurueckgenommen");
         assertThat(Zugriff.alsPerson(
                         erika,
-                        () -> jdbc.sql(
-                                        "select nachher ->> 'titel' from protokoll where dokument_id = ? order by id")
+                        () -> jdbc.sql("select nachher ->> 'titel' from protokoll where dokument_id = ? order by id")
                                 .param(dokument)
                                 .query(String.class)
                                 .list()))
