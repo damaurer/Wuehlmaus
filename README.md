@@ -47,6 +47,17 @@ Du bekommst die Information selbst, das passende Dokument zum Öffnen und den Or
 - Dokumente und Ordner bei Bedarf auf einzelne Personen oder Gruppen beschränken
 - Zuständige für Ordner und Dokumenttypen festlegen
 
+## Passende Aktenschränke
+
+Für die Papieroriginale genügt jedes Regal, in dem beschriftete Ordner stehen. Wühlmaus soll sich den Ort bis zum einzelnen Ordner merken, das QR-Etikett kommt auf den Ordnerrücken. Wer neu kauft, achtet auf mindestens 33 cm lichte Fachhöhe, 30 cm Innentiefe und gut 3 kg Traglast je vollem Ordner.
+
+- **Empfehlung:** abschließbarer Stahlschrank mit Flügeltüren und fünf Ordnerhöhen, zum Beispiel Bisley Universal
+- **In Holzoptik:** zum Beispiel die Hammerbacher H-Serie, mit geringerer Traglast je Boden
+- **Für kleines Budget:** IKEA KALLAX mit abschließbarer Tür, an der Wand befestigt für etwa drei volle Ordner je Fach
+- **Für Unersetzliches:** zusätzlich ein kleiner Feuerschutzschrank der Klasse LFS 60 P (EN 15659) oder S 60 P (EN 1047-1), denn normale Schränke schützen nicht vor Feuer
+
+Die Auswahl beruht auf Herstellerangaben und Händlerseiten, nicht auf eigenen Tests, und ist keine bezahlte Werbung. Maße und Begründung stehen im [Wiki](https://damaurer.github.io/Wuehlmaus/benutzung/aktenschraenke).
+
 ## Datenschutz
 
 - Deine Dokumente verwaltest du im eigenen Heimnetz, einen Wühlmaus-Dienst im Internet gibt es nicht.
