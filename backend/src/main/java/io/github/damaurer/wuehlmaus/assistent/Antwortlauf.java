@@ -1,0 +1,100 @@
+package io.github.damaurer.wuehlmaus.assistent;
+
+import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Nachricht;
+import java.time.Duration;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Eine Antwort, die gerade entsteht. Beliebig viele Geräte sehen ihr zu, jedes in seinem Tempo. Sie
+ * entsteht auch weiter, wenn niemand mehr zusieht.
+ */
+class Antwortlauf {
+
+    /** @param ende die fertige Nachricht, fehlt, solange noch Text kommen kann */
+    record Stand(String neu, @Nullable Nachricht ende) {}
+
+    private final UUID gespraech;
+    private final UUID nachricht;
+    private final CompletableFuture<Void> geschrieben = new CompletableFuture<>();
+    private final StringBuilder text = new StringBuilder();
+    private boolean abgebrochen;
+    private @Nullable String grund;
+    private @Nullable Nachricht ende;
+
+    Antwortlauf(UUID gespraech, UUID nachricht) {
+        this.gespraech = gespraech;
+        this.nachricht = nachricht;
+    }
+
+    UUID gespraech() {
+        return gespraech;
+    }
+
+    UUID nachricht() {
+        return nachricht;
+    }
+
+    /** Nach einem Abbruch kommt nichts mehr dazu. */
+    synchronized void ergaenze(String neu) {
+        if (abgebrochen) {
+            return;
+        }
+        text.append(neu);
+        notifyAll();
+    }
+
+    synchronized String text() {
+        return text.toString();
+    }
+
+    /** @param hinweis für die Oberfläche, fehlt, wenn die Person selbst abgebrochen hat */
+    void brichAb(@Nullable String hinweis) {
+        synchronized (this) {
+            if (abgebrochen) {
+                return;
+            }
+            abgebrochen = true;
+            grund = hinweis;
+        }
+        geschrieben.complete(null);
+    }
+
+    /** Endet mit dem letzten Wort des LLM, seinem Fehler oder sobald jemand abbricht. */
+    CompletableFuture<Void> geschrieben() {
+        return geschrieben;
+    }
+
+    synchronized boolean abgebrochen() {
+        return abgebrochen;
+    }
+
+    synchronized @Nullable String grund() {
+        return grund;
+    }
+
+    synchronized void beende(Nachricht fertig) {
+        ende = fertig;
+        notifyAll();
+    }
+
+    /** Wartet höchstens so lange, bis es nach den ersten {@code ab} Zeichen etwas Neues gibt. */
+    synchronized Stand warte(int ab, Duration hoechstens) throws InterruptedException {
+        long bis = System.nanoTime() + hoechstens.toNanos();
+        while (bisher() <= ab && ende == null) {
+            long rest = Duration.ofNanos(bis - System.nanoTime()).toMillis();
+            if (rest <= 0) {
+                break;
+            }
+            wait(rest);
+        }
+        return new Stand(text.substring(ab, Math.max(ab, bisher())), ende);
+    }
+
+    /** Ein halbes Zeichen am Ende, etwa von einem Emoji, zählt erst mit seiner zweiten Hälfte. */
+    private int bisher() {
+        int laenge = text.length();
+        return laenge > 0 && Character.isHighSurrogate(text.charAt(laenge - 1)) ? laenge - 1 : laenge;
+    }
+}

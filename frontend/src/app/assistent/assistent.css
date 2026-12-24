@@ -1,0 +1,205 @@
+.spalten {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 100%;
+}
+
+nav:not(.offen) {
+  display: none;
+}
+
+nav h2 {
+  margin-bottom: 8px;
+}
+
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+nav a {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: var(--bedienhoehe);
+  padding: 8px 12px;
+  color: var(--farbe-text);
+  border-radius: var(--rundung);
+  text-decoration: none;
+}
+
+nav a:hover .titel {
+  text-decoration: underline;
+}
+
+[aria-current] {
+  background: var(--farbe-auswahl);
+}
+
+.titel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.neben {
+  color: var(--farbe-nebentext);
+  font-size: 0.9375rem;
+}
+
+.chat {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  max-width: 48rem;
+  /* Auch bei einem kurzen Gespräch steht das Eingabefeld unten. */
+  min-height: calc(100dvh - var(--leistenhoehe) - 17rem);
+}
+
+.kopf {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.kopf h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.kopf button {
+  flex: none;
+}
+
+.frage-loeschen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.frage-loeschen p {
+  flex: 1 1 14rem;
+}
+
+.anfang,
+ol {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.anfang {
+  gap: 8px;
+}
+
+li {
+  overflow-wrap: anywhere;
+}
+
+ol li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.person {
+  align-self: flex-end;
+  max-width: 85%;
+  padding: 10px 14px;
+  background: var(--farbe-auswahl);
+  border-radius: var(--rundung);
+}
+
+.wer {
+  color: var(--farbe-nebentext);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.text {
+  white-space: pre-wrap;
+}
+
+.hinweis {
+  padding: 10px 12px;
+  color: var(--farbe-warnung);
+  background: var(--farbe-warnung-flaeche);
+  border-radius: var(--rundung);
+}
+
+form {
+  position: sticky;
+  bottom: calc(var(--leistenhoehe) + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: auto;
+  padding: 12px 0;
+  background: var(--farbe-grund);
+}
+
+.zeile {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--bedienhoehe);
+  max-height: 30dvh;
+  padding: 9px 12px;
+  color: inherit;
+  background: var(--farbe-grund);
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--rundung);
+  font: inherit;
+  resize: none;
+  field-sizing: content;
+}
+
+/* Nur für Vorleseprogramme. */
+.unsichtbar {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (min-width: 800px) {
+  .nur-schmal,
+  nav h2 {
+    display: none;
+  }
+
+  .spalten {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 32px;
+  }
+
+  nav,
+  nav:not(.offen) {
+    position: sticky;
+    top: 24px;
+    display: block;
+    flex: 0 0 16rem;
+    max-height: calc(100dvh - 48px);
+    overflow-y: auto;
+  }
+
+  .chat {
+    min-height: calc(100dvh - 9rem);
+  }
+}

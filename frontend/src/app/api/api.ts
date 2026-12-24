@@ -72,6 +72,13 @@ type Angaben<V> = (V extends { parameters: { path: infer Pfad } } ? { pfad: Pfad
     ? { inhalt: Inhalt }
     : unknown);
 
+/** Was der Aufruf liefert, bei den meisten nichts. */
+type Ergebnis<V> = V extends {
+  responses: { 200: { content: { 'application/json': infer Antwort } } };
+}
+  ? Antwort
+  : void;
+
 /** Ändert etwas über die API. Auch hier prüft der Build Adresse und Angaben. */
 @Injectable({ providedIn: 'root' })
 export class Aenderung {
@@ -82,9 +89,10 @@ export class Aenderung {
     methode: M,
     adresse: Adresse,
     angaben: Angaben<Vorgang<M, Adresse>>,
-  ): Promise<void> {
+  ): Promise<Ergebnis<Vorgang<M, Adresse>>> {
     const { pfad = {}, inhalt } = angaben as { pfad?: Record<string, string>; inhalt?: unknown };
-    await firstValueFrom(this.http.request(methode, mitWerten(adresse, pfad), { body: inhalt }));
+    const antwort = this.http.request(methode, mitWerten(adresse, pfad), { body: inhalt });
+    return (await firstValueFrom(antwort)) as Ergebnis<Vorgang<M, Adresse>>;
   }
 }
 

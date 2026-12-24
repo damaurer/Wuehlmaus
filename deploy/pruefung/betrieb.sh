@@ -193,8 +193,8 @@ sql "UPDATE dokument SET beschraenkt_selbst = true
        WHERE id = (SELECT dokument_id FROM datei WHERE pfad = 'Verträge/Müller.txt')"
 verborgen=$(sql "SELECT nummer FROM dokument WHERE beschraenkt_selbst")
 (cd ../frontend && WUEHLMAUS_ADRESSE=$adresse WUEHLMAUS_VERBORGEN=$verborgen npm run test:browser) ||
-  fehler 'Im Browser verhalten sich Dokumente oder der Stand des Einlesens nicht wie erwartet.'
-echo 'Im Browser lassen sich Dokumente suchen, öffnen und herunterladen und unlesbare ergänzen, auch in Handybreite.'
+  fehler 'Im Browser verhalten sich Assistent, Dokumente oder der Stand des Einlesens nicht wie erwartet.'
+echo 'Im Browser antwortet der Assistent Wort für Wort. Dokumente lassen sich suchen, öffnen und herunterladen und unlesbare ergänzen, auch in Handybreite.'
 [ "$(bestand_stand)" = "$bestand_vorher" ] || fehler 'Das Einlesen hat den Bestand verändert.'
 echo 'Vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, ihr Ordner bleibt unverändert.'
 

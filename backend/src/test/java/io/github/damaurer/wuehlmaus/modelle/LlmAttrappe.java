@@ -11,13 +11,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Ein LLM-Server zum Einstellen: Jede Eigenart echter Server lässt sich einzeln einschalten. */
-final class LlmAttrappe implements AutoCloseable {
+/** Für Tests aller Module, ein LLM-Server zum Einstellen: Jede Eigenart echter Server lässt sich einzeln einschalten. */
+public final class LlmAttrappe implements AutoCloseable {
 
     private static final JsonMapper JSON = new JsonMapper();
     private static final Pattern KENNWORT = Pattern.compile("Das Kennwort lautet (\\d+)");
@@ -39,13 +42,25 @@ final class LlmAttrappe implements AutoCloseable {
 
     volatile String modell = "probe";
     volatile String schluessel;
-    volatile int fehlerBeimAntworten;
+    public volatile int fehlerBeimAntworten;
     /** Schickt jeden Aufruf mit 307 an diese Adresse weiter. */
     volatile URI weiterleitung;
 
+    /** Die Teile einer fortlaufenden Antwort. */
+    public volatile List<String> teile = List.of("Bereit.");
+    /** So viele Teile darf eine fortlaufende Antwort noch schicken, vor weiteren wartet sie. */
+    public final Semaphore freigabe = new Semaphore(1_000_000);
+    /** Die fortlaufende Antwort endet nach ihren Teilen ohne Schluss. */
+    public volatile boolean reisstAb;
+
+    /** Was zuletzt für eine fortlaufende Antwort ankam. */
+    public volatile JsonNode letzteAnfrage;
+    /** So oft hat das Backend eine fortlaufende Antwort beendet, bevor sie fertig war. */
+    public final AtomicInteger getrennt = new AtomicInteger();
+
     final List<String> anmeldungen = new CopyOnWriteArrayList<>();
 
-    LlmAttrappe() throws IOException {
+    public LlmAttrappe() throws IOException {
         this(0);
     }
 
@@ -60,7 +75,7 @@ final class LlmAttrappe implements AutoCloseable {
         return server.getAddress().getPort();
     }
 
-    URI adresse() {
+    public URI adresse() {
         return URI.create("http://127.0.0.1:" + port() + "/v1");
     }
 
@@ -113,6 +128,10 @@ final class LlmAttrappe implements AutoCloseable {
             fehler(aufruf, 400);
             return;
         }
+        if (anfrage.path("stream").asBoolean()) {
+            antworteFortlaufend(aufruf, anfrage);
+            return;
+        }
         String text = anfrage.path("messages").path(0).path("content").asString();
         int token = text.length() / 4;
         if (token > kontext) {
@@ -155,6 +174,40 @@ final class LlmAttrappe implements AutoCloseable {
             antwort.put("usage", Map.of("prompt_tokens", token, "completion_tokens", 1, "total_tokens", token + 1));
         }
         sende(aufruf, 200, antwort);
+    }
+
+    private void antworteFortlaufend(HttpExchange aufruf, JsonNode anfrage) throws IOException {
+        letzteAnfrage = anfrage;
+        aufruf.getResponseHeaders().add("Content-Type", "text/event-stream");
+        aufruf.sendResponseHeaders(200, 0);
+        try {
+            for (String teil : teile) {
+                while (!freigabe.tryAcquire(20, TimeUnit.MILLISECONDS)) {
+                    schicke(aufruf, ":\n\n");
+                }
+                schicke(aufruf, "data: " + JSON.writeValueAsString(stueck(Map.of("content", teil), null)) + "\n\n");
+            }
+            if (reisstAb) {
+                throw new IllegalStateException("Abgerissen");
+            }
+            schicke(aufruf, "data: " + JSON.writeValueAsString(stueck(Map.of(), "stop")) + "\n\ndata: [DONE]\n\n");
+        } catch (IOException e) {
+            getrennt.incrementAndGet();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private Map<String, Object> stueck(Map<String, Object> neu, String ende) {
+        Map<String, Object> wahl = new java.util.HashMap<>(Map.of("index", 0, "delta", neu));
+        wahl.put("finish_reason", ende);
+        return Map.of(
+                "id", "1", "object", "chat.completion.chunk", "created", 0, "model", modell, "choices", List.of(wahl));
+    }
+
+    private static void schicke(HttpExchange aufruf, String text) throws IOException {
+        aufruf.getResponseBody().write(text.getBytes(StandardCharsets.UTF_8));
+        aufruf.getResponseBody().flush();
     }
 
     private String inhalt(JsonNode anfrage, String text) {

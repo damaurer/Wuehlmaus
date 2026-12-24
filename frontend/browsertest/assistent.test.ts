@@ -1,0 +1,166 @@
+import { type Page, expect, test } from '@playwright/test';
+import { type Server, createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+
+/** Unter diesem Namen erreicht das Backend dieses Gerät. Läuft es ohne Docker, ist es `localhost`. */
+const GERAET = process.env['WUEHLMAUS_GERAET'] ?? 'host.docker.internal';
+
+const KURZ = 'Guten Tag, ich bin die Wühlmaus und antworte Wort für Wort.';
+const LANG = Array.from({ length: 60 }, (_, i) => `Satz ${i + 1} einer langen Antwort.`).join(' ');
+
+/** Ein LLM, das alle 25 Millisekunden ein Wort schreibt. Auf „ausführlich“ antwortet es lang. */
+let llm: Server;
+let zuletztGefragt = '';
+
+test.beforeAll(async () => {
+  llm = createServer((anfrage, antwort) => {
+    let inhalt = '';
+    anfrage.on('data', (teil) => (inhalt += teil));
+    anfrage.on('end', () => {
+      if (anfrage.url === '/v1/models') {
+        antwort.setHeader('Content-Type', 'application/json');
+        antwort.end(
+          '{"object":"list","data":[{"id":"probe","object":"model","created":0,"owned_by":"x"}]}',
+        );
+        return;
+      }
+      const { stream, messages } = JSON.parse(inhalt);
+      const stueck = (wahl: object) =>
+        JSON.stringify({
+          id: '1',
+          object: `chat.completion${stream ? '.chunk' : ''}`,
+          created: 0,
+          model: 'probe',
+          choices: [{ index: 0, ...wahl }],
+        });
+      if (!stream) {
+        antwort.setHeader('Content-Type', 'application/json');
+        antwort.end(
+          stueck({ message: { role: 'assistant', content: 'Bereit.' }, finish_reason: 'stop' }),
+        );
+        return;
+      }
+      zuletztGefragt = messages.at(-1).content;
+      const woerter = (zuletztGefragt.includes('ausführlich') ? LANG : KURZ).split(/(?<= )/);
+      antwort.setHeader('Content-Type', 'text/event-stream');
+      const uhr = setInterval(() => {
+        const content = woerter.shift();
+        if (content) {
+          antwort.write(`data: ${stueck({ delta: { content }, finish_reason: null })}\n\n`);
+        } else {
+          clearInterval(uhr);
+          antwort.end(`data: ${stueck({ delta: {}, finish_reason: 'stop' })}\n\ndata: [DONE]\n\n`);
+        }
+      }, 25);
+      antwort.on('close', () => clearInterval(uhr));
+    });
+  });
+  await new Promise<void>((weiter) => llm.listen(0, '0.0.0.0', weiter));
+});
+
+test.afterAll(() => {
+  llm.closeAllConnections();
+  llm.close();
+});
+
+async function aendere(page: Page, method: string, adresse: string, data?: object) {
+  const cookies = await page.context().cookies();
+  const wert = cookies.find(({ name }) => name === 'XSRF-TOKEN')?.value ?? '';
+  const antwort = await page.request.fetch(adresse, {
+    method,
+    data,
+    headers: { 'X-XSRF-TOKEN': wert },
+  });
+  expect(antwort.status()).toBe(204);
+}
+
+/** Das Konto legt `deploy/pruefung/betrieb.sh` an. */
+test.beforeEach(async ({ page }) => {
+  await page.goto('/assistent');
+  await page.getByLabel('Anmeldename').fill('pruefung');
+  await page.getByRole('textbox', { name: 'Passwort' }).fill('nur-fuer-die-pruefung');
+  await page.getByRole('button', { name: 'Anmelden' }).click();
+  await expect(page.getByRole('heading', { name: 'Assistent', level: 1 })).toBeVisible();
+  await aendere(page, 'PUT', '/api/llm', {
+    adresse: `http://${GERAET}:${(llm.address() as AddressInfo).port}`,
+    modell: 'probe',
+    ausserhalbBestaetigt: false,
+  });
+  await expect
+    .poll(async () => (await (await page.request.get('/api/llm')).json()).zustand, {
+      timeout: 25_000,
+    })
+    .toBe('BEREIT');
+});
+
+test.afterEach(async ({ page }) => {
+  await aendere(page, 'DELETE', '/api/llm');
+});
+
+async function schreibe(page: Page, nachricht: string) {
+  await page.getByRole('textbox', { name: 'Nachricht' }).fill(nachricht);
+  await page.getByRole('button', { name: 'Senden' }).click();
+}
+
+async function passtInDieBreite(page: Page) {
+  const zuBreit = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(zuBreit).toBeLessThanOrEqual(0);
+}
+
+const nachrichten = (page: Page) =>
+  page.getByRole('list', { name: 'Nachrichten' }).getByRole('listitem');
+
+test('eine Antwort bleibt gespeichert, ein Passwort nicht', async ({ page }) => {
+  await schreibe(page, 'Hallo, wer bist du? Mein Passwort ist Zaun7König!');
+  const antwort = nachrichten(page).last();
+  await expect(antwort).toContainText(KURZ);
+  await expect(nachrichten(page).first()).toContainText('[Passwort entfernt]');
+  expect(zuletztGefragt).toBe('Hallo, wer bist du? Mein Passwort ist [Passwort entfernt]');
+  await passtInDieBreite(page);
+
+  await page.reload();
+  await expect(antwort).toContainText(KURZ);
+  await schreibe(page, 'Und noch etwas');
+  await expect(nachrichten(page)).toHaveCount(4);
+  await expect(antwort).toContainText(KURZ);
+});
+
+test('die Antwort erscheint Wort für Wort, auch nach dem Neuladen mittendrin', async ({ page }) => {
+  await schreibe(page, 'Erkläre das ausführlich');
+  await expect(nachrichten(page).last()).toContainText('Satz 2 ');
+  await expect(nachrichten(page).last()).not.toContainText('Satz 60', { timeout: 1 });
+  await page.reload();
+  await expect(nachrichten(page).last()).toContainText('Satz 60 einer langen Antwort.', {
+    timeout: 20_000,
+  });
+  await expect(nachrichten(page).last()).toContainText('Satz 1 ');
+  await expect(page.getByText('Satz 60')).toBeInViewport();
+  await passtInDieBreite(page);
+});
+
+test('eine abgebrochene Antwort ist erkennbar, ein Gespräch lässt sich löschen', async ({
+  page,
+}, angaben) => {
+  const frage = `Bitte ausführlich, ${angaben.project.name}`;
+  await schreibe(page, frage);
+  await expect(nachrichten(page).last()).toContainText('Satz 1 ');
+  await page.getByRole('button', { name: 'Abbrechen' }).click();
+  await expect(nachrichten(page).last()).toContainText('Abgebrochen');
+  await page.reload();
+  await expect(nachrichten(page).last()).toContainText('Abgebrochen');
+  await expect(nachrichten(page).last()).not.toContainText('Satz 60');
+
+  await page.getByRole('link', { name: 'Neues Gespräch' }).click();
+  await expect(nachrichten(page)).toHaveCount(0);
+  if (angaben.project.name === 'Handy') {
+    await page.getByRole('button', { name: 'Gespräche' }).click();
+  }
+  await page.getByRole('link', { name: frage }).click();
+  await page.getByRole('button', { name: 'Löschen' }).click();
+  await passtInDieBreite(page);
+  await page.getByRole('button', { name: 'Endgültig löschen' }).click();
+  await expect(nachrichten(page)).toHaveCount(0);
+  await expect(page.getByRole('link', { name: frage })).toHaveCount(0);
+});

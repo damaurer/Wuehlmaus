@@ -7,6 +7,7 @@ import io.github.damaurer.wuehlmaus.Datenbankcontainer;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -110,7 +111,7 @@ class DateiablageTest {
                 .isZero();
         Dateiablage dateiablage = new Dateiablage(jdbc, ordner, Duration.ofMillis(200));
 
-        dateiablage.start();
+        Thread pruefung = Thread.ofPlatform().daemon().start(dateiablage::pruefe);
         try {
             Instant ende = Instant.now().plusSeconds(20);
             while (dateiablage.hinweis().isEmpty() && Instant.now().isBefore(ende)) {
@@ -119,8 +120,12 @@ class DateiablageTest {
             assertThat(dateiablage.hinweis())
                     .hasValueSatisfying(text -> assertThat(text).contains("antwortet nicht"));
         } finally {
-            dateiablage.stop();
-            Files.writeString(pipe, "");
+            // Erst ohne die Pipe läuft die Prüfung zu Ende, sonst hängt sie beim Schreiben des Kennzeichens erneut.
+            try (OutputStream gegenstelle = Files.newOutputStream(pipe)) {
+                Files.delete(pipe);
+            }
+            // Sie legt dabei noch eine Datei an, der Ordner darf also erst danach weg.
+            assertThat(pruefung.join(Duration.ofSeconds(20))).isTrue();
         }
     }
 
