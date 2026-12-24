@@ -22,6 +22,12 @@ final class Verbindung {
     /** Auf einem Gerät ohne Grafikkarte dauert eine Antwort Minuten. */
     private static final Duration ANTWORT_HOECHSTENS = Duration.ofMinutes(5);
 
+    /**
+     * Fortlaufende Antworten dürfen länger dauern, solange Text kommt. Ob noch welcher kommt, prüft, wer sie
+     * liest.
+     */
+    private static final Duration FORTLAUFEND_HOECHSTENS = Duration.ofMinutes(30);
+
     private static final RequestOptions KURZ = RequestOptions.builder()
             .timeout(Timeout.builder()
                     .connect(Duration.ofSeconds(3))
@@ -69,7 +75,7 @@ final class Verbindung {
                 false,
                 false,
                 modell,
-                ANTWORT_HOECHSTENS,
+                FORTLAUFEND_HOECHSTENS,
                 0,
                 weg,
                 null,
@@ -115,6 +121,7 @@ final class Verbindung {
         return ergebnis;
     }
 
+    /** {@code stream} benutzt den Client für fortlaufende Antworten, {@code call} den anderen. */
     ChatModel chatModell(boolean zusatzangaben) {
         return OpenAiChatModel.builder()
                 .openAiClient(client)

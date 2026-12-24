@@ -137,6 +137,7 @@ Jedes Paket direkt unter `io.github.damaurer.wuehlmaus` ist ein Modul. Wofür es
 | `einlesen` | Dateien in Quellen finden und zu Dokumenten machen |
 | `texte` | Text je Seite und Vorschaubild aus den Dateien gewinnen, Seiten als Bild zeigen |
 | `suche` | Suchindex, also Text in Abschnitten mit Volltext und Vektor, und die Suche darin |
+| `assistent` | Gespräche mit dem Assistenten und die Antworten des LLM |
 | `betrieb` | Zustand der Anwendung und Protokolldateien |
 | `datenbank`, `api` | Grundlage für alle anderen |
 
@@ -189,6 +190,7 @@ Was daraus folgt, rechnen Trigger bei jeder Änderung aus. Das Ergebnis steht in
 | `app/bausteine/` | Wiederverwendbare Teile: `app-seite` (Überschrift und Inhalt), `app-knopf`, `app-symbol`, `app-formular` und `app-eingabe` |
 | `app/anmeldung/` | Wer angemeldet ist, und alles, was vor dem Menü steht |
 | `app/dokumente/` | Suche, Trefferliste, die Karte eines gefundenen Dokuments (`app-dokumentkarte`), Betrachter, die Seite eines Dokuments und der Stand des Einlesens |
+| `app/assistent/` | Gespräche, Eingabefeld und die Antwort, während sie entsteht |
 | `app/rahmen/` | Menü, Hinweis ohne Heimnetz, Installation als App, neue Version |
 
 - **Neuer Bereich:** `app/rahmen/bereiche.ts` nennt alle Bereiche des Menüs. Fehlt `laden`, ist der Bereich noch leer und bleibt ausgeblendet. Mit `laden` erscheint er in Menü und Leiste und bekommt seine Adresse, `unterseiten` ergänzt weitere.
@@ -421,6 +423,29 @@ Das LLM benutzt nur, wer sich von der Klasse `Llm` im Modul `modelle` mit `model
 - **Heimnetz:** Ohne Bestätigung des Verwalters geht nichts an eine Adresse außerhalb. Das setzt der Ausgang durch, siehe [Verbindungen nach außen](#verbindungen-nach-außen).
 - **Verbindungstest:** `Verbindungstest` benutzt nur erfundene Texte. Neue Eigenarten von Servern bekommen einen Schalter in `LlmAttrappe`.
 
+## Assistent
+
+`Gespraeche` legt zu jeder Frage gleich zwei Zeilen in `nachricht` an: die Frage und die noch leere Antwort. Danach schreibt das LLM in einem eigenen Thread (`Antworten`), auch wenn niemand mehr zusieht. Gespeichert wird die Antwort, wenn sie zu Ende ist.
+
+| `zustand` | Heißt |
+| --- | --- |
+| `laeuft` | Die Antwort entsteht. Arbeitet niemand mehr daran, etwa nach einem Absturz, gilt sie als abgebrochen |
+| `fertig` | Das LLM hat sie von sich aus beendet |
+| `abgebrochen` | Die Person oder das Ende des Backends kam dazwischen. Was schon da war, bleibt stehen |
+| `gescheitert` | Kein LLM, keine oder nur eine halbe Antwort. Der Grund steht in `hinweis` |
+
+`GET /api/gespraeche/{id}/antworten/{nachricht}` liefert eine Antwort als Server-Sent Events, immer von Anfang an:
+
+1. `text`, so oft es neuen gibt, mit der Zahl der Zeichen davor (`ab`). Wer sich neu verbindet, ersetzt damit, was schon dasteht.
+2. `ende` mit der ganzen Nachricht.
+
+- **Platz für mehr:** Karten zu Dokumenten (#28) kommen vor den ersten `text`, das Ergebnis der Prüfung (#29) zwischen den letzten `text` und `ende`. Der Browser übergeht Ereignisse, die er nicht kennt.
+- **Nur für eine Person:** Ein Gespräch gehört nur der Person, die es führt. Für alle anderen gibt es das nicht, auch nicht für den Verwalter in der App. Selbst `wm_dienst` hat keine Rechte an den beiden Tabellen. Wer die Datenbank selbst verwaltet, kann sie lesen.
+- **Passwörter:** `Passwortfilter` ersetzt offensichtliche durch „[Passwort entfernt]“, bevor die Nachricht gespeichert wird. Sicher ist das nicht: Ein gewöhnliches Wort mitten im Satz erkennt er nicht.
+- **Verlauf:** Das LLM bekommt die letzten Fragen samt Antworten mit, höchstens 10.000 Zeichen. Fragen ohne Antwort fehlen, weil manche Modelle verlangen, dass sich beide abwechseln.
+- **Grenzen:** 4.000 Zeichen je Nachricht, 20.000 je Antwort, eine Antwort zur Zeit je Gespräch. Kommt fünf Minuten lang kein Wort, gilt sie als gescheitert.
+- **Abbrechen:** Die Antwort endet sofort, die Verbindung zum LLM mit seinem nächsten Wort. Aus einem anderen Thread getrennt bliebe sie offen, und das LLM schriebe weiter.
+
 ## Testdokumente
 
 Texterkennung, Einordnung, Suche und Antworten messen sich alle am selben Satz in `backend/src/test/resources/testsatz`:
@@ -473,11 +498,11 @@ Für Docker gibt es zwei Skripte. Sie prüfen die Images, die `docker compose bu
 | Skript | Prüft |
 | --- | --- |
 | `deploy/pruefung/image-inhalt.sh` | In den Images liegen nur die fertige Anwendung und Pakete der Distribution, kein Quelltext, kein README, kein Wiki |
-| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel, ohne Dateiablage oder mit einem ausgeschalteten LLM läuft die Anwendung mit einem Hinweis weiter, das Backend erreicht das eigene Gerät und sonst nur eingestellte Ziele, das eingebaute Modell wird einmal geladen und hat keinen Weg ins Internet, jeder Abschnitt hat Volltext und Vektor, die Suche findet ein Dokument nach seiner Bedeutung, vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, und bleiben unverändert, im Browser lassen sie sich suchen, öffnen und herunterladen, eine beschädigte Datei steht nur beim Stand des Einlesens und lässt sich ergänzen, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
+| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel, ohne Dateiablage oder mit einem ausgeschalteten LLM läuft die Anwendung mit einem Hinweis weiter, das Backend erreicht das eigene Gerät und sonst nur eingestellte Ziele, das eingebaute Modell wird einmal geladen und hat keinen Weg ins Internet, jeder Abschnitt hat Volltext und Vektor, die Suche findet ein Dokument nach seiner Bedeutung, vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, und bleiben unverändert, im Browser lassen sie sich suchen, öffnen und herunterladen, eine beschädigte Datei steht nur beim Stand des Einlesens und lässt sich ergänzen, im Chat erscheint eine Antwort Wort für Wort und übersteht das Neuladen, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
 
 `betrieb.sh` startet ein eigenes Compose-Projekt auf Port 18080 und räumt es wieder ab. Eine laufende Installation bleibt unberührt. Es braucht Node.js, `npm ci` in `frontend/` und einmal `npx playwright install chromium`.
 
-**Browsertest:** `frontend/browsertest/` bedient die laufende Anwendung in PC- und Handybreite. `betrieb.sh` startet ihn mit seinem Konto und seinen Dokumenten. Mit `WUEHLMAUS_ADRESSE=http://localhost:4200 npm run test:browser` geht er auch gegen `npm start`, wenn dort dasselbe angelegt ist.
+**Browsertest:** `frontend/browsertest/` bedient die laufende Anwendung in PC- und Handybreite. `betrieb.sh` startet ihn mit seinem Konto und seinen Dokumenten. Mit `WUEHLMAUS_ADRESSE=http://localhost:4200 WUEHLMAUS_GERAET=localhost npm run test:browser` geht er auch gegen `npm start`, wenn dort dasselbe angelegt ist. Für den Chat startet er selbst ein erfundenes LLM und stellt es ein.
 
 `npm test` im Frontend lässt die Tests bei jeder Änderung neu laufen.
 

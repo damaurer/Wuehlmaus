@@ -63,7 +63,15 @@ class RechteTest {
             "PUT /api/llm",
             "DELETE /api/llm",
             "POST /api/llm/test",
-            "GET /api/ziele/ausserhalb");
+            "GET /api/ziele/ausserhalb",
+            // Wer fremde Gespräche nicht öffnen kann, zeigt GespraecheTest.
+            "GET /api/gespraeche",
+            "POST /api/gespraeche",
+            "GET /api/gespraeche/{id}",
+            "DELETE /api/gespraeche/{id}",
+            "POST /api/gespraeche/{id}/fragen",
+            "GET /api/gespraeche/{id}/antworten/{nachricht}",
+            "POST /api/gespraeche/{id}/antworten/{nachricht}/abbruch");
 
     /** Dieses Wort und dieses Jahr gibt es nur beim geheimen Dokument. */
     private static final String INHALT = "Zaunkönigsteuer";

@@ -78,7 +78,7 @@
     },
     "/api/dokumente" : {
       "get" : {
-        "operationId" : "liste",
+        "operationId" : "liste_1",
         "parameters" : [ {
           "in" : "query",
           "name" : "alle",
@@ -402,6 +402,191 @@
           }
         },
         "tags" : [ "einlesen-controller" ]
+      }
+    },
+    "/api/gespraeche" : {
+      "get" : {
+        "operationId" : "liste",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Gespraechszeile"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gespraeche-controller" ]
+      },
+      "post" : {
+        "operationId" : "beginne",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Frage"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Gespraech"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gespraeche-controller" ]
+      }
+    },
+    "/api/gespraeche/{id}" : {
+      "delete" : {
+        "operationId" : "loesche",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "gespraeche-controller" ]
+      },
+      "get" : {
+        "operationId" : "lies",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Gespraech"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gespraeche-controller" ]
+      }
+    },
+    "/api/gespraeche/{id}/antworten/{nachricht}" : {
+      "get" : {
+        "operationId" : "verfolge",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "nachricht",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gespraeche-controller" ]
+      }
+    },
+    "/api/gespraeche/{id}/antworten/{nachricht}/abbruch" : {
+      "post" : {
+        "operationId" : "brichAb",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "nachricht",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "gespraeche-controller" ]
+      }
+    },
+    "/api/gespraeche/{id}/fragen" : {
+      "post" : {
+        "operationId" : "frage",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Frage"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Gespraech"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gespraeche-controller" ]
       }
     },
     "/api/ich/passwort" : {
@@ -1007,6 +1192,15 @@
         },
         "required" : [ "anmeldename", "name", "passwort" ]
       },
+      "Frage" : {
+        "type" : "object",
+        "properties" : {
+          "text" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "text" ]
+      },
       "Fundstelle" : {
         "type" : "object",
         "properties" : {
@@ -1074,6 +1268,42 @@
           }
         },
         "required" : [ "eintraege", "gesamt" ]
+      },
+      "Gespraech" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "nachrichten" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Nachricht"
+            }
+          },
+          "titel" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "nachrichten", "titel" ]
+      },
+      "Gespraechszeile" : {
+        "type" : "object",
+        "properties" : {
+          "geaendertAm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "titel" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "geaendertAm", "id", "titel" ]
       },
       "Inhalt" : {
         "type" : "object",
@@ -1148,6 +1378,34 @@
           }
         },
         "required" : [ "id", "name" ]
+      },
+      "Nachricht" : {
+        "type" : "object",
+        "properties" : {
+          "erstelltAm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "hinweis" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "rolle" : {
+            "type" : "string",
+            "enum" : [ "PERSON", "WUEHLMAUS" ]
+          },
+          "text" : {
+            "type" : "string"
+          },
+          "zustand" : {
+            "type" : "string",
+            "enum" : [ "LAEUFT", "FERTIG", "ABGEBROCHEN", "GESCHEITERT" ]
+          }
+        },
+        "required" : [ "erstelltAm", "id", "rolle", "text", "zustand" ]
       },
       "NeuesKonto" : {
         "type" : "object",
