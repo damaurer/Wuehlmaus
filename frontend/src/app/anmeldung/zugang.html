@@ -12,7 +12,15 @@
   @case ('einrichten') {
     <h1 tabindex="-1">{{ t('anmeldung.erstesKonto') }}</h1>
     <p>{{ t('anmeldung.erstesKontoErklaerung') }}</p>
+    <p>{{ t('anmeldung.einrichtungscodeHolen') }}</p>
+    <ng-container *ngTemplateOutlet="befehl; context: { $implicit: einrichtungscode }" />
     <form [app-formular]="richteEin">
+      <app-eingabe
+        [titel]="t('anmeldung.einrichtungscode')"
+        feld="code"
+        [technisch]="true"
+        [hilfe]="t('anmeldung.einrichtungscodeHilfe')"
+      />
       <app-eingabe [titel]="t('anmeldung.deinName')" feld="name" autocomplete="name" />
       <app-eingabe [titel]="t('konto.anmeldename')" feld="anmeldename" autocomplete="username" />
       <app-eingabe
@@ -42,13 +50,7 @@
       <summary>{{ t('anmeldung.passwortVergessen') }}</summary>
       <p>{{ t('anmeldung.vergessenAlsNutzer') }}</p>
       <p>{{ t('anmeldung.vergessenAlsVerwalter') }}</p>
-      <p>
-        <code dir="ltr">
-          @for (wort of befehl; track $index) {
-            <span>{{ wort }}</span>&ngsp;
-          }
-        </code>
-      </p>
+      <ng-container *ngTemplateOutlet="befehl; context: { $implicit: zugangWiederherstellen }" />
       <p>{{ t('anmeldung.vergessenBefehl') }}</p>
     </details>
   }
@@ -81,3 +83,13 @@
   }
 }
 <app-sprachwahl />
+
+<ng-template #befehl let-woerter>
+  <p>
+    <code dir="ltr">
+      @for (wort of woerter; track $index) {
+        <span>{{ wort }}</span>&ngsp;
+      }
+    </code>
+  </p>
+</ng-template>

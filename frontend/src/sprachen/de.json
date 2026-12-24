@@ -47,6 +47,9 @@
   "anmeldung.startetGerade": "Vielleicht startet sie gerade. Versuche es in einer Minute noch einmal.",
   "anmeldung.erstesKonto": "Erstes Konto anlegen",
   "anmeldung.erstesKontoErklaerung": "Mit diesem Konto verwaltest du die Wühlmaus und legst später Konten für andere Personen an. Bewahre das Passwort gut auf: Zurücksetzen lässt es sich nur von einem anderen Verwalter oder mit einem Befehl auf dem Gerät, auf dem die Wühlmaus läuft.",
+  "anmeldung.einrichtungscodeHolen": "Damit das niemand sonst im WLAN tun kann, brauchst du einen Einrichtungscode. Öffne auf dem Gerät, auf dem die Wühlmaus läuft, ein Terminal im Ordner „deploy“ und führe diesen Befehl aus:",
+  "anmeldung.einrichtungscode": "Einrichtungscode",
+  "anmeldung.einrichtungscodeHilfe": "Er gilt 30 Minuten und nur einmal. Mit demselben Befehl bekommst du jederzeit einen neuen.",
   "anmeldung.deinName": "Dein Name",
   "anmeldung.anmelden": "Anmelden",
   "anmeldung.passwortVergessen": "Passwort vergessen?",
@@ -94,6 +97,7 @@
   "konto.fehler.anmeldenameLaenge": "Der Anmeldename braucht 1 bis {hoechstens, number} Zeichen.",
   "konto.fehler.eigenesKonto": "Das geht nicht mit deinem eigenen Konto.",
   "konto.fehler.schonEingerichtet": "Es gibt schon ein Konto. Melde dich an.",
+  "konto.fehler.einrichtungscode": "Der Einrichtungscode stimmt nicht oder gilt nicht mehr. Prüfe ihn oder hol dir mit dem Befehl oben einen neuen.",
   "konto.fehler.anmeldungFalsch": "Anmeldename oder Passwort stimmt nicht.",
   "konto.fehler.sprache": "Diese Sprache gibt es nicht.",
 

@@ -7,12 +7,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import io.github.damaurer.wuehlmaus.Datenbankcontainer;
-import io.github.damaurer.wuehlmaus.WuehlmausAnwendung;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import jakarta.servlet.http.Cookie;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
@@ -36,21 +33,11 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Startet den Befehl wie im Betrieb als eigenen Prozess neben der laufenden Anwendung. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ExtendWith(OutputCaptureExtension.class)
 @Import(Datenbankcontainer.class)
 class ZugangsbefehlTest {
-
-    private record Ergebnis(int status, String ausgabe) {
-
-        String passwort() {
-            Matcher passwort = Pattern.compile("Vorläufiges Passwort: +(\\S+)").matcher(ausgabe);
-            assertThat(passwort.find()).as(ausgabe).isTrue();
-            return passwort.group(1);
-        }
-    }
 
     private static final String PASSWORT = "ganz langes Passwort";
 
@@ -95,13 +82,13 @@ class ZugangsbefehlTest {
         meldeAn("erika", PASSWORT).andExpect(status().isTooManyRequests());
         String vorher = stand();
 
-        Ergebnis ergebnis = fuehreAus("1\n");
+        Befehlsaufruf ergebnis = fuehreAus("1\n");
 
         assertThat(ergebnis.status()).as(ergebnis.ausgabe()).isZero();
         assertThat(ergebnis.ausgabe())
                 .contains("1  Erika, Anmeldename: erika (gesperrt)")
                 .doesNotContain("max");
-        String passwort = ergebnis.passwort();
+        String passwort = passwort(ergebnis.ausgabe());
         assertThat(passwort).matches("([a-z2-9]{4}-){3}[a-z2-9]{4}");
         assertThat(ergebnis.ausgabe()).containsOnlyOnce(passwort);
 
@@ -137,7 +124,7 @@ class ZugangsbefehlTest {
     void ohneGueltigeWahlBleibtAllesWieEsWar() throws Exception {
         Cookie erika = richteEin();
         for (String eingabe : List.of("", "\n", "0\n", "2\n", "erika\n")) {
-            Ergebnis ergebnis = fuehreAus(eingabe);
+            Befehlsaufruf ergebnis = fuehreAus(eingabe);
             assertThat(ergebnis.status()).isEqualTo(1);
             assertThat(ergebnis.ausgabe()).contains("Es ist nichts geändert.");
         }
@@ -147,7 +134,7 @@ class ZugangsbefehlTest {
 
     @Test
     void ohneKontoVerweistErAufDieErsteinrichtung() throws Exception {
-        Ergebnis ergebnis = fuehreAus("1\n");
+        Befehlsaufruf ergebnis = fuehreAus("1\n");
         assertThat(ergebnis.status()).isEqualTo(1);
         assertThat(ergebnis.ausgabe()).contains("Es gibt noch kein Konto.");
     }
@@ -168,26 +155,14 @@ class ZugangsbefehlTest {
                         """).query(String.class).single());
     }
 
-    private Ergebnis fuehreAus(String eingabe) throws IOException, InterruptedException {
-        var befehl = new ProcessBuilder(
-                        Path.of(System.getProperty("java.home"), "bin", "java").toString(),
-                        "-Dstdout.encoding=UTF-8",
-                        "-cp",
-                        System.getProperty("java.class.path"),
-                        WuehlmausAnwendung.class.getName(),
-                        Zugangsbefehl.NAME)
-                .redirectErrorStream(true);
-        befehl.environment()
-                .putAll(Map.of(
-                        "SPRING_DATASOURCE_URL", datenbank.getJdbcUrl(),
-                        "SPRING_DATASOURCE_USERNAME", datenbank.getUsername(),
-                        "SPRING_DATASOURCE_PASSWORD", datenbank.getPassword()));
-        Process prozess = befehl.start();
-        try (var ein = prozess.getOutputStream()) {
-            ein.write(eingabe.getBytes(StandardCharsets.UTF_8));
-        }
-        String ausgabe = new String(prozess.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-        return new Ergebnis(prozess.waitFor(), ausgabe);
+    private Befehlsaufruf fuehreAus(String eingabe) throws IOException, InterruptedException {
+        return Befehlsaufruf.von(Zugangsbefehl.NAME, eingabe, datenbank);
+    }
+
+    private static String passwort(String ausgabe) {
+        Matcher passwort = Pattern.compile("Vorläufiges Passwort: +(\\S+)").matcher(ausgabe);
+        assertThat(passwort.find()).as(ausgabe).isTrue();
+        return passwort.group(1);
     }
 
     private void dienst(String befehl) {
@@ -199,7 +174,15 @@ class ZugangsbefehlTest {
                         null,
                         "POST",
                         "/api/anmeldung/ersteinrichtung",
-                        Map.of("name", "Erika", "anmeldename", "erika", "passwort", PASSWORT))
+                        Map.of(
+                                "code",
+                                Testeinrichtung.code(jdbc),
+                                "name",
+                                "Erika",
+                                "anmeldename",
+                                "erika",
+                                "passwort",
+                                PASSWORT))
                 .andExpect(status().isNoContent()));
     }
 

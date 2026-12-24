@@ -22,7 +22,8 @@ class AnmeldungController {
 
     record Anmeldedaten(String anmeldename, String passwort) {}
 
-    record ErstesKonto(String name, String anmeldename, String passwort) {}
+    /** @param code vom Gerät, siehe {@link Einrichtungsbefehl} */
+    record ErstesKonto(String code, String name, String anmeldename, String passwort) {}
 
     record Passwortwechsel(String bisher, String neu) {}
 
@@ -59,7 +60,7 @@ class AnmeldungController {
     @PostMapping("/anmeldung/ersteinrichtung")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void richteEin(@RequestBody ErstesKonto konto, HttpServletRequest anfrage, HttpServletResponse antwort) {
-        konten.richteEin(konto.name(), konto.anmeldename(), konto.passwort());
+        konten.richteEin(konto.code(), konto.name(), konto.anmeldename(), konto.passwort());
         Sitzungscookie.setze(anfrage, antwort, konten.meldeAn(konto.anmeldename(), konto.passwort()));
     }
 

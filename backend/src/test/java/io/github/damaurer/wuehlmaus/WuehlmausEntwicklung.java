@@ -1,13 +1,16 @@
 package io.github.damaurer.wuehlmaus;
 
+import io.github.damaurer.wuehlmaus.personen.Testeinrichtung;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.util.Base64;
+import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.DynamicPropertyRegistrar;
 
 /** Startet das Backend samt Wegwerf-Datenbank, -Schlüssel und -Ablage: {@code ./mvnw spring-boot:test-run}. */
@@ -37,9 +40,19 @@ public class WuehlmausEntwicklung {
         }
     }
 
+    /** Der Befehl am Gerät kennt die Wegwerf-Datenbank nicht. */
+    @TestConfiguration(proxyBeanMethods = false)
+    static class Einrichtungscode {
+
+        @Bean
+        ApplicationRunner zeigeEinrichtungscode(JdbcClient jdbc) {
+            return angaben -> System.out.println("Einrichtungscode: " + Testeinrichtung.code(jdbc));
+        }
+    }
+
     public static void main(String[] args) {
         SpringApplication.from(WuehlmausAnwendung::main)
-                .with(Datenbankcontainer.class, Wegwerfschluessel.class, Wegwerfablage.class)
+                .with(Datenbankcontainer.class, Wegwerfschluessel.class, Wegwerfablage.class, Einrichtungscode.class)
                 .run(args);
     }
 }

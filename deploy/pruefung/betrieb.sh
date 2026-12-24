@@ -59,13 +59,22 @@ echo 'Startseite und Zustand des Backends sind erreichbar.'
 [ "$(curl -sS -o /dev/null -w '%{http_code}' "$adresse/api/personen")" = 401 ] ||
   fehler 'Ohne Anmeldung ist mehr als die Anmeldung erreichbar.'
 curl -fsS "$adresse/api/zustand" | grep -q '"hinweise":\[\]' || fehler 'Hinweise erscheinen auch ohne Anmeldung.'
-konto='{"name": "Prüfung", "anmeldename": "pruefung", "passwort": "nur-fuer-die-pruefung"}'
-[ "$(sende POST /api/anmeldung/ersteinrichtung "$konto")" = 403 ] ||
+code_vom_geraet() { compose exec -T backend java -jar wuehlmaus.jar einrichtungscode | awk '/^Einrichtungscode:/ { print $NF }'; }
+konto() { echo "{\"code\": \"$1\", \"name\": \"Prüfung\", \"anmeldename\": \"pruefung\", \"passwort\": \"nur-fuer-die-pruefung\"}"; }
+[ "$(sende POST /api/anmeldung/ersteinrichtung "$(konto egal)")" = 403 ] ||
   fehler 'Eine Änderung geht ohne Schutz gegen fremde Seiten.'
-[ "$(sende POST /api/anmeldung/ersteinrichtung "$konto")" = 204 ] || fehler 'Das erste Konto lässt sich nicht anlegen.'
-[ "$(sende POST /api/anmeldung/ersteinrichtung "$konto")" = 409 ] || fehler 'Die Ersteinrichtung geht mehrmals.'
+[ "$(sende POST /api/anmeldung/ersteinrichtung '{"name": "Fremd", "anmeldename": "fremd", "passwort": "nur-fuer-die-pruefung"}')" = 400 ] ||
+  fehler 'Ohne Einrichtungscode wird die Ersteinrichtung nicht abgelehnt.'
+frueher=$(code_vom_geraet)
+code=$(code_vom_geraet)
+[ -n "$code" ] || fehler 'Der Befehl zeigt keinen Einrichtungscode.'
+[ "$(sende POST /api/anmeldung/ersteinrichtung "$(konto "$frueher")")" = 400 ] || fehler 'Ein ersetzter Einrichtungscode gilt weiter.'
+[ "$(sql 'SELECT count(*) FROM person')" = 0 ] || fehler 'Ohne gültigen Einrichtungscode ist ein Konto entstanden.'
+[ "$(sende POST /api/anmeldung/ersteinrichtung "$(konto "$code")")" = 204 ] || fehler 'Das erste Konto lässt sich nicht anlegen.'
+[ "$(sende POST /api/anmeldung/ersteinrichtung "$(konto "$code")")" = 409 ] || fehler 'Die Ersteinrichtung geht mehrmals.'
 angemeldet -f "$adresse/api/personen" | grep -q '"rolle":"VERWALTER"' || fehler 'Die Anmeldung gilt nicht.'
-echo 'Ohne Anmeldung sind nur Anmeldung und Zustand erreichbar, das erste Konto lässt sich einmal anlegen.'
+if code_vom_geraet | grep -q .; then fehler 'Nach der Ersteinrichtung gibt es noch einen Einrichtungscode.'; fi
+echo 'Ohne Anmeldung sind nur Anmeldung und Zustand erreichbar, das erste Konto entsteht einmal und nur mit dem Code vom Gerät.'
 
 angemeldet -f "$adresse/api/zustand" | grep -q '"zugang.hauptschluesselFehlt"' ||
   fehler 'Ohne Hauptschlüssel fehlt der Hinweis darauf.'
@@ -233,6 +242,7 @@ compose up --no-build --wait || fehler 'Das Backend wird nicht wieder bereit.'
 protokoll=$(compose logs)
 grep -q '/api/gibt-es-nicht' <<<"$protokoll" || fehler 'nginx schreibt keine Aufrufe ins Protokoll.'
 if grep -E 'geheim-(eins|zwei|drei|vier|fuenf)' <<<"$protokoll"; then fehler 'Im Protokoll stehen Inhalte.'; fi
+if grep -qF -e "$code" -e "$frueher" <<<"$protokoll"; then fehler 'Der Einrichtungscode steht im Protokoll.'; fi
 echo 'Fehlerantworten sind einheitlich, das Protokoll enthält keine Inhalte.'
 
 for dienst in datenbank backend ausgang modell modell-laden frontend; do
@@ -267,6 +277,7 @@ compose up --no-build --wait || fehler 'Die Container werden nach dem Neustart n
 warte_auf_hinweise '"hinweise":\[\]' 'Nach dem Neustart fehlt die Dateiablage oder das eingebaute Modell.' 60
 if compose logs modell-laden | grep -q 'geladen von'; then fehler 'Das Modell wird bei jedem Start neu geladen.'; fi
 angemeldet -f "$adresse/api/personen" >/dev/null || fehler 'Der Neustart hat Geräte abgemeldet.'
+[ "$(sende POST /api/anmeldung/ersteinrichtung "$(konto "$code")")" = 409 ] || fehler 'Nach dem Neustart ist die Ersteinrichtung wieder offen.'
 echo 'Die Daten sind nach dem Neustart noch da, Geräte bleiben angemeldet.'
 
 # Die Prüfung hat das erste Konto angelegt, es steht deshalb in der Liste oben.

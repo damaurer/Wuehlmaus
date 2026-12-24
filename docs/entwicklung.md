@@ -26,7 +26,7 @@ cd backend
 ./mvnw spring-boot:test-run
 ```
 
-Der Befehl startet dazu eine leere PostgreSQL in Docker und wirft sie beim Beenden weg. Das erste Konto legst du deshalb nach jedem Start neu an. Unter Windows heißt er `mvnw.cmd spring-boot:test-run`.
+Der Befehl startet dazu eine leere PostgreSQL in Docker und wirft sie beim Beenden weg. Das erste Konto legst du deshalb nach jedem Start neu an. Den Einrichtungscode dafür schreibt er am Ende des Starts in die Ausgabe. Er gilt 30 Minuten, danach hilft ein Neustart. Unter Windows heißt er `mvnw.cmd spring-boot:test-run`.
 
 Frontend, erreichbar unter <http://localhost:4200>. `npm ci` ist nur beim ersten Mal und nach geänderten Abhängigkeiten nötig:
 
@@ -50,7 +50,15 @@ docker compose up --build --wait
 
 Danach ist die Wühlmaus unter <http://localhost:8080> und im Heimnetz unter der Adresse des Geräts erreichbar. Den Port legt `WUEHLMAUS_PORT` in der `.env` fest.
 
-Lege dort gleich das erste Konto an. Es gehört dem Verwalter, und bis es angelegt ist, kann das jeder im WLAN tun. Solange die Wühlmaus nur über HTTP läuft, gehen auch Passwörter unverschlüsselt durch das Heimnetz.
+Lege dort das erste Konto an. Es gehört dem Verwalter. Damit das niemand sonst im WLAN tun kann, fragt die Wühlmaus nach einem Einrichtungscode. Ihn zeigt dieser Befehl im Ordner `deploy`:
+
+```sh
+docker compose exec backend java -jar wuehlmaus.jar einrichtungscode
+```
+
+Der Code gilt 30 Minuten und nur einmal. Ist er abgelaufen, führe den Befehl noch einmal aus. Der vorige Code gilt dann nicht mehr. Bietet dein NAS ein Terminal für einzelne Container an, genügt dort im Container `backend` der Teil ab `java`.
+
+Solange die Wühlmaus nur über HTTP läuft, gehen auch Passwörter unverschlüsselt durch das Heimnetz.
 
 - `--build` baut die Images aus dem aktuellen Stand des Repositorys. Ohne die Angabe startet Docker vorhandene Images unverändert.
 - `docker compose build --pull --no-cache` holt vor dem Start auch Korrekturen für die Pakete in den Images. Sonst nimmt Docker dafür den Stand vom ersten Bauen.
@@ -195,8 +203,9 @@ Jedes Paket direkt unter `io.github.damaurer.wuehlmaus` ist ein Modul. Wofür es
 - **Ändern** geht nur mit dem Wert aus dem Cookie `XSRF-TOKEN` im Kopf `X-XSRF-TOKEN`. Angular schickt ihn von selbst mit.
 - **Vorläufiges Passwort:** Vergibt der Verwalter ein Passwort, kann die Person damit nur ein eigenes festlegen. Bis dahin hat sie keine Rolle.
 - **Protokoll:** Kontoänderungen nennen, wer gehandelt hat (`person_id`) und wen es betrifft (`betroffene_person_id`). Beide dürfen den Eintrag lesen. Fehlt `person_id` bei einer Kontoänderung, geschah sie mit einem Befehl am Gerät.
-- **Durchprobieren:** Ab dem fünften falschen Versuch für ein Konto wächst die Wartezeit von 30 Sekunden auf höchstens 5 Minuten. Ein neues Passwort oder ein Neustart des Backends setzt sie zurück.
-- **Befehle am Gerät** laufen als eigener Prozess neben dem Backend: `WuehlmausAnwendung.main` erkennt ihren Namen, bevor Spring startet. Ihre Klassen sind keine Komponenten, damit weder API noch Chat sie erreichen. Beispiel ist `Zugangsbefehl`, die Datenbank bekommen sie von `Dienstverbindung`. Geheimnisse stehen nur in ihrer Ausgabe, nie in der Befehlszeile oder im Protokoll.
+- **Durchprobieren:** Ab dem fünften falschen Versuch für ein Konto wächst die Wartezeit von 30 Sekunden auf höchstens 5 Minuten. Ein neues Passwort oder ein Neustart des Backends setzt sie zurück. Für den Einrichtungscode gilt dasselbe, dort setzt ein neuer Code sie zurück.
+- **Befehle am Gerät** laufen als eigener Prozess neben dem Backend: `WuehlmausAnwendung.main` erkennt ihren Namen, bevor Spring startet. Ihre Klassen sind keine Komponenten, damit weder API noch Chat sie erreichen. Beispiele sind `Zugangsbefehl` und `Einrichtungsbefehl`, die Datenbank bekommen sie über `Geraetebefehl`. Geheimnisse stehen nur in ihrer Ausgabe, nie in der Befehlszeile oder im Protokoll.
+- **Erstes Konto:** `/api/anmeldung/ersteinrichtung` verlangt den Einrichtungscode, den der Befehl `einrichtungscode` am Gerät zeigt. In der Datenbank steht nur sein SHA-256. Eingelöst wird er zusammen mit dem Anlegen des Kontos, danach bleibt die Ersteinrichtung geschlossen. In Tests liefert ihn `Testeinrichtung.code`.
 - **Tests** anderer Module melden sich mit `.with(Testanmeldung.angemeldet())` an. Ändernde Aufrufe brauchen dazu `.with(csrf())`.
 
 ## Wer welches Dokument sieht
@@ -830,7 +839,7 @@ Für Docker gibt es drei Skripte. Sie prüfen die Images, die `docker compose bu
 | --- | --- |
 | `deploy/pruefung/image-inhalt.sh` | In den Images liegen nur die fertige Anwendung und Pakete der Distribution, kein Quelltext, kein README, kein Wiki |
 | `deploy/pruefung/sicherheit.sh` | Bekannte Lücken in Images und Bausteinen, Geheimnisse im Verlauf, siehe [Sicherheitslücken](#sicherheitslücken) |
-| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel, ohne Dateiablage oder mit einem ausgeschalteten LLM läuft die Anwendung mit einem Hinweis weiter, das Backend erreicht das eigene Gerät und sonst nur eingestellte Ziele, das eingebaute Modell wird einmal geladen und hat keinen Weg ins Internet, jeder Abschnitt hat Volltext und Vektor, die Suche findet ein Dokument nach seiner Bedeutung, vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, und bleiben unverändert, Dateien im Eingang werden von selbst zu Dokumenten und lassen sich zurücklegen, im Browser lassen sie sich suchen, öffnen und herunterladen, eine beschädigte Datei steht nur beim Stand des Einlesens und lässt sich ergänzen, im Chat erscheint eine Antwort Wort für Wort und übersteht das Neuladen, Dokumente sind von selbst eingeordnet, Vorschläge lassen sich im Eingang bestätigen und ändern, daraus entstehen Regeln, wer ein Dokument bekommt, erfährt das beim Öffnen der App genau einmal, ein Dokument lässt sich im Chat umbenennen und wieder zurück, der Chat zeigt ein Dokument und den Stand des Einlesens und führt in die Einstellungen, eine Steuernummer von einem Scan steht auch ohne LLM sofort da und lässt sich berichtigen und umhängen, ein Neustart verliert keine Daten, ein ausgesperrter Verwalter kommt mit dem Befehl am Gerät wieder hinein, das Protokoll enthält keine Inhalte |
+| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, das erste Konto entsteht nur mit dem Code vom Gerät, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel, ohne Dateiablage oder mit einem ausgeschalteten LLM läuft die Anwendung mit einem Hinweis weiter, das Backend erreicht das eigene Gerät und sonst nur eingestellte Ziele, das eingebaute Modell wird einmal geladen und hat keinen Weg ins Internet, jeder Abschnitt hat Volltext und Vektor, die Suche findet ein Dokument nach seiner Bedeutung, vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, und bleiben unverändert, Dateien im Eingang werden von selbst zu Dokumenten und lassen sich zurücklegen, im Browser lassen sie sich suchen, öffnen und herunterladen, eine beschädigte Datei steht nur beim Stand des Einlesens und lässt sich ergänzen, im Chat erscheint eine Antwort Wort für Wort und übersteht das Neuladen, Dokumente sind von selbst eingeordnet, Vorschläge lassen sich im Eingang bestätigen und ändern, daraus entstehen Regeln, wer ein Dokument bekommt, erfährt das beim Öffnen der App genau einmal, ein Dokument lässt sich im Chat umbenennen und wieder zurück, der Chat zeigt ein Dokument und den Stand des Einlesens und führt in die Einstellungen, eine Steuernummer von einem Scan steht auch ohne LLM sofort da und lässt sich berichtigen und umhängen, ein Neustart verliert keine Daten, ein ausgesperrter Verwalter kommt mit dem Befehl am Gerät wieder hinein, das Protokoll enthält keine Inhalte |
 
 `betrieb.sh` startet ein eigenes Compose-Projekt auf Port 18080 und räumt es wieder ab. Eine laufende Installation bleibt unberührt. Es braucht Node.js, `npm ci` in `frontend/` und einmal `npx playwright install chromium`.
 

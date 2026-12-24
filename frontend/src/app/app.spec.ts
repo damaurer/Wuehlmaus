@@ -169,8 +169,19 @@ describe('App', () => {
     const { seite, http } = await starte({ eingerichtet: false });
     expect(seite.querySelector('h1')?.textContent).toBe('Erstes Konto anlegen');
 
-    fuelleAus(seite, { name: 'Erika', anmeldename: 'erika', passwort: 'ganz langes Passwort' });
+    // Derselbe Aufruf, mit dem die Prüfung im fertigen Image ihren Code holt.
+    const befehl = seite.querySelector('code')!.textContent!.trim();
+    const pruefung = readFileSync('../deploy/pruefung/betrieb.sh', 'utf8');
+    expect(pruefung).toContain(befehl.replace('docker compose exec', 'compose exec -T'));
+
+    fuelleAus(seite, {
+      code: 'abcd-efgh-jkmn-pqrs',
+      name: 'Erika',
+      anmeldename: 'erika',
+      passwort: 'ganz langes Passwort',
+    });
     expect(http.expectOne('/api/anmeldung/ersteinrichtung').request.body).toEqual({
+      code: 'abcd-efgh-jkmn-pqrs',
       name: 'Erika',
       anmeldename: 'erika',
       passwort: 'ganz langes Passwort',
