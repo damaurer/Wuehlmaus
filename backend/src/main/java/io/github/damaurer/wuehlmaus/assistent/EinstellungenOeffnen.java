@@ -23,6 +23,11 @@ class EinstellungenOeffnen implements Springen {
     private static final String KONTO =
             "(?:(?:ein|eine|einen|das|den|die) )?(?:neue[snr]? )?(?:benutzerkonto|benutzer|nutzer|person|konto)";
 
+    private static final String GRUPPE = "(?:(?:eine?|die|meine|unsere) )?(?:neue )?(?:personen)?gruppen?";
+
+    /** Wörter danach dürfen der Name der Gruppe sein. */
+    private static final String FUER_GRUPPE = "(?: (?:für (?:die |unsere |meine )?)?[\\p{L}-]+)?";
+
     /** Ein Wort danach darf der Name der Person sein, „Konto bei der Bank“ ist etwas anderes. */
     private static final String FUER = "(?: (?:für|von) (?:mein\\w* )?[\\p{L}-]+)?";
 
@@ -63,6 +68,21 @@ class EinstellungenOeffnen implements Springen {
                             ANFANG + "personen verwalten"),
                     Text.von("chat.weg.konten"),
                     Sprungziel.PERSONEN,
+                    true),
+            new Weg(
+                    Auftrag.muster(
+                            ANFANG + "(?:lege?|erstelle?|mach(?:e)?|richte?) (?:mir )?(?:bitte )?" + GRUPPE
+                                    + FUER_GRUPPE + "(?: an| ein)?",
+                            ANFANG + "(?:öffne|zeige?|ändere|lösche?|entferne?|verwalte)(?: mir)?(?: bitte)? " + GRUPPE
+                                    + FUER_GRUPPE + "(?: an)?",
+                            ANFANG + GRUPPE + FUER_GRUPPE
+                                    + " (?:anlegen|erstellen|einrichten|öffnen|zeigen|anzeigen|ändern|verwalten"
+                                    + "|löschen|entfernen)",
+                            ANFANG + "(?:nimm|füge?|entferne?|lösche?) (?:bitte )?[\\p{L}-]+"
+                                    + " (?:in|zu|zur|aus|von) (?:der |die )?gruppe(?: [\\p{L}-]+)?(?: auf| hinzu)?",
+                            "(?:welche gruppen gibt es|wo (?:sind|finde ich) (?:die )?gruppen)"),
+                    Text.von("chat.weg.gruppen"),
+                    Sprungziel.GRUPPEN,
                     true),
             new Weg(
                     Auftrag.muster(
@@ -156,6 +176,11 @@ class EinstellungenOeffnen implements Springen {
                 "Lege ein Konto für Lina an",
                 "Lösche das Konto von Max",
                 "Setze das Passwort von Max zurück",
+                "Lege eine Gruppe für die Kinder an",
+                "Erstelle eine neue Gruppe",
+                "Lösche die Gruppe Eltern",
+                "Nimm Max aus der Gruppe Eltern",
+                "Wo kann ich Gruppen verwalten?",
                 "Wo kann ich das LLM einstellen?",
                 "Ändere den API-Schlüssel",
                 "Wechsle die Ablage",

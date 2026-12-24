@@ -849,7 +849,7 @@
     },
     "/api/gespraeche/{id}" : {
       "delete" : {
-        "operationId" : "loesche",
+        "operationId" : "loesche_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -983,6 +983,94 @@
           }
         },
         "tags" : [ "gespraeche-controller" ]
+      }
+    },
+    "/api/gruppen" : {
+      "get" : {
+        "operationId" : "alle_1",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Gruppe"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gruppen-controller" ]
+      },
+      "post" : {
+        "operationId" : "legeAn_1",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NeueGruppe"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "gruppen-controller" ]
+      }
+    },
+    "/api/gruppen/{id}" : {
+      "delete" : {
+        "operationId" : "loesche",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "gruppen-controller" ]
+      },
+      "put" : {
+        "operationId" : "aendere_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/GeaenderteGruppe"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "gruppen-controller" ]
       }
     },
     "/api/ich/passwort" : {
@@ -1281,7 +1369,7 @@
     },
     "/api/regeln" : {
       "get" : {
-        "operationId" : "alle_1",
+        "operationId" : "alle_2",
         "responses" : {
           "200" : {
             "content" : {
@@ -2332,6 +2420,29 @@
         },
         "required" : [ "anfang", "ende", "marken", "seite" ]
       },
+      "GeaenderteGruppe" : {
+        "type" : "object",
+        "properties" : {
+          "dazu" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "weg" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          }
+        },
+        "required" : [ "name" ]
+      },
       "GepruefterFakt" : {
         "type" : "object",
         "properties" : {
@@ -2481,6 +2592,25 @@
           }
         },
         "required" : [ "art" ]
+      },
+      "Gruppe" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "mitglieder" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Mitglied"
+            }
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "mitglieder", "name" ]
       },
       "Inhaberwahl" : {
         "type" : "object",
@@ -2665,6 +2795,22 @@
           }
         },
         "required" : [ "auftrag", "erstelltAm", "fakten", "id", "karten", "rolle", "text", "umgehaengte", "unbelegt", "zustand" ]
+      },
+      "NeueGruppe" : {
+        "type" : "object",
+        "properties" : {
+          "mitglieder" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "name" ]
       },
       "NeuesKonto" : {
         "type" : "object",

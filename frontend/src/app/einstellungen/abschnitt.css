@@ -6,6 +6,10 @@
   width: 100%;
 }
 
+:host > p:focus {
+  outline: none;
+}
+
 :host > p:empty {
   display: none;
 }

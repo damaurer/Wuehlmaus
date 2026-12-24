@@ -97,6 +97,8 @@ class FunktionskatalogTest {
                 "Welche Einstellungen hat die Heizung?",
                 "Erstelle eine Übersicht meiner Versicherungen",
                 "Wie viele Dokumente habe ich von der Bank?",
+                "Zu welcher Gruppe gehört mein Tarif?",
+                "Zeig mir die Gruppenversicherung",
                 "Welche Dokumente brauche ich für die Steuer?"
             })
     void imZweifelIstEsEineFrage(String nachricht) {
@@ -112,7 +114,6 @@ class FunktionskatalogTest {
                 "Ändere den Absender von Dokument 12",
                 "Beschränke den Arbeitsvertrag auf mich",
                 "Lege einen Ordner Urlaub an",
-                "Lege eine Gruppe für die Kinder an",
                 "Spiele die Sicherung von gestern zurück",
                 "Schicke die Rechnung an die Versicherung",
                 "Kannst du den Mietvertrag an meine Schwester mailen?",
@@ -141,6 +142,8 @@ class FunktionskatalogTest {
     @ParameterizedTest
     @CsvSource(textBlock = """
             Lege ein Konto für Lina an,       PERSONEN
+            Lege eine Gruppe für die Kinder an, GRUPPEN
+            Füge Max zur Gruppe Eltern hinzu, GRUPPEN
             Wo kann ich das LLM einstellen?,  LLM
             Ändere den API-Schlüssel,         LLM
             Öffne die Einrichtung,            EINRICHTUNG

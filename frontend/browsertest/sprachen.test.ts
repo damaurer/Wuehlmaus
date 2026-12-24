@@ -160,7 +160,7 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
       await expect(page.locator('app-sprachwahl app-ki-hinweis')).toHaveText(await hinweis(code));
       await istBenutzbar(page, code, richtung);
       // Jedes Formular einmal aufklappen.
-      for (const teil of ['app-mein-konto', 'app-personen', 'app-sprachmodell']) {
+      for (const teil of ['app-mein-konto', 'app-personen', 'app-gruppen', 'app-sprachmodell']) {
         const knoepfe = page.locator(`${teil} button:not([type=submit])`);
         await knoepfe.last().click();
         await expect(page.locator(`${teil} form`)).toBeVisible();
