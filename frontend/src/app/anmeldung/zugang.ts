@@ -6,6 +6,9 @@ import { Sprachwahl } from '../sprache/sprachwahl';
 import { Texte } from '../sprache/texte';
 import { Anmeldung } from './anmeldung';
 
+/** Setzt am Gerät das Passwort eines Verwalters zurück, siehe docs/entwicklung.md. */
+const BEFEHL = 'docker compose exec backend java -jar wuehlmaus.jar zugang-wiederherstellen';
+
 /** Alles vor dem Menü: erstes Konto anlegen, anmelden, vorläufiges Passwort ersetzen. */
 @Component({
   selector: 'app-zugang',
@@ -17,16 +20,17 @@ export class Zugang {
   private readonly texte = inject(Texte);
   protected readonly t = this.texte.t;
   protected readonly anmeldung = inject(Anmeldung);
+  protected readonly befehl = BEFEHL;
 
   protected readonly zurueckgesetzt = computed(() => {
     const angabe = this.anmeldung.person()?.passwortZurueckgesetzt;
-    return (
-      angabe &&
-      this.t('anmeldung.zurueckgesetzt', {
-        name: angabe.von,
-        zeitpunkt: this.texte.zeitpunkt(angabe.am),
-      })
-    );
+    if (!angabe) {
+      return undefined;
+    }
+    const zeitpunkt = this.texte.zeitpunkt(angabe.am);
+    return angabe.von
+      ? this.t('anmeldung.zurueckgesetzt', { name: angabe.von, zeitpunkt })
+      : this.t('anmeldung.zurueckgesetztAmGeraet', { zeitpunkt });
   });
 
   protected readonly richteEin = (werte: Record<string, string>) =>

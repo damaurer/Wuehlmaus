@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { HttpResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
@@ -188,6 +189,31 @@ describe('App', () => {
     expect(seite.querySelector('h1')?.textContent).toBe('Eigenes Passwort festlegen');
     expect(seite.textContent).toContain('Max hat dein Passwort am 2. Januar 2026');
     expect(seite.querySelector('nav')).toBeNull();
+  });
+
+  it('sagt nach dem Zurücksetzen am Gerät, dass es dort war', async () => {
+    const { seite } = await starte({
+      eingerichtet: true,
+      person: {
+        ...erika,
+        passwortVorlaeufig: true,
+        passwortZurueckgesetzt: { am: '2026-01-02T10:00:00Z' },
+      },
+    });
+    expect(seite.querySelector('.hinweis')?.textContent).toMatch(
+      /^Dein Passwort wurde am 2\. Januar 2026.* auf dem Gerät zurückgesetzt/,
+    );
+  });
+
+  it('nennt dem Verwalter den Befehl, der ihn wieder hineinlässt', async () => {
+    const { seite } = await starte({ eingerichtet: true });
+    const hilfe = seite.querySelector('details')!;
+    expect(hilfe.open).toBe(false);
+    expect(hilfe.querySelector('summary')?.textContent).toBe('Passwort vergessen?');
+    const befehl = hilfe.querySelector('code')!.textContent!;
+    // Derselbe Aufruf, mit dem die Prüfung im fertigen Image wieder hineinkommt.
+    const pruefung = readFileSync('../deploy/pruefung/betrieb.sh', 'utf8');
+    expect(pruefung).toContain(befehl.replace('docker compose exec', 'compose exec -T'));
   });
 
   it('zeigt wieder die Anmeldung, sobald die Sitzung beendet ist', async () => {

@@ -1,6 +1,5 @@
 package io.github.damaurer.wuehlmaus.api;
 
-import io.github.damaurer.wuehlmaus.WuehlmausAnwendung;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.method.HandlerTypePredicate;
 import org.springframework.web.servlet.config.annotation.PathMatchConfigurer;
@@ -12,6 +11,6 @@ class ApiKonfiguration implements WebMvcConfigurer {
 
     @Override
     public void configurePathMatch(PathMatchConfigurer pfade) {
-        pfade.addPathPrefix("/api", HandlerTypePredicate.forBasePackageClass(WuehlmausAnwendung.class));
+        pfade.addPathPrefix("/api", HandlerTypePredicate.forBasePackage("io.github.damaurer.wuehlmaus"));
     }
 }

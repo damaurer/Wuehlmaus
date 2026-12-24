@@ -43,7 +43,8 @@ class Passwoerter {
      * @return ob das Passwort zu der Person gehört
      */
     boolean passt(@Nullable Person person, String anmeldename, @Nullable String passwort) {
-        String konto = person == null ? anmeldename : person.id().toString();
+        // Der Hash steht für Konto und Passwort: Nach dem Zurücksetzen gilt keine alte Wartezeit mehr.
+        String konto = person == null ? anmeldename : person.passwortHash();
         bremse.versuch(konto);
         String hash = person == null ? hashOhneKonto : person.passwortHash();
         boolean zuLang = passwort == null || passwort.length() > HOECHSTENS;
