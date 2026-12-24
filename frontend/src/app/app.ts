@@ -58,10 +58,17 @@ export class App {
         skip(1),
         takeUntilDestroyed(),
       )
-      .subscribe(() => setTimeout(() => this.zumInhalt()));
+      .subscribe(() =>
+        setTimeout(() => this.zumInhalt(router.parseUrl(router.url).fragment ?? undefined)),
+      );
   }
 
-  protected zumInhalt() {
-    this.dokument.querySelector<HTMLElement>('main h1')?.focus();
+  /** @param abschnitt dessen Überschrift, wenn es ihn gibt, sonst die der Seite */
+  protected zumInhalt(abschnitt?: string) {
+    const gemeint = abschnitt
+      ? this.dokument.getElementById(abschnitt)?.querySelector<HTMLElement>('h2')
+      : undefined;
+    gemeint?.setAttribute('tabindex', '-1');
+    (gemeint ?? this.dokument.querySelector<HTMLElement>('main h1'))?.focus();
   }
 }

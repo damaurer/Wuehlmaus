@@ -23,6 +23,7 @@ class PasswortfilterTest {
             Meine EC-PIN: 0815                                    | Meine EC-PIN: *
             Nimm ftp://erika:abc@nas.example/scans                | Nimm ftp://erika:*@nas.example/scans
             Der Schlüssel sk-abcdefghijklmnop123 geht nicht       | Der Schlüssel * geht nicht
+            Ändere mein Passwort auf Zaun7König!                  | Ändere mein Passwort auf *
             Passwort: eins1 und Passwort: zwei2                   | Passwort: * und Passwort: *
             """)
     void entferntOffensichtliche(String vorher, String nachher) {
@@ -35,6 +36,7 @@ class PasswortfilterTest {
                 "Wo steht das Passwort für den Router?",
                 "Wie lautet mein Passwort?",
                 "Mein Passwort ist abgelaufen, was tun?",
+                "Steht das Passwort auf Seite 2?",
                 "Frage zum Passwort: Wo finde ich den Brief dazu?",
                 "Gibt es einen Brief mit PIN von 2024?",
                 "Wie lautet meine Steuernummer 99/815/08150?",

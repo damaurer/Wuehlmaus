@@ -34,7 +34,7 @@ final class Passwortfilter {
     private static final Pattern GENANNT = Pattern.compile(GLEICH + "(\\S+)", ART);
 
     private static final Pattern IST =
-            Pattern.compile("(" + WORT + WOFUER + "\\s(?:ist|heißt|heisst|war|is)\\s+)(\\S+)", ART);
+            Pattern.compile("(" + WORT + WOFUER + "\\s(?:ist|heißt|heisst|war|is|auf)\\s+)(\\S+)", ART);
 
     private static final Pattern DIREKT = Pattern.compile("(" + WORT + "\\s+)(\\S+)", ART);
 

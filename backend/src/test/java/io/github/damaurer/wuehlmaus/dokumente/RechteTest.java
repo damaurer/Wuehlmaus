@@ -230,6 +230,11 @@ class RechteTest {
 
         Zugriff.alsPerson(
                 besitzerin,
+                () -> jdbc.sql("update nachricht set auftrag = true where id = ?")
+                        .param(antwort)
+                        .update());
+        Zugriff.alsPerson(
+                besitzerin,
                 () -> jdbc.sql("""
                                 insert into aktion (person_id, nachricht_id, art, angaben, vorschau, dokumente, gueltig_bis)
                                 values (?, ?, 'x', '{}', '{}', array[?], now())

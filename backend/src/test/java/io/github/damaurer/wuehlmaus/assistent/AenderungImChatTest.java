@@ -15,6 +15,7 @@ import io.github.damaurer.wuehlmaus.api.Abgelehnt;
 import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Gespraech;
 import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Nachricht;
 import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Zustand;
+import io.github.damaurer.wuehlmaus.assistent.Sprungziel.Sprung;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.dokumente.Testdokumente;
 import io.github.damaurer.wuehlmaus.personen.Person;
@@ -81,7 +82,7 @@ class AenderungImChatTest {
         Nachricht antwort = schreibe("Benenne Dokument " + nummer + " in „Mietvertrag“ um");
         Aktionskarte karte = antwort.aktion();
         assertThat(antwort.zustand()).isEqualTo(Zustand.FERTIG);
-        assertThat(antwort.text()).isEqualTo(Auftragsannahme.VORBEREITET);
+        assertThat(antwort.text()).isEqualTo(Umbenennen.VORBEREITET);
         assertThat(antwort.karten())
                 .singleElement()
                 .satisfies(k -> assertThat(k.dokument().id()).isEqualTo(dokument));
@@ -295,6 +296,31 @@ class AenderungImChatTest {
         assertThat(Zugriff.alsPerson(
                         erika,
                         () -> jdbc.sql("select count(*) from nachricht where nachrichtentext(id) like '%Scan 005%'")
+                                .query(Long.class)
+                                .single()))
+                .isZero();
+    }
+
+    @Test
+    void auchZeigenUndSpringenAntwortetDieAppSelbst() throws Exception {
+        Gespraech gespraech = beginne("Öffne Dokument " + nummer);
+        Nachricht gezeigt = gespraech.nachrichten().getLast();
+        assertThat(gezeigt.zustand()).isEqualTo(Zustand.FERTIG);
+        assertThat(gezeigt.karten())
+                .singleElement()
+                .satisfies(k -> assertThat(k.dokument().id()).isEqualTo(dokument));
+        assertThat(gezeigt.aktion()).isNull();
+        assertThat(gezeigt.sprung()).isNull();
+        // „Es“ ist jetzt dieses Dokument.
+        assertThat(frage(gespraech.id(), "Nenne es in Miete um").aktion()).isNotNull();
+
+        assertThat(schreibe("Wie weit ist das Einlesen?").sprung())
+                .isEqualTo(new Sprung("Stand des Einlesens öffnen", "/dokumente/einlesen", null));
+        Nachricht passwort = schreibe("Ändere mein Passwort auf Zaun7König!");
+        assertThat(passwort.sprung()).isEqualTo(new Sprung("Mein Konto öffnen", "/einstellungen", "konto"));
+        assertThat(Zugriff.alsPerson(
+                        erika,
+                        () -> jdbc.sql("select count(*) from nachricht where nachrichtentext(id) like '%Zaun7%'")
                                 .query(Long.class)
                                 .single()))
                 .isZero();

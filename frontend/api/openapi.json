@@ -1580,6 +1580,9 @@
             "type" : "string",
             "enum" : [ "PERSON", "WUEHLMAUS" ]
           },
+          "sprung" : {
+            "$ref" : "#/components/schemas/Sprung"
+          },
           "text" : {
             "type" : "string"
           },
@@ -1695,6 +1698,21 @@
           }
         },
         "required" : [ "text", "unsicher", "wartet" ]
+      },
+      "Sprung" : {
+        "type" : "object",
+        "properties" : {
+          "abschnitt" : {
+            "type" : "string"
+          },
+          "adresse" : {
+            "type" : "string"
+          },
+          "text" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "adresse", "text" ]
       },
       "Stand" : {
         "type" : "object",

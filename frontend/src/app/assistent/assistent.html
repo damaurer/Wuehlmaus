@@ -111,6 +111,11 @@
               @if (nachricht.aktion; as aktion) {
                 <app-aktionskarte [aktion]="aktion" (veraltet)="quelle.reload()" />
               }
+              @if (nachricht.sprung; as sprung) {
+                <a app-knopf [routerLink]="sprung.adresse" [fragment]="sprung.abschnitt">{{
+                  sprung.text
+                }}</a>
+              }
               @if (gesuchtBei(nachricht); as wo) {
                 <p class="neben">{{ wo }}</p>
               }
@@ -166,8 +171,9 @@
             <a routerLink="/dokumente">Dokumente</a>.
           </p>
           <p class="neben">
-            Du kannst auch Titel ändern, zum Beispiel: Benenne Dokument 12 in „Mietvertrag“ um. Das
-            gilt erst, wenn du es bestätigst.
+            Du kannst mir auch Aufträge geben, zum Beispiel: „Öffne Dokument 12“, „Wie weit ist das
+            Einlesen?“, „Wo sind die Einstellungen?“ oder „Benenne Dokument 12 in Mietvertrag um“.
+            Änderungen gelten erst, wenn du sie bestätigst.
           </p>
         </div>
       }
