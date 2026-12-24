@@ -3,7 +3,6 @@ package io.github.damaurer.wuehlmaus.fakten;
 import io.github.damaurer.wuehlmaus.fakten.Fakt.Zugehoerigkeit;
 import java.sql.Types;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -69,7 +68,7 @@ class Fakten {
                         update fakt set fremd = ?, person_id = cast(? as uuid)
                          where dokument_id = ? and art = ? and vergleichswert = ? and fremd is null
                         """)
-                .params(wem.fremd(), wem.person(), dokument, klein(nummer.art()), nummer.vergleichswert())
+                .params(wem.fremd(), wem.person(), dokument, nummer.art().gespeichert(), nummer.vergleichswert())
                 .update());
         return true;
     }
@@ -84,7 +83,6 @@ class Fakten {
                 || fakt.ende() - fakt.anfang() != fakt.wert().length()) {
             throw new IllegalStateException("Ein Wert steht nicht an seiner Fundstelle");
         }
-        boolean mitPruefziffer = fakt.art() == Fakt.Art.IBAN || fakt.art() == Fakt.Art.STEUER_ID;
         jdbc.sql("""
                         insert into fakt (dokument_id, seite, anfang, ende, art, bezeichnung, wert, vergleichswert, pruefung,
                                           fremd, gueltig_ab, gueltig_bis)
@@ -100,19 +98,15 @@ class Fakten {
                 .param("seite", fakt.seite())
                 .param("anfang", fakt.anfang())
                 .param("ende", fakt.ende())
-                .param("art", klein(fakt.art()))
+                .param("art", fakt.art().gespeichert())
                 .param("bezeichnung", fakt.bezeichnung(), Types.VARCHAR)
                 .param("wert", fakt.wert())
                 .param("vergleichswert", fakt.vergleichswert())
                 .param("pruefzifferStimmt", fakt.pruefzifferStimmt())
-                .param("mitPruefziffer", mitPruefziffer)
+                .param("mitPruefziffer", fakt.art().mitPruefziffer())
                 .param("fremd", fakt.art().ausMuster() ? null : false, Types.BOOLEAN)
                 .param("ab", fakt.gueltigAb(), Types.DATE)
                 .param("bis", fakt.gueltigBis(), Types.DATE)
                 .update();
-    }
-
-    private static String klein(Fakt.Art art) {
-        return art.name().toLowerCase(Locale.ROOT);
     }
 }

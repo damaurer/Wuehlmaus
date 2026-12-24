@@ -154,7 +154,7 @@ Jedes Paket direkt unter `io.github.damaurer.wuehlmaus` ist ein Modul. Wofür es
 | `texte` | Text je Seite und Vorschaubild aus den Dateien gewinnen, Seiten als Bild zeigen |
 | `suche` | Suchindex, also Text in Abschnitten mit Volltext und Vektor, und die Suche darin |
 | `einordnung` | Bestimmt mit dem LLM Art, Absender, Datum, Titel und Ordner jedes Dokuments |
-| `fakten` | Liest Nummern, Beträge und Fristen aus den Dokumenten, jeweils mit Fundstelle |
+| `fakten` | Liest Nummern, Beträge und Fristen aus den Dokumenten, jeweils mit Fundstelle, und sagt, welcher Wert heute gilt |
 | `aktionen` | Bestätigungskarten: Änderungen aus dem Chat vorbereiten, ausführen und zurücknehmen |
 | `assistent` | Gespräche mit dem Assistenten und die Antworten des LLM |
 | `betrieb` | Zustand der Anwendung und Protokolldateien |
@@ -231,7 +231,7 @@ Bereich/Besitzer/Kategorie/Jahr/Datum Absender - Titel
 | `styles.css` | Farben, Schrift und Maße als Variablen. Ansichten nennen keine eigenen Farben |
 | `app/bausteine/` | Wiederverwendbare Teile: `app-seite` (Überschrift und Inhalt), `app-knopf`, `app-symbol`, `app-formular` und `app-eingabe` |
 | `app/anmeldung/` | Wer angemeldet ist, und alles, was vor dem Menü steht |
-| `app/dokumente/` | Suche, Trefferliste, die Karte eines gefundenen Dokuments (`app-dokumentkarte`), Betrachter, die Seite eines Dokuments und der Stand des Einlesens |
+| `app/dokumente/` | Suche, Trefferliste, die Karte eines gefundenen Dokuments (`app-dokumentkarte`), die eines ausgelesenen Werts (`app-faktkarte`) mit seinem Ausschnitt aus dem Bild, Betrachter, die Seite eines Dokuments und der Stand des Einlesens |
 | `app/assistent/` | Gespräche, Eingabefeld, die Antwort, während sie entsteht, und die Bestätigungskarte (`app-aktionskarte`) |
 | `sprachen/`, `app/sprache/` | [Texte und Sprachen](#texte-und-sprachen) |
 | `app/rahmen/` | Menü, Hinweis ohne Heimnetz, Installation als App, neue Version |
@@ -457,6 +457,7 @@ Der Browser bekommt nie die Datei selbst zu sehen, sondern Seiten als JPEG, die 
 | `/datei` | Das Original, immer als Download |
 
 - **Text auf dem Bild:** Der Betrachter legt jedes Wort unsichtbar an seine Lage aus `seite.woerter`. So lässt sich Text auswählen, kopieren und markieren, auch auf Scans.
+- **An einer Stelle öffnen:** `/dokumente/7?frage=…` springt zur besten Fundstelle, `/dokumente/7?seite=2&stelle=120-134` zu diesen Zeichen im Text der Seite.
 - **Ohne Bild** bleiben Office-Dateien, E-Mails und Textdateien. Von ihnen zeigt der Betrachter den Text.
 
 ## Suchindex
@@ -539,9 +540,11 @@ Steht der ganze Text eines Dokuments fest, sucht das Modul `fakten` darin nach A
 - **Falsche Prüfziffer:** Solche Nummern bleiben gespeichert, aber immer `offen`. Bei einer IBAN lehnt auch die Datenbank alles andere ab (`iban_stimmt`).
 - **Bilder:** Scanner und Apps legen oft selbst erkannten Text unsichtbar über das Bild. `PdfLeser` merkt das, `seite.gewinnung` ist dann `textebene_scan`, und die Werte sind `offen` wie nach der eigenen Texterkennung.
 - **Wem eine Nummer gehört:** Eine IBAN ist immer fremd, wenn man laut demselben Satz dorthin zahlen soll oder wenn sie in einer Zeile mit einer Adresse im Internet steht, wie im Fuß eines Briefs. Sonst entscheidet der Name, den das LLM als Inhaber abschreibt. Einer Person gehört eine Nummer nur, wenn deren Name im Dokument steht.
-- **Neu gelesen:** Ändert sich der Text einer Seite, verschwinden ihre Fakten und entstehen neu.
+- **Neu gelesen:** Ändert sich der Text einer Seite, verschwinden ihre Fakten und entstehen neu. Was ein Mensch geprüft hat, bleibt.
 - **Unbrauchbare Antwort:** Nach dem zweiten Versuch bleibt es für diesen Teil bei dem, was die Muster gefunden haben.
 - **Bösartiger Text:** Zeilen, die sich an eine KI wenden, bekommt das LLM nicht zu sehen, und die Muster überspringen sie. Alles andere, was ein Dokument behauptet, kann als Fakt entstehen, aber immer mit seiner Fundstelle.
+- **Nachschlagen:** `Faktenauskunft` liest im Namen einer Person. `schlageNach` nennt je Person den neuesten Wert, der heute gilt, bei Kundennummern und Ähnlichem je Absender. Es zählt `gilt_ab`: Ein alter, erst heute eingelesener Brief verdrängt keinen neueren Wert. Ein unbekanntes Datum steht hinten, eine falsche Prüfziffer kommt nur infrage, wenn es sonst nichts gibt. Fremde und ungeklärte Nummern nennt sie nie.
+- **Bestätigen und berichtigen:** `Angabenpruefung` speichert in `faktpruefung`, was ein Mensch im Dokument nachgesehen hat. `fakt_geltung` liefert dann seinen Wert mit der Prüfung `mensch`. Der Eintrag hängt am Dokument und am abgelesenen Wert statt am Fakt und gilt deshalb auch nach neuem Lesen. Prüfziffer und Form müssen stimmen. Das darf jeder, der das Dokument sieht. Im Protokoll steht `angabe_geprueft`, aber nicht der Wert.
 - **Messen:** `WUEHLMAUS_TEST_LLM='http://localhost:11434 gemma4:e4b' ./mvnw test -Dtest=FaktengueteLauf` liest alle Testdokumente aus. Der Bericht liegt danach unter `backend/target/testsatz/<Modell>/fakten.md`. Mit `WUEHLMAUS_TEST_TEXT=dateien` liest der Lauf statt des fehlerfreien Textes die PDF-Dateien, Scans und Fotos, dafür muss Tesseract installiert sein. `WUEHLMAUS_TEST_DOKUMENTE=mietvertrag,hoffest-2025` nimmt nur diese. Die Bewertung steht in [messungen/fakten.md](messungen/fakten.md).
 
 ## Hintergrundarbeit
@@ -592,6 +595,7 @@ Das LLM benutzt nur, wer sich von der Klasse `Llm` im Modul `modelle` mit `model
 3. `ende` mit der ganzen Nachricht. Erst jetzt stehen Quellen und unbelegte Nummern fest, und der Text kann sich noch leicht ändern.
 
 - **Karten** sucht `Suche.passende`, bevor das LLM die Frage bekommt. Sie erscheinen deshalb sofort und auch ohne LLM. [In wessen Dokumenten](#nach-wem-gefragt-ist) gesucht wird, steht in der Frage. Bei reinem Gruß oder Dank wird nicht gesucht.
+- **Nach einer Nummer gefragt:** Das beantwortet die App [selbst aus den Fakten](#sofort-aus-den-fakten).
 - **Fundort nie vom LLM:** `nachricht_dokument` speichert nur, welches Dokument mit welcher Seite es war. Titel, Absender und Ort kommen bei jedem Ansehen frisch aus der Datenbank. Darf die Person ein Dokument nicht mehr sehen, fehlt seine Karte auch in alten Gesprächen.
 - **Nur für eine Person:** Ein Gespräch gehört nur der Person, die es führt. Für alle anderen gibt es das nicht, auch nicht für den Verwalter in der App. Selbst `wm_dienst` hat keine Rechte an den beiden Tabellen. Wer die Datenbank selbst verwaltet, kann sie lesen.
 - **Passwörter:** `Passwortfilter` ersetzt offensichtliche durch „[Passwort entfernt]“, bevor die Nachricht gespeichert wird. Sicher ist das nicht: Ein gewöhnliches Wort mitten im Satz erkennt er nicht.
@@ -623,7 +627,7 @@ So gut wie alles, was die App kann, soll auch per Nachricht gehen. Der `Funktion
 | Art | Darf | Beispiele |
 | --- | --- | --- |
 | `Lesen` | Text und Dokumente zeigen | `DokumentZeigen`, `EinlesestandZeigen` |
-| `Aendern` | nur eine [Bestätigungskarte](#änderungen-aus-dem-chat) vorbereiten | `Umbenennen`, `ZuruecklegenImChat` |
+| `Aendern` | nur eine [Bestätigungskarte](#änderungen-aus-dem-chat) vorbereiten | `Umbenennen`, `ZuruecklegenImChat`, `AngabePruefen` |
 | `Springen` | nur an eine Stelle der App führen (`Sprungziel`) | `EinstellungenOeffnen` |
 
 - **Nur als Sprung** gibt es alles Heikle: Zugangsdaten, Konten und Gruppen, Wechsel der Ablage, Sicherung zurückspielen. Endgültiges Löschen gibt es im Chat gar nicht.
@@ -657,6 +661,16 @@ So gut wie alles, was die App kann, soll auch per Nachricht gehen. Der `Funktion
 - **Nichts gefunden:** Die Oberfläche bietet dann immer an, bei allen zu suchen, und schickt dafür „Suche bei allen“ als Nachricht. Sie wechselt nie von selbst.
 - **Beschränkte Dokumente** verraten sich nicht: Wer nach ihnen fragt, bekommt dieselbe Antwort wie bei Dokumenten, die es nicht gibt.
 - **Neue Wendung:** ein Beispiel in `FragedeutungTest`, ganze Gespräche mit Dokumenten in `gespraeche.yaml`, die prüft `PersonenfragenTest`.
+
+### Sofort aus den Fakten
+
+„Wie lautet meine Steuernummer?“ beantwortet `Sofortantwort` aus den gespeicherten [Fakten](#fakten), ohne Suche und ohne LLM. Der Wert steht da, bevor ein LLM ein Wort geschrieben hätte, und auch, wenn keines erreichbar ist:
+
+- **Wonach sie fragt,** erkennt `Faktfrage`: IBAN, Steuernummer, Steuer-Identifikationsnummer und Nummern, die lange gelten, wie Kunden-, Vertrags- oder Versicherungsnummer, auch „bei den Stadtwerken“. Bleibt ein Wort übrig, das sie nicht kennt, oder steht ein Jahr dabei, ist es eine gewöhnliche Frage. Rechnungsnummern gehören nicht dazu, davon gibt es zu viele.
+- **Wessen Nummer** gemeint ist, sagt die [`Fragedeutung`](#nach-wem-gefragt-ist). Findet sich nichts Passendes, geht es mit Suche und LLM weiter.
+- **Ältere Werte** stehen unter „Weitere Angaben“ oder kommen auf „Und die älteren?“.
+- **Gespeichert** ist in `nachricht_fakt` nur, welche Fakten es waren. Wert und Prüfung kommen bei jedem Ansehen frisch aus der Datenbank, eine Berichtigung zeigt sich also auch in alten Gesprächen. Darf die Person ein Dokument nicht mehr sehen, verschwindet die Antwort. Das LLM erfährt die Werte nicht.
+- **Neue Wendung:** ein Beispiel in `FaktfrageTest`, ganze Gespräche in `SofortantwortTest`.
 
 ### Antworten aus Dokumenten
 
@@ -724,7 +738,7 @@ Für Docker gibt es zwei Skripte. Sie prüfen die Images, die `docker compose bu
 | Skript | Prüft |
 | --- | --- |
 | `deploy/pruefung/image-inhalt.sh` | In den Images liegen nur die fertige Anwendung und Pakete der Distribution, kein Quelltext, kein README, kein Wiki |
-| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel, ohne Dateiablage oder mit einem ausgeschalteten LLM läuft die Anwendung mit einem Hinweis weiter, das Backend erreicht das eigene Gerät und sonst nur eingestellte Ziele, das eingebaute Modell wird einmal geladen und hat keinen Weg ins Internet, jeder Abschnitt hat Volltext und Vektor, die Suche findet ein Dokument nach seiner Bedeutung, vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, und bleiben unverändert, Dateien im Eingang werden von selbst zu Dokumenten und lassen sich zurücklegen, im Browser lassen sie sich suchen, öffnen und herunterladen, eine beschädigte Datei steht nur beim Stand des Einlesens und lässt sich ergänzen, im Chat erscheint eine Antwort Wort für Wort und übersteht das Neuladen, Dokumente sind von selbst eingeordnet, ein Dokument lässt sich im Chat umbenennen und wieder zurück, der Chat zeigt ein Dokument und den Stand des Einlesens und führt in die Einstellungen, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
+| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel, ohne Dateiablage oder mit einem ausgeschalteten LLM läuft die Anwendung mit einem Hinweis weiter, das Backend erreicht das eigene Gerät und sonst nur eingestellte Ziele, das eingebaute Modell wird einmal geladen und hat keinen Weg ins Internet, jeder Abschnitt hat Volltext und Vektor, die Suche findet ein Dokument nach seiner Bedeutung, vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, und bleiben unverändert, Dateien im Eingang werden von selbst zu Dokumenten und lassen sich zurücklegen, im Browser lassen sie sich suchen, öffnen und herunterladen, eine beschädigte Datei steht nur beim Stand des Einlesens und lässt sich ergänzen, im Chat erscheint eine Antwort Wort für Wort und übersteht das Neuladen, Dokumente sind von selbst eingeordnet, ein Dokument lässt sich im Chat umbenennen und wieder zurück, der Chat zeigt ein Dokument und den Stand des Einlesens und führt in die Einstellungen, eine Steuernummer von einem Scan steht auch ohne LLM sofort da und lässt sich berichtigen, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
 
 `betrieb.sh` startet ein eigenes Compose-Projekt auf Port 18080 und räumt es wieder ab. Eine laufende Installation bleibt unberührt. Es braucht Node.js, `npm ci` in `frontend/` und einmal `npx playwright install chromium`.
 

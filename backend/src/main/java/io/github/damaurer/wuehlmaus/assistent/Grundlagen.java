@@ -99,7 +99,7 @@ class Grundlagen {
         zeichen = Math.clamp(zeichen, MINDESTENS, STELLEN_HOECHSTENS + VERLAUF_HOECHSTENS);
         try {
             Fragedeutung deutung = deutung(ich);
-            Suchauftrag auftrag = deute(deutung, frage, vorige);
+            Suchauftrag auftrag = deute(deutung, frage, vorige == null ? null : vorher(vorige));
             Gesucht gesucht = auftrag == null ? null : merke(ich, antwort, auftrag);
             List<Treffer> treffer = auftrag == null
                     ? List.of()
@@ -128,7 +128,7 @@ class Grundlagen {
         }
     }
 
-    private Fragedeutung deutung(UUID ich) {
+    Fragedeutung deutung(UUID ich) {
         List<Person> personen = jdbc.sql("select id, name from person order by id")
                 .query(Person.class)
                 .list();
@@ -136,14 +136,15 @@ class Grundlagen {
     }
 
     /** @return {@code null}, wenn es nichts zu suchen gibt */
-    private @Nullable Suchauftrag deute(Fragedeutung deutung, String frage, @Nullable UUID vorige) {
+    @Nullable
+    Suchauftrag deute(Fragedeutung deutung, String frage, @Nullable Vorher vorher) {
         String gesucht = Passwortfilter.ohneErsatz(frage).strip();
         return gesucht.isEmpty() || NUR_HOEFLICH.matcher(gesucht).matches()
                 ? null
-                : deutung.deute(gesucht, vorige == null ? null : vorher(vorige), Suche.ZEICHEN_HOECHSTENS);
+                : deutung.deute(gesucht, vorher, Suche.ZEICHEN_HOECHSTENS);
     }
 
-    private Vorher vorher(UUID antwort) {
+    Vorher vorher(UUID antwort) {
         return jdbc.sql("""
                         select gesucht, coalesce(gesucht_bei, '{}') as bei, coalesce(nachrichtentext(id), '') as text
                           from nachricht where id = ?
@@ -157,7 +158,7 @@ class Grundlagen {
     }
 
     /** Merkt sich, wonach für diese Antwort gesucht wird. */
-    private Gesucht merke(UUID ich, UUID antwort, Suchauftrag auftrag) {
+    Gesucht merke(UUID ich, UUID antwort, Suchauftrag auftrag) {
         UUID[] bei = auftrag.bei().toArray(UUID[]::new);
         jdbc.sql("update nachricht set gesucht = ?, gesucht_bei = nullif(?, '{}'::uuid[]) where id = ?")
                 .params(auftrag.text(), bei, antwort)

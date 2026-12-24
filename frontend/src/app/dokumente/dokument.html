@@ -46,6 +46,7 @@
               [alsBild]="inhalt.value().alsBild"
               [frage]="frage()"
               [startseite]="startseite()"
+              [markiert]="markiert()"
             />
           }
         } @else if (inhalt.error()) {
@@ -65,6 +66,27 @@
                 }}</a
                 >{{ satz.danach }}
               </p>
+            }
+          </section>
+        }
+        @if (fakten.hasValue() && fakten.value().length) {
+          <section>
+            <h2>{{ t('fakt.titel') }}</h2>
+            <ul>
+              @for (fakt of gezeigteFakten(); track fakt.id) {
+                <li>
+                  <app-faktkarte
+                    [fakt]="fakt"
+                    (veraltet)="fakten.reload()"
+                    (gezeigt)="zeigeStelle()"
+                  />
+                </li>
+              }
+            </ul>
+            @if (gezeigteFakten().length < fakten.value().length) {
+              <button type="button" app-knopf (click)="alleFakten.set(true)">
+                {{ t('fakt.alleZeigen', { anzahl: fakten.value().length }) }}
+              </button>
             }
           </section>
         }

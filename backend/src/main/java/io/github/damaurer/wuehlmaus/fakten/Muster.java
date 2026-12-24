@@ -1,6 +1,5 @@
 package io.github.damaurer.wuehlmaus.fakten;
 
-import io.github.damaurer.wuehlmaus.fakten.Fakt.Art;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -33,13 +32,13 @@ final class Muster {
         while (iban.find()) {
             int ende = ibanEnde(text, iban.start());
             if (ende > 0) {
-                ergebnis.add(fakt(seite, text, Art.IBAN, iban.start(), ende));
+                ergebnis.add(fakt(seite, text, Faktart.IBAN, iban.start(), ende));
             }
         }
         STEUER_ID
                 .matcher(text)
                 .results()
-                .map(treffer -> fakt(seite, text, Art.STEUER_ID, treffer.start(), treffer.end()))
+                .map(treffer -> fakt(seite, text, Faktart.STEUER_ID, treffer.start(), treffer.end()))
                 // Ohne das Wort davor sind auch andere Nummern so lang.
                 .filter(id -> id.pruefzifferStimmt() && id.wert().contains(" ")
                         || STEUER_ID_WORT
@@ -49,7 +48,7 @@ final class Muster {
         STEUERNUMMER
                 .matcher(text)
                 .results()
-                .map(treffer -> fakt(seite, text, Art.STEUERNUMMER, treffer.start(1), treffer.end(1)))
+                .map(treffer -> fakt(seite, text, Faktart.STEUERNUMMER, treffer.start(1), treffer.end(1)))
                 .filter(nummer -> ergebnis.stream().noneMatch(id -> id.anfang() == nummer.anfang()))
                 .toList()
                 .forEach(ergebnis::add);
@@ -73,7 +72,7 @@ final class Muster {
         return stelle > anfang && fehlend == 0 && zuEnde ? stelle : -1;
     }
 
-    private static Fakt fakt(int seite, String text, Art art, int anfang, int ende) {
+    private static Fakt fakt(int seite, String text, Faktart art, int anfang, int ende) {
         String wert = text.substring(anfang, ende);
         return new Fakt(seite, anfang, ende, art, null, wert, Werte.zeichen(wert), null, null);
     }

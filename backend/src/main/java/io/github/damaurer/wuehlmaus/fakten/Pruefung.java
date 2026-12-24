@@ -3,7 +3,6 @@ package io.github.damaurer.wuehlmaus.fakten;
 import io.github.damaurer.wuehlmaus.einordnung.Datumsangaben;
 import io.github.damaurer.wuehlmaus.einordnung.Haushalt;
 import io.github.damaurer.wuehlmaus.einordnung.Haushalt.Person;
-import io.github.damaurer.wuehlmaus.fakten.Fakt.Art;
 import io.github.damaurer.wuehlmaus.fakten.Fakt.Zugehoerigkeit;
 import io.github.damaurer.wuehlmaus.fakten.Textteil.Stueck;
 import java.time.LocalDate;
@@ -81,7 +80,7 @@ record Pruefung(Textteil teil, List<Fakt> nummern, Haushalt haushalt, List<Perso
 
     /** @param inhaber wie das LLM ihn abgeschrieben hat */
     private Optional<Zugehoerigkeit> zugehoerigkeit(Fakt nummer, String inhaber) {
-        if (nummer.art() == Art.IBAN && (sollDorthinZahlen(nummer) || stehtImBriefkopf(nummer))) {
+        if (nummer.art() == Faktart.IBAN && (sollDorthinZahlen(nummer) || stehtImBriefkopf(nummer))) {
             return Optional.of(new Zugehoerigkeit(true, null));
         }
         List<Person> personen = haushalt.genannte(inhaber);
@@ -148,17 +147,17 @@ record Pruefung(Textteil teil, List<Fakt> nummern, Haushalt haushalt, List<Perso
         String wert = stelle.text();
         Optional<String> datum = Werte.datum(wert);
         Optional<String> betrag = Werte.betrag(wert);
-        Art art;
+        Faktart art;
         String vergleichswert;
         if (datum.isPresent()) {
-            art = genannteArt.equals("frist") ? Art.FRIST : Art.DATUM;
+            art = genannteArt.equals("frist") ? Faktart.FRIST : Faktart.DATUM;
             vergleichswert = datum.get();
         } else if (betrag.isPresent()) {
-            art = Art.BETRAG;
+            art = Faktart.BETRAG;
             vergleichswert = betrag.get();
         } else {
             boolean nummer = genannteArt.equals("nummer") && wert.matches(".*\\d.*");
-            art = nummer ? Art.NUMMER : Art.SONSTIGES;
+            art = nummer ? Faktart.NUMMER : Faktart.SONSTIGES;
             vergleichswert = Werte.zeichen(wert);
         }
         // Was die Muster finden, steht schon da. Was nur so aussieht, haben sie mit Grund übergangen.

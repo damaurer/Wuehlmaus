@@ -2,12 +2,14 @@ import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
   DOCUMENT,
+  ElementRef,
   afterRenderEffect,
   computed,
   effect,
   inject,
   linkedSignal,
   signal,
+  viewChildren,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -17,6 +19,7 @@ import { Knopf } from '../bausteine/knopf';
 import { Seite } from '../bausteine/seite';
 import { wessen } from '../dokumente/besitzer';
 import { Dokumentkarte } from '../dokumente/dokumentkarte';
+import { Faktkarte } from '../dokumente/faktkarte';
 import { Heimnetz } from '../rahmen/heimnetz';
 import { Aktionskarte } from './aktionskarte';
 import { Antworttext } from './antworttext';
@@ -48,7 +51,7 @@ const NICHTS_GEFUNDEN = 'Dazu habe ich nichts gefunden.';
 /** Gespräche mit dem Assistenten. Welches offen ist, steht als `gespraech` in der Adresse. */
 @Component({
   selector: 'app-assistent',
-  imports: [Aktionskarte, Antworttext, Dokumentkarte, Knopf, RouterLink, Seite],
+  imports: [Aktionskarte, Antworttext, Dokumentkarte, Faktkarte, Knopf, RouterLink, Seite],
   templateUrl: './assistent.html',
   styleUrl: './assistent.css',
   host: { '(window:scroll)': 'merkeStelle()' },
@@ -112,6 +115,8 @@ export class Assistent {
   protected readonly fehler = signal<Angabe | undefined>(undefined);
   protected readonly meldung = signal<Angabe | undefined>(undefined);
 
+  /** Je Nachricht einer. */
+  private readonly eintraege = viewChildren<ElementRef<HTMLElement>>('eintrag');
   private folgt = true;
   private gezeigt?: string;
 
@@ -148,7 +153,13 @@ export class Assistent {
       const gespraech = this.gespraech();
       this.entsteht();
       if (gespraech && (this.folgt || this.gezeigt !== gespraech.id)) {
-        this.fenster.scrollTo({ top: this.fenster.document.documentElement.scrollHeight });
+        const frage = this.eintraege().at(gespraech.nachrichten.length - 2);
+        if (frage && gespraech.nachrichten.at(-1)?.fakten.length) {
+          // Der Wert steht oben in der Antwort. Vom Ende der Seite aus wäre er am Handy nicht zu sehen.
+          frage.nativeElement.scrollIntoView({ block: 'start' });
+        } else {
+          this.fenster.scrollTo({ top: this.fenster.document.documentElement.scrollHeight });
+        }
       }
       this.gezeigt = gespraech?.id;
     });
@@ -248,6 +259,14 @@ export class Assistent {
   /** Der eine feste Satz, den das LLM schreibt. Er lässt sich übersetzen. */
   protected fandNichts({ text }: Nachricht) {
     return text === NICHTS_GEFUNDEN;
+  }
+
+  /** Womit die App eine Frage selbst beantwortet hat, und was es dazu sonst noch gibt. */
+  protected faktenVon({ fakten }: Nachricht) {
+    return {
+      antwort: fakten.filter((fakt) => !fakt.weiterer).map(({ angabe }) => angabe),
+      weitere: fakten.filter((fakt) => fakt.weiterer).map(({ angabe }) => angabe),
+    };
   }
 
   /** In wessen Dokumenten gesucht wurde. Bei den eigenen steht es nur da, wenn sich nichts fand. */

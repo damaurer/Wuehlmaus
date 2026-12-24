@@ -116,6 +116,17 @@ class RechteTest {
                             "GET /api/dokumente/{nummer}/seiten/{nr}/bild",
                             List.of(geheim -> get("/api/dokumente/" + geheim.nummer() + "/seiten/1/bild"))),
                     Map.entry(
+                            "GET /api/dokumente/{nummer}/fakten",
+                            List.of(geheim -> get("/api/dokumente/" + geheim.nummer() + "/fakten"))),
+                    Map.entry(
+                            "PUT /api/dokumente/{nummer}/fakten/{id}/pruefung",
+                            // Der Fakt hat die Id des Dokuments.
+                            List.of(geheim -> put("/api/dokumente/" + geheim.nummer() + "/fakten/" + geheim.id()
+                                            + "/pruefung")
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"wert\": \"Zaunk\"}")
+                                    .with(csrf()))),
+                    Map.entry(
                             "GET /api/suche/{nummer}",
                             List.of(geheim -> get("/api/suche/" + geheim.nummer() + "?frage=" + INHALT))),
                     Map.entry(
@@ -233,6 +244,11 @@ class RechteTest {
                 () -> jdbc.sql("insert into nachricht_dokument values (?, 1, ?, 1)")
                         .params(antwort, geheim.id())
                         .update());
+        Zugriff.alsPerson(
+                besitzerin,
+                () -> jdbc.sql("insert into nachricht_fakt values (?, 1, ?, 'sonstiges', 'ZAUNK', false)")
+                        .params(antwort, geheim.id())
+                        .update());
 
         Zugriff.alsPerson(
                 besitzerin,
@@ -265,7 +281,9 @@ class RechteTest {
                         "dokument_sichtbar",
                         "aktion",
                         "fakt",
-                        "fakt_geltung");
+                        "fakt_geltung",
+                        "faktpruefung",
+                        "nachricht_fakt");
         for (String tabelle : tabellen) {
             String abfrage = "select count(*) from " + tabelle + " t where t::text like any (array[?, ?])";
             Object[] gesucht = {"%" + geheim.id() + "%", "%" + ordner + "%"};
@@ -350,8 +368,12 @@ class RechteTest {
                 "insert into seite (dokument_id, nr, text, gewinnung) values (?, 1, ?, 'struktur')", dokument, INHALT);
         daten.aendere("insert into abschnitt (dokument_id, seite, nr, text) values (?, 1, 1, ?)", dokument, INHALT);
         daten.aendere("""
-                insert into fakt (dokument_id, seite, anfang, ende, art, bezeichnung, wert, vergleichswert, pruefung)
-                values (?, 1, 0, 5, 'sonstiges', 'Tier', 'Zaunk', 'ZAUNK', 'text')
+                insert into fakt (id, dokument_id, seite, anfang, ende, art, bezeichnung, wert, vergleichswert, pruefung)
+                values (?, ?, 1, 0, 5, 'sonstiges', 'Tier', 'Zaunk', 'ZAUNK', 'text')
+                """, dokument, dokument);
+        daten.aendere("""
+                insert into faktpruefung (dokument_id, art, gelesen, wert, vergleichswert)
+                values (?, 'sonstiges', 'ZAUNK', 'Zaunk', 'ZAUNK')
                 """, dokument);
         UUID quelle = daten.neu("insert into quelle (art, name) values ('ordner', 'Test') returning id");
         daten.aendere("""

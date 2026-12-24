@@ -1,0 +1,346 @@
+package io.github.damaurer.wuehlmaus.fakten;
+
+import static java.util.stream.Collectors.groupingBy;
+import static java.util.stream.Collectors.toList;
+import static java.util.stream.Collectors.toMap;
+
+import io.github.damaurer.wuehlmaus.api.NichtGefunden;
+import io.github.damaurer.wuehlmaus.dokumente.Dokumente;
+import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Dokument;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Function;
+import org.jspecify.annotations.Nullable;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+
+/** Liest Fakten im Namen einer Person, nur aus Dokumenten, die sie sehen darf. */
+@Component
+public class Faktenauskunft {
+
+    /** Wie sicher ein Wert so im Dokument steht. */
+    public enum Pruefstand {
+        /** Von einem Bild abgelesen, oder die Prüfziffer ist falsch */
+        OFFEN,
+        /** Stand als Text in der Datei */
+        TEXT,
+        PRUEFZIFFER,
+        /** Jemand hat im Dokument nachgesehen */
+        MENSCH
+    }
+
+    /**
+     * @param dokument seine Nummer
+     * @param bezeichnung fehlt, wenn die Art schon alles sagt
+     * @param wert wie im Dokument, nach einer Berichtigung der richtige
+     * @param vomBild die Texterkennung hat ihn abgelesen
+     * @param fremd gehört dem Absender oder sonst jemandem. Fehlt, wenn es nicht feststeht
+     * @param personen Namen, wen es betrifft
+     * @param giltAb fehlt, wenn auch das Datum des Dokuments nicht feststeht
+     * @param anfang Stelle im Text der Seite, bis {@code ende}
+     */
+    public record Faktangabe(
+            UUID id,
+            long dokument,
+            Faktart art,
+            @Nullable String bezeichnung,
+            String wert,
+            Pruefstand pruefung,
+            boolean vomBild,
+            @Nullable Boolean fremd,
+            List<String> personen,
+            boolean gemeinsam,
+            @Nullable LocalDate giltAb,
+            @Nullable LocalDate gueltigBis,
+            int seite,
+            int anfang,
+            int ende) {}
+
+    /**
+     * Woran sich ein Fakt auch dann wiederfinden lässt, wenn das Dokument neu gelesen ist.
+     *
+     * @param gelesen Vergleichswert, wie er im Text steht
+     */
+    public record Kennung(UUID dokument, Faktart art, String gelesen) {}
+
+    public record Fund(Kennung kennung, Dokument dokument, Faktangabe angabe) {}
+
+    /**
+     * @param bezeichnung nur für {@link Faktart#NUMMER}, zum Beispiel {@code kundennummer}
+     * @param personen wen es betreffen soll, leer für alle
+     * @param auchGemeinsame auch was für alle zusammen gilt
+     */
+    public record Gesucht(Faktart art, @Nullable String bezeichnung, Set<UUID> personen, boolean auchGemeinsame) {}
+
+    /**
+     * @param aktuelle je Person der neueste gültige Wert, bei Kundennummern und Ähnlichem je Absender
+     * @param weitere alle anderen, neueste zuerst
+     */
+    public record Auskunft(List<Fund> aktuelle, List<Fund> weitere) {}
+
+    private record Zeile(Kennung kennung, String vergleichswert, List<UUID> personen, Faktangabe angabe) {}
+
+    /** Derselbe Wert steht oft in vielen Dokumenten. */
+    private record Wert(
+            String vergleichswert,
+            Fund fund,
+            boolean brauchbar,
+            boolean gueltig,
+            @Nullable LocalDate giltAb) {}
+
+    private static final int WEITERE_HOECHSTENS = 10;
+
+    private static final String ABFRAGE = """
+            select g.*, d.nummer as dokument_nummer, s.gewinnung in ('texterkennung', 'textebene_scan') as vom_bild,
+                   array(select p.name from person p where p.id = any (g.personen) order by lower(p.name)) as namen
+              from fakt_geltung g join dokument d on d.id = g.dokument_id
+              join seite s on s.dokument_id = g.dokument_id and s.nr = g.seite
+            """;
+
+    private static final Comparator<@Nullable LocalDate> NEUESTE_ZUERST =
+            Comparator.nullsLast(Comparator.<LocalDate>reverseOrder());
+
+    private static final Comparator<Wert> BESTER_ZUERST = Comparator.comparing(Wert::brauchbar)
+            .thenComparing(Wert::gueltig)
+            .reversed()
+            .thenComparing(Wert::giltAb, NEUESTE_ZUERST)
+            .thenComparing(wert -> wert.fund().angabe().pruefung() == Pruefstand.OFFEN)
+            .thenComparing(wert -> -wert.fund().angabe().dokument());
+
+    private final JdbcClient jdbc;
+    private final Dokumente dokumente;
+    private final ZoneId zeitzone;
+
+    Faktenauskunft(JdbcClient jdbc, Dokumente dokumente, @Value("${wuehlmaus.zeitzone}") ZoneId zeitzone) {
+        this.jdbc = jdbc;
+        this.dokumente = dokumente;
+        this.zeitzone = zeitzone;
+    }
+
+    /** Alle Fakten eines Dokuments, wie sie darin aufeinanderfolgen. */
+    public List<Faktangabe> zuDokument(UUID ich, long nummer) {
+        return jdbc
+                .sql(ABFRAGE + " where g.dokument_id = ? order by g.seite, g.anfang, g.id")
+                .param(dokumente.finde(ich, nummer).id())
+                .query(Faktenauskunft::lies)
+                .list()
+                .stream()
+                .map(Zeile::angabe)
+                .toList();
+    }
+
+    /** Fehlt etwas davon inzwischen, fehlt es auch im Ergebnis. */
+    public Map<Kennung, Faktangabe> finde(UUID ich, Collection<Kennung> kennungen) {
+        if (kennungen.isEmpty()) {
+            return Map.of();
+        }
+        List<Kennung> liste = List.copyOf(new LinkedHashSet<>(kennungen));
+        List<Zeile> zeilen = jdbc.sql(ABFRAGE + """
+                         where (g.dokument_id, g.art, g.gelesen_vergleichswert) in (
+                           select * from unnest(cast(:dokumente as uuid[]), cast(:arten as text[]), cast(:werte as text[])))
+                         order by g.id
+                        """)
+                .param("dokumente", liste.stream().map(Kennung::dokument).toArray(UUID[]::new))
+                .param("arten", liste.stream().map(k -> k.art().gespeichert()).toArray(String[]::new))
+                .param("werte", liste.stream().map(Kennung::gelesen).toArray(String[]::new))
+                .query(Faktenauskunft::lies)
+                .list();
+        return sichtbare(ich, zeilen).stream()
+                .collect(toMap(
+                        fund -> fund.zeile().kennung(), fund -> fund.zeile().angabe(), (erste, w) -> erste));
+    }
+
+    /**
+     * Welcher Wert heute gilt. Entscheidend ist das Datum, ab dem er gilt, nie der Tag des Einlesens. Was mit
+     * falscher Prüfziffer dasteht, kommt nur infrage, wenn es nichts anderes gibt.
+     */
+    public Auskunft schlageNach(UUID ich, Gesucht gesucht) {
+        return schlageNach(ich, gesucht, LocalDate.now(zeitzone));
+    }
+
+    Auskunft schlageNach(UUID ich, Gesucht gesucht, LocalDate heute) {
+        // Eine Kontonummer steht oft in Tausenden Dokumenten. Es reicht je Wert das neueste, getrennt nach allem,
+        // was darüber entscheidet, welcher Wert gilt.
+        List<Zeile> zeilen = jdbc.sql(ABFRAGE + """
+                         where g.id = any (array(
+                           select distinct on (vergleichswert, personen, gemeinsam, absender_id, offen, kuenftig) id
+                             from (
+                               select g.*, d.absender_id, d.nummer, g.pruefung = 'offen' as offen,
+                                      g.gilt_ab > :heute as kuenftig
+                                 from fakt_geltung g join dokument d on d.id = g.dokument_id
+                                where g.art = :art and g.fremd is false
+                                  and (cast(:bezeichnung as text) is null
+                                    or regexp_replace(regexp_replace(lower(g.bezeichnung), '[^[:alpha:]]', '', 'g'), 'nr$', 'nummer')
+                                       = :bezeichnung)) infrage
+                            where :auchGemeinsame and gemeinsam or case when cardinality(cast(:personen as uuid[])) = 0
+                              then cardinality(personen) > 0 else personen && cast(:personen as uuid[]) end
+                            order by vergleichswert, personen, gemeinsam, absender_id, offen, kuenftig,
+                                     gilt_ab desc nulls last, nummer desc))
+                        """)
+                .param("heute", heute)
+                .param("art", gesucht.art().gespeichert())
+                .param("bezeichnung", gesucht.bezeichnung())
+                .param("auchGemeinsame", gesucht.auchGemeinsame())
+                .param("personen", gesucht.personen().toArray(UUID[]::new))
+                .query(Faktenauskunft::lies)
+                .list();
+        List<Sichtbar> sichtbar = sichtbare(ich, zeilen);
+        Map<String, Wert> aktuelle = new LinkedHashMap<>();
+        gruppen(gesucht, sichtbar).stream()
+                .flatMap(gruppe -> werte(gruppe, heute).values().stream().min(BESTER_ZUERST).stream())
+                .sorted(BESTER_ZUERST)
+                .forEach(wert -> aktuelle.putIfAbsent(wert.vergleichswert(), wert));
+        List<Fund> weitere = werte(sichtbar, heute).entrySet().stream()
+                .filter(eintrag -> !aktuelle.containsKey(eintrag.getKey()))
+                .map(Map.Entry::getValue)
+                .sorted(BESTER_ZUERST)
+                .limit(WEITERE_HOECHSTENS)
+                .map(Wert::fund)
+                .toList();
+        return new Auskunft(aktuelle.values().stream().map(Wert::fund).toList(), weitere);
+    }
+
+    private record Sichtbar(Zeile zeile, Dokument dokument) {}
+
+    /** Der Zeilenschutz lässt nichts anderes durch. Er soll aber nur das zweite Netz sein. */
+    private List<Sichtbar> sichtbare(UUID ich, List<Zeile> zeilen) {
+        Map<UUID, Dokument> sichtbar =
+                dokumente
+                        .finde(
+                                ich,
+                                zeilen.stream()
+                                        .map(zeile -> zeile.kennung().dokument())
+                                        .distinct()
+                                        .toList())
+                        .stream()
+                        .collect(toMap(Dokument::id, Function.identity()));
+        return zeilen.stream()
+                .filter(zeile -> sichtbar.containsKey(zeile.kennung().dokument()))
+                .map(zeile -> new Sichtbar(zeile, sichtbar.get(zeile.kennung().dokument())))
+                .toList();
+    }
+
+    /** Was für sich steht: Jede Person hat eine eigene Steuernummer, und jede Firma vergibt eigene Kundennummern. */
+    private static Collection<List<Sichtbar>> gruppen(Gesucht gesucht, List<Sichtbar> zeilen) {
+        if (gesucht.art() == Faktart.NUMMER) {
+            record Gruppe(List<UUID> personen, @Nullable String absender) {}
+            return zeilen.stream()
+                    .collect(groupingBy(
+                            z -> new Gruppe(z.zeile().personen(), z.dokument().absender())))
+                    .values();
+        }
+        Set<UUID> personen = new LinkedHashSet<>(gesucht.personen());
+        if (personen.isEmpty()) {
+            zeilen.forEach(z -> personen.addAll(z.zeile().personen()));
+        }
+        if (personen.isEmpty()) {
+            return List.of(zeilen);
+        }
+        List<List<Sichtbar>> gruppen = new ArrayList<>();
+        for (UUID person : personen) {
+            gruppen.add(zeilen.stream()
+                    .filter(z -> z.zeile().personen().contains(person)
+                            || z.zeile().angabe().gemeinsam())
+                    .toList());
+        }
+        return gruppen;
+    }
+
+    /** Je Wert das beste Dokument: lieber eines, in dem er sicher steht, sonst das neueste. */
+    private static Map<String, Wert> werte(List<Sichtbar> zeilen, LocalDate heute) {
+        Map<String, Wert> ergebnis = new LinkedHashMap<>();
+        zeilen.stream()
+                .collect(groupingBy(z -> z.zeile().vergleichswert(), LinkedHashMap::new, toList()))
+                .forEach((vergleichswert, gleiche) -> {
+                    Comparator<Sichtbar> neuestes =
+                            Comparator.comparing(z -> z.zeile().angabe().giltAb(), NEUESTE_ZUERST);
+                    // Was erst in Zukunft gilt, macht einen Wert nicht neuer, solange er auch heute schon gilt.
+                    Sichtbar letztes = gleiche.stream()
+                            .min(Comparator.<Sichtbar, Boolean>comparing(z -> kuenftig(z, heute))
+                                    .thenComparing(neuestes))
+                            .orElseThrow();
+                    Sichtbar bestes = gleiche.stream()
+                            .min(Comparator.<Sichtbar, Boolean>comparing(
+                                            z -> z.zeile().angabe().pruefung() == Pruefstand.OFFEN)
+                                    .thenComparing(z -> kuenftig(z, heute))
+                                    .thenComparing(neuestes)
+                                    .thenComparing(z -> -z.dokument().nummer()))
+                            .orElseThrow();
+                    Faktangabe angabe = bestes.zeile().angabe();
+                    LocalDate bis = letztes.zeile().angabe().gueltigBis();
+                    ergebnis.put(
+                            vergleichswert,
+                            new Wert(
+                                    vergleichswert,
+                                    new Fund(bestes.zeile().kennung(), bestes.dokument(), angabe),
+                                    !(angabe.art().mitPruefziffer() && angabe.pruefung() == Pruefstand.OFFEN),
+                                    !kuenftig(letztes, heute) && (bis == null || !bis.isBefore(heute)),
+                                    letztes.zeile().angabe().giltAb()));
+                });
+        return ergebnis;
+    }
+
+    private static boolean kuenftig(Sichtbar sichtbar, LocalDate heute) {
+        LocalDate ab = sichtbar.zeile().angabe().giltAb();
+        return ab != null && ab.isAfter(heute);
+    }
+
+    /** @return {@code null}, wenn es die Angabe nicht mehr gibt */
+    public @Nullable Fund fund(UUID ich, Faktangabe angabe) {
+        List<Zeile> zeilen = jdbc.sql(ABFRAGE + " where g.id = ?")
+                .param(angabe.id())
+                .query(Faktenauskunft::lies)
+                .list();
+        return sichtbare(ich, zeilen).stream()
+                .map(z -> new Fund(z.zeile().kennung(), z.dokument(), z.zeile().angabe()))
+                .findFirst()
+                .orElse(null);
+    }
+
+    /** Wirft {@link NichtGefunden}, auch wenn das Dokument inzwischen neu gelesen ist und der Fakt deshalb fehlt. */
+    Kennung kennung(UUID ich, long nummer, UUID fakt) {
+        return jdbc.sql(ABFRAGE + " where g.dokument_id = ? and g.id = ?")
+                .params(dokumente.finde(ich, nummer).id(), fakt)
+                .query(Faktenauskunft::lies)
+                .optional()
+                .map(Zeile::kennung)
+                .orElseThrow(NichtGefunden::new);
+    }
+
+    private static Zeile lies(ResultSet satz, int nr) throws SQLException {
+        Faktart art = Faktart.aus(satz.getString("art"));
+        return new Zeile(
+                new Kennung(satz.getObject("dokument_id", UUID.class), art, satz.getString("gelesen_vergleichswert")),
+                satz.getString("vergleichswert"),
+                List.of((UUID[]) satz.getArray("personen").getArray()),
+                new Faktangabe(
+                        satz.getObject("id", UUID.class),
+                        satz.getLong("dokument_nummer"),
+                        art,
+                        satz.getString("bezeichnung"),
+                        satz.getString("wert"),
+                        Pruefstand.valueOf(satz.getString("pruefung").toUpperCase(Locale.ROOT)),
+                        satz.getBoolean("vom_bild"),
+                        satz.getObject("fremd", Boolean.class),
+                        List.of((String[]) satz.getArray("namen").getArray()),
+                        satz.getBoolean("gemeinsam"),
+                        satz.getObject("gilt_ab", LocalDate.class),
+                        satz.getObject("gueltig_bis", LocalDate.class),
+                        satz.getInt("seite"),
+                        satz.getInt("anfang"),
+                        satz.getInt("ende")));
+    }
+}

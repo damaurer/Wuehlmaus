@@ -26,7 +26,7 @@ const EINORDNUNG = JSON.stringify({
 /**
  * Ein LLM, das alle 25 Millisekunden ein Wort schreibt. Auf „ausführlich“ antwortet es lang, auf „Quelle“ mit
  * einem Verweis und einem erfundenen Betrag, auf „Luftschiff“ findet es nichts. Dokumente ordnet es alle gleich
- * ein, samt einem Absender, den es nicht gibt.
+ * ein, samt einem Absender, den es nicht gibt. Alle Nummern darin gehören der angemeldeten Person.
  */
 let llm: Server;
 let zuletztGefragt = '';
@@ -54,9 +54,16 @@ test.beforeAll(async () => {
         });
       if (!stream) {
         antwort.setHeader('Content-Type', 'application/json');
-        const content = JSON.stringify(response_format)?.includes('kategorie')
+        const schema = JSON.stringify(response_format) ?? '';
+        const nummern = [...schema.matchAll(/"((?:Name zu|Kontoinhaber von) [^"\\]+)":/g)];
+        const content = schema.includes('kategorie')
           ? EINORDNUNG
-          : 'Bereit.';
+          : schema.includes('angaben')
+            ? JSON.stringify({
+                nummern: Object.fromEntries(nummern.map(([, feld]) => [feld, 'Prüfung'])),
+                angaben: [],
+              })
+            : 'Bereit.';
         antwort.end(stueck({ message: { role: 'assistant', content }, finish_reason: 'stop' }));
         return;
       }
@@ -337,4 +344,54 @@ test('Dokumente sind von selbst eingeordnet, erfundene Angaben fehlen', async ({
   await expect(einordnung).toContainText('Auch möglich: Gemeinsam / Behörde');
   await expect(page.getByText('Hamsterbank')).toHaveCount(0);
   await passtInDieBreite(page);
+});
+
+test('eine Steuernummer steht sofort da, auch ohne LLM, und lässt sich am Bild berichtigen', async ({
+  page,
+}, { project }) => {
+  const nummer = project.name === 'PC' ? '198/215/08155' : '198/215/08156';
+  zuletztGefragt = '';
+  // Den Bescheid hat die Texterkennung gelesen, danach sagt das LLM, wessen Nummer es ist.
+  const gelesen = async () => {
+    const adresse = '/api/suche?wer=alle&frage=Einkommensteuer';
+    const { treffer } = await (await page.request.get(adresse)).json();
+    const bescheid = treffer.find((t: { dokument: { pfad: string } }) =>
+      t.dokument.pfad.endsWith('steuerbescheid.png'),
+    );
+    const fakten = await page.request.get(`/api/dokumente/${bescheid.dokument.nummer}/fakten`);
+    return (await fakten.json()).some((f: { personen: string[] }) => f.personen.length);
+  };
+  await expect.poll(gelesen, { timeout: 25_000 }).toBe(true);
+  await aendere(page, 'DELETE', '/api/llm');
+
+  await schreibe(page, 'Wie lautet meine Steuernummer?');
+  const antwort = nachrichten(page).last();
+  const karte = antwort.locator('app-faktkarte.gross');
+  await expect(karte.locator('.wert')).toHaveText(/^\s*198\/215\/0815\d\s*$/);
+  await expect(karte.getByRole('img')).toBeVisible();
+  await expect(antwort.getByRole('article')).toHaveCount(1);
+  expect(zuletztGefragt).toBe('');
+  await passtInDieBreite(page);
+
+  await karte.getByRole('button', { name: 'Berichtigen' }).click();
+  const feld = karte.getByLabel('Richtiger Wert');
+  await feld.fill('12');
+  await karte.getByRole('button', { name: 'Speichern' }).click();
+  await expect(karte.getByRole('alert')).toContainText('10 bis 13 Ziffern');
+  await passtInDieBreite(page);
+  await feld.fill(nummer);
+  await karte.getByRole('button', { name: 'Speichern' }).click();
+  await expect(karte.locator('.wert')).toHaveText(nummer);
+  await expect(karte).toContainText('Geprüft');
+  await expect(karte.getByRole('status')).toBeFocused();
+
+  await karte.getByRole('link', { name: 'Auf Seite 1 ansehen' }).click();
+  const liste = page.locator('.angaben app-faktkarte').filter({ hasText: nummer });
+  await expect(liste).toBeVisible();
+  await expect(page.locator('.wort')).toHaveText('198/215/08154');
+  await expect(page.locator('.wort')).toBeInViewport();
+  await passtInDieBreite(page);
+  // Auch ein zweites Mal führt der Verweis dorthin.
+  await liste.getByRole('link', { name: 'Auf Seite 1 ansehen' }).click();
+  await expect(page.locator('.wort')).toBeInViewport();
 });

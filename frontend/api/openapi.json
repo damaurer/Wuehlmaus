@@ -310,6 +310,74 @@
         "tags" : [ "dokumente-controller" ]
       }
     },
+    "/api/dokumente/{nummer}/fakten" : {
+      "get" : {
+        "operationId" : "liste_2",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Faktangabe"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "fakten-controller" ]
+      }
+    },
+    "/api/dokumente/{nummer}/fakten/{id}/pruefung" : {
+      "put" : {
+        "operationId" : "pruefe",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/GepruefterFakt"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "fakten-controller" ]
+      }
+    },
     "/api/dokumente/{nummer}/inhalt" : {
       "get" : {
         "operationId" : "inhalt",
@@ -1479,6 +1547,81 @@
         },
         "required" : [ "anmeldename", "name", "passwort" ]
       },
+      "Faktangabe" : {
+        "type" : "object",
+        "properties" : {
+          "anfang" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "art" : {
+            "type" : "string",
+            "enum" : [ "IBAN", "STEUER_ID", "STEUERNUMMER", "NUMMER", "BETRAG", "FRIST", "DATUM", "SONSTIGES" ]
+          },
+          "bezeichnung" : {
+            "type" : "string"
+          },
+          "dokument" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "ende" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "fremd" : {
+            "type" : "boolean"
+          },
+          "gemeinsam" : {
+            "type" : "boolean"
+          },
+          "giltAb" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "gueltigBis" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "personen" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "pruefung" : {
+            "type" : "string",
+            "enum" : [ "OFFEN", "TEXT", "PRUEFZIFFER", "MENSCH" ]
+          },
+          "seite" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "vomBild" : {
+            "type" : "boolean"
+          },
+          "wert" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "anfang", "art", "dokument", "ende", "gemeinsam", "id", "personen", "pruefung", "seite", "vomBild", "wert" ]
+      },
+      "Faktantwort" : {
+        "type" : "object",
+        "properties" : {
+          "angabe" : {
+            "$ref" : "#/components/schemas/Faktangabe"
+          },
+          "weiterer" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "angabe", "weiterer" ]
+      },
       "Frage" : {
         "type" : "object",
         "properties" : {
@@ -1511,6 +1654,15 @@
           }
         },
         "required" : [ "anfang", "ende", "marken", "seite" ]
+      },
+      "GepruefterFakt" : {
+        "type" : "object",
+        "properties" : {
+          "wert" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "wert" ]
       },
       "Gescheitert" : {
         "type" : "object",
@@ -1738,6 +1890,12 @@
             "type" : "string",
             "format" : "date-time"
           },
+          "fakten" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Faktantwort"
+            }
+          },
           "gesucht" : {
             "$ref" : "#/components/schemas/Gesucht"
           },
@@ -1775,7 +1933,7 @@
             "enum" : [ "LAEUFT", "FERTIG", "ABGEBROCHEN", "GESCHEITERT" ]
           }
         },
-        "required" : [ "auftrag", "erstelltAm", "id", "karten", "rolle", "text", "unbelegt", "zustand" ]
+        "required" : [ "auftrag", "erstelltAm", "fakten", "id", "karten", "rolle", "text", "unbelegt", "zustand" ]
       },
       "NeuesKonto" : {
         "type" : "object",
