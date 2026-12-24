@@ -81,11 +81,13 @@ public class Zuordnungen {
     private final JdbcClient jdbc;
     private final Ordnerschema schema;
     private final JsonMapper json;
+    private final Archivierung archivierung;
 
-    Zuordnungen(JdbcClient jdbc, Ordnerschema schema, JsonMapper json) {
+    Zuordnungen(JdbcClient jdbc, Ordnerschema schema, JsonMapper json, Archivierung archivierung) {
         this.jdbc = jdbc;
         this.schema = schema;
         this.json = json;
+        this.archivierung = archivierung;
     }
 
     /** Welche Arten von Dokumenten es gibt, etwa Rechnung oder Vertrag. */
@@ -104,7 +106,7 @@ public class Zuordnungen {
     }
 
     /**
-     * Wirkt sofort. Was ein Mensch angegeben hat, bleibt: Titel, Kategorie und eine bestätigte Zuordnung.
+     * Wirkt sofort, die Datei folgt kurz danach (siehe {@link Archivierung}). Was ein Mensch angegeben hat, bleibt: Titel, Kategorie und eine bestätigte Zuordnung.
      *
      * <p>Kommt neben dem Ziel auch eine Alternative infrage und nur deren Ordner ist beschränkt, geht das
      * Dokument dorthin. Zu Unrecht verborgen lässt es sich verschieben, zu Unrecht gezeigt ist es gesehen.
@@ -167,6 +169,7 @@ public class Zuordnungen {
                             moeglich.get(i).kategorie())
                     .update();
         }
+        archivierung.veranlasse(dokument);
     }
 
     private void speichere(UUID dokument, UUID ordner, Ziel ziel, @Nullable Integer jahr, Vorschlag vorschlag) {

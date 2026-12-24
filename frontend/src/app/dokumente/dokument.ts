@@ -12,12 +12,14 @@ import { besitzerVon } from './besitzer';
 import { Betrachter } from './betrachter';
 import { begruende, ordnerpfad } from './einordnung';
 import { Texte, angabe } from '../sprache/texte';
+import { Umzuege } from './umzuege';
 
 type Quellenart = components['schemas']['Eingang']['quelle'];
 
 const QUELLEN: Record<Quellenart, Schluessel> = {
   BESTAND: 'dokument.quelle.bestand',
   ORDNER: 'dokument.quelle.ordner',
+  EINGANG: 'dokument.quelle.eingang',
 };
 
 const UNLESBAR: Record<
@@ -34,7 +36,7 @@ const UNLESBAR: Record<
 /** Ein Dokument mit Betrachter, Ort, Herkunft und Verlauf. */
 @Component({
   selector: 'app-dokument',
-  imports: [AngabenFormular, Betrachter, Knopf, RouterLink, Seite],
+  imports: [AngabenFormular, Betrachter, Knopf, RouterLink, Seite, Umzuege],
   templateUrl: './dokument.html',
   styleUrl: './dokument.css',
 })
@@ -47,6 +49,7 @@ export class Dokumentseite {
 
   protected readonly quellen = QUELLEN;
   protected readonly fehlertext = fehlertext;
+  protected readonly teile = this.texte.teile;
   protected readonly kalendertag = this.texte.kalendertag;
   protected readonly begruende = begruende;
   protected readonly ordnerpfad = ordnerpfad;

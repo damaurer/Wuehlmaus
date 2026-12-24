@@ -186,6 +186,59 @@ abstract class AblageTestsatz {
         assertThat(lies(RECHNUNG)).isEqualTo("Inhalt");
     }
 
+    /** Was ein Absturz mitten im Verschieben hinterlässt, je nachdem, was der Speicher kann. */
+    @Test
+    void vollendetEinAbgebrochenesVerschieben() throws IOException {
+        Ablagepfad eingang = new Ablagepfad("Eingang/scan.pdf");
+        Pruefsumme summe = schreibe(eingang, "Inhalt");
+
+        ablage.vollende(eingang, RECHNUNG, summe); // noch nichts geschehen
+        assertThat(pfade(new Ablagepfad("Eingang"))).isEmpty();
+        ablage.vollende(eingang, RECHNUNG, summe); // schon alles geschehen
+        assertThat(lies(RECHNUNG)).isEqualTo("Inhalt");
+
+        schreibe(eingang, "Inhalt"); // die Kopie ist fertig, die Quelle noch da
+        ablage.vollende(eingang, RECHNUNG, summe);
+        assertThat(pfade(new Ablagepfad("Eingang"))).isEmpty();
+        assertThat(lies(RECHNUNG)).isEqualTo("Inhalt");
+
+        Ablagepfad ziel = new Ablagepfad("Energie/2026/leer.pdf");
+        schreibe(ziel, ""); // nur der Name ist belegt
+        ablage.vollende(RECHNUNG, ziel, summe);
+        assertThat(pfade(new Ablagepfad("Energie/2026"))).containsExactly(ziel);
+        assertThat(lies(ziel)).isEqualTo("Inhalt");
+    }
+
+    @Test
+    void vollendetNichtsUeberEtwasAnderes() throws IOException {
+        Ablagepfad eingang = new Ablagepfad("Eingang/scan.pdf");
+        Pruefsumme summe = schreibe(eingang, "Inhalt");
+        schreibe(RECHNUNG, "fremd");
+        assertThatThrownBy(() -> ablage.vollende(eingang, RECHNUNG, summe))
+                .isInstanceOf(FileAlreadyExistsException.class);
+        assertThat(lies(eingang)).isEqualTo("Inhalt");
+        assertThat(lies(RECHNUNG)).isEqualTo("fremd");
+
+        // Unter dem alten Namen liegt inzwischen eine neue Datei.
+        ablage.verschiebe(eingang, new Ablagepfad("neu.pdf"));
+        schreibe(eingang, "die nächste");
+        ablage.vollende(eingang, new Ablagepfad("neu.pdf"), summe);
+        assertThat(lies(eingang)).isEqualTo("die nächste");
+
+        Ablagepfad fehlt = new Ablagepfad("fehlt.pdf");
+        assertThatThrownBy(() -> ablage.vollende(fehlt, new Ablagepfad("auch.pdf"), summe))
+                .isInstanceOf(NoSuchFileException.class);
+    }
+
+    @Test
+    void legtOrdnerAnUndLaesstVorhandeneInRuhe() throws IOException {
+        Ablagepfad ordner = new Ablagepfad("Eingang/Scans");
+        ablage.legeOrdnerAn(ordner);
+        schreibe(ordner.mit("a.txt"), "a");
+        ablage.legeOrdnerAn(ordner);
+        assertThat(pfade(ordner)).containsExactly(ordner.mit("a.txt"));
+    }
+
     @Test
     void abgebrochenesSchreibenHinterlaesstNichts() {
         InputStream abbruch = new InputStream() {

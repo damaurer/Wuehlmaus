@@ -189,12 +189,25 @@ echo 'Jeder Abschnitt hat Volltext und Vektor.'
 gefunden=$(angemeldet -f --get --data-urlencode 'frage=Was kosten Müllabfuhr und Kehrdienst?' "$adresse/api/suche")
 grep -q '"nurWortlaut":false,"treffer":\[{"dokument":{[^}]*"titel":"Bescheid"' <<<"$gefunden" || fehler 'Die Suche nach Bedeutung findet ein Dokument nicht.'
 echo 'Die Suche findet Dokumente nach ihrer Bedeutung.'
+# Je eine für jede Breite des Browsertests
+compose exec -T backend bash -c 'for breite in PC Handy; do
+  echo "Rechnung über einen Laubbläser, Breite $breite" >"ablage/Eingang/Scan $breite.txt"; done' ||
+  fehler 'Der Ordner "Eingang" fehlt in der Dateiablage.'
+for _ in {1..120}; do
+  # Aufgenommen, mit Text und im Suchindex
+  [ "$(sql "SELECT count(DISTINCT dokument_id) FROM abschnitt JOIN datei USING (dokument_id)
+             WHERE pfad LIKE 'Intern/Scan %.txt' AND text LIKE '%Laubbläser%'")" = 2 ] && break
+  sleep 1
+done
+[ "$(compose exec -T backend bash -c 'cd ablage && find Eingang Intern -type f | LC_ALL=C sort')" = $'Intern/Scan Handy.txt\nIntern/Scan PC.txt' ] ||
+  fehler 'Dateien im Eingang werden nicht in den internen Bereich geholt.'
+echo 'Dateien im Eingang werden von selbst zu Dokumenten.'
 sql "UPDATE dokument SET beschraenkt_selbst = true
        WHERE id = (SELECT dokument_id FROM datei WHERE pfad = 'Verträge/Müller.txt')"
 verborgen=$(sql "SELECT nummer FROM dokument WHERE beschraenkt_selbst")
 (cd ../frontend && WUEHLMAUS_ADRESSE=$adresse WUEHLMAUS_VERBORGEN=$verborgen npm run test:browser) ||
   fehler 'Im Browser verhalten sich Assistent, Dokumente, der Stand des Einlesens oder die Sprachen nicht wie erwartet.'
-echo 'Im Browser antwortet der Assistent Wort für Wort. Dokumente lassen sich suchen, öffnen und herunterladen und unlesbare ergänzen, auch in Handybreite. Zwei Personen nutzen zugleich zwei Sprachen.'
+echo 'Im Browser antwortet der Assistent Wort für Wort. Dokumente lassen sich suchen, öffnen, herunterladen und zurücklegen und unlesbare ergänzen, auch in Handybreite. Zwei Personen nutzen zugleich zwei Sprachen.'
 [ "$(bestand_stand)" = "$bestand_vorher" ] || fehler 'Das Einlesen hat den Bestand verändert.'
 echo 'Vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, ihr Ordner bleibt unverändert.'
 

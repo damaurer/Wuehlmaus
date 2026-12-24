@@ -122,8 +122,10 @@ describe('Dokumente', () => {
 
   const einzelheiten = {
     dokument,
-    dateien: [{ pfad: dokument.pfad, eigene: false, groesse: 26_400 }],
+    dateien: [{ pfad: dokument.pfad, eigene: false, duplikat: false, groesse: 26_400 }],
     eingaenge: [{ quelle: 'BESTAND', am: '2026-01-02T10:00:00Z' }],
+    bewegungen: [],
+    vermutlichDasselbe: [],
   };
   const inhalt = { ergebnis: 'GELESEN', unvollstaendig: false, seiten: 3, alsBild: true };
 
@@ -221,6 +223,88 @@ describe('Dokumente', () => {
     expect(abschnitt).toContain('Aus dem Haushalt nennt es nur Erika.');
     expect(abschnitt).toContain('Nur teilweise gelesen');
     expect(abschnitt).toContain('Auch möglich: Erika / Bank, Gemeinsam / Wohnen');
+  });
+
+  it('nennen Duplikate und was vermutlich dasselbe ist', async () => {
+    await oeffne('/dokumente/7');
+    await beantworte('/api/dokumente/7', {
+      ...einzelheiten,
+      dateien: [
+        { pfad: 'Archiv/a.pdf', eigene: true, duplikat: false, groesse: 26_400 },
+        { pfad: 'Duplikate/b.pdf', eigene: true, duplikat: true, groesse: 26_400 },
+      ],
+      vermutlichDasselbe: [{ nummer: 1234, titel: 'Scan 12' }],
+    });
+    expect(text('li .neben').filter((zeile) => zeile.startsWith('Duplikat'))).toHaveLength(1);
+    expect(text('.hinweis')).toEqual(['Vermutlich dasselbe wie „Scan 12“ (Nummer 1234)']);
+    expect(seite().querySelector('.hinweis a')?.getAttribute('href')).toBe('/dokumente/1234');
+  });
+
+  it('legen die Datei auf Wunsch zurück', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      const weg = { von: 'Intern/scan.pdf', nach: 'Archiv/a.pdf', am: '2026-01-02T10:00:00Z' };
+      const davor = {
+        ...weg,
+        id: 'b0',
+        von: 'Eingang/scan.pdf',
+        nach: weg.von,
+        zustand: 'AUSGEFUEHRT',
+        ruecknehmbar: false,
+      };
+      await oeffne('/dokumente/7');
+      await beantworte('/api/dokumente/7', {
+        ...einzelheiten,
+        bewegungen: [{ ...weg, id: 'b1', zustand: 'AUSGEFUEHRT', ruecknehmbar: true }, davor],
+      });
+      const umzuege = () => text('app-umzuege li').join(' ');
+      expect(umzuege()).toContain('Nach Archiv/a.pdf');
+      expect(text('app-umzuege button')).toEqual(['Zurücklegen']);
+
+      const knopfDort = seite().querySelector<HTMLButtonElement>('app-umzuege button')!;
+      expect(knopfDort.getAttribute('aria-label')).toBe('Zurücklegen nach Intern/scan.pdf');
+      knopfDort.click();
+      await beantworte('/api/dokumente/7/bewegungen/b1/ruecknahme', null);
+      const geplant = {
+        ...weg,
+        id: 'b2',
+        von: weg.nach,
+        nach: weg.von,
+        zustand: 'GEPLANT',
+        person: 'Erika',
+        ruecknehmbar: false,
+      };
+      const zurueckgenommen = { ...weg, id: 'b1', zustand: 'ZURUECKGENOMMEN', ruecknehmbar: false };
+      await beantworte('/api/dokumente/7', {
+        ...einzelheiten,
+        bewegungen: [geplant, zurueckgenommen, davor],
+      });
+      expect(document.activeElement?.textContent).toBe('Umzüge der Datei');
+      expect(umzuege()).toContain('zurückgelegt von Erika');
+      expect(text('app-umzuege [role=status]')).toEqual(['Die Datei zieht gleich um.']);
+
+      // Bis sie dort ist, sieht die Seite von selbst nach, danach nicht mehr.
+      vi.advanceTimersByTime(2000);
+      await beantworte('/api/dokumente/7', {
+        ...einzelheiten,
+        bewegungen: [
+          { ...geplant, zustand: 'AUSGEFUEHRT', ruecknehmbar: true },
+          zurueckgenommen,
+          davor,
+        ],
+      });
+      expect(text('app-umzuege [role=status]')).toEqual([]);
+      vi.advanceTimersByTime(10_000);
+      await zeichne();
+      http.expectNone('/api/dokumente/7');
+
+      seite().querySelector<HTMLButtonElement>('app-umzuege button')!.click();
+      await beantworte('/api/dokumente/7/bewegungen/b2/ruecknahme', 409);
+      expect(text('app-umzuege [role=alert]')).toHaveLength(1);
+      await beantworte('/api/dokumente/7', { ...einzelheiten, bewegungen: [davor] });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('sagen, was beim Einlesen noch fehlt', async () => {

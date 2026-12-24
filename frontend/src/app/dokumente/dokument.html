@@ -54,6 +54,20 @@
       </section>
 
       <div class="angaben">
+        @if (einzelheiten.value().vermutlichDasselbe.length) {
+          <section>
+            @let satz = teile('dokument.vermutlichDasselbe', 'dokument');
+            @for (anderes of einzelheiten.value().vermutlichDasselbe; track anderes.nummer) {
+              <p class="hinweis">
+                {{ satz.davor
+                }}<a [routerLink]="['/dokumente', anderes.nummer]">{{
+                  t('dokument.vermutlichDasselbe.titel', anderes)
+                }}</a
+                >{{ satz.danach }}
+              </p>
+            }
+          </section>
+        }
         <section>
           <h2>{{ t('dokument.ortDerDatei') }}</h2>
           <ul>
@@ -69,6 +83,9 @@
                     })
                   }}
                 </p>
+                @if (datei.duplikat) {
+                  <p class="neben">{{ t('dokument.duplikat') }}</p>
+                }
                 @if (datei.vermisstSeit) {
                   <p class="hinweis">{{ t('dokument.nichtMehrDort') }}</p>
                 }
@@ -169,6 +186,13 @@
               }
             </ul>
           </section>
+        }
+        @if (einzelheiten.value().bewegungen.length) {
+          <app-umzuege
+            [nummer]="nummer()!"
+            [bewegungen]="einzelheiten.value().bewegungen"
+            (veraltet)="einzelheiten.reload()"
+          />
         }
         <section>
           <h2>{{ t('dokument.verlauf') }}</h2>

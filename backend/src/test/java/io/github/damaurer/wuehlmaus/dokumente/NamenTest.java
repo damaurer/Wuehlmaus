@@ -81,6 +81,22 @@ class NamenTest {
     }
 
     @Test
+    void derBisherigeNameBleibtUndBekommtNurNotfallsEineNummer() {
+        assertThat(Namen.bisheriger("Scan_001 (neu).PDF", List.of())).isEqualTo("Scan_001 (neu).PDF");
+        assertThat(Namen.bisheriger("Scan.PDF", List.of("scan.pdf", "Scan (2).PDF")))
+                .isEqualTo("Scan (3).PDF");
+        assertThat(Namen.bisheriger("ohne Endung", List.of("ohne Endung"))).isEqualTo("ohne Endung (2)");
+        assertThat(Namen.bisheriger("ü".repeat(126) + ".pdf", List.of())).endsWith("ü.pdf");
+    }
+
+    @Test
+    void gleicheNamenErkenntEsWieWindowsUndMacOs() {
+        assertThat(Namen.gleich("Müll.pdf", Normalizer.normalize("MÜLL.PDF", Normalizer.Form.NFD)))
+                .isTrue();
+        assertThat(Namen.gleich("Müll.pdf", "Mull.pdf")).isFalse();
+    }
+
+    @Test
     void gehenAufDiesemBetriebssystem(@TempDir Path ordner) throws IOException {
         List<String> namen = new ArrayList<>();
         for (String text : List.of(

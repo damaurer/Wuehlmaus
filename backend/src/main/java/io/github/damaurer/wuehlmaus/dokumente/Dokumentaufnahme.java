@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -29,12 +30,17 @@ public class Dokumentaufnahme {
 
     /**
      * @param datei Größe und Zeitpunkt, wie sie vor und nach dem Bilden der Prüfsumme waren
+     * @param vorher wo die Datei im Eingang lag. Dann liegt sie jetzt in der eigenen Ablage, sonst noch in der
+     *     Quelle
+     * @param duplikat denselben Inhalt gab es schon
      * @param altbestand war beim ersten Durchsehen der Quelle schon da
      * @param eingeliefertVon sieht das Dokument bis zur Zuordnung als einzige Person
      */
     public record NeueDatei(
             UUID quelleId,
             Eintrag.Datei datei,
+            @Nullable Ablagepfad vorher,
+            boolean duplikat,
             Pruefsumme pruefsumme,
             String mime,
             String titel,
@@ -48,8 +54,10 @@ public class Dokumentaufnahme {
 
     private final JdbcClient jdbc;
     private final ApplicationEventPublisher ereignisse;
+    private final Archivierung archivierung;
 
-    Dokumentaufnahme(JdbcClient jdbc, ApplicationEventPublisher ereignisse) {
+    Dokumentaufnahme(JdbcClient jdbc, ApplicationEventPublisher ereignisse, Archivierung archivierung) {
+        this.archivierung = archivierung;
         this.jdbc = jdbc;
         this.ereignisse = ereignisse;
     }
@@ -59,6 +67,17 @@ public class Dokumentaufnahme {
         jdbc.sql("insert into quelle (art, name) values ('bestand', 'Bestand') on conflict do nothing")
                 .update();
         return jdbc.sql("select id from quelle where art = 'bestand'")
+                .query(UUID.class)
+                .single();
+    }
+
+    /** Die Quelle für den Eingang in der eigenen Ablage. Was dort ankommt, ist immer neu. */
+    public UUID eingangsquelle() {
+        jdbc.sql("""
+                        insert into quelle (art, name, erfasst_am) values ('eingang', 'Eingang', now())
+                        on conflict do nothing
+                        """).update();
+        return jdbc.sql("select id from quelle where art = 'eingang'")
                 .query(UUID.class)
                 .single();
     }
@@ -94,7 +113,10 @@ public class Dokumentaufnahme {
         }
         Set<Eintrag.Datei> bekannt = jdbc.sql("""
                         select pfad, groesse, geaendert_am from datei
-                         where quelle_id = :quelle and pfad in (:pfade)
+                         where pfad in (:pfade)
+                           and (quelle_id = :quelle
+                             or ablage_id is not null and exists (
+                               select from quelle where id = :quelle and art = 'eingang'))
                            and geaendert_am is not null and vermisst_seit is null
                         """)
                 .param("quelle", quelle)
@@ -114,22 +136,36 @@ public class Dokumentaufnahme {
      * Darf beliebig oft mit derselben Datei laufen. Hat eine bekannte Datei neuen Inhalt, bekommt ihr
      * Dokument ihn. Gibt es den bisherigen Inhalt noch an einem anderen Ort, bleibt er dort das
      * bisherige Dokument, und der neue wird ein eigenes. Danach kommt {@link DateiAufgenommen}.
+     *
+     * @return Id der Datei
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void nimmAuf(NeueDatei neu) {
+    public UUID nimmAuf(NeueDatei neu) {
         String pfad = neu.datei().pfad().wert();
         String sha256 = neu.pruefsumme().sha256();
+        UUID ablage = neu.vorher() == null ? null : ablage();
+        UUID quelle = neu.vorher() == null ? neu.quelleId() : null;
+        if (neu.vorher() != null) {
+            // Jemand hat sie in den Eingang zurücklegen lassen und dort geändert.
+            jdbc.sql("update datei set pfad = ? where ablage_id = ? and pfad = ?")
+                    .params(pfad, ablage, neu.vorher().wert())
+                    .update();
+        }
         Optional<Vorhandene> bisher = jdbc.sql("""
-                        select dokument_id, encode(sha256, 'hex') as sha256 from datei where quelle_id = ? and pfad = ?
+                        select dokument_id, encode(sha256, 'hex') as sha256 from datei
+                         where ablage_id is not distinct from cast(:ablage as uuid)
+                           and quelle_id is not distinct from cast(:quelle as uuid) and pfad = :pfad
                         """)
-                .params(neu.quelleId(), pfad)
+                .param("ablage", ablage)
+                .param("quelle", quelle)
+                .param("pfad", pfad)
                 .query((satz, zeile) ->
                         new Vorhandene(satz.getObject("dokument_id", UUID.class), satz.getString("sha256")))
                 .optional();
         sperreInhalte(sha256, bisher.map(Vorhandene::sha256).orElse(sha256));
 
         UUID dokument = mitInhalt(sha256)
-                .or(() -> bisher.map(Vorhandene::dokument).filter(d -> ersetzeInhalt(d, pfad, neu.quelleId())))
+                .or(() -> bisher.map(Vorhandene::dokument).filter(d -> ersetzeInhalt(d, pfad, quelle)))
                 .orElseGet(() -> legeAn(neu));
         if (!neu.altbestand()) {
             // Ein altes Dokument hat gerade jemand geändert oder noch einmal abgelegt.
@@ -137,30 +173,42 @@ public class Dokumentaufnahme {
                     .param(dokument)
                     .update();
         }
-        jdbc.sql("""
-                        insert into datei (dokument_id, quelle_id, pfad, sha256, groesse, geaendert_am, mime)
-                        values (:dokument, :quelle, :pfad, decode(:sha256, 'hex'), :groesse, :geaendertAm,
+        UUID datei = jdbc.sql("""
+                        insert into datei (dokument_id, ablage_id, quelle_id, pfad, duplikat, sha256, groesse,
+                                           geaendert_am, mime)
+                        values (:dokument, cast(:ablage as uuid), cast(:quelle as uuid), :pfad, :duplikat,
+                                decode(:sha256, 'hex'), :groesse, :geaendertAm,
                                 -- Hat schon jemand in denselben Inhalt gesehen, zählt das mehr als die Endung.
                                 coalesce((select mime from datei where sha256 = decode(:sha256, 'hex') limit 1), :mime))
                         on conflict (ablage_id, quelle_id, pfad) do update
                           set dokument_id = excluded.dokument_id, sha256 = excluded.sha256, groesse = excluded.groesse,
-                              geaendert_am = excluded.geaendert_am, mime = excluded.mime, vermisst_seit = null
+                              geaendert_am = excluded.geaendert_am, mime = excluded.mime, vermisst_seit = null,
+                              duplikat = excluded.duplikat
+                        returning id
                         """)
                 .param("dokument", dokument)
-                .param("quelle", neu.quelleId())
+                .param("ablage", ablage)
+                .param("quelle", quelle)
                 .param("pfad", pfad)
+                .param("duplikat", neu.duplikat())
                 .param("sha256", sha256)
                 .param("groesse", neu.datei().groesse())
                 .param("geaendertAm", neu.datei().geaendertAm().atOffset(ZoneOffset.UTC))
                 .param("mime", neu.mime())
-                .update();
+                .query(UUID.class)
+                .single();
+        // Im Eingang kommen oft verschiedene Dateien unter demselben Namen an.
+        String schluessel = neu.vorher() == null ? pfad : neu.vorher().wert() + ":" + sha256;
         jdbc.sql("""
                         insert into herkunft (dokument_id, quelle_id, externer_schluessel) values (?, ?, ?)
                         on conflict (quelle_id, externer_schluessel) do update
                           set dokument_id = excluded.dokument_id, eingegangen_am = now()
                           where herkunft.dokument_id <> excluded.dokument_id
-                        """).params(dokument, neu.quelleId(), pfad).update();
+                        """).params(dokument, neu.quelleId(), schluessel).update();
         ereignisse.publishEvent(new DateiAufgenommen(dokument));
+        // Ist es schon eingeordnet, etwa weil bisher nur die Datei fehlte, kommt sie gleich an ihren Ort.
+        archivierung.veranlasse(dokument);
+        return datei;
     }
 
     /**
@@ -217,6 +265,10 @@ public class Dokumentaufnahme {
         }
     }
 
+    private UUID ablage() {
+        return jdbc.sql("select id from ablage").query(UUID.class).single();
+    }
+
     private Optional<UUID> mitInhalt(String sha256) {
         return jdbc.sql("select dokument_id from datei where sha256 = decode(?, 'hex') order by id limit 1")
                 .param(sha256)
@@ -228,11 +280,11 @@ public class Dokumentaufnahme {
      * Ob das Dokument den neuen Inhalt dieser Datei bekommen kann, weil der bisherige nirgends sonst liegt.
      * Vermisste Dateien vergisst es dann, sie hatten den bisherigen Inhalt.
      */
-    private boolean ersetzeInhalt(UUID dokument, String pfad, UUID quelle) {
+    private boolean ersetzeInhalt(UUID dokument, String pfad, @Nullable UUID quelle) {
         boolean anderswo = jdbc.sql("""
                         select exists (select from datei
                                         where dokument_id = :dokument and vermisst_seit is null
-                                          and not (quelle_id is not distinct from :quelle and pfad = :pfad))
+                                          and not (quelle_id is not distinct from cast(:quelle as uuid) and pfad = :pfad))
                         """)
                 .param("dokument", dokument)
                 .param("quelle", quelle)
@@ -242,7 +294,7 @@ public class Dokumentaufnahme {
         if (!anderswo) {
             jdbc.sql("""
                             delete from datei where dokument_id = :dokument and vermisst_seit is not null
-                               and not (quelle_id is not distinct from :quelle and pfad = :pfad)
+                               and not (quelle_id is not distinct from cast(:quelle as uuid) and pfad = :pfad)
                             """)
                     .param("dokument", dokument)
                     .param("quelle", quelle)

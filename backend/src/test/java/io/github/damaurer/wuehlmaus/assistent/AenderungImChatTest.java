@@ -116,6 +116,42 @@ class AenderungImChatTest {
     }
 
     @Test
+    void dieDateiKommtErstNachDerBestaetigungZurueck() throws Exception {
+        assertThat(Deutsch.von(schreibe("Leg die Datei von Dokument " + nummer + " zurück")
+                        .eigenerText()))
+                .contains("keinen Umzug");
+
+        Zugriff.alsDienst(() -> jdbc.sql(
+                        "insert into ablage (id, art) values (gen_random_uuid(), 'ordner') on conflict do nothing")
+                .update());
+        Zugriff.alsDienst(() -> jdbc.sql("""
+                        with a as (select id from ablage),
+                             f as (insert into datei (dokument_id, ablage_id, pfad, sha256, groesse, mime)
+                                   select ?, a.id, 'Archiv/neu.pdf', sha256('x'), 1, 'application/pdf' from a
+                                   returning id)
+                        insert into dateibewegung (datei_id, von_pfad, nach_pfad, sha256, zustand, ausgefuehrt_am)
+                        select id, 'Intern/alt.pdf', 'Archiv/neu.pdf', sha256('x'), 'ausgefuehrt', now() from f
+                        """).param(dokument).update());
+        Aktionskarte karte =
+                schreibe("Mach das Verschieben von „Scan 004“ rückgängig").aktion();
+        assertThat(karte.vorschau().aenderungen())
+                .containsExactly(new Aenderung(Text.von("dokument.ortDerDatei"), "Archiv/neu.pdf", "Intern/alt.pdf"));
+        assertThat(rueckwege()).isZero();
+
+        fuehreAus(karte, erika, 204);
+        assertThat(rueckwege()).isOne();
+        // Verschoben wird im Hintergrund, bis dahin lässt sich das nicht noch einmal umdrehen.
+        assertThat(Deutsch.ausFehler(nimmZurueck(karte, erika, 409))).contains("zieht gerade um");
+    }
+
+    private long rueckwege() {
+        return Zugriff.alsDienst(() -> jdbc.sql(
+                        "select count(*) from dateibewegung where von_pfad = 'Archiv/neu.pdf' and nach_pfad = 'Intern/alt.pdf'")
+                .query(Long.class)
+                .single());
+    }
+
+    @Test
     void eineVeraenderteKarteWirdAbgelehnt() throws Exception {
         Aktionskarte karte = vorbereitet();
         assertThat(Deutsch.ausFehler(bestaetige(karte, "anders", erika, 409))).contains("hat sich geändert");

@@ -254,6 +254,34 @@
         "tags" : [ "dokumente-controller" ]
       }
     },
+    "/api/dokumente/{nummer}/bewegungen/{bewegung}/ruecknahme" : {
+      "post" : {
+        "operationId" : "legeZurueck",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "bewegung",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "dokumente-controller" ]
+      }
+    },
     "/api/dokumente/{nummer}/datei" : {
       "get" : {
         "operationId" : "datei",
@@ -1053,6 +1081,19 @@
   },
   "components" : {
     "schemas" : {
+      "Aehnliches" : {
+        "type" : "object",
+        "properties" : {
+          "nummer" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "titel" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "nummer", "titel" ]
+      },
       "Aenderung" : {
         "type" : "object",
         "properties" : {
@@ -1177,6 +1218,9 @@
       "Dateiort" : {
         "type" : "object",
         "properties" : {
+          "duplikat" : {
+            "type" : "boolean"
+          },
           "eigene" : {
             "type" : "boolean"
           },
@@ -1192,7 +1236,37 @@
             "format" : "date-time"
           }
         },
-        "required" : [ "eigene", "groesse", "pfad" ]
+        "required" : [ "duplikat", "eigene", "groesse", "pfad" ]
+      },
+      "Dateiweg" : {
+        "type" : "object",
+        "properties" : {
+          "am" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "nach" : {
+            "type" : "string"
+          },
+          "person" : {
+            "type" : "string"
+          },
+          "ruecknehmbar" : {
+            "type" : "boolean"
+          },
+          "von" : {
+            "type" : "string"
+          },
+          "zustand" : {
+            "type" : "string",
+            "enum" : [ "GEPLANT", "AUSGEFUEHRT", "GESCHEITERT", "ZURUECKGENOMMEN" ]
+          }
+        },
+        "required" : [ "am", "id", "nach", "ruecknehmbar", "von", "zustand" ]
       },
       "Dokument" : {
         "type" : "object",
@@ -1292,7 +1366,7 @@
           },
           "quelle" : {
             "type" : "string",
-            "enum" : [ "ORDNER", "BESTAND" ]
+            "enum" : [ "ORDNER", "BESTAND", "EINGANG" ]
           }
         },
         "required" : [ "am", "quelle" ]
@@ -1327,6 +1401,12 @@
           "art" : {
             "type" : "string"
           },
+          "bewegungen" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Dateiweg"
+            }
+          },
           "dateien" : {
             "type" : "array",
             "items" : {
@@ -1359,9 +1439,15 @@
           },
           "unlesbar" : {
             "type" : "boolean"
+          },
+          "vermutlichDasselbe" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Aehnliches"
+            }
           }
         },
-        "required" : [ "dateien", "dokument", "eingaenge", "ordner", "unlesbar" ]
+        "required" : [ "bewegungen", "dateien", "dokument", "eingaenge", "ordner", "unlesbar", "vermutlichDasselbe" ]
       },
       "Ergaenzung" : {
         "type" : "object",
