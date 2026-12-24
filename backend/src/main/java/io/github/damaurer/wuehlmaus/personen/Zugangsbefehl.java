@@ -1,5 +1,6 @@
 package io.github.damaurer.wuehlmaus.personen;
 
+import io.github.damaurer.wuehlmaus.datenbank.Geraetebefehl;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -61,7 +62,7 @@ public final class Zugangsbefehl {
             return false;
         }
 
-        String passwort = Geraetebefehl.zufaelligesGeheimnis();
+        String passwort = Zufallsgeheimnis.neu();
         if (!setzeZurueck(gewaehlt.id(), passwoerter.verschluessele(passwort))) {
             System.out.println("Dieses Konto ist kein Verwalter mehr. Es ist nichts geändert.");
             return false;

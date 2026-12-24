@@ -8,9 +8,16 @@ import java.util.Map;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /** Was ein Befehl am Gerät geantwortet hat. Er läuft wie im Betrieb als eigener Prozess neben der Anwendung. */
-record Befehlsaufruf(int status, String ausgabe) {
+public record Befehlsaufruf(int status, String ausgabe) {
 
     static Befehlsaufruf von(String name, String eingabe, PostgreSQLContainer datenbank)
+            throws IOException, InterruptedException {
+        return von(name, eingabe, datenbank, Map.of());
+    }
+
+    /** @param umgebung weitere Einstellungen, wie sie im Betrieb aus der compose.yaml kommen */
+    public static Befehlsaufruf von(
+            String name, String eingabe, PostgreSQLContainer datenbank, Map<String, String> umgebung)
             throws IOException, InterruptedException {
         var befehl = new ProcessBuilder(
                         Path.of(System.getProperty("java.home"), "bin", "java").toString(),
@@ -25,6 +32,7 @@ record Befehlsaufruf(int status, String ausgabe) {
                         "SPRING_DATASOURCE_URL", datenbank.getJdbcUrl(),
                         "SPRING_DATASOURCE_USERNAME", datenbank.getUsername(),
                         "SPRING_DATASOURCE_PASSWORD", datenbank.getPassword()));
+        befehl.environment().putAll(umgebung);
         Process prozess = befehl.start();
         try (var ein = prozess.getOutputStream()) {
             ein.write(eingabe.getBytes(StandardCharsets.UTF_8));

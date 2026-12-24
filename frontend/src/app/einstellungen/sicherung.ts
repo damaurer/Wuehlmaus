@@ -16,6 +16,7 @@ export class Sicherung {
   private readonly texte = inject(Texte);
   protected readonly t = this.texte.t;
   private readonly aenderung = inject(Aenderung);
+  protected readonly zurueckspielen = 'docker compose run --rm backend sicherung-zurueckspielen';
   protected readonly geladen = lies('/api/sicherung');
 
   /** Das Ziel ist jetzt eingerichtet. */

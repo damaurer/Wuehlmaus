@@ -15,3 +15,14 @@ code {
   overflow-wrap: anywhere;
   user-select: all;
 }
+
+summary {
+  min-height: var(--bedienhoehe);
+  align-content: center;
+  color: var(--farbe-haupt);
+  cursor: pointer;
+}
+
+details p {
+  margin-bottom: 10px;
+}

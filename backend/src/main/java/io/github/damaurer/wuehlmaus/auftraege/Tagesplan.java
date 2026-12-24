@@ -1,7 +1,6 @@
 package io.github.damaurer.wuehlmaus.auftraege;
 
 import java.time.Clock;
-import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,16 +31,9 @@ class Tagesplan {
         ZonedDateTime jetzt = ZonedDateTime.now(uhr);
         for (Auftragsart art : arten.alle()) {
             art.taeglichUm()
-                    .map(uhrzeit -> letzterTermin(uhrzeit, jetzt))
-                    .ifPresent(termin -> auftraege.stelleEin(
-                            NeuerAuftrag.fuer(art.name()).nurEinmal(art.name() + ":" + termin.toLocalDate())));
+                    .map(uhrzeit -> Tagesaufgabe.kennzeichen(art.name(), uhrzeit, jetzt))
+                    .ifPresent(kennzeichen ->
+                            auftraege.stelleEin(NeuerAuftrag.fuer(art.name()).nurEinmal(kennzeichen)));
         }
-    }
-
-    private static ZonedDateTime letzterTermin(LocalTime uhrzeit, ZonedDateTime jetzt) {
-        ZonedDateTime heute = jetzt.toLocalDate().atTime(uhrzeit).atZone(jetzt.getZone());
-        return heute.isAfter(jetzt)
-                ? jetzt.toLocalDate().minusDays(1).atTime(uhrzeit).atZone(jetzt.getZone())
-                : heute;
     }
 }

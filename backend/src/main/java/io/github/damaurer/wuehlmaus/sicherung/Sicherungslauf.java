@@ -30,8 +30,10 @@ import java.util.HexFormat;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -74,15 +76,18 @@ class Sicherungslauf {
     private record Gesucht(
             @Nullable UUID id, String pfad, @Nullable String nach, Pruefsumme inhalt, long groesse) {}
 
-    /** Beim Lesen aus der Ablage, nicht beim Schreiben ans Ziel. */
-    private static final class Lesefehler extends IOException {
-        private Lesefehler(IOException ursache) {
+    /** Beim Lesen der Quelle, nicht beim Schreiben ans Ziel. */
+    static final class Lesefehler extends IOException {
+        Lesefehler(IOException ursache) {
             super(ursache);
         }
     }
 
-    private static final class Quelle extends FilterInputStream {
-        private Quelle(InputStream inhalt) {
+    /** Was die gesicherte Datenbank enthält. */
+    private record Augenblick(List<Gesucht> gesuchte, Map<String, Long> zeilen) {}
+
+    static final class Quelle extends FilterInputStream {
+        Quelle(InputStream inhalt) {
             super(inhalt);
         }
 
@@ -157,7 +162,8 @@ class Sicherungslauf {
         List<Datei> imEingang = sichereEingang(ablage, speicher, vorhandene);
 
         Instant zeit = Sicherungsspeicher.alsZeit(uhr.instant());
-        List<Gesucht> gesuchte = sichereDatenbank(zeit, speicher);
+        Augenblick stand = sichereDatenbank(zeit, speicher);
+        List<Gesucht> gesuchte = stand.gesuchte();
         pruefePlatz(gesuchte, speicher, vorhandene);
 
         List<Datei> dateien = new ArrayList<>();
@@ -177,7 +183,8 @@ class Sicherungslauf {
         if (!fehlende.isEmpty()) {
             LOG.warn("In der Ablage fehlen Dateien, die Sicherung enthält sie nicht: {}", fehlende.size());
         }
-        speicher.schliesseAb(new Verzeichnis(Sicherungsspeicher.FASSUNG, zeit, kennung, dateien, fehlende));
+        speicher.schliesseAb(
+                new Verzeichnis(Sicherungsspeicher.FASSUNG, zeit, kennung, dateien, fehlende, stand.zeilen()));
         raeumeAuf(speicher);
         return new Ergebnis(dateien.size(), fehlende.size());
     }
@@ -225,7 +232,7 @@ class Sicherungslauf {
     }
 
     /** Die Transaktion bleibt offen, bis {@code pg_dump} fertig ist, denn nur so lange gibt es den Augenblick. */
-    private List<Gesucht> sichereDatenbank(Instant zeit, Sicherungsspeicher speicher)
+    private Augenblick sichereDatenbank(Instant zeit, Sicherungsspeicher speicher)
             throws IOException, InterruptedException {
         try {
             return augenblick.execute(status -> {
@@ -240,7 +247,7 @@ class Sicherungslauf {
                     Thread.currentThread().interrupt();
                     throw new UncheckedIOException(new InterruptedIOException());
                 }
-                return jdbc.sql("""
+                List<Gesucht> gesuchte = jdbc.sql("""
                                 select d.id, d.pfad, b.nach_pfad, d.sha256, d.groesse
                                   from datei d left join dateibewegung b on b.datei_id = d.id and b.zustand = 'geplant'
                                  where d.ablage_id is not null
@@ -255,6 +262,7 @@ class Sicherungslauf {
                                 new Pruefsumme(HexFormat.of().formatHex(satz.getBytes("sha256"))),
                                 satz.getLong("groesse")))
                         .list();
+                return new Augenblick(gesuchte, zaehleZeilen());
             });
         } catch (UncheckedIOException e) {
             if (Thread.interrupted()) {
@@ -262,6 +270,20 @@ class Sicherungslauf {
             }
             throw e.getCause();
         }
+    }
+
+    /** Von allen Tabellen, die der Dienst lesen darf. */
+    private Map<String, Long> zaehleZeilen() {
+        List<String> tabellen = jdbc.sql("""
+                        select relname from pg_class
+                         where relnamespace = 'public'::regnamespace and relkind = 'r'
+                           and has_table_privilege(oid, 'select')
+                        """).query(String.class).list();
+        Map<String, Long> zeilen = new TreeMap<>();
+        for (String tabelle : tabellen) {
+            zeilen.put(tabelle, Zeilenzahl.von(jdbc, tabelle));
+        }
+        return zeilen;
     }
 
     /** Besser gleich aufhören, als den Platz am Ziel erst ganz zu füllen. */

@@ -28,6 +28,8 @@ import org.springframework.stereotype.Component;
 class SicherungErstellen implements Auftragsart {
 
     static final String NAME = "sicherung_erstellen";
+    /** Nach dem nächtlichen Abgleich der Dateien um 2 Uhr. */
+    static final LocalTime UHRZEIT = LocalTime.of(3, 30);
 
     private static final Logger LOG = LoggerFactory.getLogger(SicherungErstellen.class);
 
@@ -53,10 +55,9 @@ class SicherungErstellen implements Auftragsart {
         return NAME;
     }
 
-    /** Nach dem nächtlichen Abgleich der Dateien um 2 Uhr. */
     @Override
     public Optional<LocalTime> taeglichUm() {
-        return Optional.of(LocalTime.of(3, 30));
+        return Optional.of(UHRZEIT);
     }
 
     /** Die erste Sicherung vieler Dokumente kann Stunden dauern. */

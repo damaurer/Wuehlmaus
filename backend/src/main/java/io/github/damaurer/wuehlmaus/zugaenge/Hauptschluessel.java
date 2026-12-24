@@ -112,12 +112,23 @@ final class Hauptschluessel {
 
     /** Ein eigener Schlüssel je Zweck. Aus ihm lässt sich der Hauptschlüssel nicht zurückrechnen. */
     SecretKey ableitung(String zweck) {
+        return ableitung(schluessel.lastEntry().getValue(), zweck);
+    }
+
+    /** Je Version eine, die neueste zuerst. */
+    List<SecretKey> ableitungen(String zweck) {
+        return schluessel.descendingMap().values().stream()
+                .map(version -> ableitung(version, zweck))
+                .toList();
+    }
+
+    private static SecretKey ableitung(SecretKey version, String zweck) {
         try {
             return KDF.getInstance("HKDF-SHA256")
                     .deriveKey(
                             "Generic",
                             HKDFParameterSpec.ofExtract()
-                                    .addIKM(schluessel.lastEntry().getValue())
+                                    .addIKM(version)
                                     .thenExpand(zweck.getBytes(StandardCharsets.UTF_8), 32));
         } catch (GeneralSecurityException e) {
             throw new IllegalStateException(e);

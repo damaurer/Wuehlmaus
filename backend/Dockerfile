@@ -10,7 +10,7 @@ RUN java -Djarmode=tools -jar target/wuehlmaus-backend-*.jar extract --layers --
 FROM eclipse-temurin:25.0.5.1_2-jre-resolute
 # Erst Korrekturen, die seit dem Bau des Basis-Images erschienen sind. Dann Texterkennung mit deutschem
 # Sprachpaket und Umwandler für HEIC und JPEG 2000. pebble ist ein Dienstverwalter aus dem Basis-Image,
-# den hier nichts braucht. postgresql-client enthält pg_dump für die Sicherung, seine Version gehört zu der in
+# den hier nichts braucht. postgresql-client enthält pg_dump und pg_restore für die Sicherung, seine Version gehört zu der in
 # deploy/datenbank. Die Verweise auf seine Hilfeseiten und die Einstellungen für Eingabezeilen braucht niemand.
 RUN apt-get update \
     && apt-get upgrade -y \
@@ -26,7 +26,8 @@ COPY --from=bau /bau/schichten/application/ ./
 # Ein neues Volume übernimmt den Besitzer dieser Ordner.
 RUN install -d -o 10001 -g 10001 ablage ziele modelle sicherung
 # Ohne den Umweg über das Perl-Skript in /usr/bin, das zwischen mehreren Versionen wählt
-ENV WUEHLMAUS_SICHERUNG_PG_DUMP=/usr/lib/postgresql/18/bin/pg_dump
+ENV WUEHLMAUS_SICHERUNG_PG_DUMP=/usr/lib/postgresql/18/bin/pg_dump \
+    WUEHLMAUS_SICHERUNG_PG_RESTORE=/usr/lib/postgresql/18/bin/pg_restore
 USER 10001:10001
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "wuehlmaus.jar"]

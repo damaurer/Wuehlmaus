@@ -2,6 +2,7 @@ package io.github.damaurer.wuehlmaus;
 
 import io.github.damaurer.wuehlmaus.personen.Einrichtungsbefehl;
 import io.github.damaurer.wuehlmaus.personen.Zugangsbefehl;
+import io.github.damaurer.wuehlmaus.sicherung.Rueckspielbefehl;
 import java.io.IOException;
 import java.time.Clock;
 import java.time.ZoneId;
@@ -18,6 +19,7 @@ public class WuehlmausAnwendung {
         switch (args.length > 0 ? args[0] : "") {
             case Zugangsbefehl.NAME -> System.exit(Zugangsbefehl.fuehreAus() ? 0 : 1);
             case Einrichtungsbefehl.NAME -> System.exit(Einrichtungsbefehl.fuehreAus() ? 0 : 1);
+            case Rueckspielbefehl.NAME -> System.exit(Rueckspielbefehl.fuehreAus() ? 0 : 1);
             default -> SpringApplication.run(WuehlmausAnwendung.class, args);
         }
     }

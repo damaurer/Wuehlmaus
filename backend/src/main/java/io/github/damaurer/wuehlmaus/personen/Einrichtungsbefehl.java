@@ -1,5 +1,6 @@
 package io.github.damaurer.wuehlmaus.personen;
 
+import io.github.damaurer.wuehlmaus.datenbank.Geraetebefehl;
 import java.io.IOException;
 import java.util.Optional;
 import javax.sql.DataSource;
@@ -37,7 +38,7 @@ public final class Einrichtungsbefehl {
 
     /** Leer, sobald es ein Konto gibt. Der Code selbst ist danach nirgends mehr nachzulesen. */
     static Optional<String> neuerCode(JdbcClient jdbc) {
-        String code = Geraetebefehl.zufaelligesGeheimnis();
+        String code = Zufallsgeheimnis.neu();
         int neu = jdbc.sql("""
                         insert into einrichtungscode (kennung, gueltig_bis)
                         select ?, now() + make_interval(mins => ?) where not exists (select from person)

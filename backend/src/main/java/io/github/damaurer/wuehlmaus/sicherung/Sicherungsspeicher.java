@@ -23,11 +23,13 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.jspecify.annotations.Nullable;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -48,8 +50,15 @@ final class Sicherungsspeicher {
     /**
      * @param dateien was in der Ablage liegt, mit dem Pfad, den die gesicherte Datenbank nennt
      * @param fehlende Pfade, zu denen es keinen Inhalt mehr gab
+     * @param zeilen wie viele jede Tabelle hatte, zum Prüfen nach dem Zurückspielen. Fehlt in älteren Sicherungen
      */
-    record Verzeichnis(int fassung, Instant zeit, UUID kennung, List<Datei> dateien, List<String> fehlende) {}
+    record Verzeichnis(
+            int fassung,
+            Instant zeit,
+            UUID kennung,
+            List<Datei> dateien,
+            List<String> fehlende,
+            @Nullable Map<String, Long> zeilen) {}
 
     record Datei(String pfad, String sha256) {}
 
@@ -153,6 +162,14 @@ final class Sicherungsspeicher {
     /** Alle vollständigen Sicherungen, auch die mit früheren Schlüsseln. */
     List<Instant> zeiten() throws IOException {
         return staende().stream().map(Stand::zeit).toList();
+    }
+
+    /** Wie {@link #zeiten()}, aber nur die mit diesem Schlüssel. */
+    List<Instant> lesbareZeiten() throws IOException {
+        return staende().stream()
+                .filter(stand -> stand.gruppe().equals(chiffre.gruppe()))
+                .map(Stand::zeit)
+                .toList();
     }
 
     /**
