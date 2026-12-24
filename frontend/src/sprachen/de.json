@@ -356,6 +356,11 @@
   "einordnung.grund.jahrUnklar": "Für welches Jahr es gilt, steht nicht fest.",
   "einordnung.grund.anweisung": "Ein Teil des Textes wendet sich an eine KI. Er blieb unbeachtet.",
 
+  "neuigkeit.titel": "Neuigkeiten",
+  "neuigkeit.dokumente": "{anzahl, plural, one {# neues Dokument} other {# neue Dokumente}} seit deinem letzten Besuch{unsicher, plural, =0 {.} other {, # davon unsicher.}}",
+  "neuigkeit.vorschlagsfrist": "{anzahl, plural, =1 {Ein Vorschlag gilt} other {# Vorschläge gelten}} in höchstens {tage, plural, one {# Tag} other {# Tagen}} als angenommen.",
+  "neuigkeit.schliessen": "Schließen: {text}",
+
   "eingang.erklaerung": "Diese Dokumente liegen schon in einem Ordner. Passt er nicht, ändere ihn. Sonst musst du nichts tun: Nach sieben Tagen gilt der Vorschlag als angenommen. Verschieben geht auch danach.",
   "eingang.anzahl": "{offen, plural, one {# offener Vorschlag} other {# offene Vorschläge}}{unsicher, plural, =0 {.} one {, bei einem ist sich die Wühlmaus nicht sicher.} other {, bei # ist sich die Wühlmaus nicht sicher.}}",
   "eingang.leer": "Gerade ist kein Vorschlag offen.",
@@ -498,6 +503,9 @@
   "suche.wirdGeladen": "Dokumente werden geladen …",
   "suche.nichts": "Nichts gefunden.",
   "suche.gefunden": "{anzahl, plural, one {# Dokument gefunden} other {# Dokumente gefunden, die besten zuerst}}",
+  "suche.neuSeit": "Neu für dich seit {tag}. Passt ein Ordner nicht, ändere ihn im {eingang}.",
+  "suche.neuAlle": "Auch ältere zeigen",
+  "suche.nichtsNeues": "Seitdem ist nichts dazugekommen.",
   "suche.nochKeine": "Hier gibt es noch keine Dokumente.",
   "suche.anzahl": "{anzahl, plural, one {# Dokument} other {# Dokumente, die neuesten zuerst}}",
   "suche.nurWortlaut": "Gerade findet die Suche nur Wörter, die genau so im Dokument stehen. Das eingebaute Modell für Umschreibungen ist noch nicht bereit.",

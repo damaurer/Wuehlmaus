@@ -36,6 +36,9 @@
         </button>
       </div>
     }
+    @if (anmeldung.schritt() === 'fertig') {
+      <app-neuigkeiten (erledigt)="nachWechsel()" />
+    }
   </div>
   <main>
     @if (anmeldung.schritt() === 'fertig') {

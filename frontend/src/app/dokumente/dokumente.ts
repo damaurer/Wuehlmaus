@@ -15,8 +15,8 @@ const JE_TEIL = 50;
 
 /**
  * Dokumente suchen und durchblättern. Was gewählt ist, steht in der Adresse, damit „Zurück“ dorthin
- * führt: `frage`, `wer` (Id einer Person oder `alle`, sonst die eigenen), `ordner` und `teil` der
- * Liste. Eine Frage gilt immer für alle Ordner.
+ * führt: `frage`, `wer` (Id einer Person oder `alle`, sonst die eigenen), `ordner`, `neuSeit` und
+ * `teil` der Liste. Eine Frage gilt immer für alle Ordner und auch für ältere Dokumente.
  */
 @Component({
   selector: 'app-dokumente',
@@ -33,11 +33,17 @@ export class Dokumente {
 
   protected readonly fehlertext = fehlertext;
   protected readonly alle = ALLE;
+  protected readonly tag = this.texte.tag;
   protected readonly frage = computed(() => this.angaben().get('frage')?.trim() ?? '');
   protected readonly wer = computed(() => this.angaben().get('wer') ?? undefined);
   protected readonly ordner = computed(() =>
     this.frage() ? undefined : (this.angaben().get('ordner') ?? undefined),
   );
+  /** Zeitpunkt, seit dem etwas für die Person neu ist. Hierher führt die Meldung beim Öffnen der App. */
+  protected readonly neuSeit = computed(() => {
+    const zeit = this.angaben().get('neuSeit');
+    return this.frage() || !zeit || Number.isNaN(Date.parse(zeit)) ? undefined : zeit;
+  });
   protected readonly teil = computed(() => Math.max(1, Number(this.angaben().get('teil')) || 1));
 
   private readonly einlesestand = beobachteEinlesestand();
@@ -59,7 +65,12 @@ export class Dokumente {
     this.frage()
       ? undefined
       : {
-          suche: { ...vorfilter(this.wer()), verzeichnis: this.ordner(), seite: this.teil() - 1 },
+          suche: {
+            ...vorfilter(this.wer()),
+            verzeichnis: this.ordner(),
+            neuSeit: this.neuSeit(),
+            seite: this.teil() - 1,
+          },
         },
   );
   protected readonly suche = lies('/api/suche', () =>
@@ -111,7 +122,10 @@ export class Dokumente {
       return anzahl ? angabe('suche.gefunden', { anzahl }) : angabe('suche.nichts');
     }
     const anzahl = this.liste.hasValue() ? this.liste.value().gesamt : 0;
-    return anzahl ? angabe('suche.anzahl', { anzahl }) : angabe('suche.nochKeine');
+    if (!anzahl) {
+      return angabe(this.neuSeit() ? 'suche.nichtsNeues' : 'suche.nochKeine');
+    }
+    return angabe('suche.anzahl', { anzahl });
   });
 
   protected kurz(dokument: Dokument) {
@@ -123,13 +137,14 @@ export class Dokumente {
     if (frage.trim() === this.frage()) {
       this.quelle().reload();
     }
-    this.waehle({ frage: frage.trim() || null, ordner: null });
+    this.waehle({ frage: frage.trim() || null, ordner: null, neuSeit: null });
   }
 
   protected waehle(angaben: {
     frage?: string | null;
     wer?: string | null;
     ordner?: string | null;
+    neuSeit?: string | null;
   }) {
     void this.router.navigate([], {
       queryParams: { ...angaben, teil: null },

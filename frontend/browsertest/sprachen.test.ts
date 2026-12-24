@@ -28,7 +28,7 @@ async function istBenutzbar(page: Page, code: string, richtung: string) {
       const breite = document.documentElement.clientWidth;
       const sichtbar = [
         ...document.querySelectorAll<HTMLElement>(
-          'main :is(a, button, input, select, h1, h2, h3, p, label), nav a',
+          'main :is(a, button, input, select, h1, h2, h3, p, label), app-neuigkeiten :is(a, button), nav a',
         ),
       ].filter((e) => e.checkVisibility({ visibilityProperty: true }) && !e.closest('.schicht'));
       const hinaus = sichtbar.filter((e) => {

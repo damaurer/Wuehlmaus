@@ -303,7 +303,7 @@ class BestandTest {
     private List<UUID> sichtbare(UUID person) {
         return Zugriff.alsPerson(
                 person,
-                () -> dokumente.liste(person, null, null, 0).dokumente().stream()
+                () -> dokumente.liste(person, null, null, null, 0).dokumente().stream()
                         .map(Dokumente.Dokument::id)
                         .toList());
     }

@@ -61,7 +61,7 @@ class VorschlaegeTest {
     /** Geht richtig, bis der Test sie vorstellt. */
     static final class Stelluhr extends Clock {
 
-        private volatile Duration vor = Duration.ZERO;
+        volatile Duration vor = Duration.ZERO;
 
         @Override
         public ZoneId getZone() {

@@ -28,6 +28,7 @@ class ModulgrenzenTest {
                         "einlesen",
                         "einordnung",
                         "fakten",
+                        "neuigkeiten",
                         "suche",
                         "texte");
     }

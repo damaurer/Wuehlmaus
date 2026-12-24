@@ -15,6 +15,7 @@ const LINIEN = {
   weiter: 'M9.5 5.5L16 12l-6.5 6.5',
   groesser: 'M12 5v14M5 12h14',
   kleiner: 'M5 12h14',
+  schliessen: 'M6 6l12 12M18 6L6 18',
   menue: 'M4 7h16M4 12h16M4 17h16',
   warnung: 'M12 4l9 16H3zM12 10v4M12 17v.5',
 } as const;

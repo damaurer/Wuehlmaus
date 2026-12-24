@@ -35,8 +35,9 @@ public class Vorschlaege implements Auftragsart {
     /** Mehr lässt sich in der Oberfläche nicht auf einmal wählen. */
     private static final int HOECHSTENS = 2 * JE_SEITE;
 
-    private static final String WELCHE = " from dokument d join zuordnung z on z.dokument_id = d.id where "
-            + Dokumente.SICHTBAR + " and " + Dokumente.GEHOERT + " and " + Einordnungen.OFFEN;
+    /** Für Abfragen mit den Parametern {@code ich}, {@code besitzer} und {@code jetzt}. */
+    static final String WELCHE = " from dokument d join zuordnung z on z.dokument_id = d.id where " + Dokumente.SICHTBAR
+            + " and " + Dokumente.GEHOERT + " and " + Einordnungen.OFFEN;
 
     /** @param ordner Namen, der oberste zuerst */
     public record Vorschlag(Dokument dokument, List<String> ordner, Einordnung einordnung) {}

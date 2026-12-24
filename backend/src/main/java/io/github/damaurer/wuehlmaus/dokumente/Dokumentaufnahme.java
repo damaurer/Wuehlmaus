@@ -305,7 +305,15 @@ public class Dokumentaufnahme {
     }
 
     private UUID legeAn(NeueDatei neu) {
-        return jdbc.sql("insert into dokument (titel, eingeliefert_von, altbestand) values (?, ?, ?) returning id")
+        return jdbc.sql("""
+                        with neu as (
+                          insert into dokument (titel, eingeliefert_von, altbestand) values (?, ?, ?)
+                          returning id, eingeliefert_von),
+                        betrifft as (
+                          insert into dokument_neu (dokument_id, person_id)
+                          select id, eingeliefert_von from neu where eingeliefert_von is not null)
+                        select id from neu
+                        """)
                 .params(neu.titel(), neu.eingeliefertVon(), neu.altbestand())
                 .query(UUID.class)
                 .single();

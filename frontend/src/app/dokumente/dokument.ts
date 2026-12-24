@@ -72,6 +72,7 @@ export class Dokumentseite {
   });
   protected readonly frage = computed(() => this.angaben().get('frage') ?? '');
   protected readonly wer = computed(() => this.angaben().get('wer'));
+  protected readonly neuSeit = computed(() => this.angaben().get('neuSeit'));
   protected readonly startseite = computed(() => Number(this.angaben().get('seite')) || 1);
 
   /** Stelle im Text der Startseite, so wie `120-134`. */

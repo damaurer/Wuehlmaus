@@ -156,6 +156,7 @@ Jedes Paket direkt unter `io.github.damaurer.wuehlmaus` ist ein Modul. Wofür es
 | `einordnung` | Bestimmt mit dem LLM Art, Absender, Datum, Titel und Ordner jedes Dokuments |
 | `fakten` | Liest Nummern, Beträge und Fristen aus den Dokumenten, jeweils mit Fundstelle, und sagt, welcher Wert heute gilt |
 | `aktionen` | Bestätigungskarten: Änderungen aus dem Chat vorbereiten, ausführen und zurücknehmen |
+| `neuigkeiten` | Was eine Person beim Öffnen der App erfährt und was davon sie schon kennt |
 | `assistent` | Gespräche mit dem Assistenten und die Antworten des LLM |
 | `betrieb` | Zustand der Anwendung und Protokolldateien |
 | `datenbank`, `api` | Grundlage für alle anderen |
@@ -233,6 +234,7 @@ Bereich/Besitzer/Kategorie/Jahr/Datum Absender - Titel
 | `app/anmeldung/` | Wer angemeldet ist, und alles, was vor dem Menü steht |
 | `app/dokumente/` | Suche, Trefferliste, die Karte eines gefundenen Dokuments (`app-dokumentkarte`), die eines ausgelesenen Werts (`app-faktkarte`) mit seinem Ausschnitt aus dem Bild und der Auswahl, wem eine Nummer gehört (`app-inhaberwahl`), Betrachter, die Seite eines Dokuments und der Stand des Einlesens |
 | `app/eingang/` | Offene [Vorschläge](#vorschläge) und ihr Zähler im Menü. Das Formular für einen anderen Ordner (`app-ordnerwahl`) liegt bei den Dokumenten |
+| `app/neuigkeiten/` | Die Zeilen über jeder Ansicht mit dem, was [seit dem letzten Besuch](#neuigkeiten) dazukam |
 | `app/assistent/` | Gespräche, Eingabefeld, die Antwort, während sie entsteht, und die Bestätigungskarte (`app-aktionskarte`) |
 | `sprachen/`, `app/sprache/` | [Texte und Sprachen](#texte-und-sprachen) |
 | `app/rahmen/` | Menü, Hinweis ohne Heimnetz, Installation als App, neue Version |
@@ -545,6 +547,26 @@ Eine Einordnung wirkt sofort und bleibt sieben Tage ein Vorschlag (`Zuordnungen.
 | `POST /vorschlaege/bestaetigung` | Einen oder mehrere bestätigen |
 | `POST /dokumente/verschiebung` | Ein oder mehrere Dokumente in einen anderen Ordner legen |
 
+## Neuigkeiten
+
+Wer die App öffnet oder zu ihr zurückkehrt, sieht oben je Bereich höchstens eine Zeile, zum Beispiel „5 neue Dokumente seit deinem letzten Besuch, 1 davon unsicher.“ Antippen führt zur Liste. Mitteilungen über das Internet gibt es nicht.
+
+| Quelle | Zählt | Führt zu |
+| --- | --- | --- |
+| `NeueDokumente` | eigene und gemeinsame Dokumente, die dazukamen | `/dokumente?neuSeit=…` |
+| `EndendeVorschlaege` | offene [Vorschläge](#vorschläge), die in höchstens zwei Tagen als angenommen gelten | `/eingang` |
+
+- **Neuer Bereich:** eine Bean vom Typ `Neuigkeitenquelle` in dem Modul, dem die Daten gehören. Sie liefert Satz, Adresse und Zeitpunkt, mehr ist nicht nötig. Sie zählt nur, was die Person sehen darf, und nennt keine Titel.
+- **Gesehen:** Antippen oder Schließen merkt sich in `neuigkeit_gesehen` je Person und Art, bis wohin sie alles kennt. Den Zeitpunkt nennt die Zeile selbst (`bis`). Was zwischen Anzeige und Antippen dazukam, erscheint deshalb noch. Anzeigen allein ändert nichts, denn wer die App nur kurz öffnet, hat vielleicht nicht hingesehen. Ohne Eintrag gilt `person.angelegt_am`.
+- **Neu für wen:** `dokument_neu` hält fest, seit wann ein Dokument eine Person betrifft. Der Eintrag entsteht, wenn sie es einliefert, wenn es ihr oder allen zugeordnet wird und wenn es jemand später zu ihr verschiebt. Gemeinsame betreffen schon alle. Je Person gibt es ihn nur einmal, danach meldet die App das Dokument nicht noch einmal. Wer es selbst verschiebt, bekommt keine Meldung darüber.
+- **Rechte** gelten beim Lesen: Darf die Person ein Dokument nicht mehr sehen oder betrifft es sie nicht mehr, zählt es nicht mit.
+- **Dieselbe Bedingung:** `NeueDokumente` und `Dokumente.liste` mit `neuSeit` müssen dasselbe auswählen, sonst stimmt die Zahl nicht mit der Liste überein.
+
+| Adresse unter `/api` | Zweck |
+| --- | --- |
+| `GET /neuigkeiten` | Alle Zeilen für diese Person |
+| `POST /neuigkeiten/gesehen` | Merkt sich, was sie kennt |
+
 ## Fakten
 
 Steht der ganze Text eines Dokuments fest, sucht das Modul `fakten` darin nach Angaben, die man später nachschlagen will. Jede liegt mit Seite und Stelle in der Tabelle `fakt`:
@@ -771,7 +793,7 @@ Für Docker gibt es zwei Skripte. Sie prüfen die Images, die `docker compose bu
 | Skript | Prüft |
 | --- | --- |
 | `deploy/pruefung/image-inhalt.sh` | In den Images liegen nur die fertige Anwendung und Pakete der Distribution, kein Quelltext, kein README, kein Wiki |
-| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel, ohne Dateiablage oder mit einem ausgeschalteten LLM läuft die Anwendung mit einem Hinweis weiter, das Backend erreicht das eigene Gerät und sonst nur eingestellte Ziele, das eingebaute Modell wird einmal geladen und hat keinen Weg ins Internet, jeder Abschnitt hat Volltext und Vektor, die Suche findet ein Dokument nach seiner Bedeutung, vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, und bleiben unverändert, Dateien im Eingang werden von selbst zu Dokumenten und lassen sich zurücklegen, im Browser lassen sie sich suchen, öffnen und herunterladen, eine beschädigte Datei steht nur beim Stand des Einlesens und lässt sich ergänzen, im Chat erscheint eine Antwort Wort für Wort und übersteht das Neuladen, Dokumente sind von selbst eingeordnet, Vorschläge lassen sich im Eingang bestätigen und ändern, ein Dokument lässt sich im Chat umbenennen und wieder zurück, der Chat zeigt ein Dokument und den Stand des Einlesens und führt in die Einstellungen, eine Steuernummer von einem Scan steht auch ohne LLM sofort da und lässt sich berichtigen und umhängen, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
+| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel, ohne Dateiablage oder mit einem ausgeschalteten LLM läuft die Anwendung mit einem Hinweis weiter, das Backend erreicht das eigene Gerät und sonst nur eingestellte Ziele, das eingebaute Modell wird einmal geladen und hat keinen Weg ins Internet, jeder Abschnitt hat Volltext und Vektor, die Suche findet ein Dokument nach seiner Bedeutung, vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, und bleiben unverändert, Dateien im Eingang werden von selbst zu Dokumenten und lassen sich zurücklegen, im Browser lassen sie sich suchen, öffnen und herunterladen, eine beschädigte Datei steht nur beim Stand des Einlesens und lässt sich ergänzen, im Chat erscheint eine Antwort Wort für Wort und übersteht das Neuladen, Dokumente sind von selbst eingeordnet, Vorschläge lassen sich im Eingang bestätigen und ändern, wer ein Dokument bekommt, erfährt das beim Öffnen der App genau einmal, ein Dokument lässt sich im Chat umbenennen und wieder zurück, der Chat zeigt ein Dokument und den Stand des Einlesens und führt in die Einstellungen, eine Steuernummer von einem Scan steht auch ohne LLM sofort da und lässt sich berichtigen und umhängen, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
 
 `betrieb.sh` startet ein eigenes Compose-Projekt auf Port 18080 und räumt es wieder ab. Eine laufende Installation bleibt unberührt. Es braucht Node.js, `npm ci` in `frontend/` und einmal `npx playwright install chromium`.
 

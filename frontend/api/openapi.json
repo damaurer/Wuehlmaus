@@ -148,7 +148,7 @@
     },
     "/api/dokumente" : {
       "get" : {
-        "operationId" : "liste_2",
+        "operationId" : "liste_3",
         "parameters" : [ {
           "in" : "query",
           "name" : "alle",
@@ -171,6 +171,14 @@
           "required" : false,
           "schema" : {
             "type" : [ "string", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "neuSeit",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
           }
         }, {
           "in" : "query",
@@ -333,7 +341,7 @@
     },
     "/api/dokumente/{nummer}/fakten" : {
       "get" : {
-        "operationId" : "liste_3",
+        "operationId" : "liste_4",
         "parameters" : [ {
           "in" : "path",
           "name" : "nummer",
@@ -967,6 +975,51 @@
           }
         },
         "tags" : [ "llm-controller" ]
+      }
+    },
+    "/api/neuigkeiten" : {
+      "get" : {
+        "operationId" : "liste_2",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Neuigkeit"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "neuigkeiten-controller" ]
+      }
+    },
+    "/api/neuigkeiten/gesehen" : {
+      "post" : {
+        "operationId" : "merke",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "array",
+                "items" : {
+                  "$ref" : "#/components/schemas/Gesehen"
+                }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "neuigkeiten-controller" ]
       }
     },
     "/api/personen" : {
@@ -1944,6 +1997,19 @@
         },
         "required" : [ "eintraege", "gesamt" ]
       },
+      "Gesehen" : {
+        "type" : "object",
+        "properties" : {
+          "art" : {
+            "type" : "string"
+          },
+          "bis" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "art", "bis" ]
+      },
       "Gespraech" : {
         "type" : "object",
         "properties" : {
@@ -2257,6 +2323,25 @@
           }
         },
         "required" : [ "passwort" ]
+      },
+      "Neuigkeit" : {
+        "type" : "object",
+        "properties" : {
+          "adresse" : {
+            "type" : "string"
+          },
+          "art" : {
+            "type" : "string"
+          },
+          "bis" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "text" : {
+            "$ref" : "#/components/schemas/Text"
+          }
+        },
+        "required" : [ "adresse", "art", "bis", "text" ]
       },
       "Ordnerwechsel" : {
         "type" : "object",

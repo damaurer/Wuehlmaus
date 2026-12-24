@@ -347,6 +347,7 @@ public class Verschieben implements Aktionsart<Verschieben.Angaben> {
 
     private void speichere(UUID ich, UUID dokument, Stand vorher, Stand nachher) {
         zuordnungen.speichereOrt(
+                ich,
                 dokument,
                 nachher.ordner(),
                 nachher.besitzer(),

@@ -36,10 +36,14 @@ public final class Testdokumente {
 
     /** @param ordner {@code null} für den Eingang */
     public UUID dokument(@Nullable UUID ordner, @Nullable UUID eingeliefertVon) {
-        return neu("""
+        UUID dokument = neu("""
                 insert into dokument (titel, ordner_id, eingeliefert_von)
                 values ('Dokument ' || gen_random_uuid(), ?, ?) returning id
                 """, ordner, eingeliefertVon);
+        if (eingeliefertVon != null) {
+            aendere("insert into dokument_neu (dokument_id, person_id) values (?, ?)", dokument, eingeliefertVon);
+        }
+        return dokument;
     }
 
     /** Danach haben nur diese Personen Zugriff, bei keiner Angabe niemand. */
