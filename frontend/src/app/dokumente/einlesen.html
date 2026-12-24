@@ -1,45 +1,47 @@
-<app-seite titel="Stand des Einlesens">
-  <a aktionen app-knopf routerLink="/dokumente">Zu den Dokumenten</a>
+<app-seite [titel]="t('einlesen.titel')">
+  <a aktionen app-knopf routerLink="/dokumente">{{ t('einlesen.zuDenDokumenten') }}</a>
 
   @if (stand.hasValue()) {
     <dl>
       @for (eintrag of zaehler(); track eintrag.name) {
         <div>
-          <dt>{{ eintrag.name }}</dt>
-          <dd>{{ eintrag.anzahl }}</dd>
+          <dt>{{ t(eintrag.name) }}</dt>
+          <dd>{{ zahl(eintrag.anzahl) }}</dd>
         </div>
       }
     </dl>
     <p class="neben">
-      Gezählt wird, was du sehen darfst. Mehrere Dateien mit demselben Inhalt zählen einmal. Solange
-      etwas wartet, aktualisieren sich die Zahlen von selbst.
+      {{ t('einlesen.erklaerung') }}
     </p>
   } @else if (stand.error(); as fehler) {
-    <p role="alert">{{ fehlertext(fehler) }}</p>
+    <p role="alert">{{ t(fehlertext(fehler)) }}</p>
   }
 
   <section>
-    <h2 #ueberschrift tabindex="-1">Nicht gelesen</h2>
-    <p role="status" [class.hinweis]="meldung()">{{ meldung() }}</p>
+    <h2 #ueberschrift tabindex="-1">{{ t('einlesen.nichtGelesen') }}</h2>
+    <p role="status" [class.hinweis]="meldung()">{{ t(meldung()) }}</p>
     @if (liste.hasValue()) {
       @if (liste.value().eintraege.length) {
         <p class="neben">
-          Diese Dateien fehlen in der Suche. Gibst du Titel und Kategorie an, stehen sie bei den
-          Dokumenten.
+          {{ t('einlesen.fehlenInDerSuche') }}
         </p>
         <ul>
           @for (eintrag of liste.value().eintraege; track eintrag.id) {
             <li>
               <h3>
                 @if (eintrag.nummer; as nummer) {
-                  <a [routerLink]="['/dokumente', nummer]">{{ eintrag.titel }}</a>
+                  <a [routerLink]="['/dokumente', nummer]"
+                    ><bdi>{{ eintrag.titel }}</bdi></a
+                  >
                 } @else {
-                  {{ eintrag.titel }}
+                  <bdi>{{ eintrag.titel }}</bdi>
                 }
               </h3>
-              <p>{{ gruende[eintrag.grund] }}</p>
+              <p>{{ t(gruende[eintrag.grund]) }}</p>
               @if (eintrag.pfad) {
-                <p class="neben">{{ eintrag.pfad }}</p>
+                <p class="neben">
+                  <bdi>{{ eintrag.pfad }}</bdi>
+                </p>
               }
               @if (eintrag.seit) {
                 <p class="neben">{{ zeitpunkt(eintrag.seit) }}</p>
@@ -49,22 +51,24 @@
                   <button
                     type="button"
                     app-knopf
-                    [attr.aria-label]="eintrag.titel + ' erneut versuchen'"
+                    [attr.aria-label]="t('einlesen.erneutVersuchen', { titel: eintrag.titel })"
                     [attr.aria-busy]="inArbeit() === eintrag.id"
                     (click)="versucheErneut(eintrag)"
                   >
-                    Erneut versuchen
+                    {{ t('allgemein.erneutVersuchen') }}
                   </button>
                 }
                 @if (eintrag.nummer) {
                   <button
                     type="button"
                     app-knopf
-                    [attr.aria-label]="'Titel und Kategorie angeben für ' + eintrag.titel"
+                    [attr.aria-label]="
+                      t('dokument.titelUndKategorieFuer', { titel: eintrag.titel })
+                    "
                     [attr.aria-expanded]="offen() === eintrag.id"
                     (click)="oeffne(eintrag.id)"
                   >
-                    Titel und Kategorie
+                    {{ t('dokument.titelUndKategorie') }}
                   </button>
                 }
               </div>
@@ -72,27 +76,31 @@
                 <app-angaben-formular
                   [nummer]="eintrag.nummer"
                   [titel]="eintrag.titel"
-                  (gespeichert)="fertig('„' + $event + '“ steht jetzt bei den Dokumenten.')"
+                  (gespeichert)="ergaenzt($event)"
                 />
               }
             </li>
           }
         </ul>
       } @else {
-        <p>Es gibt nichts, was sich nicht lesen ließ.</p>
+        <p>{{ t('einlesen.nichtsGescheitert') }}</p>
       }
     } @else if (liste.error(); as fehler) {
-      <p role="alert">{{ fehlertext(fehler) }}</p>
+      <p role="alert">{{ t(fehlertext(fehler)) }}</p>
     }
 
     @if (teile() > 1) {
-      <nav aria-label="Teile der Liste">
+      <nav [attr.aria-label]="t('allgemein.teileDerListe')">
         @if (teil() > 1) {
-          <button type="button" app-knopf (click)="blaettere(-1)">Neuere</button>
+          <button type="button" app-knopf (click)="blaettere(-1)">
+            {{ t('allgemein.neuere') }}
+          </button>
         }
-        <span>Teil {{ teil() }} von {{ teile() }}</span>
+        <span>{{ t('allgemein.teilVon', { teil: teil(), teile: teile() }) }}</span>
         @if (teil() < teile()) {
-          <button type="button" app-knopf (click)="blaettere(1)">Ältere</button>
+          <button type="button" app-knopf (click)="blaettere(1)">
+            {{ t('allgemein.aeltere') }}
+          </button>
         }
       </nav>
     }

@@ -9,11 +9,13 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import type { Schluessel } from '../../sprachen/sprachen';
 import { lies } from '../api/api';
 import { Knopf } from '../bausteine/knopf';
 import { Symbolbild } from '../bausteine/symbol';
 import { Zwischenablage } from '../bausteine/zwischenablage';
 import { MarkierterText, artVon, markenAuf } from './fundstelle';
+import { Texte } from '../sprache/texte';
 
 const STUFEN = [100, 150, 200, 300];
 
@@ -28,6 +30,9 @@ const STUFEN = [100, 150, 200, 300];
   styleUrl: './betrachter.css',
 })
 export class Betrachter {
+  private readonly texte = inject(Texte);
+  protected readonly t = this.texte.t;
+  protected readonly zahl = this.texte.zahl;
   private readonly zwischenablage = inject(Zwischenablage);
 
   readonly nummer = input.required<number>();
@@ -48,6 +53,10 @@ export class Betrachter {
   protected readonly seite = linkedSignal(() =>
     this.begrenze(this.fundstellen().at(this.stelle())?.seite ?? this.startseite()),
   );
+  /** Dazwischen steht das Eingabefeld. */
+  protected readonly seitenfeld = computed(() =>
+    this.texte.teile('betrachter.seite', 'seite', { seiten: this.seiten() }),
+  );
   private readonly inhalt = lies('/api/dokumente/{nummer}/seiten/{nr}', () => ({
     pfad: { nummer: this.nummer(), nr: this.seite() },
   }));
@@ -60,7 +69,7 @@ export class Betrachter {
   protected readonly nurText = linkedSignal(() => !this.alsBild());
   protected readonly stufen = STUFEN;
   protected readonly stufe = signal(0);
-  protected readonly meldung = signal('');
+  protected readonly meldung = signal<Schluessel | undefined>(undefined);
 
   private readonly versuch = signal(0);
   /** Am Service Worker vorbei, wie alle Aufrufe der API. Ein neuer Versuch braucht eine neue Adresse. */
@@ -102,12 +111,12 @@ export class Betrachter {
   }
 
   protected geheZu(seite: number) {
-    this.meldung.set('');
+    this.meldung.set(undefined);
     this.seite.set(this.begrenze(seite));
   }
 
   protected springe(schritt: number) {
-    this.meldung.set('');
+    this.meldung.set(undefined);
     const anzahl = this.fundstellen().length;
     this.stelle.update((stelle) => (stelle + schritt + anzahl) % anzahl);
     // Auch wenn zwischendurch geblättert wurde und die Stelle auf derselben Seite liegt
@@ -127,9 +136,7 @@ export class Betrachter {
 
   protected async kopiereSeite() {
     const geklappt = await this.zwischenablage.kopiere(this.text()?.text ?? '');
-    this.meldung.set(
-      geklappt ? 'Der Text der Seite ist kopiert.' : 'Das Kopieren hat nicht geklappt.',
-    );
+    this.meldung.set(geklappt ? 'betrachter.kopiert' : 'betrachter.nichtKopiert');
   }
 
   /** Jedes Wort ist ein eigenes Element, der Browser setzte sie untereinander. Hier zählt der Text der Seite. */

@@ -4,6 +4,7 @@ import static java.util.stream.Collectors.toMap;
 import static java.util.stream.Collectors.toSet;
 
 import io.github.damaurer.wuehlmaus.api.Abgelehnt;
+import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Dokument;
 import io.github.damaurer.wuehlmaus.modelle.EingebautesModell;
@@ -329,10 +330,10 @@ public class Suche {
 
     private static String pruefe(String frage) {
         if (frage.isBlank()) {
-            throw abgelehnt("Gib ein, wonach du suchst.");
+            throw abgelehnt(Text.von("suche.fehler.leer"));
         }
         if (frage.length() > ZEICHEN_HOECHSTENS) {
-            throw abgelehnt("Gib höchstens " + ZEICHEN_HOECHSTENS + " Zeichen ein.");
+            throw abgelehnt(Text.von("suche.fehler.zuLang", "hoechstens", ZEICHEN_HOECHSTENS));
         }
         // In PostgreSQL lässt sich dieses Zeichen nicht darstellen.
         return frage.replace('\0', ' ');
@@ -385,7 +386,7 @@ public class Suche {
                                 + GEWICHT_WORTLAUT * fund.wortlaut()));
     }
 
-    private static Abgelehnt abgelehnt(String text) {
-        return new Abgelehnt(HttpStatus.BAD_REQUEST, "Suche nicht möglich", text);
+    private static Abgelehnt abgelehnt(Text text) {
+        return new Abgelehnt(HttpStatus.BAD_REQUEST, text);
     }
 }

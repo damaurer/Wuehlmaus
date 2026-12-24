@@ -2,6 +2,7 @@ package io.github.damaurer.wuehlmaus.dokumente;
 
 import io.github.damaurer.wuehlmaus.ablage.AblageNichtErreichbar;
 import io.github.damaurer.wuehlmaus.api.Abgelehnt;
+import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Dokumentliste;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Einzelheiten;
 import io.github.damaurer.wuehlmaus.dokumente.Originale.Original;
@@ -98,13 +99,13 @@ class DokumenteController {
             } catch (NoSuchFileException e) {
                 // Vielleicht liegt derselbe Inhalt noch woanders.
             } catch (AblageNichtErreichbar e) {
-                throw nichtVerfuegbar("Der Ordner mit der Datei ist gerade nicht erreichbar.");
+                throw nichtVerfuegbar(Text.von("dokument.fehler.ordnerNichtErreichbar"));
             }
         }
-        throw nichtVerfuegbar("Die Datei liegt nicht mehr dort, wo sie war.");
+        throw nichtVerfuegbar(Text.von("dokument.fehler.dateiVerschwunden"));
     }
 
-    private static Abgelehnt nichtVerfuegbar(String text) {
-        return new Abgelehnt(HttpStatus.SERVICE_UNAVAILABLE, "Datei nicht verfügbar", text);
+    private static Abgelehnt nichtVerfuegbar(Text text) {
+        return new Abgelehnt(HttpStatus.SERVICE_UNAVAILABLE, text);
     }
 }

@@ -2,7 +2,7 @@ import { Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Anmeldung } from '../anmeldung/anmeldung';
-import { kalendertag, tag } from '../anmeldung/zeitpunkt';
+
 import { fehlertext, lies } from '../api/api';
 import { Knopf } from '../bausteine/knopf';
 import { Seite } from '../bausteine/seite';
@@ -10,6 +10,7 @@ import type { Dokument } from './besitzer';
 import { beobachteEinlesestand } from './einlesestand';
 import { MarkierterText, auszug } from './fundstelle';
 import { Vorschaubild } from './vorschaubild';
+import { type Angabe, Texte, angabe } from '../sprache/texte';
 
 const JE_TEIL = 50;
 const ALLE = 'alle';
@@ -26,6 +27,9 @@ const ALLE = 'alle';
   styleUrl: './dokumente.css',
 })
 export class Dokumente {
+  private readonly texte = inject(Texte);
+  protected readonly t = this.texte.t;
+  protected readonly teile = this.texte.teile;
   private readonly router = inject(Router);
   private readonly ich = inject(Anmeldung).person;
   private readonly angaben = toSignal(inject(ActivatedRoute).queryParamMap, { requireSync: true });
@@ -46,14 +50,9 @@ export class Dokumente {
       return undefined;
     }
     const { gefunden, wartend, gescheitert } = this.einlesestand.value();
-    const zahl = (wert: number) => wert.toLocaleString('de-DE');
     return [
-      wartend ? `${zahl(wartend)} von ${zahl(gefunden)} warten noch auf das Einlesen.` : '',
-      gescheitert === 1
-        ? 'Eine Datei ließ sich nicht lesen.'
-        : gescheitert
-          ? `${zahl(gescheitert)} Dateien ließen sich nicht lesen.`
-          : '',
+      wartend ? this.t('suche.wartend', { wartend, gefunden }) : '',
+      gescheitert ? this.t('suche.gescheitert', { anzahl: gescheitert }) : '',
     ]
       .filter(Boolean)
       .join(' ');
@@ -108,38 +107,31 @@ export class Dokumente {
   protected readonly nurWortlaut = computed(
     () => this.suche.hasValue() && this.suche.value().nurWortlaut,
   );
-  protected readonly teile = computed(() =>
+  protected readonly anzahlTeile = computed(() =>
     !this.frage() && this.liste.hasValue() ? Math.ceil(this.liste.value().gesamt / JE_TEIL) : 1,
   );
 
-  protected readonly meldung = computed(() => {
+  protected readonly meldung = computed((): Angabe | undefined => {
     if (this.quelle().isLoading()) {
-      return this.frage() ? 'Wird gesucht …' : 'Dokumente werden geladen …';
+      return angabe(this.frage() ? 'suche.wirdGesucht' : 'suche.wirdGeladen');
     }
     if (!this.bereit()) {
-      return '';
+      return undefined;
     }
     if (this.frage()) {
       const anzahl = this.zeilen().length;
-      return anzahl === 0
-        ? 'Nichts gefunden.'
-        : anzahl === 1
-          ? '1 Dokument gefunden'
-          : `${anzahl} Dokumente gefunden, die besten zuerst`;
+      return anzahl ? angabe('suche.gefunden', { anzahl }) : angabe('suche.nichts');
     }
-    const gesamt = this.liste.hasValue() ? this.liste.value().gesamt : 0;
-    return gesamt === 0
-      ? 'Hier gibt es noch keine Dokumente.'
-      : gesamt === 1
-        ? '1 Dokument'
-        : `${gesamt.toLocaleString('de-DE')} Dokumente, die neuesten zuerst`;
+    const anzahl = this.liste.hasValue() ? this.liste.value().gesamt : 0;
+    return anzahl ? angabe('suche.anzahl', { anzahl }) : angabe('suche.nochKeine');
   });
 
   /** Von wem und von wann es ist. Steht das nicht fest, zählt, wann es in die Wühlmaus kam. */
   protected kurz({ absender, datum, erstelltAm }: Dokument) {
-    return [absender, datum ? kalendertag(datum) : `Aufgenommen am ${tag(erstelltAm)}`]
-      .filter(Boolean)
-      .join(', ');
+    const zeit = datum
+      ? this.texte.kalendertag(datum)
+      : this.t('dokument.aufgenommenAm', { tag: this.texte.tag(erstelltAm) });
+    return absender ? this.t('suche.kurz', { absender, zeit }) : zeit;
   }
 
   protected sucheNach(ereignis: Event, frage: string) {

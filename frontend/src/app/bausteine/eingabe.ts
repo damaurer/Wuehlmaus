@@ -1,4 +1,5 @@
-import { Component, computed, input, signal } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
+import { Texte } from '../sprache/texte';
 
 let anzahl = 0;
 
@@ -34,10 +35,12 @@ let anzahl = 0;
       @if (passwort()) {
         <button
           type="button"
-          [attr.aria-label]="titel() + (sichtbar() ? ' verbergen' : ' anzeigen')"
+          [attr.aria-label]="
+            t(sichtbar() ? 'konto.passwortVerbergen' : 'konto.passwortAnzeigen', { feld: titel() })
+          "
           (click)="sichtbar.set(!sichtbar())"
         >
-          {{ sichtbar() ? 'Verbergen' : 'Anzeigen' }}
+          {{ t(sichtbar() ? 'allgemein.verbergen' : 'allgemein.anzeigen') }}
         </button>
       }
     </div>
@@ -48,6 +51,8 @@ let anzahl = 0;
   styleUrl: './eingabe.css',
 })
 export class Eingabe {
+  protected readonly t = inject(Texte).t;
+
   readonly titel = input.required<string>();
   /** Unter diesem Namen bekommt `app-formular` den Wert. */
   readonly feld = input.required<string>();

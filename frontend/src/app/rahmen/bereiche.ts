@@ -1,11 +1,12 @@
 import { Type } from '@angular/core';
 import { Routes } from '@angular/router';
+import type { Schluessel } from '../../sprachen/sprachen';
 import type { SymbolName } from '../bausteine/symbol';
 
 export interface Bereich {
   /** Erster Teil der Adresse, zugleich der Name des Symbols. */
   readonly adresse: SymbolName;
-  readonly name: string;
+  readonly name: Schluessel;
   /** Steht im Menü an der Seite. */
   readonly menue: boolean;
   /** Steht am Handy in der Leiste am unteren Rand. Bereiche nur aus dem Menü stehen dort oben rechts. */
@@ -20,38 +21,38 @@ export interface Bereich {
 export const BEREICHE: readonly Bereich[] = [
   {
     adresse: 'assistent',
-    name: 'Assistent',
+    name: 'bereich.assistent',
     menue: true,
     leiste: true,
     laden: () => import('../assistent/assistent').then((m) => m.Assistent),
   },
   {
     adresse: 'dokumente',
-    name: 'Dokumente',
+    name: 'bereich.dokumente',
     menue: true,
     leiste: true,
     laden: () => import('../dokumente/dokumente').then((m) => m.Dokumente),
     unterseiten: [
       {
         path: 'einlesen',
-        title: 'Stand des Einlesens',
+        title: 'einlesen.titel' satisfies Schluessel,
         loadComponent: () => import('../dokumente/einlesen').then((m) => m.Einlesen),
       },
       {
         path: ':nummer',
-        title: 'Dokument',
+        title: 'dokument.dokument' satisfies Schluessel,
         loadComponent: () => import('../dokumente/dokument').then((m) => m.Dokumentseite),
       },
     ],
   },
-  { adresse: 'erfassen', name: 'Erfassen', menue: false, leiste: true },
-  { adresse: 'eingang', name: 'Eingang', menue: true, leiste: true },
-  { adresse: 'ueberblick', name: 'Überblick', menue: true, leiste: true },
-  { adresse: 'ablageorte', name: 'Ablageorte', menue: true, leiste: false },
-  { adresse: 'quellen', name: 'Quellen', menue: true, leiste: false },
+  { adresse: 'erfassen', name: 'bereich.erfassen', menue: false, leiste: true },
+  { adresse: 'eingang', name: 'bereich.eingang', menue: true, leiste: true },
+  { adresse: 'ueberblick', name: 'bereich.ueberblick', menue: true, leiste: true },
+  { adresse: 'ablageorte', name: 'bereich.ablageorte', menue: true, leiste: false },
+  { adresse: 'quellen', name: 'bereich.quellen', menue: true, leiste: false },
   {
     adresse: 'einstellungen',
-    name: 'Einstellungen',
+    name: 'bereich.einstellungen',
     menue: true,
     leiste: false,
     laden: () => import('../einstellungen/einstellungen').then((m) => m.Einstellungen),

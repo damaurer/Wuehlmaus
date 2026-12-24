@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Einstellungen } from './einstellungen';
+import { wortlaut } from '../sprache/wortlaut.testhilfe';
 
 describe('Einstellungen', () => {
   function starte() {
@@ -39,7 +40,9 @@ describe('Einstellungen', () => {
 
   it('zeigt Hinweise des Backends', async () => {
     const { ansicht, seite, http, meldung } = starte();
-    http.expectOne('/api/zustand').flush({ bereit: true, hinweise: ['Der Hauptschlüssel fehlt.'] });
+    http
+      .expectOne('/api/zustand')
+      .flush({ bereit: true, hinweise: [wortlaut('Der Hauptschlüssel fehlt.')] });
     await ansicht.whenStable();
 
     expect(meldung()).toBe('Das Backend ist bereit.');

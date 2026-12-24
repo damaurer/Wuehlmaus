@@ -1,10 +1,12 @@
 package io.github.damaurer.wuehlmaus.assistent;
 
 import io.github.damaurer.wuehlmaus.api.NichtGefunden;
+import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Karte;
 import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Nachricht;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Dokument;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.regex.Matcher;
@@ -81,19 +83,29 @@ record Dokumentbezug(@Nullable Long nummer, @Nullable String titel) {
     }
 
     /** Nennt {@link #genannt}, damit sich die Person entscheiden kann. */
-    static String welches(List<Dokument> gemeint, String beispiel) {
-        StringBuilder text =
-                new StringBuilder("Dazu passen mehrere Dokumente. Nenne die Nummer, zum Beispiel: " + beispiel + "\n");
+    static Text welches(List<Dokument> gemeint, String beispiel) {
+        List<Text> dokumente = new ArrayList<>();
         for (Dokument dokument : genannt(gemeint)) {
-            text.append("\nDokument %d: „%s“".formatted(dokument.nummer(), dokument.titel()))
-                    .append(dokument.pfad() == null ? "" : ", Datei " + dokument.pfad());
+            String nummer = Long.toString(dokument.nummer());
+            dokumente.add(
+                    dokument.pfad() == null
+                            ? Text.von("chat.dokument.zeile", "nummer", nummer, "titel", dokument.titel())
+                            : Text.von(
+                                    "chat.dokument.zeileMitDatei",
+                                    "nummer",
+                                    nummer,
+                                    "titel",
+                                    dokument.titel(),
+                                    "pfad",
+                                    dokument.pfad()));
         }
-        return text.append(gemeint.size() > GENANNT_HOECHSTENS ? "\nEs gibt noch weitere." : "")
-                .toString();
+        if (gemeint.size() > GENANNT_HOECHSTENS) {
+            dokumente.add(Text.von("chat.dokument.weitere"));
+        }
+        return Text.von("chat.dokument.welches", "beispiel", beispiel, "dokumente", dokumente);
     }
 
-    static String unbekannt(String beispiel) {
-        return "Ich weiß nicht, welches Dokument du meinst. Nenne seinen Titel oder seine Nummer, zum Beispiel: "
-                + beispiel + " Die Nummer steht auf der Seite des Dokuments.";
+    static Text unbekannt(String beispiel) {
+        return Text.von("chat.dokument.unbekannt", "beispiel", beispiel);
     }
 }

@@ -1,30 +1,28 @@
 import { Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { zeitpunkt } from '../anmeldung/zeitpunkt';
+import type { Schluessel } from '../../sprachen/sprachen';
 import { Aenderung, fehlertext, lies } from '../api/api';
 import type { components } from '../api/beschreibung';
 import { Knopf } from '../bausteine/knopf';
 import { Seite } from '../bausteine/seite';
 import { AngabenFormular } from './angaben-formular';
 import { beobachteEinlesestand } from './einlesestand';
+import { type Angabe, Texte, angabe } from '../sprache/texte';
 
 type Eintrag = components['schemas']['Gescheitert'];
 
 const JE_TEIL = 50;
 
-const GRUENDE: Record<Eintrag['grund'], string> = {
-  PASSWORT:
-    'Mit einem Passwort geschützt. Lege eine Fassung ohne Passwort daneben, dann liest die Wühlmaus sie von selbst.',
-  BESCHAEDIGT: 'Die Datei ist beschädigt.',
-  UNBEKANNT: 'Aus diesem Format kann die Wühlmaus keinen Text lesen.',
-  ZU_GROSS: 'Die Datei ist zu groß, um ihren Text zu lesen.',
-  ABGEBROCHEN: 'Das Lesen hat zu lange gedauert oder zu viel Arbeitsspeicher gebraucht.',
-  OHNE_TEXT: 'Darin steht kein Text, den die Wühlmaus erkennt. Handschrift liest sie nicht.',
-  NICHT_GEHOLT:
-    'Die Datei ließ sich auch nach mehreren Versuchen nicht öffnen. Prüfe, ob die Wühlmaus sie lesen darf.',
-  NICHT_ABGELESEN: 'Die Texterkennung ist auch nach mehreren Versuchen gescheitert.',
-  DATEI_FEHLT:
-    'Die Datei ist verschwunden, bevor sie gelesen war. Liegt sie wieder an ihrem Platz, geht es von selbst weiter.',
+const GRUENDE: Record<Eintrag['grund'], Schluessel> = {
+  PASSWORT: 'einlesen.grund.passwort',
+  BESCHAEDIGT: 'einlesen.grund.beschaedigt',
+  UNBEKANNT: 'einlesen.grund.unbekannt',
+  ZU_GROSS: 'einlesen.grund.zuGross',
+  ABGEBROCHEN: 'einlesen.grund.abgebrochen',
+  OHNE_TEXT: 'einlesen.grund.ohneText',
+  NICHT_GEHOLT: 'einlesen.grund.nichtGeholt',
+  NICHT_ABGELESEN: 'einlesen.grund.nichtAbgelesen',
+  DATEI_FEHLT: 'einlesen.grund.dateiFehlt',
 };
 
 /** Wie weit das Einlesen ist, und alles, was sich nicht lesen ließ. */
@@ -35,12 +33,15 @@ const GRUENDE: Record<Eintrag['grund'], string> = {
   styleUrl: './einlesen.css',
 })
 export class Einlesen {
+  private readonly texte = inject(Texte);
+  protected readonly t = this.texte.t;
   private readonly aenderung = inject(Aenderung);
   private readonly ueberschrift = viewChild<ElementRef<HTMLElement>>('ueberschrift');
 
   protected readonly gruende = GRUENDE;
   protected readonly fehlertext = fehlertext;
-  protected readonly zeitpunkt = zeitpunkt;
+  protected readonly zeitpunkt = this.texte.zeitpunkt;
+  protected readonly zahl = this.texte.zahl;
 
   protected readonly stand = beobachteEinlesestand();
   protected readonly teil = signal(1);
@@ -51,25 +52,25 @@ export class Einlesen {
     this.liste.hasValue() ? Math.ceil(this.liste.value().gesamt / JE_TEIL) : 1,
   );
 
-  protected readonly zaehler = computed(() => {
+  protected readonly zaehler = computed((): { name: Schluessel; anzahl: number }[] => {
     if (!this.stand.hasValue()) {
       return [];
     }
     const { gefunden, gelesen, wartend, gescheitert, vonHand } = this.stand.value();
     return [
-      { name: 'Gefunden', anzahl: gefunden },
-      { name: 'Gelesen', anzahl: gelesen },
-      { name: 'Wartend', anzahl: wartend },
-      { name: 'Gescheitert', anzahl: gescheitert },
-      ...(vonHand ? [{ name: 'Von Hand ergänzt', anzahl: vonHand }] : []),
-    ].map(({ name, anzahl }) => ({ name, anzahl: anzahl.toLocaleString('de-DE') }));
+      { name: 'einlesen.gefunden', anzahl: gefunden },
+      { name: 'einlesen.gelesen', anzahl: gelesen },
+      { name: 'einlesen.wartend', anzahl: wartend },
+      { name: 'einlesen.gescheitert', anzahl: gescheitert },
+      ...(vonHand ? [{ name: 'einlesen.vonHand' as const, anzahl: vonHand }] : []),
+    ];
   });
 
   /** Id des Eintrags, dessen Formular offen ist. */
   protected readonly offen = signal('');
   /** Id des Eintrags, der gerade einen neuen Versuch bekommt. */
   protected readonly inArbeit = signal('');
-  protected readonly meldung = signal('');
+  protected readonly meldung = signal<Angabe | undefined>(undefined);
 
   constructor() {
     let vorher: string | undefined;
@@ -90,12 +91,12 @@ export class Einlesen {
   }
 
   protected oeffne(id: string) {
-    this.meldung.set('');
+    this.meldung.set(undefined);
     this.offen.update((bisher) => (bisher === id ? '' : id));
   }
 
   protected blaettere(schritt: number) {
-    this.meldung.set('');
+    this.meldung.set(undefined);
     this.teil.update((teil) => teil + schritt);
     this.ueberschrift()?.nativeElement.focus();
   }
@@ -109,7 +110,7 @@ export class Einlesen {
       await this.aenderung.sende('post', '/api/einlesen/gescheitert/{id}/versuch', {
         pfad: { id },
       });
-      this.fertig(`„${titel}“ wird noch einmal gelesen. Klappt es nicht, steht es wieder hier.`);
+      this.fertig(angabe('einlesen.wirdNochEinmalGelesen', { titel }));
     } catch (fehler) {
       this.meldung.set(fehlertext(fehler));
     } finally {
@@ -117,7 +118,11 @@ export class Einlesen {
     }
   }
 
-  protected fertig(meldung: string) {
+  protected ergaenzt(titel: string) {
+    this.fertig(angabe('einlesen.ergaenzt', { titel }));
+  }
+
+  private fertig(meldung: Angabe) {
     this.offen.set('');
     this.meldung.set(meldung);
     this.liste.reload();

@@ -2,6 +2,8 @@ package io.github.damaurer.wuehlmaus.personen;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.equalTo;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -9,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import io.github.damaurer.wuehlmaus.Datenbankcontainer;
+import io.github.damaurer.wuehlmaus.api.Deutsch;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import jakarta.servlet.http.Cookie;
 import java.util.List;
@@ -183,7 +186,7 @@ class AnmeldungTest {
                 .andExpect(status().isUnauthorized());
         meldeAn("max", VORLAEUFIG)
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.title").value("Konto gesperrt"));
+                .andExpect(jsonPath("$.text").value(Deutsch.lautet(containsString("gesperrt"))));
 
         rufe(verwalter, "DELETE", "/api/personen/" + max + "/sperre", null).andExpect(status().isNoContent());
         rufe(sitzung, "PUT", "/api/ich/passwort", Map.of("bisher", VORLAEUFIG, "neu", PASSWORT))
@@ -268,22 +271,42 @@ class AnmeldungTest {
     }
 
     @Test
+    void dieSpracheGehoertZumKonto() throws Exception {
+        legeAn("Max", "NUTZER");
+        Cookie max = sitzung(meldeAn("max", VORLAEUFIG));
+        rufe(max, "GET", "/api/anmeldung", null)
+                .andExpect(jsonPath("$.person.sprache").doesNotExist());
+
+        rufe(max, "PUT", "/api/ich/sprache", Map.of("sprache", "ar")).andExpect(status().isNoContent());
+        rufe(verwalter, "PUT", "/api/ich/sprache", Map.of("sprache", "pt-BR")).andExpect(status().isNoContent());
+        for (String unsinn : List.of("", "Deutsch", "de; drop")) {
+            rufe(max, "PUT", "/api/ich/sprache", Map.of("sprache", unsinn)).andExpect(status().isBadRequest());
+        }
+
+        rufe(max, "GET", "/api/anmeldung", null)
+                .andExpect(jsonPath("$.person.sprache").value("ar"));
+        rufe(verwalter, "GET", "/api/anmeldung", null)
+                .andExpect(jsonPath("$.person.sprache").value("pt-BR"));
+    }
+
+    @Test
     void ungueltigeAngabenWerdenErklaert() throws Exception {
         legeAn("Max", "NUTZER");
         rufe(verwalter, "POST", "/api/personen", konto("MAX", "NUTZER"))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.title").value("Anmeldename vergeben"));
+                .andExpect(jsonPath("$.text").value(Deutsch.lautet(containsString("Anmeldename"))));
         rufe(verwalter, "POST", "/api/personen", konto(" ", "NUTZER")).andExpect(status().isBadRequest());
         rufe(verwalter, "POST", "/api/personen", Map.of("name", "A", "anmeldename", "a", "passwort", PASSWORT))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.title").value("Rolle fehlt"));
+                .andExpect(jsonPath("$.text").value(Deutsch.lautet(containsString("Rolle"))));
         rufe(
                         verwalter,
                         "POST",
                         "/api/personen",
                         Map.of("name", "A", "anmeldename", "a", "rolle", "NUTZER", "passwort", "kurz"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("Das Passwort braucht mindestens 10 Zeichen."));
+                .andExpect(jsonPath("$.text")
+                        .value(Deutsch.lautet(equalTo("Das Passwort braucht mindestens 10 Zeichen."))));
         rufe(verwalter, "PUT", "/api/personen/" + UUID.randomUUID() + "/sperre", null)
                 .andExpect(status().isNotFound());
 

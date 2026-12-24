@@ -1,5 +1,7 @@
 @if (anmeldung.schritt() === 'fertig') {
-  <button type="button" app-knopf class="sprung" (click)="zumInhalt()">Zum Inhalt springen</button>
+  <button type="button" app-knopf class="sprung" (click)="zumInhalt()">
+    {{ t('app.zumInhalt') }}
+  </button>
 
   <header class="kopf">
     <a class="marke" routerLink="/"
@@ -9,6 +11,7 @@
       <app-weitere-bereiche class="nur-schmal" [bereiche]="menue.weitere" />
     }
     <app-navigation class="nur-breit" form="liste" [bereiche]="menue.seite" />
+    <app-ki-hinweis class="nur-breit" />
   </header>
 }
 
@@ -18,16 +21,19 @@
       <div class="hinweis">
         <app-symbol name="warnung" />
         <p>
-          <strong>Keine Verbindung zur Wühlmaus.</strong> Sie ist nur im Heimnetz erreichbar. Auf
-          diesem Gerät sind keine Dokumente gespeichert.
+          <strong>{{ t('app.keineVerbindung') }}</strong> {{ t('app.nurImHeimnetz') }}
         </p>
-        <button type="button" app-knopf (click)="heimnetz.pruefe()">Erneut versuchen</button>
+        <button type="button" app-knopf (click)="heimnetz.pruefe()">
+          {{ t('allgemein.erneutVersuchen') }}
+        </button>
       </div>
     }
     @if (aktualisierung.bereit()) {
       <div class="hinweis neu">
-        <p>Es gibt eine neue Version der Wühlmaus.</p>
-        <button type="button" app-knopf (click)="aktualisierung.ladeNeu()">Neu laden</button>
+        <p>{{ t('app.neueVersion') }}</p>
+        <button type="button" app-knopf (click)="aktualisierung.ladeNeu()">
+          {{ t('app.neuLaden') }}
+        </button>
       </div>
     }
   </div>

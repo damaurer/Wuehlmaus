@@ -1,9 +1,10 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { kalendertag, tag } from '../anmeldung/zeitpunkt';
+
 import { Knopf } from '../bausteine/knopf';
 import { type Dokument, besitzerVon } from './besitzer';
 import { Vorschaubild } from './vorschaubild';
+import { Texte } from '../sprache/texte';
 
 /**
  * Ein gefundenes Dokument mit allem, was man braucht, ohne es zu öffnen. Alle Angaben kommen aus der
@@ -16,6 +17,8 @@ import { Vorschaubild } from './vorschaubild';
   styleUrl: './dokumentkarte.css',
 })
 export class Dokumentkarte {
+  private readonly texte = inject(Texte);
+  protected readonly t = this.texte.t;
   readonly dokument = input.required<Dokument>();
   /** Mit der besten Stelle zur Frage. Dort öffnet sich das Dokument. */
   readonly seite = input<number>();
@@ -23,12 +26,18 @@ export class Dokumentkarte {
   /** Wo das Original auf Papier liegt. */
   readonly papierort = input<string>();
 
-  protected readonly tag = tag;
-  protected readonly kalendertag = kalendertag;
-  protected readonly besitzer = computed(() => besitzerVon(this.dokument()));
+  protected readonly tag = this.texte.tag;
+  protected readonly kalendertag = this.texte.kalendertag;
+  protected readonly besitzer = computed(() => besitzerVon(this.dokument(), this.texte));
   protected readonly oeffnen = computed(() => {
     const seite = this.seite() ?? 1;
-    return seite > 1 ? `Auf Seite ${seite} öffnen` : 'Öffnen';
+    const { titel } = this.dokument();
+    return seite > 1
+      ? {
+          text: this.t('dokument.aufSeiteOeffnen', { seite }),
+          vorgelesen: this.t('dokument.aufSeiteOeffnenVon', { seite, titel }),
+        }
+      : { text: this.t('dokument.oeffnen'), vorgelesen: this.t('dokument.oeffnenVon', { titel }) };
   });
   /** Ordner und Name der Datei. Ganz oben liegt sie in keinem Ordner. */
   protected readonly datei = computed(() => {

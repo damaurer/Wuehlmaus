@@ -53,6 +53,7 @@ class RechteTest {
             "DELETE /api/anmeldung",
             "POST /api/anmeldung/ersteinrichtung",
             "PUT /api/ich/passwort",
+            "PUT /api/ich/sprache",
             "GET /api/personen",
             "GET /api/personen/namen",
             "POST /api/personen",

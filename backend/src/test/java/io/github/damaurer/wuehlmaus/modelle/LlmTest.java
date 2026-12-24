@@ -16,6 +16,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import io.github.damaurer.wuehlmaus.Datenbankcontainer;
+import io.github.damaurer.wuehlmaus.api.Deutsch;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.modelle.Llm.Zustand;
 import io.github.damaurer.wuehlmaus.personen.Person;
@@ -96,7 +97,10 @@ class LlmTest {
 
     @Test
     void nachDemEinstellenLaeuftDerTestUndDasLlmIstBereit() throws Exception {
-        assertThatThrownBy(llm::modell).isInstanceOf(LlmNichtBereit.class).hasMessageContaining("noch kein LLM");
+        assertThatThrownBy(llm::modell)
+                .isInstanceOfSatisfying(
+                        LlmNichtBereit.class,
+                        e -> assertThat(Deutsch.von(e.text())).contains("noch kein LLM"));
         assertThat(llm.hinweis()).isEmpty();
 
         stelleEin(server.adresse().toString(), GEHEIM, false).andExpect(status().isNoContent());
@@ -129,11 +133,15 @@ class LlmTest {
         warteAuf(Zustand.NICHT_BEREIT);
 
         assertThat(llm.bereit()).isFalse();
-        assertThatThrownBy(llm::modell).isInstanceOf(LlmNichtBereit.class).hasMessageContaining("nicht zu gebrauchen");
+        assertThatThrownBy(llm::modell)
+                .isInstanceOfSatisfying(
+                        LlmNichtBereit.class,
+                        e -> assertThat(Deutsch.von(e.text())).contains("nicht zu gebrauchen"));
         frage(get("/api/zustand"), angemeldet())
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.bereit").value(true))
-                .andExpect(jsonPath("$.hinweise").value(hasItem(containsString("kein LLM erreichbar"))));
+                .andExpect(
+                        jsonPath("$.hinweise").value(hasItem(Deutsch.lautet(containsString("kein LLM erreichbar")))));
 
         server = new LlmAttrappe(port);
         warteAuf(Zustand.BEREIT);
@@ -157,7 +165,8 @@ class LlmTest {
         server.modell = "anderes";
         stelleEin(server.adresse().toString(), null, false);
         warteAuf(Zustand.NICHT_BEREIT);
-        assertThat(llm.hinweis()).hasValueSatisfying(text -> assertThat(text).contains("Er nennt: anderes."));
+        assertThat(llm.hinweis())
+                .hasValueSatisfying(text -> assertThat(Deutsch.von(text)).contains("Er nennt: anderes."));
 
         server.modell = "probe";
         frage(post("/api/llm/test").with(csrf()), verwalter).andExpect(status().isNoContent());
@@ -168,7 +177,7 @@ class LlmTest {
     void ausserhalbDesHeimnetzesBrauchtEsEineBestaetigung() throws Exception {
         stelleEin("https://192.0.2.1", null, false)
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.detail").value(containsString("außerhalb deines Heimnetzes")));
+                .andExpect(jsonPath("$.text").value(Deutsch.lautet(containsString("außerhalb deines Heimnetzes"))));
         frage(get("/api/llm"), verwalter)
                 .andExpect(jsonPath("$.zustand").value("NICHT_EINGESTELLT"))
                 .andExpect(jsonPath("$.angaben").doesNotExist());
@@ -187,9 +196,9 @@ class LlmTest {
         stelleEin("https://192.0.2.1", null, true);
         frage(get("/api/ziele/ausserhalb"), verwalter)
                 .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].zweck").value("LLM"))
+                .andExpect(jsonPath("$[0].zweck.schluessel").value("ziel.llm"))
                 .andExpect(jsonPath("$[0].adresse").value("192.0.2.1:443"))
-                .andExpect(jsonPath("$[0].inhalt").value(containsString("Textstellen")));
+                .andExpect(jsonPath("$[0].inhalt").value(Deutsch.lautet(containsString("Textstellen"))));
         frage(get("/api/ziele/ausserhalb"), angemeldet()).andExpect(status().isForbidden());
     }
 
@@ -201,7 +210,8 @@ class LlmTest {
             warteAuf(Zustand.NICHT_BEREIT);
 
             assertThat(llm.hinweis())
-                    .hasValueSatisfying(text -> assertThat(text).contains("leitet auf einen anderen weiter"));
+                    .hasValueSatisfying(
+                            text -> assertThat(Deutsch.von(text)).contains("leitet auf einen anderen weiter"));
             assertThat(anderer.anmeldungen).isEmpty();
         }
     }

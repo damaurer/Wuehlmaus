@@ -1,6 +1,7 @@
 package io.github.damaurer.wuehlmaus.personen;
 
 import io.github.damaurer.wuehlmaus.api.Abgelehnt;
+import io.github.damaurer.wuehlmaus.api.Text;
 import java.text.Normalizer;
 import java.time.InstantSource;
 import java.util.UUID;
@@ -28,10 +29,10 @@ class Passwoerter {
 
     String verschluessele(@Nullable String passwort) {
         if (passwort == null || passwort.isBlank() || passwort.length() < MINDESTENS) {
-            throw ungueltig("Das Passwort braucht mindestens " + MINDESTENS + " Zeichen.");
+            throw ungueltig(Text.von("konto.fehler.passwortZuKurz", "mindestens", MINDESTENS));
         }
         if (passwort.length() > HOECHSTENS) {
-            throw ungueltig("Das Passwort darf höchstens " + HOECHSTENS + " Zeichen haben.");
+            throw ungueltig(Text.von("konto.fehler.passwortZuLang", "hoechstens", HOECHSTENS));
         }
         return rechne(() -> argon2.encode(einheitlich(passwort)));
     }
@@ -68,7 +69,7 @@ class Passwoerter {
         }
     }
 
-    private static Abgelehnt ungueltig(String detail) {
-        return new Abgelehnt(HttpStatus.BAD_REQUEST, "Passwort passt nicht", detail);
+    private static Abgelehnt ungueltig(Text text) {
+        return new Abgelehnt(HttpStatus.BAD_REQUEST, text);
     }
 }

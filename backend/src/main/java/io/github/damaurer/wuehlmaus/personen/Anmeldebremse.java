@@ -1,6 +1,7 @@
 package io.github.damaurer.wuehlmaus.personen;
 
 import io.github.damaurer.wuehlmaus.api.Abgelehnt;
+import io.github.damaurer.wuehlmaus.api.Text;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.InstantSource;
@@ -58,8 +59,10 @@ class Anmeldebremse {
 
     private static Abgelehnt zuViele(Duration rest) {
         long sekunden = (rest.toMillis() + 999) / 1000;
-        String dauer = sekunden <= 60 ? sekunden + " Sekunden" : (sekunden + 59) / 60 + " Minuten";
         return new Abgelehnt(
-                HttpStatus.TOO_MANY_REQUESTS, "Zu viele Versuche", "Versuche es in " + dauer + " noch einmal.");
+                HttpStatus.TOO_MANY_REQUESTS,
+                sekunden <= 60
+                        ? Text.von("konto.fehler.warteSekunden", "anzahl", sekunden)
+                        : Text.von("konto.fehler.warteMinuten", "anzahl", (sekunden + 59) / 60));
     }
 }

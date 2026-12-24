@@ -1,6 +1,7 @@
 package io.github.damaurer.wuehlmaus.assistent;
 
 import io.github.damaurer.wuehlmaus.aktionen.Plan;
+import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Dokument;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
@@ -29,7 +30,7 @@ sealed interface Chatfunktion {
      * @param genannt stehen nur im Text. Sieht die Person eines davon nicht mehr, verschwindet er
      */
     record Auskunft(
-            String text,
+            Text text,
             List<Dokument> gezeigt,
             List<Dokument> genannt,
             @Nullable Sprungziel sprung) {}
@@ -38,10 +39,10 @@ sealed interface Chatfunktion {
      * @param plan fehlt, wenn die App nachfragt
      * @param dokumente alle, von denen im Text oder im Plan etwas steht
      */
-    record Vorbereitung(String text, @Nullable Plan<?> plan, List<Dokument> dokumente) {}
+    record Vorbereitung(Text text, @Nullable Plan<?> plan, List<Dokument> dokumente) {}
 
     /** @param ziel fehlt, wenn es die Stelle in der App nicht gibt oder die Person dort nichts darf */
-    record Hinweis(String text, @Nullable Sprungziel ziel) {}
+    record Hinweis(Text text, @Nullable Sprungziel ziel) {}
 
     non-sealed interface Lesen extends Chatfunktion {
         @Nullable

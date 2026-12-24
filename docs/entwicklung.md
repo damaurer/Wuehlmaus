@@ -152,7 +152,7 @@ Jedes Paket direkt unter `io.github.damaurer.wuehlmaus` ist ein Modul. Wofür es
 - **Beschreibung:** `frontend/api/openapi.json` beschreibt die API. Ändert sie sich, schreibt `ApiBeschreibungTest` die Datei neu und schlägt einmal fehl. Die neue Datei gehört in denselben Commit: `./mvnw test -Dtest=ApiBeschreibungTest`.
 - **Typen im Frontend:** `npm start`, `npm run build` und die Tests erzeugen daraus `src/app/api/beschreibung.ts`. Gelesen wird mit `lies('/api/…')`, bei Adressen mit Werten mit `lies('/api/…/{nummer}', () => ({ pfad: { nummer: … } }))`, geändert mit `Aenderung.sende('put', '/api/…', …)`. Passt der Aufruf nicht mehr zur API, scheitert der Build.
 - **Leere Angaben** fehlen in der Antwort. Im Record sind sie mit `@Nullable` (JSpecify) gekennzeichnet, alle anderen gelten als immer vorhanden.
-- **Fehler** haben immer die Form von RFC 9457 mit deutschem `title` und `detail`. Fehlt etwas oder ist es für die Person gesperrt, wirft das Backend in beiden Fällen `NichtGefunden`. Die Antwort verrät den Unterschied nicht. Mit `Abgelehnt` bekommt die Person einen eigenen Text, etwa zu einer ungültigen Eingabe.
+- **Fehler** haben immer die Form von RFC 9457. Was die Person liest, steht als Schlüssel und Werte in `text`, siehe [Texte und Sprachen](#texte-und-sprachen). Fehlt etwas oder ist es für die Person gesperrt, wirft das Backend in beiden Fällen `NichtGefunden`. Die Antwort verrät den Unterschied nicht. Mit `Abgelehnt` bekommt die Person einen eigenen Text, etwa zu einer ungültigen Eingabe.
 
 ## Anmeldung und Rechte
 
@@ -216,6 +216,7 @@ Bereich/Besitzer/Kategorie/Jahr/Datum Absender - Titel
 | `app/anmeldung/` | Wer angemeldet ist, und alles, was vor dem Menü steht |
 | `app/dokumente/` | Suche, Trefferliste, die Karte eines gefundenen Dokuments (`app-dokumentkarte`), Betrachter, die Seite eines Dokuments und der Stand des Einlesens |
 | `app/assistent/` | Gespräche, Eingabefeld, die Antwort, während sie entsteht, und die Bestätigungskarte (`app-aktionskarte`) |
+| `sprachen/`, `app/sprache/` | [Texte und Sprachen](#texte-und-sprachen) |
 | `app/rahmen/` | Menü, Hinweis ohne Heimnetz, Installation als App, neue Version |
 
 - **Neuer Bereich:** `app/rahmen/bereiche.ts` nennt alle Bereiche des Menüs. Fehlt `laden`, ist der Bereich noch leer und bleibt ausgeblendet. Mit `laden` erscheint er in Menü und Leiste und bekommt seine Adresse, `unterseiten` ergänzt weitere.
@@ -223,6 +224,7 @@ Bereich/Besitzer/Kategorie/Jahr/Datum Absender - Titel
 - **Formulare:** `app-formular` sammelt die Werte seiner Felder ein, zeigt den Grund einer Ablehnung und verhindert doppeltes Abschicken.
 - **Ohne Anmeldung** zeigt die Oberfläche nur den Zugang. Endet eine Sitzung, erscheint er von selbst, und die Ansicht verschwindet samt Inhalt.
 - **Breite:** Ab 800 Pixeln steht das Menü an der Seite, darunter am unteren Rand. Alles muss bei 360 Pixeln bedienbar sein.
+- **Richtung:** Manche Sprachen laufen von rechts nach links. Abstände und Ränder heißen deshalb `inline-start` und `inline-end` statt `left` und `right`. Namen, Titel und Pfade stehen in `<bdi>`.
 - **Nichts von fremden Servern:** Schriften und Bilder liegen in der Anwendung. `betrieb.sh` prüft Startseite und Stile darauf.
 - **Nichts auf dem Gerät:** Der Service Worker (`ngsw-config.json`) speichert nur die Oberfläche. Aufrufe an `/api` gehen an ihm vorbei, und nginx verbietet dem Browser, Antworten aufzuheben. Daten gehören deshalb auch nicht in `localStorage` oder ähnliche Speicher.
 - **Zustand in der Adresse:** Frage, Vorfilter, Ordner und Seite der Dokumente stehen hinter dem Fragezeichen. So führt „Zurück“ dorthin, wo man war.
@@ -230,6 +232,37 @@ Bereich/Besitzer/Kategorie/Jahr/Datum Absender - Titel
 - **Ohne Heimnetz** erscheint der Hinweis von selbst, sobald ein Aufruf keine Antwort bekommt. Was mit `lies()` geladen wurde, lädt nach der Rückkehr neu.
 - **Als App installieren** lässt der Browser nur über HTTPS oder `localhost` zu. Unter `npm start` ist der Service Worker aus, zum Ausprobieren dient die Fassung in Docker.
 - **Logo:** `public/logo.svg` und die Bilder in `public/symbole/` sind vorläufig.
+
+## Texte und Sprachen
+
+Kein sichtbarer oder vorgelesener Text steht im Code. Alle stehen auf Deutsch in `frontend/src/sprachen/de.json`, Übersetzungen daneben. Das Backend schickt und speichert Schlüssel und Werte (`Text`), den Satz bildet die Oberfläche. So wechseln auch ältere Hinweise, Chatantworten der App und Bestätigungskarten die Sprache mit.
+
+**Neuer Text:**
+
+1. In `de.json` eintragen, zum Beispiel `"suche.anzahl": "{anzahl, plural, one {# Dokument} other {# Dokumente}}"`. Das Format ist ICU MessageFormat.
+2. Verwenden:
+   - in der Oberfläche `t('suche.anzahl', { anzahl })` mit `t = inject(Texte).t`
+   - in einem Signal `angabe('suche.anzahl', { anzahl })`, erst die Vorlage macht daraus mit `t(…)` den Satz. Sonst bleibt er nach einem Wechsel in der alten Sprache stehen
+   - im Backend `Text.von("suche.anzahl", "anzahl", anzahl)`, der Schlüssel immer als Zeichenkette
+3. In vorhandene Übersetzungen eintragen. Bis dahin erscheint dort der deutsche Text.
+
+- **Ganze Sätze:** Nie aus Teilen zusammensetzen, die Reihenfolge ist in jeder Sprache anders. Mitten im Satz ein Link oder ein Feld: `Texte.teile`.
+- **Zahlen:** `{n, number}` schreibt 1.200, `{n}` lässt die Zahl, wie sie ist, zum Beispiel für die Nummer eines Dokuments. Zeitpunkte, Tage, Zahlen und Aufzählungen außerhalb von Sätzen bildet `Texte`.
+- **Mehrzahl:** `one` gilt in manchen Sprachen auch für 21 oder 0. Steht im Text statt der Zahl ein Wort wie „Ein“, dann mit `=1`.
+- **Bleibt deutsch:** Protokolldateien, Ausnahmen, Anweisungen an das LLM und seine Antworten, Aufträge an den Chat, Ordnernamen und Kategorien. Sätze, die vor V25 gespeichert wurden, bleiben es auch (`allgemein.wortlaut`).
+- **Prüfung:** `feste-texte.spec.ts` und `SprachschluesselTest` schlagen fehl, wenn ein Text fest im Code steht oder in `de.json` fehlt, `sprachen.spec.ts`, wenn eine Übersetzung andere Platzhalter hat als das Original oder der Hinweis auf KI fehlt.
+
+**Neue Sprache:**
+
+1. `frontend/src/sprachen/<Kürzel>.json` mit denselben Schlüsseln wie `de.json` anlegen
+2. in `SPRACHEN` in `sprachen.ts` eintragen: Kürzel, Name in der eigenen Schreibweise, bei Bedarf `richtung: 'rtl'` und weitere Kürzel (`auch`)
+
+Mehr ist nicht nötig. Auswahl, Hinweis auf KI, Schreibrichtung, `lang` der Seite und die Regeln für Daten und Mehrzahl folgen daraus. Die Datei lädt der Browser erst, wenn jemand die Sprache wählt.
+
+- **Wessen Sprache:** Sie gehört zum Konto (`person.sprache`), gewählt wird sie unter „Mein Konto“. Ohne Wahl und vor der Anmeldung gilt die des Browsers. Wer sie dort umstellt, nimmt sie ins Konto mit, wenn es noch keine hat. Die Auswahl erscheint, sobald es zwei Sprachen gibt.
+- **Hinweis auf KI:** `app-ki-hinweis` steht bei der Anmeldung, neben der Auswahl und im Menü, außer auf Deutsch.
+- **Schrift:** IBM Plex Sans kann lateinische und kyrillische Schrift. Braucht eine Sprache eine andere, kommt das passende Paket von `@fontsource` in `styles` in `angular.json` und in `--schrift` in `styles.css`. Der Browser lädt sie erst, wenn ein Zeichen daraus vorkommt, und zwar aus dem eigenen Image.
+- **Zum Ausprobieren** gibt es zwei erfundene Sprachen in `probesprachen.ts`: `en-XA` ist rund 40 Prozent länger als Deutsch, `ar-XB` läuft von rechts nach links. Sie erscheinen nur, wenn der Browser eine davon als Sprache nennt. `sprachen.test.ts` geht damit durch jede Ansicht. Eine neue Ansicht kommt dort dazu.
 
 ## Protokolldateien
 
@@ -272,7 +305,7 @@ Passwörter und Schlüssel für fremde Dienste speichert nur die Klasse `Zugaeng
 
 Das Backend hat keinen eigenen Weg nach außen. Jede Verbindung geht über den Container `ausgang`, einen kleinen SOCKS5-Proxy (`Ausgangsproxy`), der nur eingestellte Ziele durchlässt. Er steckt im Image des Backends und braucht rund 25 MB Arbeitsspeicher.
 
-- **Neues Ziel:** Das Modul, dem die Einstellung gehört, stellt eine Bean vom Typ `Zielquelle` bereit. Sie nennt Rechner, Port und in einem Satz, was dorthin fließt. Nach jeder Änderung und nach dem Ende der Transaktion ruft das Modul `Ausgang.aktualisiere()` auf. Das gilt sofort, ohne Neustart, und trennt auch offene Verbindungen zu entfernten Zielen, sobald etwas dorthin gehen soll.
+- **Neues Ziel:** Das Modul, dem die Einstellung gehört, stellt eine Bean vom Typ `Zielquelle` bereit. Sie nennt Rechner, Port und in einem `Text`, was dorthin fließt. Nach jeder Änderung und nach dem Ende der Transaktion ruft das Modul `Ausgang.aktualisiere()` auf. Das gilt sofort, ohne Neustart, und trennt auch offene Verbindungen zu entfernten Zielen, sobald etwas dorthin gehen soll.
 - **Verbinden:** Bibliotheken bekommen `Ausgang.proxy()`. Ohne ihn scheitern sie im Betrieb, beim Entwickeln aber nicht: Dort läuft der Proxy im Backend mit, und der Rechner hat weiterhin selbst Internet. Sicher zeigt es erst `betrieb.sh`.
 - **Namen auflösen** kann im Betrieb nur der Ausgang. `Ausgang.lage(…)` sagt, ob ein Rechner im Heimnetz steht.
 - **Heimnetz:** Ohne Bestätigung des Verwalters (`ausserhalbErlaubt`) lässt der Ausgang nur private Adressen zu. Er prüft das bei jeder Verbindung und verbindet genau mit der geprüften Adresse, weil ein Name später auf einen anderen Rechner zeigen kann. Weiterleitungen eines Servers auf ein anderes Ziel scheitern.
@@ -372,7 +405,7 @@ Hat ein Dokument Seiten, die nur ein Bild sind, folgt der Auftrag `text_erkennen
 - **Erneut versuchen** verwirft den Stand und beginnt von vorn, vor allem, was von selbst läuft. Das darf jeder, der das Dokument sieht. Dasselbe gilt für Titel und Kategorie.
 - **Kategorien** stehen in der Tabelle `kategorie`. Vorgegebene sehen alle, selbst vergebene nur, wer ein Dokument damit sehen darf.
 - **Live:** Die Oberfläche fragt alle fünf Sekunden nach, solange etwas wartet, sonst alle zwanzig. Im Hintergrund ruht das. Bei 100.000 Dokumenten dauert eine Antwort rund 0,6 Sekunden.
-- **Neuer Grund:** in die Funktion, in `Einlesestand.Grund` und in `GRUENDE` in `frontend/src/app/dokumente/einlesen.ts`.
+- **Neuer Grund:** in die Funktion, in `Einlesestand.Grund` und in `GRUENDE` in `frontend/src/app/dokumente/einlesen.ts`, sein Satz in `de.json`.
 
 ### Seiten ansehen
 
@@ -530,13 +563,14 @@ So gut wie alles, was die App kann, soll auch per Nachricht gehen. Der `Funktion
 | `Springen` | nur an eine Stelle der App führen (`Sprungziel`) | `EinstellungenOeffnen` |
 
 - **Nur als Sprung** gibt es alles Heikle: Zugangsdaten, Konten und Gruppen, Wechsel der Ablage, Sicherung zurückspielen. Endgültiges Löschen gibt es im Chat gar nicht.
-- **Neue Funktion:** eine Bean im Modul `assistent`, die `Lesen`, `Aendern` oder `Springen` umsetzt. Mehr ist nicht nötig. `FunktionskatalogTest` prüft von selbst, dass ihre `beispiele()` genau sie meinen und dass sie keine Frage des Testsatzes für sich hält. Was sie tut, steht wie sonst im Modul, dem es gehört.
+- **Neue Funktion:** eine Bean im Modul `assistent`, die `Lesen`, `Aendern` oder `Springen` umsetzt. Mehr ist nicht nötig. Was sie sagt, ist ein `Text`. `FunktionskatalogTest` prüft von selbst, dass ihre `beispiele()` genau sie meinen und dass sie keine Frage des Testsatzes für sich hält. Was sie tut, steht wie sonst im Modul, dem es gehört.
 - **Feste Regeln, kein LLM:** Welche Funktion gemeint ist, folgt allein aus der Nachricht der Person. Das LLM bekommt keine Funktionen angeboten, seine Antwort ist nur Text. Deshalb kann ein Dokument mit eingebauten Anweisungen nichts auslösen, auch wenn das LLM sie befolgt (`AnweisungenInDokumentenTest`).
 - **Im Zweifel eine Frage:** Eine Funktion meldet sich nur, wenn sie sicher gemeint ist. „Zeig mir den Mietvertrag“ bleibt eine Suche, „Öffne den Mietvertrag“ zeigt das Dokument mit diesem Titel.
 - **Rückfragen:** Fehlt eine Angabe, fragt die Funktion nach. Passen mehrere Funktionen, fragt der Katalog. Will jemand etwas, das im Chat nicht geht, sagt der Katalog das, sonst behauptet das LLM vielleicht, es sei erledigt.
 - **Rechte:** Funktionen laufen in `Zugriff.alsPerson` und mit der Anmeldung der Person, `@PreAuthorize` gilt also auch hier. Zu Stellen, an denen nur der Verwalter etwas ändern darf, führt die App andere nicht.
 - **Dokumente nennen** Nachrichten mit Nummer, Titel oder „es“ für das aus der vorigen Antwort (`Dokumentbezug`).
 - **Sprungziele** stehen mit Adresse und Beschriftung in `Sprungziel`. Ein Abschnitt darin ist die `id` eines Elements der Ansicht, dessen Überschrift danach den Fokus bekommt.
+- **Nur auf Deutsch:** Aufträge versteht der Chat bisher nur auf Deutsch, `beispiele()` bleiben deshalb in jeder Sprache so stehen. Die Antwort der App erscheint in der Sprache der Person.
 - **Ohne LLM:** All das geht auch, wenn keines eingestellt ist (`nachricht.auftrag`). Das LLM erfährt auch später nichts von einem Auftrag, sonst behauptet es irgendwann selbst, etwas vorbereitet zu haben.
 
 ### Nach wem gefragt ist
@@ -569,7 +603,7 @@ So gut wie alles, was die App kann, soll auch per Nachricht gehen. Der `Funktion
 - **Quellen:** Das LLM schreibt `[2]` hinter eine Aussage, die Oberfläche macht daraus einen Link. Verweise auf Dokumente, die es nicht bekommen hat, fallen weg. Stehen im Satz Nummern, bleiben nur Verweise auf Dokumente, in denen sie vorkommen, notfalls wird der Verweis ergänzt.
 - **Nummern, Beträge und Daten** (`Zahlen`) werden unabhängig von der Schreibweise mit den Textstellen verglichen. Was dort nicht steht, landet in `unbelegt` und ist in der Oberfläche markiert. Das gilt auch für richtig Ausgerechnetes, etwa eine Summe. Einzelne Ziffern ohne Währung zählen nicht.
 - **Grenze der Prüfung:** Sie ist reiner Textvergleich. Eine Nummer, die in einer Textstelle steht, aber zu etwas anderem gehört, fällt nicht auf.
-- **Nichts gefunden:** Dafür gibt die Anweisung einen festen Satz vor. `beleglage` ist dann `NICHTS_GEFUNDEN`, und die ähnlichen Dokumente sind nur auf Wunsch zu sehen.
+- **Nichts gefunden:** Dafür gibt die Anweisung einen festen Satz vor. Den übersetzt die Oberfläche, er steht deshalb auch in `assistent.ts`. `beleglage` ist dann `NICHTS_GEFUNDEN`, und die ähnlichen Dokumente sind nur auf Wunsch zu sehen.
 - **Später beschränkt:** `nachricht_beleg` hält fest, aus welchen Dokumenten eine Antwort stammen kann: alle, die das LLM dafür gelesen hat, und alle hinter früheren Antworten, die es mitbekam. Darf die Person eines davon nicht mehr sehen, oder ist es gelöscht, liefert `nachrichtentext()` nichts mehr, und im Gespräch steht nur, dass die Antwort nicht mehr verfügbar ist. An dieser Funktion vorbei gibt die Datenbank den Text nicht heraus. Wird die Beschränkung aufgehoben, ist die Antwort wieder da.
 - **Messen:** [messungen/antworten.md](messungen/antworten.md). Mit eigenem LLM, echter Suche und allen 50 Fragen des Testsatzes: `WUEHLMAUS_TEST_LLM='http://localhost:11434 qwen3.5:4b' ./mvnw test -Dtest=AntwortgueteLauf`. Der Bericht liegt danach unter `backend/target/testsatz/<Modell>/assistent.md`. `WUEHLMAUS_TEST_FRAGEN=2,42` stellt nur diese, `G` alle Gespräche aus `gespraeche.yaml`, `G3` nur das dritte. Deren Bericht heißt `gespraeche.md`.
 
@@ -638,5 +672,5 @@ Für Docker gibt es zwei Skripte. Sie prüfen die Images, die `docker compose bu
 
 - **Zweige:** Ein Issue ergibt einen Pull Request, und zwar nach `develop`.
 - **Sprache:** Fachbegriffe stehen im Code auf Deutsch und ohne Umlaute, zum Beispiel `ablageort` oder `empfaenger`. Übliche technische Begriffe wie `Controller` oder `Repository` bleiben englisch.
-- **Ein Wort je Sache:** Dieselbe Sache heißt überall gleich, von der Tabelle über das Backend bis zur Oberfläche. In sichtbaren Texten stehen normale Umlaute.
+- **Ein Wort je Sache:** Dieselbe Sache heißt überall gleich, von der Tabelle über das Backend bis zur Oberfläche. Sichtbare Texte stehen nur in `frontend/src/sprachen/`, mit normalen Umlauten.
 - **Nur erfundene Daten:** Dieses Repository ist öffentlich. Echte Dokumente, Namen, Adressen und Zugangsdaten gehören nicht hinein, auch nicht in Tests und Bilder. Passwörter stehen nur in der `.env`, die Git ignoriert.

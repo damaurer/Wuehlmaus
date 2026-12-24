@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.damaurer.wuehlmaus.Datenbankcontainer;
+import io.github.damaurer.wuehlmaus.api.Deutsch;
 import io.github.damaurer.wuehlmaus.api.NichtGefunden;
 import io.github.damaurer.wuehlmaus.auftraege.Auftragsart.Abschluss;
 import io.github.damaurer.wuehlmaus.auftraege.Warteschlange.Uebernommen;
@@ -482,7 +483,7 @@ class AuftraegeTest {
     }
 
     private String hinweis() {
-        return Zugriff.alsDienst(auftraege::hinweis).orElse("");
+        return Zugriff.alsDienst(auftraege::hinweis).map(Deutsch::von).orElse("");
     }
 
     private Uebernommen uebernimm() {

@@ -1,5 +1,6 @@
 package io.github.damaurer.wuehlmaus.ablage;
 
+import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -27,19 +28,14 @@ public class Dateiablage implements SmartLifecycle {
     private static final Logger LOG = LoggerFactory.getLogger(Dateiablage.class);
 
     private static final Duration PAUSE = Duration.ofSeconds(10);
-    private static final String FOLGE =
-            " Dateien lassen sich deshalb gerade weder ablegen noch öffnen, alles andere" + " läuft weiter. ";
-
-    private static final String KEINE_RECHTE =
-            "Die Wühlmaus darf den Ordner der Dateiablage nicht lesen und beschreiben." + FOLGE
-                    + "Gib ihr die Rechte, wie es die Anleitung beschreibt.";
+    private static final Text KEINE_RECHTE = Text.von("ablage.keineRechte");
 
     private final JdbcClient jdbc;
     private final Path wurzel;
     private final Duration geduld;
 
     private volatile OrdnerAblage ablage;
-    private volatile String problem;
+    private volatile Text problem;
     private volatile long pruefungSeit;
     private volatile boolean prueftGerade;
     private volatile Thread thread;
@@ -65,10 +61,9 @@ public class Dateiablage implements SmartLifecycle {
     }
 
     /** Warum die Ablage nicht zu gebrauchen ist und was dagegen hilft. Antwortet sofort. */
-    public Optional<String> hinweis() {
+    public Optional<Text> hinweis() {
         if (prueftGerade && System.nanoTime() - pruefungSeit > geduld.toNanos()) {
-            return Optional.of("Die Dateiablage antwortet nicht." + FOLGE
-                    + "Prüfe, ob das Gerät mit den Dateien eingeschaltet und im Heimnetz ist.");
+            return Optional.of(Text.von("ablage.antwortetNicht"));
         }
         return Optional.ofNullable(problem);
     }
@@ -115,7 +110,7 @@ public class Dateiablage implements SmartLifecycle {
         pruefungSeit = System.nanoTime();
         prueftGerade = true;
         try {
-            String neu = Zugriff.alsDienst(this::sucheProblem);
+            Text neu = Zugriff.alsDienst(this::sucheProblem);
             if (neu != null && !neu.equals(problem)) {
                 LOG.warn("Die Dateiablage ist nicht zu gebrauchen, Näheres steht unter „Einstellungen“");
             } else if (neu == null && problem != null) {
@@ -127,10 +122,9 @@ public class Dateiablage implements SmartLifecycle {
         }
     }
 
-    private String sucheProblem() {
+    private Text sucheProblem() {
         if (!Files.isDirectory(wurzel)) {
-            return "Der Ordner der Dateiablage fehlt." + FOLGE
-                    + "Prüfe, ob er eingehängt ist, und starte das Backend neu.";
+            return Text.von("ablage.ordnerFehlt");
         }
         try {
             Optional<String> kennzeichen = OrdnerAblage.liesKennzeichen(wurzel);
@@ -140,13 +134,12 @@ public class Dateiablage implements SmartLifecycle {
             }
             ablage.pruefeErreichbar();
         } catch (AblageNichtErreichbar e) {
-            return "Im Ordner der Dateiablage fehlt das Kennzeichen dieser Installation. Vermutlich ist die Freigabe"
-                    + " nicht eingehängt oder ein anderer Ordner eingestellt." + FOLGE
-                    + "Stelle den bisherigen Ordner wieder bereit und starte das Backend neu. Ist es der richtige"
-                    + " Ordner, lege darin die Datei „%s“ mit diesem Inhalt an: %s"
-                            .formatted(
-                                    OrdnerAblage.KENNZEICHEN,
-                                    gespeicherteKennung().orElseThrow());
+            return Text.von(
+                    "ablage.kennzeichenFehlt",
+                    "datei",
+                    OrdnerAblage.KENNZEICHEN,
+                    "inhalt",
+                    gespeicherteKennung().orElseThrow().toString());
         } catch (IOException e) {
             return KEINE_RECHTE;
         }

@@ -1,5 +1,5 @@
 <!-- Die Ids nennt Sprungziel im Backend. -->
-<app-seite titel="Einstellungen">
+<app-seite [titel]="t('bereich.einstellungen')">
   <app-mein-konto id="konto" />
 
   @if (anmeldung.person()?.rolle === 'VERWALTER') {
@@ -9,43 +9,46 @@
   }
 
   <section>
-    <h2>App auf diesem Gerät</h2>
+    <h2>{{ t('geraet.titel') }}</h2>
     @switch (installation.stand()) {
       @case ('installiert') {
-        <p>Die Wühlmaus ist auf diesem Gerät als App installiert.</p>
+        <p>{{ t('geraet.installiert') }}</p>
       }
       @case ('angeboten') {
-        <p>Du kannst die Wühlmaus wie eine App installieren und vom Startbildschirm aus öffnen.</p>
+        <p>{{ t('geraet.angeboten') }}</p>
         <button type="button" app-knopf art="haupt" (click)="installation.installiere()">
-          App installieren
+          {{ t('geraet.installieren') }}
         </button>
       }
       @case ('ueber-browsermenue') {
         <p>
-          Du kannst die Wühlmaus über das Menü deines Browsers installieren. Der Eintrag heißt je
-          nach Browser „App installieren“ oder „Zum Startbildschirm hinzufügen“.
+          {{ t('geraet.ueberBrowsermenue') }}
         </p>
       }
       @case ('https-fehlt') {
-        <p>Installieren lässt sich die Wühlmaus erst über eine Adresse mit HTTPS.</p>
+        <p>{{ t('geraet.httpsFehlt') }}</p>
       }
     }
     <p class="neben">
-      Gespeichert wird hier nur die Oberfläche. Dokumente lädt die App jedes Mal aus dem Heimnetz.
+      {{ t('geraet.nurOberflaeche') }}
     </p>
   </section>
 
   <section>
-    <h2>Zustand</h2>
-    <p role="status">{{ meldung() }}</p>
-    @for (hinweis of hinweise(); track hinweis) {
-      <p class="hinweis">{{ hinweis }}</p>
+    <h2>{{ t('zustand.titel') }}</h2>
+    <p role="status">{{ t(meldung()) }}</p>
+    @for (hinweis of hinweise(); track $index) {
+      <p class="hinweis">{{ t(hinweis) }}</p>
     }
-    <button type="button" app-knopf (click)="zustand.reload()">Erneut prüfen</button>
+    <button type="button" app-knopf (click)="zustand.reload()">
+      {{ t('zustand.erneutPruefen') }}
+    </button>
   </section>
 
   <section>
-    <h2>Lizenzen</h2>
-    <p><a href="3rdpartylicenses.txt" target="_blank">Verwendete Software und Schriften</a></p>
+    <h2>{{ t('lizenzen.titel') }}</h2>
+    <p>
+      <a href="3rdpartylicenses.txt" target="_blank">{{ t('lizenzen.verwendet') }}</a>
+    </p>
   </section>
 </app-seite>

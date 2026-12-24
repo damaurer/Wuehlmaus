@@ -14,8 +14,16 @@
           "/symbole/*.png",
           "/*.css",
           "/*.js",
-          "/media/*"
+          "/media/ibm-plex-sans-latin-*"
         ]
+      }
+    },
+    {
+      "name": "weitere-schriften",
+      "installMode": "lazy",
+      "updateMode": "lazy",
+      "resources": {
+        "files": ["/media/*"]
       }
     }
   ],

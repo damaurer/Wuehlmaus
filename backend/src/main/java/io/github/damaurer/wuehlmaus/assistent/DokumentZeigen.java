@@ -1,5 +1,6 @@
 package io.github.damaurer.wuehlmaus.assistent;
 
+import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.assistent.Chatfunktion.Lesen;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Dokument;
@@ -74,6 +75,9 @@ class DokumentZeigen implements Lesen {
                     Dokumentbezug.welches(gemeint, BEISPIEL), List.of(), Dokumentbezug.genannt(gemeint), null);
         }
         return new Auskunft(
-                gemeint.size() == 1 ? "Hier ist das Dokument." : "Hier sind die Dokumente.", gemeint, List.of(), null);
+                gemeint.size() == 1 ? Text.von("chat.dokument.eines") : Text.von("chat.dokument.mehrere"),
+                gemeint,
+                List.of(),
+                null);
     }
 }

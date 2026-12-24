@@ -3,6 +3,7 @@ package io.github.damaurer.wuehlmaus.zugaenge;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.damaurer.wuehlmaus.api.Text;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -23,6 +24,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class AusgangTest {
+
+    private static final Text TEST = Text.von("allgemein.wortlaut", "text", "Test");
 
     private static final int GEDULD = 5_000;
 
@@ -50,7 +53,7 @@ class AusgangTest {
     @ParameterizedTest
     @ValueSource(strings = {"localhost", "LocalHost", "127.0.0.1"})
     void leitetZuEinemEingestelltenZielInBeideRichtungenWeiter(String rechner) throws IOException {
-        stelleEin(new Ziel(rechner, ziel.getLocalPort(), "Test", "", false));
+        stelleEin(new Ziel(rechner, ziel.getLocalPort(), TEST, TEST, false));
 
         try (Socket hin = verbinde(rechner, ziel.getLocalPort());
                 Socket dort = ziel.accept()) {
@@ -69,10 +72,10 @@ class AusgangTest {
         int port = ziel.getLocalPort();
         lehntAb("127.0.0.1", port);
 
-        stelleEin(new Ziel("127.0.0.1", port == 65535 ? 1 : port + 1, "Test", "", true));
+        stelleEin(new Ziel("127.0.0.1", port == 65535 ? 1 : port + 1, TEST, TEST, true));
         lehntAb("127.0.0.1", port);
 
-        stelleEin(new Ziel("127.0.0.1", port, "Test", "", false));
+        stelleEin(new Ziel("127.0.0.1", port, TEST, TEST, false));
         lehntAb("localhost", port);
         ziel.setSoTimeout(200);
         assertThatThrownBy(ziel::accept).isInstanceOf(SocketTimeoutException.class);
@@ -80,14 +83,14 @@ class AusgangTest {
 
     @Test
     void ohneBestaetigungGehtNichtsAusDemHeimnetzHinaus() {
-        stelleEin(new Ziel("192.0.2.1", 443, "Test", "", false));
+        stelleEin(new Ziel("192.0.2.1", 443, TEST, TEST, false));
         lehntAb("192.0.2.1", 443);
     }
 
     @Test
     void eineAenderungGiltSofortAuchFuerOffeneVerbindungen() throws IOException {
         int port = ziel.getLocalPort();
-        stelleEin(new Ziel("127.0.0.1", port, "Test", "", false));
+        stelleEin(new Ziel("127.0.0.1", port, TEST, TEST, false));
         try (Socket hin = verbinde("127.0.0.1", port);
                 Socket dort = ziel.accept()) {
             dort.setSoTimeout(GEDULD);
@@ -107,8 +110,8 @@ class AusgangTest {
         int port = ziel.getLocalPort();
         ziel.close();
         stelleEin(
-                new Ziel("gibt-es-nicht.invalid", 80, "Test", "", true),
-                new Ziel("127.0.0.1", port, "Test", "", false));
+                new Ziel("gibt-es-nicht.invalid", 80, TEST, TEST, true),
+                new Ziel("127.0.0.1", port, TEST, TEST, false));
 
         assertThatThrownBy(() -> verbinde("gibt-es-nicht.invalid", 80)).matches(Ausgang::unbekannt);
         assertThatThrownBy(() -> verbinde("127.0.0.1", port))

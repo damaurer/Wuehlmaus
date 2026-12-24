@@ -33,7 +33,7 @@ class Fehlerbehandlung extends ResponseEntityExceptionHandler {
     /** Der einzige Fall, in dem die Ausnahme den Text mitbringt. */
     @ExceptionHandler
     ResponseEntity<Object> abgelehnt(Abgelehnt fehler) {
-        return new ResponseEntity<>(antwort(fehler.status(), fehler.titel(), fehler.detail()), fehler.status());
+        return new ResponseEntity<>(antwort(fehler.status(), fehler.text()), fehler.status());
     }
 
     @ExceptionHandler
@@ -68,22 +68,19 @@ class Fehlerbehandlung extends ResponseEntityExceptionHandler {
 
     private static ProblemDetail antwort(HttpStatusCode status) {
         return switch (status.value()) {
-            case 401 -> antwort(status, "Nicht angemeldet", "Melde dich an, um weiterzumachen.");
-            case 403 -> antwort(status, "Nicht erlaubt", "Das darfst du mit deinem Konto nicht.");
-            case 404 -> antwort(status, "Nicht gefunden", "Das gibt es nicht, oder du hast keinen Zugriff darauf.");
+            case 401 -> antwort(status, Text.von("fehler.nichtAngemeldet"));
+            case 403 -> antwort(status, Text.von("fehler.nichtErlaubt"));
+            case 404 -> antwort(status, Text.von("fehler.nichtGefunden"));
             default ->
                 status.is4xxClientError()
-                        ? antwort(status, "Ungültige Anfrage", "Die Wühlmaus kann mit dieser Anfrage nichts anfangen.")
-                        : antwort(
-                                status,
-                                "Unerwarteter Fehler",
-                                "Das hat nicht geklappt. Näheres steht im Protokoll des Backends.");
+                        ? antwort(status, Text.von("fehler.ungueltigeAnfrage"))
+                        : antwort(status, Text.von("fehler.unerwartet"));
         };
     }
 
-    private static ProblemDetail antwort(HttpStatusCode status, String titel, String detail) {
-        ProblemDetail antwort = ProblemDetail.forStatusAndDetail(status, detail);
-        antwort.setTitle(titel);
+    private static ProblemDetail antwort(HttpStatusCode status, Text text) {
+        ProblemDetail antwort = ProblemDetail.forStatus(status);
+        antwort.setProperty("text", text);
         return antwort;
     }
 }

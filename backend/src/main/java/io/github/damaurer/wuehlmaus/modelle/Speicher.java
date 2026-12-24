@@ -1,5 +1,6 @@
 package io.github.damaurer.wuehlmaus.modelle;
 
+import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.zugaenge.Ziel;
 import io.github.damaurer.wuehlmaus.zugaenge.Zielquelle;
 import java.util.List;
@@ -34,10 +35,7 @@ class Speicher implements Zielquelle {
     public List<Ziel> ziele() {
         return lies().stream()
                 .map(llm -> Ziel.fuer(
-                        llm.adresse(),
-                        "LLM",
-                        "Deine Fragen und Textstellen aus Dokumenten, auch Sensibles wie eine Steuernummer.",
-                        llm.ausserhalbBestaetigt()))
+                        llm.adresse(), Text.von("ziel.llm"), Text.von("ziel.llmInhalt"), llm.ausserhalbBestaetigt()))
                 .toList();
     }
 

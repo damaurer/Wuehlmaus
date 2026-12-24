@@ -81,7 +81,7 @@ class AdressschutzTest {
             mockMvc.perform(get(adresse))
                     .andExpect(status().isUnauthorized())
                     .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
-                    .andExpect(jsonPath("$.title").value("Nicht angemeldet"));
+                    .andExpect(jsonPath("$.text.schluessel").value("fehler.nichtAngemeldet"));
         }
     }
 

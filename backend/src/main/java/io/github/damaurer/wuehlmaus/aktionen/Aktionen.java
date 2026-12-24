@@ -5,6 +5,7 @@ import static java.util.stream.Collectors.toUnmodifiableMap;
 
 import io.github.damaurer.wuehlmaus.api.Abgelehnt;
 import io.github.damaurer.wuehlmaus.api.NichtGefunden;
+import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import java.time.Duration;
 import java.time.Instant;
@@ -196,20 +197,20 @@ public class Aktionen {
                 .query(Stand.class)
                 .optional()
                 .orElseThrow(NichtGefunden::new);
-        String text;
+        Text text;
         if (!stand.zustand().equals(klein(erwartet))) {
             text = switch (Zustand.valueOf(stand.zustand().toUpperCase(Locale.ROOT))) {
-                case AUSGEFUEHRT -> "Diese Änderung ist schon ausgeführt.";
-                case ABGELEHNT -> "Diese Änderung ist schon verworfen.";
-                case ZURUECKGENOMMEN -> "Diese Änderung ist schon rückgängig gemacht.";
-                default -> "Diese Änderung ist noch nicht ausgeführt.";
+                case AUSGEFUEHRT -> Text.von("aktion.fehler.schonAusgefuehrt");
+                case ABGELEHNT -> Text.von("aktion.fehler.schonVerworfen");
+                case ZURUECKGENOMMEN -> Text.von("aktion.fehler.schonZurueckgenommen");
+                default -> Text.von("aktion.fehler.nochNichtAusgefuehrt");
             };
         } else if (stand.abgelaufen()) {
-            text = "Diese Karte ist abgelaufen. Schreib deine Nachricht noch einmal.";
+            text = Text.von("aktion.fehler.abgelaufen");
         } else {
-            text = "Diese Karte hat sich geändert. Lade die Seite neu und prüfe sie noch einmal.";
+            text = Text.von("aktion.fehler.geaendert");
         }
-        return new Abgelehnt(HttpStatus.CONFLICT, "Karte nicht mehr gültig", text);
+        return new Abgelehnt(HttpStatus.CONFLICT, text);
     }
 
     private static String klein(Zustand zustand) {

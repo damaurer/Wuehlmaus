@@ -1,5 +1,6 @@
 package io.github.damaurer.wuehlmaus.zugaenge;
 
+import io.github.damaurer.wuehlmaus.api.Text;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
@@ -28,14 +29,20 @@ import javax.crypto.spec.SecretKeySpec;
  */
 final class Hauptschluessel {
 
-    /** Die Datei ist nicht zu gebrauchen. Die Meldung ist für die Oberfläche und enthält keine Werte. */
+    /** Die Datei ist nicht zu gebrauchen. Der Text ist für die Oberfläche und enthält keine Werte aus ihr. */
     static final class Unbrauchbar extends Exception {
 
+        private final Text text;
         private final boolean fehlt;
 
-        private Unbrauchbar(String meldung, boolean fehlt) {
-            super(meldung);
+        private Unbrauchbar(Text text, boolean fehlt) {
+            super(text.schluessel());
+            this.text = text;
             this.fehlt = fehlt;
+        }
+
+        Text text() {
+            return text;
         }
 
         boolean fehlt() {
@@ -62,9 +69,9 @@ final class Hauptschluessel {
         try {
             zeilen = Files.readAllLines(datei, StandardCharsets.ISO_8859_1);
         } catch (NoSuchFileException e) {
-            throw new Unbrauchbar("Der Hauptschlüssel fehlt.", true);
+            throw new Unbrauchbar(Text.von("zugang.hauptschluesselFehlt"), true);
         } catch (IOException e) {
-            throw new Unbrauchbar("Die Datei mit dem Hauptschlüssel lässt sich nicht lesen.", false);
+            throw new Unbrauchbar(Text.von("zugang.hauptschluesselNichtLesbar"), false);
         }
         TreeMap<Integer, SecretKey> schluessel = new TreeMap<>();
         for (int i = 0; i < zeilen.size(); i++) {
@@ -75,12 +82,11 @@ final class Hauptschluessel {
             Matcher teile = ZEILE.matcher(zeile);
             if (!teile.matches()
                     || schluessel.putIfAbsent(Integer.valueOf(teile.group(1)), ausBase64(teile.group(2))) != null) {
-                throw new Unbrauchbar(
-                        "In der Datei mit dem Hauptschlüssel ist Zeile %d ungültig.".formatted(i + 1), false);
+                throw new Unbrauchbar(Text.von("zugang.hauptschluesselUngueltig", "zeile", i + 1), false);
             }
         }
         if (schluessel.isEmpty()) {
-            throw new Unbrauchbar("Die Datei mit dem Hauptschlüssel ist leer.", false);
+            throw new Unbrauchbar(Text.von("zugang.hauptschluesselLeer"), false);
         }
         return new Hauptschluessel(schluessel);
     }

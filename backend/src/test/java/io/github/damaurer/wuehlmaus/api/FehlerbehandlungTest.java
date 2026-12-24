@@ -60,7 +60,7 @@ class FehlerbehandlungTest {
     void gesperrtUndNichtVorhandenSehenGleichAus() throws Exception {
         String gesperrt = antwortOhneAdresse("/api/beispiel/gesperrt");
 
-        assertThat(gesperrt).contains("Nicht gefunden");
+        assertThat(gesperrt).contains("fehler.nichtGefunden");
         assertThat(antwortOhneAdresse("/api/gibt/es/nicht")).isEqualTo(gesperrt);
     }
 
@@ -69,7 +69,7 @@ class FehlerbehandlungTest {
         String antwort = mockMvc.perform(get("/api/beispiel/kaputt").with(angemeldet()))
                 .andExpect(status().isInternalServerError())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(jsonPath("$.title").value("Unerwarteter Fehler"))
+                .andExpect(jsonPath("$.text.schluessel").value("fehler.unerwartet"))
                 .andReturn()
                 .getResponse()
                 .getContentAsString();
@@ -89,7 +89,7 @@ class FehlerbehandlungTest {
                         .content("{\"zahl\": \"" + GEHEIM + "\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(jsonPath("$.title").value("Ungültige Anfrage"))
+                .andExpect(jsonPath("$.text.schluessel").value("fehler.ungueltigeAnfrage"))
                 .andReturn()
                 .getResponse()
                 .getContentAsString();

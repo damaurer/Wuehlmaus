@@ -10,6 +10,7 @@ import io.github.damaurer.wuehlmaus.aktionen.Aktionen;
 import io.github.damaurer.wuehlmaus.aktionen.Aktionen.Aktionskarte;
 import io.github.damaurer.wuehlmaus.api.Abgelehnt;
 import io.github.damaurer.wuehlmaus.api.NichtGefunden;
+import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.assistent.Antwortlauf.Stand;
 import io.github.damaurer.wuehlmaus.assistent.Funktionskatalog.Ergebnis;
 import io.github.damaurer.wuehlmaus.assistent.Grundlagen.Grundlage;
@@ -42,6 +43,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.concurrent.DelegatingSecurityContextRunnable;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Gespräche einer Person mit dem Assistenten. Für alle anderen gibt es sie nicht, auch nicht für den
@@ -55,7 +57,7 @@ public class Gespraeche {
     private static final int FRAGE_HOECHSTENS = 4000;
     private static final int TITEL_HOECHSTENS = 80;
 
-    private static final String NICHT_MEHR_VERFUEGBAR = "Diese Antwort ist nicht mehr verfügbar.";
+    private static final Text NICHT_MEHR_VERFUEGBAR = Text.von("chat.hinweis.nichtMehrVerfuegbar");
 
     /** Steht kleingeschrieben in der Datenbank. */
     public enum Rolle {
@@ -115,7 +117,9 @@ public class Gespraeche {
     public record Karte(int nr, Dokument dokument, int seite, boolean quelle) {}
 
     /**
-     * @param text bei einer laufenden Antwort noch leer, sie kommt über {@link #verfolge}
+     * @param text Worte der Person oder des LLM. Bei einer laufenden Antwort noch leer, sie kommt über {@link
+     *     #verfolge}
+     * @param eigenerText was die App selbst antwortet, dann ist {@code text} leer
      * @param hinweis warum die Antwort fehlt oder unvollständig ist. Fehlt, wenn die Person selbst
      *     abgebrochen hat
      * @param karten das beste zuerst, nur bei Antworten und nur, was die Person jetzt sehen darf
@@ -130,8 +134,9 @@ public class Gespraeche {
             UUID id,
             Rolle rolle,
             String text,
+            @Nullable Text eigenerText,
             Zustand zustand,
-            @Nullable String hinweis,
+            @Nullable Text hinweis,
             Instant erstelltAm,
             List<Karte> karten,
             @Nullable Beleglage beleglage,
@@ -151,6 +156,7 @@ public class Gespraeche {
     private final Dokumente dokumente;
     private final Funktionskatalog funktionskatalog;
     private final Aktionen aktionen;
+    private final JsonMapper json;
 
     Gespraeche(
             JdbcClient jdbc,
@@ -159,7 +165,8 @@ public class Gespraeche {
             Grundlagen grundlagen,
             Dokumente dokumente,
             Funktionskatalog funktionskatalog,
-            Aktionen aktionen) {
+            Aktionen aktionen,
+            JsonMapper json) {
         this.jdbc = jdbc;
         this.transaktion = transaktion;
         this.antworten = antworten;
@@ -167,6 +174,7 @@ public class Gespraeche {
         this.dokumente = dokumente;
         this.funktionskatalog = funktionskatalog;
         this.aktionen = aktionen;
+        this.json = json;
     }
 
     /** Das mit der neuesten Frage zuerst. */
@@ -195,8 +203,7 @@ public class Gespraeche {
     public Gespraech frage(UUID ich, @Nullable UUID id, @Nullable String eingabe) {
         String text = eingabe == null ? "" : eingabe.strip();
         if (text.isEmpty() || text.length() > FRAGE_HOECHSTENS) {
-            throw new Abgelehnt(
-                    HttpStatus.BAD_REQUEST, "Nachricht passt nicht", "Eine Nachricht braucht 1 bis 4.000 Zeichen.");
+            throw new Abgelehnt(HttpStatus.BAD_REQUEST, Text.von("chat.fehler.laenge", "hoechstens", FRAGE_HOECHSTENS));
         }
         String frage = Passwortfilter.bereinige(text.replace("\0", ""));
         Antwortlauf[] lauf = new Antwortlauf[1];
@@ -267,10 +274,11 @@ public class Gespraeche {
                                 ergebnis.genannt().stream().map(Dokument::id).toArray(UUID[]::new))
                         .query((zeile, nr) -> true)
                         .list();
+                // Auch hier Schlüssel und Werte. nachrichtentext() schützt sie wie die Worte des LLM.
                 jdbc.sql("update nachricht set text = ?, zustand = 'fertig', auftrag = true, sprung = ?"
                                 + " where id = ?")
                         .params(
-                                ergebnis.text(),
+                                json.writeValueAsString(ergebnis.text()),
                                 ergebnis.sprung() == null
                                         ? null
                                         : ergebnis.sprung().gespeichert(),
@@ -294,7 +302,7 @@ public class Gespraeche {
                     antwort,
                     "",
                     Zustand.GESCHEITERT,
-                    "Das hat nicht geklappt. Versuche es gleich noch einmal.",
+                    Text.von("fehler.unbekannt"),
                     new Grundlage(List.of(), Vorlage.LEER, List.of(), "", null)));
         }
         return true;
@@ -363,10 +371,7 @@ public class Gespraeche {
                 .stream()
                 .anyMatch(antworten::laeuft);
         if (laeuftNoch) {
-            throw new Abgelehnt(
-                    HttpStatus.CONFLICT,
-                    "Antwort läuft noch",
-                    "Die Wühlmaus antwortet noch. Warte auf das Ende oder brich die Antwort ab.");
+            throw new Abgelehnt(HttpStatus.CONFLICT, Text.von("chat.fehler.laeuftNoch"));
         }
         jdbc.sql("update nachricht set zustand = 'abgebrochen' where gespraech_id = ? and zustand = 'laeuft'")
                 .param(id)
@@ -383,13 +388,14 @@ public class Gespraeche {
 
     /** Vergleicht die Antwort vorher mit den Textstellen, auch wenn sie nicht vollständig ist. */
     private Nachricht speichere(
-            Nachricht antwort, String text, Zustand zustand, @Nullable String hinweis, Grundlage grundlage) {
+            Nachricht antwort, String text, Zustand zustand, @Nullable Text hinweis, Grundlage grundlage) {
         Antwortpruefung pruefung =
                 Antwortpruefung.pruefe(text.replace("\0", ""), grundlage.vorlage(), grundlage.bekannt());
         Nachricht fertig = new Nachricht(
                 antwort.id(),
                 antwort.rolle(),
                 pruefung.text(),
+                null,
                 zustand,
                 hinweis,
                 antwort.erstelltAm(),
@@ -409,13 +415,13 @@ public class Gespraeche {
         try {
             transaktion.executeWithoutResult(status -> {
                 jdbc.sql("""
-                                update nachricht set text = :text, zustand = :zustand, hinweis = :hinweis,
+                                update nachricht set text = :text, zustand = :zustand, hinweis = :hinweis::jsonb,
                                        beleglage = :beleglage, unbelegt = :unbelegt
                                  where id = :id
                                 """)
                         .param("text", fertig.text())
                         .param("zustand", klein(zustand))
-                        .param("hinweis", hinweis)
+                        .param("hinweis", hinweis == null ? null : json.writeValueAsString(hinweis))
                         .param("beleglage", fertig.beleglage() == null ? null : klein(fertig.beleglage()))
                         .param(
                                 "unbelegt",
@@ -435,8 +441,9 @@ public class Gespraeche {
                     fertig.id(),
                     fertig.rolle(),
                     fertig.text(),
+                    null,
                     Zustand.ABGEBROCHEN,
-                    "Die Antwort ließ sich nicht speichern.",
+                    Text.von("chat.hinweis.nichtGespeichert"),
                     fertig.erstelltAm(),
                     fertig.karten(),
                     fertig.beleglage(),
@@ -467,6 +474,7 @@ public class Gespraeche {
                                 n.id(),
                                 n.rolle(),
                                 n.text(),
+                                n.eigenerText(),
                                 Zustand.ABGEBROCHEN,
                                 null,
                                 n.erstelltAm(),
@@ -507,6 +515,7 @@ public class Gespraeche {
                         n.id(),
                         n.rolle(),
                         n.text(),
+                        n.eigenerText(),
                         n.zustand(),
                         n.hinweis(),
                         n.erstelltAm(),
@@ -583,7 +592,7 @@ public class Gespraeche {
     }
 
     /** Noch ohne Dokumente und Aktion. */
-    private static Nachricht lies(UUID ich, ResultSet zeile) throws SQLException {
+    private Nachricht lies(UUID ich, ResultSet zeile) throws SQLException {
         UUID id = zeile.getObject("id", UUID.class);
         String text = zeile.getString("text");
         Rolle rolle = Rolle.valueOf(zeile.getString("rolle").toUpperCase(Locale.ROOT));
@@ -601,6 +610,7 @@ public class Gespraeche {
                     id,
                     rolle,
                     "",
+                    null,
                     zustand,
                     NICHT_MEHR_VERFUEGBAR,
                     zeit(zeile, "erstellt_am"),
@@ -612,14 +622,16 @@ public class Gespraeche {
                     null,
                     null);
         }
+        boolean eigener = rolle == Rolle.WUEHLMAUS && zeile.getBoolean("auftrag");
         String lage = zeile.getString("beleglage");
         Integer[] grenzen = (Integer[]) zeile.getArray("unbelegt").getArray();
         return new Nachricht(
                 id,
                 rolle,
-                text,
+                eigener ? "" : text,
+                eigener ? json.readValue(text, Text.class) : null,
                 zustand,
-                zeile.getString("hinweis"),
+                zeile.getString("hinweis") == null ? null : json.readValue(zeile.getString("hinweis"), Text.class),
                 zeit(zeile, "erstellt_am"),
                 List.of(),
                 lage == null ? null : Beleglage.valueOf(lage.toUpperCase(Locale.ROOT)),

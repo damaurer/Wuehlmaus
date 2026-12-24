@@ -1,55 +1,60 @@
-<section [attr.aria-label]="aktion().vorschau.titel" [attr.aria-busy]="laeuft()">
-  <h3>{{ aktion().vorschau.titel }}</h3>
+<section [attr.aria-label]="t(aktion().vorschau.titel)" [attr.aria-busy]="laeuft()">
+  <h3>{{ t(aktion().vorschau.titel) }}</h3>
   <dl>
     @for (zeile of aktion().vorschau.aenderungen; track $index) {
       <div>
-        <dt>{{ zeile.was }} bisher</dt>
-        <dd>{{ zeile.vorher ?? 'nichts' }}</dd>
+        <dt>{{ t('aktion.bisher', { was: zeile.was }) }}</dt>
+        <dd>
+          <bdi>{{ zeile.vorher ?? t('aktion.nichts') }}</bdi>
+        </dd>
       </div>
       <div>
-        <dt>{{ zeile.was }} neu</dt>
-        <dd class="neu">{{ zeile.nachher ?? 'nichts' }}</dd>
+        <dt>{{ t('aktion.neu', { was: zeile.was }) }}</dt>
+        <dd class="neu">
+          <bdi>{{ zeile.nachher ?? t('aktion.nichts') }}</bdi>
+        </dd>
       </div>
     }
   </dl>
   <p class="neben">
-    {{
-      aktion().dokumente === 1
-        ? 'Betrifft ein Dokument.'
-        : 'Betrifft ' + aktion().dokumente + ' Dokumente.'
-    }}
+    {{ t('aktion.betrifft', { anzahl: aktion().dokumente }) }}
   </p>
   <p #stand class="stand" tabindex="-1" role="status">
     @switch (zustand()) {
       @case ('OFFEN') {
-        Noch nicht ausgeführt. Du kannst dich bis {{ zeitpunkt(aktion().gueltigBis) }} entscheiden.
+        {{ t('aktion.offen', { zeitpunkt: zeitpunkt(aktion().gueltigBis) }) }}
       }
       @case ('AUSGEFUEHRT') {
-        Ausgeführt.
+        {{ t('aktion.ausgefuehrt') }}
       }
       @case ('ABGELEHNT') {
-        Verworfen. Es hat sich nichts geändert.
+        {{ t('aktion.verworfen') }}
       }
       @case ('ABGELAUFEN') {
-        Abgelaufen. Es hat sich nichts geändert. Schreib deine Nachricht noch einmal, wenn du die
-        Änderung noch willst.
+        {{ t('aktion.abgelaufen') }}
       }
       @case ('ZURUECKGENOMMEN') {
-        Rückgängig gemacht.
+        {{ t('aktion.zurueckgenommen') }}
       }
     }
   </p>
   @if (fehler()) {
-    <p role="alert" class="hinweis">{{ fehler() }}</p>
+    <p role="alert" class="hinweis">{{ t(fehler()) }}</p>
   }
   @if (zustand() === 'OFFEN') {
     <div class="knoepfe">
-      <button type="button" app-knopf (click)="fuehreAus()">Ausführen</button>
-      <button type="button" app-knopf (click)="lehneAb()">Verwerfen</button>
+      <button type="button" app-knopf (click)="fuehreAus()">
+        {{ t('aktion.ausfuehren') }}
+      </button>
+      <button type="button" app-knopf (click)="lehneAb()">
+        {{ t('aktion.verwerfen') }}
+      </button>
     </div>
   } @else if (zustand() === 'AUSGEFUEHRT') {
     <div class="knoepfe">
-      <button type="button" app-knopf (click)="nimmZurueck()">Rückgängig machen</button>
+      <button type="button" app-knopf (click)="nimmZurueck()">
+        {{ t('aktion.rueckgaengigMachen') }}
+      </button>
     </div>
   }
 </section>

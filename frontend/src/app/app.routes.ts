@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import type { Schluessel } from '../sprachen/sprachen';
 import { BEREICHE, routenAus } from './rahmen/bereiche';
 
 export const routes: Routes = [
@@ -6,7 +7,7 @@ export const routes: Routes = [
   ...routenAus(BEREICHE),
   {
     path: '**',
-    title: 'Seite nicht gefunden',
+    title: 'app.seiteNichtGefunden' satisfies Schluessel,
     loadComponent: () => import('./nicht-gefunden/nicht-gefunden').then((m) => m.NichtGefunden),
   },
 ];

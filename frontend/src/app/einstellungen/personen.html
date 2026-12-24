@@ -1,21 +1,23 @@
-<h2>Personen</h2>
+<h2>{{ t('personen.titel') }}</h2>
 <p class="neben">
-  Lege Konten nur für Menschen an, die deine Dokumente sehen dürfen. Ein zweiter Verwalter kann dir
-  helfen, falls du dein Passwort vergisst.
+  {{ t('personen.erklaerung') }}
 </p>
-<p role="status" [class.hinweis]="meldung()">{{ meldung() }}</p>
+<p role="status" [class.hinweis]="meldung()">{{ t(meldung()) }}</p>
 @if (konten.error()) {
-  <p>Die Konten lassen sich gerade nicht laden.</p>
+  <p>{{ t('personen.nichtGeladen') }}</p>
 }
 @if (konten.hasValue()) {
   <ul class="personen">
     @for (konto of konten.value(); track konto.id) {
       <li>
         <div>
-          <p class="name">{{ konto.name }}{{ konto.id === ich()?.id ? ' (du)' : '' }}</p>
+          <p class="name">
+            <bdi>{{
+              konto.id === ich()?.id ? t('personen.du', { name: konto.name }) : konto.name
+            }}</bdi>
+          </p>
           <p class="neben">
-            {{ konto.anmeldename }}, {{ konto.rolle === 'VERWALTER' ? 'Verwalter' : 'Nutzer'
-            }}{{ konto.aktiv ? '' : ', gesperrt' }}
+            {{ t(rollen[konto.rolle][konto.aktiv ? 0 : 1], { anmeldename: konto.anmeldename }) }}
           </p>
         </div>
         @if (konto.id !== ich()?.id) {
@@ -23,33 +25,37 @@
             <button
               type="button"
               app-knopf
-              [attr.aria-label]="konto.name + (konto.aktiv ? ' sperren' : ' entsperren')"
+              [attr.aria-label]="
+                t(konto.aktiv ? 'personen.sperrenVon' : 'personen.entsperrenVon', {
+                  name: konto.name,
+                })
+              "
               (click)="sperre(konto)"
             >
-              {{ konto.aktiv ? 'Sperren' : 'Entsperren' }}
+              {{ t(konto.aktiv ? 'personen.sperren' : 'personen.entsperren') }}
             </button>
             <button
               type="button"
               app-knopf
-              [attr.aria-label]="'Passwort zurücksetzen für ' + konto.name"
+              [attr.aria-label]="t('personen.passwortZuruecksetzenFuer', { name: konto.name })"
               [attr.aria-expanded]="offen() === konto.id"
               (click)="oeffne(konto.id)"
             >
-              Passwort zurücksetzen
+              {{ t('personen.passwortZuruecksetzen') }}
             </button>
           </div>
         }
         @if (offen() === konto.id) {
           <form [app-formular]="setzeZurueck(konto)">
             <app-eingabe
-              titel="Vorläufiges Passwort"
+              [titel]="t('konto.vorlaeufigesPasswort')"
               feld="passwort"
               [passwort]="true"
               autocomplete="new-password"
               [mindestens]="10"
-              hilfe="Mindestens 10 Zeichen. Gib es weiter, beim Anmelden muss ein eigenes festgelegt werden."
+              [hilfe]="t('konto.passwortHilfeVorlaeufig', { mindestens: 10 })"
             />
-            <button type="submit" app-knopf>Zurücksetzen</button>
+            <button type="submit" app-knopf>{{ t('personen.zuruecksetzen') }}</button>
           </form>
         }
       </li>
@@ -57,28 +63,31 @@
   </ul>
 }
 <button type="button" app-knopf [attr.aria-expanded]="offen() === 'neu'" (click)="oeffne('neu')">
-  Person anlegen
+  {{ t('personen.anlegen') }}
 </button>
 @if (offen() === 'neu') {
   <form [app-formular]="legeAn">
-    <app-eingabe titel="Name" feld="name" />
-    <app-eingabe titel="Anmeldename" feld="anmeldename" />
+    <app-eingabe [titel]="t('konto.name')" feld="name" />
+    <app-eingabe [titel]="t('konto.anmeldename')" feld="anmeldename" />
     <app-eingabe
-      titel="Vorläufiges Passwort"
+      [titel]="t('konto.vorlaeufigesPasswort')"
       feld="passwort"
       [passwort]="true"
       autocomplete="new-password"
       [mindestens]="10"
-      hilfe="Mindestens 10 Zeichen. Gib es weiter, beim Anmelden muss ein eigenes festgelegt werden."
+      [hilfe]="t('konto.passwortHilfeVorlaeufig', { mindestens: 10 })"
     />
     <fieldset>
-      <legend>Rolle</legend>
-      <label><input type="radio" name="rolle" value="NUTZER" checked /> Nutzer</label>
+      <legend>{{ t('personen.rolle') }}</legend>
       <label
-        ><input type="radio" name="rolle" value="VERWALTER" /> Verwalter, darf auch Konten
-        ändern</label
+        ><input type="radio" name="rolle" value="NUTZER" checked />
+        {{ t('personen.rolleNutzer') }}</label
+      >
+      <label
+        ><input type="radio" name="rolle" value="VERWALTER" />
+        {{ t('personen.rolleVerwalter') }}</label
       >
     </fieldset>
-    <button type="submit" app-knopf>Konto anlegen</button>
+    <button type="submit" app-knopf>{{ t('konto.anlegen') }}</button>
   </form>
 }

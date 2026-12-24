@@ -5,6 +5,7 @@ import io.github.damaurer.wuehlmaus.aktionen.Plan;
 import io.github.damaurer.wuehlmaus.aktionen.Vorschau;
 import io.github.damaurer.wuehlmaus.aktionen.Vorschau.Aenderung;
 import io.github.damaurer.wuehlmaus.api.Abgelehnt;
+import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Dokument;
 import java.util.List;
 import java.util.Set;
@@ -28,12 +29,14 @@ public class Titelaenderung implements Aktionsart<Titelaenderung.Angaben> {
     public Plan<?> plane(Dokument dokument, String titel) {
         String neu = Dokumente.pruefeTitel(titel);
         if (neu.equals(dokument.titel())) {
-            throw new Abgelehnt(HttpStatus.BAD_REQUEST, "Nichts zu ändern", "Das Dokument heißt schon so.");
+            throw new Abgelehnt(HttpStatus.BAD_REQUEST, Text.von("dokument.fehler.titelGleich"));
         }
         return new Plan<>(
                 this,
                 new Angaben(dokument.id(), dokument.titel(), neu),
-                new Vorschau("Titel ändern", List.of(new Aenderung("Titel", dokument.titel(), neu))),
+                new Vorschau(
+                        Text.von("aktion.titelAendern"),
+                        List.of(new Aenderung(Text.von("dokument.titel"), dokument.titel(), neu))),
                 Set.of(dokument.id()));
     }
 

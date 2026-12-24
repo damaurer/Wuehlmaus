@@ -5,11 +5,14 @@ import { TitleStrategy, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { SwUpdate } from '@angular/service-worker';
 import { Subject } from 'rxjs';
+import { PROBESPRACHEN } from '../sprachen/probesprachen';
+import { DEUTSCH } from '../sprachen/sprachen';
 import { sitzungBeobachten } from './anmeldung/anmeldung';
 import { App } from './app';
 import { routes } from './app.routes';
 import { heimnetzBeobachten } from './rahmen/heimnetz';
 import { Seitentitel } from './rahmen/seitentitel';
+import { Texte } from './sprache/texte';
 
 describe('App', () => {
   const versionen = new Subject<{ type: string }>();
@@ -74,7 +77,7 @@ describe('App', () => {
     const versuch = http.expectOne({ method: 'POST', url: '/api/anmeldung' });
     expect(versuch.request.body).toEqual({ anmeldename: 'erika', passwort: 'falsch' });
     versuch.flush(
-      { detail: 'Anmeldename oder Passwort stimmt nicht.' },
+      { text: { schluessel: 'konto.fehler.anmeldungFalsch', werte: {} } },
       { status: 400, statusText: 'Bad Request' },
     );
     await ansicht.whenStable();
@@ -89,8 +92,53 @@ describe('App', () => {
         .expectOne({ method: 'GET', url: '/api/anmeldung' })
         .flush({ eingerichtet: true, person: erika }),
     );
+    await vi.waitFor(async () => {
+      await ansicht.whenStable();
+      expect(seite.querySelector('nav')).not.toBeNull();
+    });
+  });
+
+  it('merkt sich die Sprache von vor der Anmeldung im Konto', async () => {
+    const { ansicht, seite, http } = await starte({ eingerichtet: true });
+    const texte = TestBed.inject(Texte);
+    texte.angebot.set([DEUTSCH, ...PROBESPRACHEN]);
     await ansicht.whenStable();
-    expect(seite.querySelector('nav')).not.toBeNull();
+    const wahl = seite.querySelector('select')!;
+    expect([...wahl.options].map((o) => o.lang)).toEqual(['de', 'en-XA', 'ar-XB']);
+    expect(seite.querySelector('app-ki-hinweis')?.textContent).toBe('');
+
+    wahl.value = 'ar-XB';
+    wahl.dispatchEvent(new Event('change'));
+    await vi.waitFor(async () => {
+      await ansicht.whenStable();
+      expect(document.documentElement.dir).toBe('rtl');
+    });
+    expect(seite.querySelector('app-ki-hinweis')?.textContent).toBe(texte.t('sprache.kiHinweis'));
+
+    fuelleAus(seite, { anmeldename: 'erika', passwort: 'richtig' });
+    http.expectOne({ method: 'POST', url: '/api/anmeldung' }).flush(null);
+    await vi.waitFor(() =>
+      http
+        .expectOne({ method: 'GET', url: '/api/anmeldung' })
+        .flush({ eingerichtet: true, person: erika }),
+    );
+    const anfrage = await vi.waitFor(() => http.expectOne('/api/ich/sprache'));
+    expect(anfrage.request.body).toEqual({ sprache: 'ar-XB' });
+    anfrage.flush(null);
+    await vi.waitFor(async () => {
+      await ansicht.whenStable();
+      expect(seite.querySelector('nav')).not.toBeNull();
+    });
+    expect(texte.sprache().code).toBe('ar-XB');
+    await texte.wechsle('de');
+  });
+
+  it('nimmt die Sprache des Kontos', async () => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['ar-XB']);
+    await starte({ eingerichtet: true, person: { ...erika, sprache: 'en-XA' } });
+    vi.restoreAllMocks();
+    await vi.waitFor(() => expect(document.documentElement.lang).toBe('en-XA'));
+    await TestBed.inject(Texte).wechsle('de');
   });
 
   it('legt beim ersten Start das erste Konto an', async () => {
@@ -121,9 +169,7 @@ describe('App', () => {
 
   it('zeigt wieder die Anmeldung, sobald die Sitzung beendet ist', async () => {
     const { ansicht, seite, http } = await starte();
-    http
-      .expectOne('/api/zustand')
-      .flush({ title: 'Nicht angemeldet' }, { status: 401, statusText: 'Unauthorized' });
+    http.expectOne('/api/zustand').flush({}, { status: 401, statusText: 'Unauthorized' });
     await ansicht.whenStable();
     expect(seite.querySelector('h1')?.textContent).toBe('Anmelden');
     expect(seite.querySelector('nav')).toBeNull();

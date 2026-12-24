@@ -3,6 +3,8 @@ package io.github.damaurer.wuehlmaus.assistent;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.damaurer.wuehlmaus.Datenbankcontainer;
+import io.github.damaurer.wuehlmaus.api.Deutsch;
+import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.assistent.Chatfunktion.Auskunft;
 import io.github.damaurer.wuehlmaus.assistent.Chatfunktion.Lesen;
 import io.github.damaurer.wuehlmaus.assistent.Funktionskatalog.Ergebnis;
@@ -121,7 +123,7 @@ class FunktionskatalogTest {
     void wasNochNichtGehtSagtDieAppSelbst(String nachricht) {
         Ergebnis ergebnis = nimmAn(katalog, nachricht);
         assertThat(ergebnis).isNotNull();
-        assertThat(ergebnis.text()).contains("nichts geändert").contains("Öffne Dokument 12.");
+        assertThat(Deutsch.von(ergebnis.text())).contains("nichts geändert").contains("Öffne Dokument 12.");
         assertThat(ergebnis.plan()).isNull();
         assertThat(ergebnis.sprung()).isNull();
     }
@@ -131,7 +133,7 @@ class FunktionskatalogTest {
         Lesen eine = lesen("Zeig mir den Stand");
         Lesen andere = lesen("Zeig mir das Wetter");
         Ergebnis ergebnis = nimmAn(new Funktionskatalog(List.of(eine, andere)), "Zeig etwas");
-        assertThat(ergebnis.text())
+        assertThat(Deutsch.von(ergebnis.text()))
                 .contains("Was davon meinst du?")
                 .contains("– Zeig mir den Stand\n– Zeig mir das Wetter");
         assertThat(ergebnis.gezeigt()).isEmpty();
@@ -147,7 +149,7 @@ class FunktionskatalogTest {
     void woNurDerVerwalterEtwasDarfFuehrtDerWegNurIhnHin(String nachricht, Sprungziel ziel) {
         Ergebnis alsNutzerin = nimmAn(katalog, nachricht);
         assertThat(alsNutzerin.sprung()).isNull();
-        assertThat(alsNutzerin.text()).contains("nur der Verwalter");
+        assertThat(Deutsch.von(alsNutzerin.text())).contains("nur der Verwalter");
         Zugriff.alsDienst(() -> jdbc.sql("update person set rolle = 'verwalter' where id = ?")
                 .param(erika)
                 .update());
@@ -170,24 +172,26 @@ class FunktionskatalogTest {
 
         assertThat(nimmAn(katalog, "Öffne Dokument " + daten.nummer(geheim)))
                 .isEqualTo(nimmAn(katalog, "Öffne Dokument 999999999"))
-                .satisfies(ergebnis -> assertThat(ergebnis.text()).contains("welches Dokument"));
+                .satisfies(ergebnis -> assertThat(Deutsch.von(ergebnis.text())).contains("welches Dokument"));
 
         UUID zweites = dokument("Mietvertrag", erika);
         Ergebnis mehrere = nimmAn(katalog, "Öffne den Mietvertrag");
-        assertThat(mehrere.text()).contains("mehrere Dokumente").doesNotContain("geheim");
+        assertThat(Deutsch.von(mehrere.text())).contains("mehrere Dokumente").doesNotContain("geheim");
         assertThat(mehrere.gezeigt()).isEmpty();
         assertThat(mehrere.genannt()).extracting(d -> d.id()).containsExactlyInAnyOrder(eigenes, zweites);
     }
 
     @Test
     void derStandDesEinlesensStehtImText() {
-        assertThat(EinlesestandZeigen.text(new Stand(0, 0, 0, 0, 0))).contains("noch kein Dokument");
-        assertThat(EinlesestandZeigen.text(new Stand(1, 1, 0, 0, 0))).isEqualTo("Das einzige Dokument ist gelesen.");
-        assertThat(EinlesestandZeigen.text(new Stand(1200, 1200, 0, 0, 0)))
+        assertThat(Deutsch.von(EinlesestandZeigen.text(new Stand(0, 0, 0, 0, 0))))
+                .contains("noch kein Dokument");
+        assertThat(Deutsch.von(EinlesestandZeigen.text(new Stand(1, 1, 0, 0, 0))))
+                .isEqualTo("Das einzige Dokument ist gelesen.");
+        assertThat(Deutsch.von(EinlesestandZeigen.text(new Stand(1200, 1200, 0, 0, 0))))
                 .isEqualTo("Alle 1.200 Dokumente sind gelesen.");
-        assertThat(EinlesestandZeigen.text(new Stand(1, 0, 1, 0, 0)))
+        assertThat(Deutsch.von(EinlesestandZeigen.text(new Stand(1, 0, 1, 0, 0))))
                 .isEqualTo("Es gibt ein Dokument. Eines wartet noch.");
-        assertThat(EinlesestandZeigen.text(new Stand(1200, 1000, 196, 1, 3)))
+        assertThat(Deutsch.von(EinlesestandZeigen.text(new Stand(1200, 1000, 196, 1, 3))))
                 .isEqualTo("Von 1.200 Dokumenten sind 1.000 gelesen. 196 warten noch. Eines ließ sich nicht lesen."
                         + " 3 sind nicht lesbar, haben aber Titel und Kategorie von Hand.");
     }
@@ -211,13 +215,17 @@ class FunktionskatalogTest {
 
             @Override
             public Auskunft lies(Auftrag auftrag) {
-                return new Auskunft("Gelesen", List.of(), List.of(), Sprungziel.EINSTELLUNGEN);
+                return new Auskunft(
+                        Text.von("allgemein.wortlaut", "text", "Gelesen"),
+                        List.of(),
+                        List.of(),
+                        Sprungziel.EINSTELLUNGEN);
             }
         };
     }
 
     private static boolean istAbsage(Ergebnis ergebnis) {
-        return ergebnis.text().startsWith("Das kann ich im Chat nicht erledigen");
+        return Deutsch.von(ergebnis.text()).startsWith("Das kann ich im Chat nicht erledigen");
     }
 
     private List<UUID> gezeigt(String nachricht) {

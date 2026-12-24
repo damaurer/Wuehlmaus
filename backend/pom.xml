@@ -25,6 +25,7 @@
         <jbig2.version>3.0.5</jbig2.version>
         <twelvemonkeys.version>3.15.3</twelvemonkeys.version>
         <springdoc.version>3.3.0</springdoc.version>
+        <icu4j.version>79.1</icu4j.version>
         <spotless.version>3.12.0</spotless.version>
         <palantir-java-format.version>2.103.0</palantir-java-format.version>
     </properties>
@@ -170,6 +171,13 @@
         <dependency>
             <groupId>org.testcontainers</groupId>
             <artifactId>testcontainers-postgresql</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <!-- Bildet aus Schlüssel und Werten den deutschen Satz, wie es sonst das Frontend tut -->
+            <groupId>com.ibm.icu</groupId>
+            <artifactId>icu4j</artifactId>
+            <version>${icu4j.version}</version>
             <scope>test</scope>
         </dependency>
     </dependencies>

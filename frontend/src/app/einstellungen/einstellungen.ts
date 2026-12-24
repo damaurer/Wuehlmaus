@@ -1,4 +1,5 @@
 import { Component, computed, inject } from '@angular/core';
+import type { Schluessel } from '../../sprachen/sprachen';
 import { Anmeldung } from '../anmeldung/anmeldung';
 import { lies } from '../api/api';
 import { Knopf } from '../bausteine/knopf';
@@ -8,6 +9,7 @@ import { MeinKonto } from './mein-konto';
 import { Personen } from './personen';
 import { Sprachmodell } from './sprachmodell';
 import { Ziele } from './ziele';
+import { Texte } from '../sprache/texte';
 
 @Component({
   selector: 'app-einstellungen',
@@ -16,6 +18,7 @@ import { Ziele } from './ziele';
   styleUrl: './einstellungen.css',
 })
 export class Einstellungen {
+  protected readonly t = inject(Texte).t;
   protected readonly anmeldung = inject(Anmeldung);
   protected readonly installation = inject(Installation);
   protected readonly zustand = lies('/api/zustand');
@@ -24,12 +27,12 @@ export class Einstellungen {
     this.zustand.hasValue() ? this.zustand.value().hinweise : [],
   );
 
-  protected readonly meldung = computed(() => {
+  protected readonly meldung = computed((): Schluessel => {
     if (this.zustand.isLoading()) {
-      return 'Das Backend wird geprüft …';
+      return 'zustand.wirdGeprueft';
     }
     return this.zustand.hasValue() && this.zustand.value().bereit
-      ? 'Das Backend ist bereit.'
-      : 'Das Backend ist nicht bereit.';
+      ? 'zustand.bereit'
+      : 'zustand.nichtBereit';
   });
 }

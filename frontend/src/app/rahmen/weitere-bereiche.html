@@ -1,19 +1,25 @@
-<button type="button" ngMenuTrigger [menu]="menue" aria-label="Weitere Bereiche">
+<button type="button" ngMenuTrigger [menu]="menue" [attr.aria-label]="t('app.weitereBereiche')">
   <app-symbol name="menue" />
 </button>
 <div
   ngMenu
   #menue="ngMenu"
   class="menue"
-  aria-label="Weitere Bereiche"
+  [attr.aria-label]="t('app.weitereBereiche')"
   [hidden]="!menue.visible()"
   (itemSelected)="oeffne($event)"
 >
   <ng-template ngMenuContent>
     @for (bereich of bereiche(); track bereich.adresse) {
-      <div ngMenuItem class="eintrag" [value]="bereich.adresse" [searchTerm]="bereich.name">
+      <div ngMenuItem class="eintrag" [value]="bereich.adresse" [searchTerm]="t(bereich.name)">
         <app-symbol [name]="bereich.adresse" />
-        {{ bereich.name }}
+        {{ t(bereich.name) }}
+      </div>
+    }
+    @if (sprache() !== deutsch) {
+      <!-- Im Menü darf nur stehen, was sich wählen lässt. Der Hinweis führt zur Sprachwahl. -->
+      <div ngMenuItem class="eintrag neben" value="konto" [searchTerm]="t('sprache.kiHinweis')">
+        {{ t('sprache.kiHinweis') }}
       </div>
     }
   </ng-template>

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.damaurer.wuehlmaus.Datenbankcontainer;
+import io.github.damaurer.wuehlmaus.api.Deutsch;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -68,7 +69,7 @@ class DateiablageTest {
         Dateiablage ohneFreigabe = pruefe(leer);
 
         assertThat(ohneFreigabe.hinweis())
-                .hasValueSatisfying(text -> assertThat(text)
+                .hasValueSatisfying(text -> assertThat(Deutsch.von(text))
                         .contains(
                                 "Freigabe nicht eingehängt",
                                 kennungen().getFirst().toString()));
@@ -85,7 +86,8 @@ class DateiablageTest {
         Files.move(ordner, anderswo);
         dateiablage.pruefe();
         assertThat(dateiablage.hinweis())
-                .hasValueSatisfying(text -> assertThat(text).contains("fehlt", "alles andere läuft weiter"));
+                .hasValueSatisfying(
+                        text -> assertThat(Deutsch.von(text)).contains("fehlt", "alles andere läuft weiter"));
 
         Files.move(anderswo, ordner);
         dateiablage.pruefe();
@@ -97,7 +99,8 @@ class DateiablageTest {
         Dateiablage dateiablage = pruefe(ordner.resolve("fehlt"));
 
         assertThat(dateiablage.hinweis())
-                .hasValueSatisfying(text -> assertThat(text).startsWith("Der Ordner der Dateiablage fehlt."));
+                .hasValueSatisfying(
+                        text -> assertThat(Deutsch.von(text)).startsWith("Der Ordner der Dateiablage fehlt."));
         assertThatThrownBy(dateiablage::ablage).isInstanceOf(AblageNichtErreichbar.class);
         assertThat(kennungen()).isEmpty();
     }
@@ -118,7 +121,7 @@ class DateiablageTest {
                 Thread.sleep(50);
             }
             assertThat(dateiablage.hinweis())
-                    .hasValueSatisfying(text -> assertThat(text).contains("antwortet nicht"));
+                    .hasValueSatisfying(text -> assertThat(Deutsch.von(text)).contains("antwortet nicht"));
         } finally {
             // Erst ohne die Pipe läuft die Prüfung zu Ende, sonst hängt sie beim Schreiben des Kennzeichens erneut.
             try (OutputStream gegenstelle = Files.newOutputStream(pipe)) {

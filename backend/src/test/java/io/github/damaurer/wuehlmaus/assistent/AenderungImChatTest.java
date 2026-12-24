@@ -12,6 +12,8 @@ import io.github.damaurer.wuehlmaus.aktionen.Aktionen;
 import io.github.damaurer.wuehlmaus.aktionen.Aktionen.Aktionskarte;
 import io.github.damaurer.wuehlmaus.aktionen.Vorschau.Aenderung;
 import io.github.damaurer.wuehlmaus.api.Abgelehnt;
+import io.github.damaurer.wuehlmaus.api.Deutsch;
+import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Gespraech;
 import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Nachricht;
 import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Zustand;
@@ -82,11 +84,12 @@ class AenderungImChatTest {
         Nachricht antwort = schreibe("Benenne Dokument " + nummer + " in „Mietvertrag“ um");
         Aktionskarte karte = antwort.aktion();
         assertThat(antwort.zustand()).isEqualTo(Zustand.FERTIG);
-        assertThat(antwort.text()).isEqualTo(Umbenennen.VORBEREITET);
+        assertThat(antwort.eigenerText()).isEqualTo(Text.von("chat.vorbereitet"));
         assertThat(antwort.karten())
                 .singleElement()
                 .satisfies(k -> assertThat(k.dokument().id()).isEqualTo(dokument));
-        assertThat(karte.vorschau().aenderungen()).containsExactly(new Aenderung("Titel", "Scan 004", "Mietvertrag"));
+        assertThat(karte.vorschau().aenderungen())
+                .containsExactly(new Aenderung(Text.von("dokument.titel"), "Scan 004", "Mietvertrag"));
         assertThat(karte.dokumente()).isOne();
         assertThat(karte.zustand()).isEqualTo(Aktionen.Zustand.OFFEN);
         assertThat(titel()).isEqualTo("Scan 004");
@@ -99,8 +102,8 @@ class AenderungImChatTest {
         nimmZurueck(karte, erika, 204);
         assertThat(titel()).isEqualTo("Scan 004");
         assertThat(stand(karte)).isEqualTo(Aktionen.Zustand.ZURUECKGENOMMEN);
-        assertThat(nimmZurueck(karte, erika, 409)).contains("schon rückgängig gemacht");
-        assertThat(fuehreAus(karte, erika, 409)).contains("schon rückgängig gemacht");
+        assertThat(Deutsch.ausFehler(nimmZurueck(karte, erika, 409))).contains("schon rückgängig gemacht");
+        assertThat(Deutsch.ausFehler(fuehreAus(karte, erika, 409))).contains("schon rückgängig gemacht");
 
         assertThat(protokoll(karte)).containsExactly("aktion_ausgefuehrt", "aktion_zurueckgenommen");
         assertThat(Zugriff.alsPerson(
@@ -115,7 +118,7 @@ class AenderungImChatTest {
     @Test
     void eineVeraenderteKarteWirdAbgelehnt() throws Exception {
         Aktionskarte karte = vorbereitet();
-        assertThat(bestaetige(karte, "anders", erika, 409)).contains("hat sich geändert");
+        assertThat(Deutsch.ausFehler(bestaetige(karte, "anders", erika, 409))).contains("hat sich geändert");
         bestaetige(karte, null, erika, 409);
         // Selbst wer die Datenbank ändert, bekommt nichts anderes ausgeführt als die Karte zeigte.
         alsBesitzer("update aktion set angaben = jsonb_set(angaben, '{neu}', '\"Anders\"') where id = ?", karte.id());
@@ -132,7 +135,7 @@ class AenderungImChatTest {
         alsBesitzer("update aktion set gueltig_bis = now() where id = ?", karte.id());
         assertThat(stand(karte)).isEqualTo(Aktionen.Zustand.ABGELAUFEN);
         // Auch mit dem Prüfwert, der jetzt gilt.
-        assertThat(fuehreAus(karte(karte.id()), erika, 409)).contains("abgelaufen");
+        assertThat(Deutsch.ausFehler(fuehreAus(karte(karte.id()), erika, 409))).contains("abgelaufen");
         lehneAb(karte, erika, 409);
         assertThat(titel()).isEqualTo("Scan 004");
     }
@@ -172,7 +175,7 @@ class AenderungImChatTest {
     void eineAbgelehnteKarteLaesstSichNichtMehrAusfuehren() throws Exception {
         Aktionskarte karte = vorbereitet();
         lehneAb(karte, erika, 204);
-        assertThat(fuehreAus(karte, erika, 409)).contains("schon verworfen");
+        assertThat(Deutsch.ausFehler(fuehreAus(karte, erika, 409))).contains("schon verworfen");
         nimmZurueck(karte, erika, 409);
         assertThat(titel()).isEqualTo("Scan 004");
         assertThat(protokoll(karte)).containsExactly("aktion_abgelehnt");
@@ -225,6 +228,7 @@ class AenderungImChatTest {
             assertThat(antwort.aktion()).isNull();
             assertThat(antwort.karten()).isEmpty();
             assertThat(antwort.text()).isEmpty();
+            assertThat(antwort.eigenerText()).isNull();
         }
     }
 
@@ -233,7 +237,7 @@ class AenderungImChatTest {
         Aktionskarte karte = vorbereitet();
         Aktionskarte andere = vorbereitet("Hausrat");
         fuehreAus(andere, erika, 204);
-        assertThat(fuehreAus(karte, erika, 409)).contains("inzwischen geändert");
+        assertThat(Deutsch.ausFehler(fuehreAus(karte, erika, 409))).contains("inzwischen geändert");
         assertThat(titel()).isEqualTo("Hausrat");
         // Nichts davon zählt, auch nicht der Zustand der Karte.
         assertThat(stand(karte)).isEqualTo(Aktionen.Zustand.OFFEN);
@@ -260,7 +264,7 @@ class AenderungImChatTest {
                 .isEqualTo(dokument);
         Nachricht danach = frage(gespraech.id(), "Nenne es bitte in „Miete“ um");
         assertThat(danach.aktion().vorschau().aenderungen())
-                .containsExactly(new Aenderung("Titel", "Scan 004", "Miete"));
+                .containsExactly(new Aenderung(Text.von("dokument.titel"), "Scan 004", "Miete"));
 
         Nachricht fremd = schreibe("Benenne „Scan 004 von Max“ in Brief um");
         assertThat(fremd.karten().getFirst().dokument().besitzer()).containsExactly("Max");
@@ -274,21 +278,25 @@ class AenderungImChatTest {
 
         Nachricht mehrere = schreibe("Benenne Scan in Brief um");
         assertThat(mehrere.aktion()).isNull();
-        assertThat(mehrere.text())
+        assertThat(Deutsch.von(mehrere.eigenerText()))
                 .contains("mehrere Dokumente")
                 .contains("Dokument " + nummer + ": „Scan 004“")
                 .contains("Dokument " + daten.nummer(zweites))
                 .doesNotContain("geheim");
-        assertThat(schreibe("Benenne Dokument " + daten.nummer(geheim) + " in Brief um")
-                        .text())
-                .isEqualTo(schreibe("Benenne Dokument 999999999 in Brief um").text())
+        assertThat(Deutsch.von(schreibe("Benenne Dokument " + daten.nummer(geheim) + " in Brief um")
+                        .eigenerText()))
+                .isEqualTo(Deutsch.von(
+                        schreibe("Benenne Dokument 999999999 in Brief um").eigenerText()))
                 .contains("welches Dokument");
-        assertThat(schreibe("Benenne es in Brief um").text()).contains("welches Dokument");
-        assertThat(schreibe("Benenne Dokument " + nummer + " um").text()).contains("Wie soll");
-        assertThat(schreibe("Benenne Dokument " + nummer + " in Scan 004 um").text())
+        assertThat(Deutsch.von(schreibe("Benenne es in Brief um").eigenerText()))
+                .contains("welches Dokument");
+        assertThat(Deutsch.von(schreibe("Benenne Dokument " + nummer + " um").eigenerText()))
+                .contains("Wie soll");
+        assertThat(Deutsch.von(schreibe("Benenne Dokument " + nummer + " in Scan 004 um")
+                        .eigenerText()))
                 .contains("heißt schon so");
-        assertThat(schreibe("Benenne Dokument " + nummer + " in " + "a".repeat(201) + " um")
-                        .text())
+        assertThat(Deutsch.von(schreibe("Benenne Dokument " + nummer + " in " + "a".repeat(201) + " um")
+                        .eigenerText()))
                 .contains("höchstens 200 Zeichen");
 
         // Auch die Rückfrage nennt Titel und verschwindet mit ihnen.
@@ -315,9 +323,9 @@ class AenderungImChatTest {
         assertThat(frage(gespraech.id(), "Nenne es in Miete um").aktion()).isNotNull();
 
         assertThat(schreibe("Wie weit ist das Einlesen?").sprung())
-                .isEqualTo(new Sprung("Stand des Einlesens öffnen", "/dokumente/einlesen", null));
+                .isEqualTo(new Sprung(Text.von("sprung.einlesestand"), "/dokumente/einlesen", null));
         Nachricht passwort = schreibe("Ändere mein Passwort auf Zaun7König!");
-        assertThat(passwort.sprung()).isEqualTo(new Sprung("Mein Konto öffnen", "/einstellungen", "konto"));
+        assertThat(passwort.sprung()).isEqualTo(new Sprung(Text.von("sprung.konto"), "/einstellungen", "konto"));
         assertThat(Zugriff.alsPerson(
                         erika,
                         () -> jdbc.sql("select count(*) from nachricht where nachrichtentext(id) like '%Zaun7%'")

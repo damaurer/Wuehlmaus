@@ -3,6 +3,7 @@ package io.github.damaurer.wuehlmaus.ablage;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.damaurer.wuehlmaus.api.Deutsch;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
@@ -31,7 +32,7 @@ class BestandsordnerTest {
         Dateiquelle quelle = bestand.quelle().orElseThrow();
 
         assertThat(bestand.sucheProblem())
-                .hasValueSatisfying(text -> assertThat(text).contains("leer oder nicht eingehängt"));
+                .hasValueSatisfying(text -> assertThat(Deutsch.von(text)).contains("leer oder nicht eingehängt"));
         assertThatThrownBy(() -> quelle.angaben(BRIEF)).isInstanceOf(AblageNichtErreichbar.class);
 
         Files.writeString(ordner.resolve("anderer.txt"), "x");
@@ -42,7 +43,7 @@ class BestandsordnerTest {
     @Test
     void einFehlenderOrdnerIstEinProblem() {
         assertThat(new Bestandsordner(ordner.resolve("fehlt").toString()).sucheProblem())
-                .hasValueSatisfying(text -> assertThat(text).contains("oder er fehlt"));
+                .hasValueSatisfying(text -> assertThat(Deutsch.von(text)).contains("oder er fehlt"));
     }
 
     @Test

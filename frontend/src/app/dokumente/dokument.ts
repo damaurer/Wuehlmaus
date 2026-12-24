@@ -2,7 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { kalendertag, zeitpunkt } from '../anmeldung/zeitpunkt';
+import type { Schluessel } from '../../sprachen/sprachen';
 import { fehlertext, lies } from '../api/api';
 import type { components } from '../api/beschreibung';
 import { Knopf } from '../bausteine/knopf';
@@ -11,23 +11,24 @@ import { AngabenFormular } from './angaben-formular';
 import { besitzerVon } from './besitzer';
 import { Betrachter } from './betrachter';
 import { begruende, ordnerpfad } from './einordnung';
+import { Texte, angabe } from '../sprache/texte';
 
 type Quellenart = components['schemas']['Eingang']['quelle'];
 
-const QUELLEN: Record<Quellenart, string> = {
-  BESTAND: 'Ordner mit vorhandenen Dokumenten',
-  ORDNER: 'Überwachter Ordner',
+const QUELLEN: Record<Quellenart, Schluessel> = {
+  BESTAND: 'dokument.quelle.bestand',
+  ORDNER: 'dokument.quelle.ordner',
 };
 
 const UNLESBAR: Record<
   Exclude<components['schemas']['Inhalt']['ergebnis'], 'GELESEN' | undefined>,
-  string
+  Schluessel
 > = {
-  PASSWORT: 'Die Datei ist mit einem Passwort geschützt. Die Wühlmaus kann nicht hineinsehen.',
-  BESCHAEDIGT: 'Die Datei ist beschädigt und lässt sich nicht lesen.',
-  UNBEKANNT: 'Aus diesem Format kann die Wühlmaus keinen Text lesen.',
-  ZU_GROSS: 'Die Datei ist zu groß, um ihren Text zu lesen.',
-  ABGEBROCHEN: 'Das Lesen der Datei hat zu lange gedauert und wurde abgebrochen.',
+  PASSWORT: 'dokument.unlesbar.passwort',
+  BESCHAEDIGT: 'dokument.unlesbar.beschaedigt',
+  UNBEKANNT: 'dokument.unlesbar.unbekannt',
+  ZU_GROSS: 'dokument.unlesbar.zuGross',
+  ABGEBROCHEN: 'dokument.unlesbar.abgebrochen',
 };
 
 /** Ein Dokument mit Betrachter, Ort, Herkunft und Verlauf. */
@@ -38,13 +39,15 @@ const UNLESBAR: Record<
   styleUrl: './dokument.css',
 })
 export class Dokumentseite {
+  private readonly texte = inject(Texte);
+  protected readonly t = this.texte.t;
   private readonly weg = inject(ActivatedRoute);
   private readonly pfad = toSignal(this.weg.paramMap, { requireSync: true });
   private readonly angaben = toSignal(this.weg.queryParamMap, { requireSync: true });
 
   protected readonly quellen = QUELLEN;
   protected readonly fehlertext = fehlertext;
-  protected readonly kalendertag = kalendertag;
+  protected readonly kalendertag = this.texte.kalendertag;
   protected readonly begruende = begruende;
   protected readonly ordnerpfad = ordnerpfad;
   /** Bei einer Adresse ohne Nummer gibt es nichts zu laden. */
@@ -71,20 +74,20 @@ export class Dokumentseite {
   });
   protected readonly titel = computed(() =>
     this.fehlt()
-      ? 'Dokument nicht gefunden'
+      ? this.t('dokument.nichtGefunden')
       : this.einzelheiten.hasValue()
         ? this.einzelheiten.value().dokument.titel
-        : 'Dokument',
+        : this.t('dokument.dokument'),
   );
 
   protected readonly besitzer = computed(() =>
-    this.einzelheiten.hasValue() ? besitzerVon(this.einzelheiten.value().dokument) : '',
+    this.einzelheiten.hasValue() ? besitzerVon(this.einzelheiten.value().dokument, this.texte) : '',
   );
 
   protected readonly alternativen = computed(() =>
     this.einzelheiten.hasValue()
       ? (this.einzelheiten.value().einordnung?.alternativen ?? [])
-          .map(({ besitzer, kategorie }) => ordnerpfad([besitzer, kategorie]))
+          .map(({ besitzer, kategorie }) => ordnerpfad([besitzer, kategorie], this.t))
           .join(', ')
       : '',
   );
@@ -111,22 +114,31 @@ export class Dokumentseite {
     return [
       ...eingaenge.map(({ am, quelle }, i) => ({
         am,
-        was: i ? `Noch einmal gefunden: ${QUELLEN[quelle]}` : 'Aufgenommen',
+        was: i
+          ? this.t('dokument.nochEinmalGefunden', { quelle: angabe(QUELLEN[quelle]) })
+          : this.t('dokument.aufgenommen'),
       })),
-      ...(gelesenAm ? [{ am: gelesenAm, was: 'Inhalt gelesen' }] : []),
+      ...(gelesenAm ? [{ am: gelesenAm, was: this.t('dokument.inhaltGelesen') }] : []),
       ...dateien.flatMap(({ vermisstSeit, pfad }) =>
-        vermisstSeit ? [{ am: vermisstSeit, was: `Nicht mehr an ihrem Platz: ${pfad}` }] : [],
+        vermisstSeit
+          ? [{ am: vermisstSeit, was: this.t('dokument.nichtMehrAnIhremPlatz', { pfad }) }]
+          : [],
       ),
     ]
       .sort((a, b) => a.am.localeCompare(b.am))
-      .map(({ am, was }) => ({ was, am: zeitpunkt(am) }));
+      .map(({ am, was }) => ({ was, am: this.texte.zeitpunkt(am) }));
   });
 
   protected groesse(bytes: number) {
     if (bytes < 1000) {
-      return `${bytes}\u00a0Byte`;
+      return this.t('dokument.groesse.byte', { wert: bytes });
     }
-    const [wert, einheit] = bytes < 1e6 ? [bytes / 1e3, 'KB'] : [bytes / 1e6, 'MB'];
-    return `${wert.toLocaleString('de-DE', { maximumFractionDigits: wert < 10 ? 1 : 0 })}\u00a0${einheit}`;
+    const [wert, text] =
+      bytes < 1e6
+        ? ([bytes / 1e3, 'dokument.groesse.kb'] as const)
+        : ([bytes / 1e6, 'dokument.groesse.mb'] as const);
+    return this.t(text, {
+      wert: this.texte.zahl(wert, { maximumFractionDigits: wert < 10 ? 1 : 0 }),
+    });
   }
 }

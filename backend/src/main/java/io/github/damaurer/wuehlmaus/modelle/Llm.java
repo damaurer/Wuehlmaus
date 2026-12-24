@@ -1,5 +1,6 @@
 package io.github.damaurer.wuehlmaus.modelle;
 
+import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.auftraege.Chatvorrang;
 import io.github.damaurer.wuehlmaus.auftraege.LlmBereitschaft;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
@@ -51,7 +52,7 @@ public class Llm implements LlmBereitschaft, SmartLifecycle {
     /** Was gerade bekannt ist. {@code laufend} sind die fertigen Schritte eines laufenden Tests. */
     record Stand(
             Zustand zustand,
-            @Nullable String problem,
+            @Nullable Text problem,
             @Nullable Einstellung einstellung,
             @Nullable List<Schritt> laufend) {}
 
@@ -75,7 +76,7 @@ public class Llm implements LlmBereitschaft, SmartLifecycle {
     private @Nullable Einstellung einstellung;
     private @Nullable Verbindung verbindung;
     private boolean erreichbar;
-    private @Nullable String problem;
+    private @Nullable Text problem;
     private @Nullable Lauf lauf;
 
     Llm(
@@ -104,8 +105,8 @@ public class Llm implements LlmBereitschaft, SmartLifecycle {
             throw new LlmNichtBereit(hinweis()
                     .orElse(
                             einstellung == null
-                                    ? "Es ist noch kein LLM eingestellt."
-                                    : "Das LLM wird gerade geprüft. Versuche es gleich noch einmal."));
+                                    ? Text.von("llm.nichtEingestellt")
+                                    : Text.von("llm.wirdGeradeGeprueft")));
         }
         return verbindung.chatModell(einstellung.test().zusatzangaben());
     }
@@ -142,17 +143,17 @@ public class Llm implements LlmBereitschaft, SmartLifecycle {
     }
 
     /** Warum das eingestellte LLM nicht zu gebrauchen ist. Leer, wenn keines eingestellt ist. */
-    public Optional<String> hinweis() {
+    public Optional<Text> hinweis() {
         Stand stand = stand();
         return stand.zustand() == Zustand.NICHT_BEREIT
-                ? Optional.of("Das LLM ist gerade nicht zu gebrauchen, alles andere läuft weiter. " + stand.problem())
+                ? Optional.of(Text.von("llm.nichtZuGebrauchen").dann(stand.problem()))
                 : Optional.empty();
     }
 
     synchronized Stand stand() {
         List<Schritt> laufend = lauf == null ? null : List.copyOf(lauf.schritte());
         Zustand zustand;
-        String grund = problem;
+        Text grund = problem;
         if (!geladen) {
             zustand = Zustand.WIRD_GEPRUEFT;
         } else if (einstellung == null) {
@@ -244,7 +245,7 @@ public class Llm implements LlmBereitschaft, SmartLifecycle {
         if (ziel == null) {
             return;
         }
-        String neu = null;
+        Text neu = null;
         try {
             ziel.modelle();
         } catch (RuntimeException e) {
@@ -261,7 +262,7 @@ public class Llm implements LlmBereitschaft, SmartLifecycle {
     private @Nullable Verbindung lade(int geprueft) {
         Einstellung neu = Zugriff.alsDienst(speicher::lies).orElse(null);
         Verbindung ziel = null;
-        String fehlt = null;
+        Text fehlt = null;
         if (neu != null) {
             try {
                 String schluessel = neu.zugang() == null
@@ -269,8 +270,7 @@ public class Llm implements LlmBereitschaft, SmartLifecycle {
                         : Zugriff.alsDienst(() -> zugaenge.lies(neu.zugang())).klartext();
                 ziel = new Verbindung(neu.adresse(), neu.modell(), schluessel, ausgang.proxy());
             } catch (IllegalStateException e) {
-                fehlt = "Sein gespeicherter Schlüssel lässt sich nicht lesen. Stelle den Hauptschlüssel wieder her"
-                        + " oder gib den Schlüssel für das LLM neu ein.";
+                fehlt = Text.von("llm.schluesselUnlesbar");
             }
         }
         synchronized (this) {
@@ -285,7 +285,7 @@ public class Llm implements LlmBereitschaft, SmartLifecycle {
         return ziel;
     }
 
-    private synchronized void vermerke(int geprueft, @Nullable String neu) {
+    private synchronized void vermerke(int geprueft, @Nullable Text neu) {
         if (geprueft != fassung || thread == null) {
             return;
         }

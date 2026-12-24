@@ -53,7 +53,7 @@ class Absicherung {
                         .permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/zustand", "/actuator/health")
                         .permitAll()
-                        .requestMatchers("/api/ich/passwort")
+                        .requestMatchers("/api/ich/passwort", "/api/ich/sprache")
                         .authenticated()
                         // Mit vorläufigem Passwort hat eine Person noch keine Rolle, siehe anmeldungVon.
                         .anyRequest()

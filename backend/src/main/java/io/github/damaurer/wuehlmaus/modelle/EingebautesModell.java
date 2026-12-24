@@ -1,5 +1,6 @@
 package io.github.damaurer.wuehlmaus.modelle;
 
+import io.github.damaurer.wuehlmaus.api.Text;
 import java.net.Proxy;
 import java.net.URI;
 import java.text.Normalizer;
@@ -64,13 +65,8 @@ public class EingebautesModell {
     }
 
     /** Warum sich der Suchindex gerade nicht ergänzen lässt. Antwortet sofort. */
-    public Optional<String> hinweis() {
-        return geprueft && name == null
-                ? Optional.of(
-                        "Das eingebaute Modell für die Suche nach Bedeutung ist noch nicht bereit. Nach dem ersten"
-                                + " Start lädt es die Wühlmaus einmal aus dem Internet, rund 630 MB. Alles andere läuft weiter,"
-                                + " und was in der Zwischenzeit dazukommt, holt sie nach.")
-                : Optional.empty();
+    public Optional<Text> hinweis() {
+        return geprueft && name == null ? Optional.of(Text.von("suche.modellNichtBereit")) : Optional.empty();
     }
 
     /** Fragt das Modell und wartet auf die Antwort. Bereit ist es erst, wenn es wirklich rechnet. */

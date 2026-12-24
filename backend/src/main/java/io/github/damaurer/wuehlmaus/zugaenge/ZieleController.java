@@ -1,5 +1,6 @@
 package io.github.damaurer.wuehlmaus.zugaenge;
 
+import io.github.damaurer.wuehlmaus.api.Text;
 import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -8,7 +9,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 class ZieleController {
 
-    record Aussenziel(String zweck, String adresse, String inhalt) {}
+    record Aussenziel(Text zweck, String adresse, Text inhalt) {}
 
     private final Ausgang ausgang;
 

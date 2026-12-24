@@ -1,15 +1,30 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, output, signal } from '@angular/core';
+import type { Schluessel } from '../../sprachen/sprachen';
 import { Aenderung, fehlertext, lies } from '../api/api';
 import type { components } from '../api/beschreibung';
-import { zeitpunkt } from '../anmeldung/zeitpunkt';
+
 import { Eingabe } from '../bausteine/eingabe';
 import { Formular } from '../bausteine/formular';
 import { Knopf } from '../bausteine/knopf';
+import { type Angabe, Texte, angabe } from '../sprache/texte';
 
 type Schritt = components['schemas']['Schritt'];
 
 const NACHSEHEN = 2_000;
+
+const ARTEN: Record<Schritt['art'], Schluessel> = {
+  ANTWORT: 'llm.test.antwort',
+  FORMAT: 'llm.test.format',
+  FUNKTIONEN: 'llm.test.funktionen',
+  TEXTLAENGE: 'llm.test.textlaenge',
+};
+
+const ERGEBNISSE: Record<Schritt['ergebnis'], Schluessel> = {
+  GUT: 'llm.test.geht',
+  EINGESCHRAENKT: 'llm.test.eingeschraenkt',
+  FEHLT: 'llm.test.gehtNicht',
+};
 
 /** Das LLM einstellen und testen, nur für den Verwalter. */
 @Component({
@@ -19,6 +34,8 @@ const NACHSEHEN = 2_000;
   styleUrls: ['./abschnitt.css', './sprachmodell.css'],
 })
 export class Sprachmodell {
+  private readonly texte = inject(Texte);
+  protected readonly t = this.texte.t;
   private readonly aenderung = inject(Aenderung);
   protected readonly llm = lies('/api/llm');
 
@@ -29,46 +46,44 @@ export class Sprachmodell {
   /** Das Backend verlangt eine Bestätigung, weil die Adresse nicht im Heimnetz liegt. */
   protected readonly ausserhalb = signal(false);
   protected readonly entfernen = signal(false);
-  protected readonly meldung = signal('');
+  protected readonly meldung = signal<Angabe | undefined>(undefined);
 
   protected readonly angaben = computed(() =>
     this.llm.hasValue() ? this.llm.value().angaben : undefined,
   );
 
-  protected readonly zustand = computed(() => {
+  protected readonly zustand = computed((): Schluessel | Angabe | undefined => {
     if (!this.llm.hasValue()) {
-      return '';
+      return undefined;
     }
     const { zustand, problem, testLaeuft } = this.llm.value();
     switch (zustand) {
       case 'BEREIT':
-        return testLaeuft ? 'Das LLM ist bereit, der Test läuft.' : 'Das LLM ist bereit.';
+        return testLaeuft ? 'llm.bereitTestLaeuft' : 'llm.bereit';
       case 'NICHT_BEREIT':
-        return problem ?? 'Das LLM ist nicht bereit.';
+        return problem ?? 'llm.nichtBereit';
       case 'WIRD_GEPRUEFT':
-        return testLaeuft ? 'Der Verbindungstest läuft.' : 'Das LLM wird geprüft …';
+        return testLaeuft ? 'llm.testLaeuft' : 'llm.wirdGeprueft';
       default:
-        return 'Es ist noch kein LLM eingestellt.';
+        return 'llm.nichtEingestellt';
     }
   });
 
   protected readonly getestet = computed(() => {
     const am = this.llm.hasValue() && this.llm.value().getestetAm;
-    return am ? `Zuletzt getestet am ${zeitpunkt(am)}` : '';
+    return am ? this.t('llm.getestetAm', { zeitpunkt: this.texte.zeitpunkt(am) }) : '';
   });
 
-  protected readonly arten: Record<Schritt['art'], string> = {
-    ANTWORT: 'Antwort',
-    FORMAT: 'Festes Format',
-    FUNKTIONEN: 'Funktionsaufrufe',
-    TEXTLAENGE: 'Textlänge',
+  protected readonly beispiele = {
+    beispiel: 'http://192.168.178.20:11434',
+    selbesGeraet: 'http://host.docker.internal:11434',
   };
 
-  protected readonly ergebnisse: Record<Schritt['ergebnis'], string> = {
-    GUT: 'geht',
-    EINGESCHRAENKT: 'eingeschränkt',
-    FEHLT: 'geht nicht',
-  };
+  /** Das Ergebnis steht in einem eigenen Element, davor, was geprüft wurde. */
+  protected ergebnisVon({ art, ergebnis }: Schritt) {
+    const { danach, davor } = this.texte.teile(ERGEBNISSE[ergebnis], 'was');
+    return { davor: davor + this.t(ARTEN[art]), danach };
+  }
 
   constructor() {
     // Ein Test dauert Minuten, seine Schritte erscheinen nach und nach.
@@ -85,7 +100,7 @@ export class Sprachmodell {
   }
 
   protected oeffne() {
-    this.meldung.set('');
+    this.meldung.set(undefined);
     this.ausserhalb.set(false);
     this.entfernen.set(false);
     this.offen.update((offen) => !offen);
@@ -116,14 +131,14 @@ export class Sprachmodell {
     }
     this.offen.set(false);
     this.ausserhalb.set(false);
-    this.fertig('Gespeichert.');
+    this.fertig(angabe('allgemein.gespeichert'));
     this.geaendert.emit();
   };
 
   protected async teste() {
     await this.versuche(async () => {
       await this.aenderung.sende('post', '/api/llm/test', {});
-      this.fertig('');
+      this.fertig();
     });
   }
 
@@ -132,7 +147,7 @@ export class Sprachmodell {
       await this.aenderung.sende('delete', '/api/llm', {});
       this.entfernen.set(false);
       this.offen.set(false);
-      this.fertig('Das LLM ist entfernt, sein Schlüssel ist gelöscht.');
+      this.fertig(angabe('llm.entfernt'));
       this.geaendert.emit();
     });
   }
@@ -145,7 +160,7 @@ export class Sprachmodell {
     }
   }
 
-  private fertig(meldung: string) {
+  private fertig(meldung?: Angabe) {
     this.meldung.set(meldung);
     this.llm.reload();
   }

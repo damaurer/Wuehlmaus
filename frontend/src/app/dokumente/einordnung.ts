@@ -1,36 +1,37 @@
 import type { components } from '../api/beschreibung';
+import { type Angabe, type Texte, angabe } from '../sprache/texte';
 
 type Grund = components['schemas']['Grund'];
 
 /** Wohin ein Dokument gehört, vom Besitzer bis zum Jahr, zum Beispiel „Erika / Steuern / 2024“. */
-export function ordnerpfad(namen: (string | undefined)[]) {
-  return namen.map((name) => name ?? 'Gemeinsam').join(' / ');
+export function ordnerpfad(namen: (string | undefined)[], t: Texte['t']) {
+  return namen.map((name) => name ?? t('einordnung.gemeinsam')).join(' / ');
 }
 
 /** Warum ein Dokument in diesen Ordner kam oder was daran zweifeln lässt. */
-export function begruende({ art, text }: Grund): string {
+export function begruende({ art, text }: Grund): Angabe {
   switch (art) {
     case 'TEXTSTELLE':
-      return `Im Dokument steht: „${text}“`;
+      return angabe('einordnung.grund.textstelle', { text: text ?? '' });
     case 'NENNT_PERSON':
-      return `Aus dem Haushalt nennt es nur ${text}.`;
+      return angabe('einordnung.grund.nenntPerson', { text: text ?? '' });
     case 'AN_MEHRERE':
-      return 'Es richtet sich an mehrere aus dem Haushalt.';
+      return angabe('einordnung.grund.anMehrere');
     case 'AEHNLICHE':
-      return 'Ähnliche Dokumente, die jemand bestätigt hat, liegen auch dort.';
+      return angabe('einordnung.grund.aehnliche');
     case 'LIEBER_BESCHRAENKT':
-      return 'Auch ein Ordner, den alle sehen, kam infrage. Im Zweifel bleibt es im beschränkten.';
+      return angabe('einordnung.grund.lieberBeschraenkt');
     case 'LLM_UNSICHER':
-      return 'Das LLM war sich bei Besitzer oder Kategorie nicht sicher.';
+      return angabe('einordnung.grund.llmUnsicher');
     case 'OHNE_LLM':
-      return 'Das LLM hat keine brauchbare Antwort gegeben.';
+      return angabe('einordnung.grund.ohneLlm');
     case 'PERSON_FEHLT':
-      return `Das LLM meinte, es gehört ${text}. Der Name steht aber nicht im Dokument.`;
+      return angabe('einordnung.grund.personFehlt', { text: text ?? '' });
     case 'DATUM_UNKLAR':
-      return 'Das Datum fehlt oder ist nicht sicher zu lesen.';
+      return angabe('einordnung.grund.datumUnklar');
     case 'JAHR_UNKLAR':
-      return 'Für welches Jahr es gilt, steht nicht fest.';
+      return angabe('einordnung.grund.jahrUnklar');
     case 'ANWEISUNG':
-      return 'Ein Teil des Textes wendet sich an eine KI. Er blieb unbeachtet.';
+      return angabe('einordnung.grund.anweisung');
   }
 }

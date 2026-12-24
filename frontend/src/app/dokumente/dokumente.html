@@ -1,6 +1,6 @@
-<app-seite titel="Dokumente">
+<app-seite [titel]="t('bereich.dokumente')">
   <form role="search" (submit)="sucheNach($event, feld.value)">
-    <label for="dokumente-frage">Wonach suchst du?</label>
+    <label for="dokumente-frage">{{ t('suche.frage') }}</label>
     <div class="zeile">
       <input
         #feld
@@ -9,16 +9,16 @@
         maxlength="500"
         enterkeyhint="search"
         autocomplete="off"
-        placeholder="Stichwort, Nummer oder Frage"
+        [placeholder]="t('suche.beispiel')"
         [value]="frage()"
       />
-      <button type="submit" app-knopf art="haupt">Suchen</button>
+      <button type="submit" app-knopf art="haupt">{{ t('suche.suchen') }}</button>
     </div>
   </form>
 
-  <div class="wahl" role="group" aria-label="Wessen Dokumente">
+  <div class="wahl" role="group" [attr.aria-label]="t('suche.wessen')">
     <button type="button" [attr.aria-pressed]="!wer()" (click)="waehle({ wer: null })">
-      Meine
+      {{ t('suche.meine') }}
     </button>
     @for (person of andere(); track person.id) {
       <button
@@ -30,38 +30,43 @@
       </button>
     }
     <button type="button" [attr.aria-pressed]="wer() === alle" (click)="waehle({ wer: alle })">
-      Alle
+      {{ t('suche.alle') }}
     </button>
   </div>
 
   @if (ordner(); as ordner) {
     <div class="ordner">
       <p>
-        Ordner <strong>{{ ordner }}</strong>
+        @let text = teile('suche.ordner', 'ordner');
+        {{ text.davor
+        }}<strong
+          ><bdi>{{ ordner }}</bdi></strong
+        >{{ text.danach }}
       </p>
-      <button type="button" app-knopf (click)="waehle({ ordner: null })">Alle Ordner</button>
+      <button type="button" app-knopf (click)="waehle({ ordner: null })">
+        {{ t('suche.alleOrdner') }}
+      </button>
     </div>
   }
 
   <p class="neben">
     {{ einlesen() }}
-    <a routerLink="/dokumente/einlesen">Stand des Einlesens</a>
+    <a routerLink="/dokumente/einlesen">{{ t('einlesen.titel') }}</a>
   </p>
 
   <div class="ergebnis">
-    <p role="status" class="neben">{{ meldung() }}</p>
+    <p role="status" class="neben">{{ t(meldung()) }}</p>
     @if (quelle().error(); as fehler) {
-      <p role="alert">{{ fehlertext(fehler) }}</p>
+      <p role="alert">{{ t(fehlertext(fehler)) }}</p>
     }
     @if (nurWortlaut()) {
       <p class="hinweis">
-        Gerade findet die Suche nur Wörter, die genau so im Dokument stehen. Das eingebaute Modell
-        für Umschreibungen ist noch nicht bereit.
+        {{ t('suche.nurWortlaut') }}
       </p>
     }
 
     @if (zeilen().length) {
-      <ul [attr.aria-label]="frage() ? 'Gefundene Dokumente' : 'Dokumente'">
+      <ul [attr.aria-label]="t(frage() ? 'suche.gefundene' : 'bereich.dokumente')">
         @for (zeile of zeilen(); track zeile.dokument.id) {
           <li>
             <app-vorschaubild [nummer]="zeile.dokument.nummer" />
@@ -70,20 +75,26 @@
                 <a
                   [routerLink]="['/dokumente', zeile.dokument.nummer]"
                   [queryParams]="{ frage: frage() || null, wer: wer(), seite: zeile.seite }"
-                  >{{ zeile.dokument.titel }}</a
+                  ><bdi>{{ zeile.dokument.titel }}</bdi></a
                 >
               </h2>
               @if (zeile.auszug; as auszug) {
-                <p class="auszug">
+                <p class="auszug" dir="auto">
                   <app-markierter-text [text]="auszug.text" [marken]="auszug.marken" />
                 </p>
               }
               <p class="neben">
-                {{ kurz(zeile.dokument)
-                }}{{ zeile.seite ? ', Fundstelle auf Seite ' + zeile.seite : '' }}
+                {{
+                  zeile.seite
+                    ? t('suche.kurzMitFundstelle', {
+                        kurz: kurz(zeile.dokument),
+                        seite: zeile.seite,
+                      })
+                    : kurz(zeile.dokument)
+                }}
               </p>
               <p class="neben pfad">
-                {{ zeile.dokument.pfad ?? 'Die Datei liegt nicht mehr an ihrem Platz' }}
+                <bdi>{{ zeile.dokument.pfad ?? t('dokument.nichtMehrAmPlatz') }}</bdi>
               </p>
             </div>
           </li>
@@ -91,22 +102,30 @@
       </ul>
     } @else if (bereit() && wer() !== alle) {
       <button type="button" app-knopf (click)="waehle({ wer: alle })">
-        {{ frage() ? 'In allen Dokumenten suchen' : 'Alle Dokumente zeigen' }}
+        {{ t(frage() ? 'suche.inAllen' : 'suche.alleZeigen') }}
       </button>
     }
   </div>
 
-  @if (teile() > 1) {
-    <nav aria-label="Teile der Liste">
+  @if (anzahlTeile() > 1) {
+    <nav [attr.aria-label]="t('allgemein.teileDerListe')">
       @if (teil() > 1) {
-        <a app-knopf routerLink="." queryParamsHandling="merge" [queryParams]="{ teil: teil() - 1 }"
-          >Neuere</a
+        <a
+          app-knopf
+          routerLink="."
+          queryParamsHandling="merge"
+          [queryParams]="{ teil: teil() - 1 }"
+          >{{ t('allgemein.neuere') }}</a
         >
       }
-      <span>Teil {{ teil() }} von {{ teile() }}</span>
-      @if (teil() < teile()) {
-        <a app-knopf routerLink="." queryParamsHandling="merge" [queryParams]="{ teil: teil() + 1 }"
-          >Ältere</a
+      <span>{{ t('allgemein.teilVon', { teil: teil(), teile: anzahlTeile() }) }}</span>
+      @if (teil() < anzahlTeile()) {
+        <a
+          app-knopf
+          routerLink="."
+          queryParamsHandling="merge"
+          [queryParams]="{ teil: teil() + 1 }"
+          >{{ t('allgemein.aeltere') }}</a
         >
       }
     </nav>

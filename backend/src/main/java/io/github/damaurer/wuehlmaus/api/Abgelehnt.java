@@ -3,7 +3,7 @@ package io.github.damaurer.wuehlmaus.api;
 import org.springframework.http.HttpStatus;
 
 /**
- * Lehnt eine Eingabe mit einem Text ab, den die Oberfläche unverändert zeigt.
+ * Lehnt eine Eingabe mit einem Text ab, den die Oberfläche zeigt.
  *
  * <p>Der Text sagt, was zu tun ist. Er enthält keine Eingaben und verrät nichts, was die Person
  * nicht sehen darf.
@@ -11,24 +11,19 @@ import org.springframework.http.HttpStatus;
 public class Abgelehnt extends RuntimeException {
 
     private final HttpStatus status;
-    private final String titel;
-    private final String detail;
+    private final Text text;
 
-    public Abgelehnt(HttpStatus status, String titel, String detail) {
+    public Abgelehnt(HttpStatus status, Text text) {
+        super(text.schluessel());
         this.status = status;
-        this.titel = titel;
-        this.detail = detail;
+        this.text = text;
     }
 
     HttpStatus status() {
         return status;
     }
 
-    String titel() {
-        return titel;
-    }
-
-    public String detail() {
-        return detail;
+    public Text text() {
+        return text;
     }
 }

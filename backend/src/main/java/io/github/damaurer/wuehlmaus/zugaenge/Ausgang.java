@@ -1,5 +1,6 @@
 package io.github.damaurer.wuehlmaus.zugaenge;
 
+import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import java.io.DataInputStream;
 import java.io.IOException;
@@ -115,12 +116,8 @@ public class Ausgang implements SmartInitializingSingleton, DisposableBean {
         }
     }
 
-    public Optional<String> hinweis() {
-        return gestoert
-                ? Optional.of(
-                        "Geänderte Adressen, zum Beispiel für das LLM, gelten noch nicht, denn sie lassen sich"
-                                + " nicht weitergeben. Prüfe, ob auf dem Gerät noch Platz frei ist, und starte das Backend neu.")
-                : Optional.empty();
+    public Optional<Text> hinweis() {
+        return gestoert ? Optional.of(Text.von("ziel.nichtWeitergegeben")) : Optional.empty();
     }
 
     /** Alle Ziele, die mit Bestätigung des Verwalters außerhalb des Heimnetzes liegen dürfen. */

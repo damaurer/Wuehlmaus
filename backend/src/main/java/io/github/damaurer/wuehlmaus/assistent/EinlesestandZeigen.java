@@ -1,10 +1,10 @@
 package io.github.damaurer.wuehlmaus.assistent;
 
+import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.assistent.Chatfunktion.Lesen;
 import io.github.damaurer.wuehlmaus.einlesen.Einlesestand;
 import io.github.damaurer.wuehlmaus.einlesen.Einlesestand.Stand;
 import java.util.List;
-import java.util.Locale;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
@@ -49,39 +49,23 @@ class EinlesestandZeigen implements Lesen {
                 : null;
     }
 
-    static String text(Stand stand) {
+    static Text text(Stand stand) {
         if (stand.gefunden() == 0) {
-            return "Es ist noch kein Dokument da, das ich lesen könnte.";
+            return Text.von("chat.einlesen.nichts");
         }
         if (stand.gelesen() == stand.gefunden()) {
-            return stand.gefunden() == 1
-                    ? "Das einzige Dokument ist gelesen."
-                    : "Alle " + zahl(stand.gefunden()) + " Dokumente sind gelesen.";
+            return Text.von("chat.einlesen.alle", "anzahl", stand.gefunden());
         }
-        StringBuilder text = new StringBuilder(
-                stand.gefunden() == 1
-                        ? "Es gibt ein Dokument."
-                        : "Von " + zahl(stand.gefunden()) + " Dokumenten " + (stand.gelesen() == 1 ? "ist " : "sind ")
-                                + zahl(stand.gelesen()) + " gelesen.");
-        satz(text, stand.wartend(), "wartet noch", "warten noch");
-        satz(text, stand.gescheitert(), "ließ sich nicht lesen", "ließen sich nicht lesen");
-        satz(
-                text,
-                stand.vonHand(),
-                "ist nicht lesbar, hat aber Titel und Kategorie von Hand",
-                "sind nicht lesbar, haben aber Titel und Kategorie von Hand");
-        return text.toString();
-    }
-
-    private static void satz(StringBuilder text, long anzahl, String eines, String mehrere) {
-        if (anzahl > 0) {
-            text.append(' ')
-                    .append(anzahl == 1 ? "Eines " + eines : zahl(anzahl) + " " + mehrere)
-                    .append('.');
+        Text text = Text.von("chat.einlesen.gelesen", "gefunden", stand.gefunden(), "gelesen", stand.gelesen());
+        if (stand.wartend() > 0) {
+            text = text.dann(Text.von("chat.einlesen.wartend", "anzahl", stand.wartend()));
         }
-    }
-
-    private static String zahl(long anzahl) {
-        return String.format(Locale.GERMANY, "%,d", anzahl);
+        if (stand.gescheitert() > 0) {
+            text = text.dann(Text.von("chat.einlesen.gescheitert", "anzahl", stand.gescheitert()));
+        }
+        if (stand.vonHand() > 0) {
+            text = text.dann(Text.von("chat.einlesen.vonHand", "anzahl", stand.vonHand()));
+        }
+        return text;
     }
 }

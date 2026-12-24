@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../app.routes';
+import { wortlaut } from '../sprache/wortlaut.testhilfe';
 
 class Strom extends EventTarget {
   static readonly CLOSED = 2;
@@ -148,7 +149,12 @@ describe('Assistent', () => {
     expect(Strom.alle.length).toBe(1);
 
     const hinweis = 'Es ist noch kein LLM eingestellt.';
-    Strom.alle[0].schicke('ende', { ...offen, zustand: 'GESCHEITERT', hinweis, karten });
+    Strom.alle[0].schicke('ende', {
+      ...offen,
+      zustand: 'GESCHEITERT',
+      hinweis: wortlaut(hinweis),
+      karten,
+    });
     await zeichne();
     expect(text('h3')).toEqual(['Mietvertrag']);
     expect(text('.hinweis')).toEqual([hinweis]);
@@ -262,8 +268,8 @@ describe('Assistent', () => {
     const aktion = {
       id: 'k1',
       vorschau: {
-        titel: 'Titel ändern',
-        aenderungen: [{ was: 'Titel', vorher: 'Scan 004', nachher: 'Mietvertrag' }],
+        titel: wortlaut('Titel ändern'),
+        aenderungen: [{ was: wortlaut('Titel'), vorher: 'Scan 004', nachher: 'Mietvertrag' }],
       },
       dokumente: 1,
       zustand: 'OFFEN',
@@ -285,7 +291,8 @@ describe('Assistent', () => {
         {
           ...offen,
           zustand: 'FERTIG',
-          text: 'Vorbereitet.',
+          text: '',
+          eigenerText: wortlaut('Vorbereitet.'),
           karten: [{ nr: 1, dokument, seite: 1, quelle: false }],
           auftrag: true,
           aktion: { ...aktion, zustand },
@@ -330,7 +337,12 @@ describe('Assistent', () => {
 
     it('zeigt, warum es nicht mehr geht, und den neuen Stand', async () => {
       knopf('Ausführen')!.click();
-      await beantworte('POST', `${adresse}ausfuehrung`, { detail: 'Abgelaufen, leider.' }, 409);
+      await beantworte(
+        'POST',
+        `${adresse}ausfuehrung`,
+        { text: wortlaut('Abgelaufen, leider.') },
+        409,
+      );
       expect(text('app-aktionskarte [role=alert]')).toEqual(['Abgelaufen, leider.']);
       await beantworte('GET', '/api/gespraeche/g1', mitAktion('ABGELAUFEN'));
       expect(text('.stand')[0]).toContain('Es hat sich nichts geändert.');
@@ -368,7 +380,7 @@ describe('Assistent', () => {
     Strom.alle[1].schicke('ende', {
       ...offen,
       zustand: 'GESCHEITERT',
-      hinweis: 'Es ist noch kein LLM eingestellt.',
+      hinweis: wortlaut('Es ist noch kein LLM eingestellt.'),
     });
     await zeichne();
     expect(text('.hinweis')).toEqual(['Es ist noch kein LLM eingestellt.']);
@@ -377,7 +389,7 @@ describe('Assistent', () => {
   it('behält eine abgelehnte Nachricht im Eingabefeld', async () => {
     await oeffne('/assistent');
     schreibe('Noch da?');
-    await beantworte('POST', '/api/gespraeche', { detail: 'Gerade nicht.' }, 409);
+    await beantworte('POST', '/api/gespraeche', { text: wortlaut('Gerade nicht.') }, 409);
     expect(text('[role=alert]')).toEqual(['Gerade nicht.']);
     expect(seite().querySelector('textarea')!.value).toBe('Noch da?');
   });
@@ -403,12 +415,23 @@ describe('Assistent', () => {
   });
 
   it('führt zu der Stelle der App, die eine Antwort nennt', async () => {
-    const sprung = { text: 'Mein Konto öffnen', adresse: '/einstellungen', abschnitt: 'konto' };
-    const antwort = { ...offen, zustand: 'FERTIG', text: 'Dort.', auftrag: true, sprung };
+    const sprung = {
+      text: wortlaut('Mein Konto öffnen'),
+      adresse: '/einstellungen',
+      abschnitt: 'konto',
+    };
+    const antwort = {
+      ...offen,
+      zustand: 'FERTIG',
+      text: '',
+      eigenerText: wortlaut('Dort.'),
+      auftrag: true,
+      sprung,
+    };
     await oeffne('/assistent?gespraech=g1');
     await beantworte('GET', '/api/gespraeche/g1', { ...gespraech, nachrichten: [frage, antwort] });
     const [weg] = [...seite().querySelectorAll('li a')].filter(
-      (link) => link.textContent?.trim() === sprung.text,
+      (link) => link.textContent?.trim() === 'Mein Konto öffnen',
     );
     expect(weg.getAttribute('href')).toBe('/einstellungen#konto');
   });

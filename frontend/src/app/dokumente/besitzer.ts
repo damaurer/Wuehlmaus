@@ -1,21 +1,20 @@
 import type { components } from '../api/beschreibung';
+import type { Texte } from '../sprache/texte';
 
 export type Dokument = components['schemas']['Dokument'];
 
 /** Wessen Dokument es ist, zum Anhängen an einen Satz. */
-export function wessen({ gemeinsam, besitzer }: Dokument) {
+export function wessen({ gemeinsam, besitzer }: Dokument, { t, aufzaehlung }: Texte) {
   return gemeinsam
-    ? 'gemeinsames Dokument'
+    ? t('dokument.gemeinsames')
     : besitzer.length
-      ? `Dokument von ${aufzaehlung(besitzer)}`
-      : 'Dokument ohne Besitzer';
-}
-
-export function aufzaehlung(namen: readonly string[]) {
-  return new Intl.ListFormat('de').format(namen);
+      ? t('dokument.von', { namen: aufzaehlung(besitzer) })
+      : t('dokument.ohneBesitzer');
 }
 
 /** Wem es gehört, so wie es die Oberfläche nennt. */
-export function besitzerVon({ gemeinsam, besitzer }: Dokument) {
-  return gemeinsam ? 'Alle gemeinsam' : besitzer.join(', ') || 'Noch nicht zugeordnet';
+export function besitzerVon({ gemeinsam, besitzer }: Dokument, { t }: Texte) {
+  return gemeinsam
+    ? t('dokument.alleGemeinsam')
+    : besitzer.join(', ') || t('dokument.nochNichtZugeordnet');
 }

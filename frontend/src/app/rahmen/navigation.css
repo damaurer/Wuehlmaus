@@ -18,6 +18,12 @@ a {
   text-decoration: none;
 }
 
+a span {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
 a:hover {
   text-decoration: underline;
 }

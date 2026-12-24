@@ -12,15 +12,28 @@ import { Heimnetz } from './rahmen/heimnetz';
 import { Installation } from './rahmen/installation';
 import { Navigation } from './rahmen/navigation';
 import { WeitereBereiche } from './rahmen/weitere-bereiche';
+import { KiHinweis } from './sprache/ki-hinweis';
+import { Texte } from './sprache/texte';
 
 @Component({
-  imports: [Knopf, Navigation, RouterLink, RouterOutlet, Symbolbild, WeitereBereiche, Zugang],
+  imports: [
+    KiHinweis,
+    Knopf,
+    Navigation,
+    RouterLink,
+    RouterOutlet,
+    Symbolbild,
+    WeitereBereiche,
+    Zugang,
+  ],
   selector: 'app-root',
   styleUrl: './app.css',
   templateUrl: './app.html',
 })
 export class App {
   private readonly dokument = inject(DOCUMENT);
+  private readonly texte = inject(Texte);
+  protected readonly t = this.texte.t;
   protected readonly anmeldung = inject(Anmeldung);
   protected readonly heimnetz = inject(Heimnetz);
   protected readonly aktualisierung = inject(Aktualisierung);
@@ -38,6 +51,10 @@ export class App {
 
     const router = inject(Router);
     const titel = inject(TitleStrategy);
+    effect(() => {
+      this.texte.sprache();
+      untracked(() => titel.updateTitle(router.routerState.snapshot));
+    });
     let vorher = this.anmeldung.schritt();
     effect(() => {
       const schritt = this.anmeldung.schritt();
