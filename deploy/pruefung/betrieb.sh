@@ -63,7 +63,7 @@ lege_schluessel_an() {
   chmod 644 "$WUEHLMAUS_SCHLUESSEL/hauptschluessel"
 }
 einrichtung() { # Breite, Teil
-  (cd ../frontend && WUEHLMAUS_ADRESSE=$adresse WUEHLMAUS_CODE=${code:-} npm run test:einrichtung -- --project "$1" "$2") ||
+  (cd ../frontend && WUEHLMAUS_ADRESSE=$adresse WUEHLMAUS_CODE=${code:-} npm run test:einrichtung -- "$2" --project "$1") ||
     fehler "Die Einrichtung verhält sich im Browser nicht wie erwartet: $1, $2."
 }
 # Je Breite eine leere Installation. Am Handy liegt die Ablage in einem Ordner, den das Backend erst nicht
