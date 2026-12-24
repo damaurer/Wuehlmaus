@@ -14,7 +14,9 @@ x-modelldatei: &modelldatei /opt/wuehlmaus/modelle/bge-m3-q8_0.gguf
 services:
   datenbank:
     <<: *absicherung
-    image: pgvector/pgvector:1.0.0-pg18-trixie
+    image: wuehlmaus-datenbank
+    pull_policy: never # wird hier gebaut, nicht heruntergeladen
+    build: ./datenbank
     user: postgres
     # Ohne abgelehnte Befehle, sie enthalten Werte aus den Tabellen. Das Backend meldet sie ohne Werte.
     command: ['postgres', '-c', 'log_min_messages=log']
@@ -114,7 +116,9 @@ services:
   # Rechnet die Vektoren für die Suche nach Bedeutung, nur mit dem Prozessor.
   modell:
     <<: *absicherung
-    image: ghcr.io/ggml-org/llama.cpp:server-b13642
+    image: wuehlmaus-modell
+    pull_policy: never # wird hier gebaut, nicht heruntergeladen
+    build: ./modell
     user: '10001:10001'
     init: true
     # Wartet auf die Datei, falls das Laden erst später gelingt. Der Name hinter --alias steht später an
