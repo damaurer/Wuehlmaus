@@ -40,6 +40,7 @@ Der Assistent liest höchstens fünf Dokumente, und nur solche, deren bester Abs
 
 - **Unter diesen fünf** ist, wie schon unter den ersten drei, bei 41 von 44 Fragen das richtige Dokument. Das prüft `SuchgueteTest`.
 - **Ob die Antwort im Bestand steht,** lässt sich so nicht erkennen: Zu den Fragen ohne Antwort gibt es meistens trotzdem Treffer. Das erkennt erst das LLM, siehe [antworten.md](antworten.md).
+- **Namen** sucht der Assistent nicht mit, wenn sie schon festlegen, wessen Dokumente es sind. „Mira“ steht in fast jedem Dokument von ihr. Mit dem Namen fehlte bei „Wie lautet Miras Steuernummer?“ der Steuerbescheid unter den ersten fünf, ohne ihn ist er dabei.
 - **Dauer** von der Frage bis zu den Karten, mit dem echten Modell und 45 Dateien auf vier Prozessorkernen: 0,1 bis 0,4 Sekunden.
 
 ## Geschwindigkeit
