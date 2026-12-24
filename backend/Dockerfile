@@ -11,13 +11,14 @@ FROM eclipse-temurin:25.0.5.1_2-jre-resolute
 # Erst Korrekturen, die seit dem Bau des Basis-Images erschienen sind. Dann Texterkennung mit deutschem
 # Sprachpaket und Umwandler für HEIC und JPEG 2000. pebble ist ein Dienstverwalter aus dem Basis-Image,
 # den hier nichts braucht. postgresql-client enthält pg_dump für die Sicherung, seine Version gehört zu der in
-# deploy/datenbank.
+# deploy/datenbank. Die Verweise auf seine Hilfeseiten und die Einstellungen für Eingabezeilen braucht niemand.
 RUN apt-get update \
     && apt-get upgrade -y \
     && apt-get install -y --no-install-recommends \
         tesseract-ocr tesseract-ocr-deu libheif-examples libheif-plugin-libde265 libopenjp2-tools \
         postgresql-client-18 \
-    && rm -rf /var/lib/apt/lists/* /var/cache/ldconfig/* /var/log/* /usr/bin/pebble
+    && update-alternatives --remove-all psql.1.gz \
+    && rm -rf /var/lib/apt/lists/* /var/cache/ldconfig/* /var/log/* /usr/bin/pebble /etc/inputrc
 WORKDIR /opt/wuehlmaus
 # Bibliotheken zuerst: Sie ändern sich selten und bleiben so im Zwischenspeicher.
 COPY --from=bau /bau/schichten/dependencies/ ./
