@@ -17,7 +17,12 @@ import java.util.concurrent.TimeUnit;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.ai.chat.messages.SystemMessage;
+import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.stereotype.Component;
@@ -103,6 +108,26 @@ public class Llm implements LlmBereitschaft, SmartLifecycle {
                                     : "Das LLM wird gerade geprüft. Versuche es gleich noch einmal."));
         }
         return verbindung.chatModell(einstellung.test().zusatzangaben());
+    }
+
+    /**
+     * Lässt das LLM in einem festen Format antworten und wartet darauf.
+     *
+     * @param schema JSON-Schema. Nicht jeder Server hält sich daran, die Antwort ist also immer zu prüfen
+     * @return die Antwort, wie sie kam, manchmal leer
+     */
+    public String antworteImFormat(String anweisung, String text, String schema) throws LlmNichtBereit {
+        ChatModel modell = modell();
+        ChatResponse antwort = modell.call(new Prompt(
+                List.of(new SystemMessage(anweisung), new UserMessage(text)),
+                ((OpenAiChatOptions) modell.getOptions())
+                        .mutate()
+                        .outputSchema(schema)
+                        .build()));
+        String inhalt = antwort.getResult() == null
+                ? null
+                : antwort.getResult().getOutput().getText();
+        return inhalt == null ? "" : inhalt;
     }
 
     /** Wie viele Token das eingestellte LLM laut Verbindungstest auf einmal lesen kann. Leer, wenn unbekannt. */

@@ -26,6 +26,7 @@ class ModulgrenzenTest {
                         "betrieb",
                         "dokumente",
                         "einlesen",
+                        "einordnung",
                         "suche",
                         "texte");
     }

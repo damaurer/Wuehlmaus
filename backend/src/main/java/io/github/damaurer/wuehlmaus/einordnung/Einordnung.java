@@ -1,0 +1,187 @@
+package io.github.damaurer.wuehlmaus.einordnung;
+
+import io.github.damaurer.wuehlmaus.auftraege.Auftraege;
+import io.github.damaurer.wuehlmaus.auftraege.Auftrag;
+import io.github.damaurer.wuehlmaus.auftraege.Auftragsart;
+import io.github.damaurer.wuehlmaus.auftraege.NeuerAuftrag;
+import io.github.damaurer.wuehlmaus.dokumente.Dokumentaufnahme;
+import io.github.damaurer.wuehlmaus.dokumente.Kategorien;
+import io.github.damaurer.wuehlmaus.dokumente.Zuordnungen;
+import io.github.damaurer.wuehlmaus.dokumente.Zuordnungen.Vorschlag;
+import io.github.damaurer.wuehlmaus.einordnung.Haushalt.Person;
+import io.github.damaurer.wuehlmaus.modelle.Llm;
+import io.github.damaurer.wuehlmaus.modelle.LlmNichtBereit;
+import io.github.damaurer.wuehlmaus.suche.Bestaetigte;
+import io.github.damaurer.wuehlmaus.texte.TextGelesen;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.event.EventListener;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+
+/**
+ * Ordnet jedes Dokument mit Text von selbst ein. Je Dokument ist das eine Frage an das LLM.
+ *
+ * <p>Dateiname, Ordner und Quelle spielen keine Rolle, das LLM erfährt sie nicht.
+ */
+@Component
+class Einordnung implements Auftragsart {
+
+    static final String NAME = "dokument_einordnen";
+    private static final String DOKUMENT = "dokument";
+
+    private static final Logger LOG = LoggerFactory.getLogger(Einordnung.class);
+
+    /** Zuletzt, erst muss der Text da sein. Steht auch in V24__einordnung.sql. */
+    private static final int VORRANG = 5 * NeuerAuftrag.NORMALER_VORRANG;
+
+    /** Auf diese Seiten eines langen Scans wartet die Einordnung, auf weitere nicht. Steht auch in V24__einordnung.sql. */
+    private static final int ERSTE_SEITEN = 10;
+
+    /** Von längeren Dokumenten zählen auch Überschriften nur bis hierher. */
+    private static final int SEITEN_HOECHSTENS = 100;
+
+    private static final int ZEICHEN_JE_SEITE = 20_000;
+
+    /** Mehr hilft kaum und dauert auf Geräten ohne Grafikkarte lange. */
+    private static final int ZEICHEN_HOECHSTENS = 6_000;
+
+    private static final int ZEICHEN_MINDESTENS = 1_500;
+
+    /** So viele Token bleiben für die Anweisung und die Antwort frei. */
+    private static final int TOKEN_FREI = 1_500;
+
+    /** Deutsche Texte mit vielen Zahlen brauchen je Token nur so viele Zeichen. */
+    private static final double ZEICHEN_JE_TOKEN = 2.5;
+
+    private record Seite(String text, boolean vollstaendig) {}
+
+    private final JdbcClient jdbc;
+    private final Zuordnungen zuordnungen;
+    private final Kategorien kategorien;
+    private final Bestaetigte bestaetigte;
+    private final Llm llm;
+    private final Dokumentaufnahme aufnahme;
+    private final Auftraege auftraege;
+    private final ZoneId zeitzone;
+
+    Einordnung(
+            JdbcClient jdbc,
+            Zuordnungen zuordnungen,
+            Kategorien kategorien,
+            Bestaetigte bestaetigte,
+            Llm llm,
+            Dokumentaufnahme aufnahme,
+            Auftraege auftraege,
+            @Value("${wuehlmaus.zeitzone}") ZoneId zeitzone) {
+        this.jdbc = jdbc;
+        this.zuordnungen = zuordnungen;
+        this.kategorien = kategorien;
+        this.bestaetigte = bestaetigte;
+        this.llm = llm;
+        this.aufnahme = aufnahme;
+        this.auftraege = auftraege;
+        this.zeitzone = zeitzone;
+    }
+
+    /** Einmal je Inhalt. Ohne Text bleibt das Dokument im Eingang, denn worüber es ist, weiß niemand. */
+    @EventListener
+    void beiNeuemText(TextGelesen ereignis) {
+        UUID dokument = ereignis.dokument();
+        jdbc.sql("""
+                        select encode(t.sha256, 'hex') from textstand t
+                         where t.dokument_id = :dokument
+                           and exists (select from seite s where s.dokument_id = :dokument and s.text ~ '\\S')
+                           and not exists (
+                             select from seite s
+                              where s.dokument_id = :dokument and s.nr <= :ersteSeiten and s.gewinnung is null)
+                        """)
+                .param("dokument", dokument)
+                .param("ersteSeiten", ERSTE_SEITEN)
+                .query(String.class)
+                .optional()
+                .ifPresent(inhalt -> auftraege.stelleEin(NeuerAuftrag.fuer(NAME)
+                        .mitAngaben(Map.of(DOKUMENT, dokument.toString()))
+                        .mitVorrang(VORRANG)
+                        .fuerAltbestand(aufnahme.altbestand(dokument))
+                        .nurEinmal(NAME + ":" + dokument + ":" + inhalt)));
+    }
+
+    @Override
+    public String name() {
+        return NAME;
+    }
+
+    @Override
+    public boolean brauchtLlm() {
+        return true;
+    }
+
+    @Override
+    public Abschluss fuehreAus(Auftrag auftrag) throws LlmNichtBereit {
+        UUID dokument = UUID.fromString(auftrag.angaben().get(DOKUMENT));
+        if (zuordnungen.entschieden(dokument)) {
+            return Abschluss.NICHTS;
+        }
+        List<Seite> seiten = seiten(dokument);
+        Auszug auszug = Auszug.aus(
+                seiten.stream().map(Seite::text).toList(),
+                seiten.stream().anyMatch(seite -> !seite.vollstaendig()) || fehlenSeiten(dokument),
+                zeichen());
+        if (auszug.text().isEmpty()) {
+            return Abschluss.NICHTS;
+        }
+        Haushalt haushalt = new Haushalt(jdbc.sql("select id, name from person order by id")
+                .query(Person.class)
+                .list());
+        Pruefung pruefung =
+                new Pruefung(auszug, haushalt, zuordnungen.arten(), kategorien.mitUmfang(), LocalDate.now(zeitzone));
+        Angaben angaben = frage(pruefung);
+        if (!pruefung.brauchbar(angaben)) {
+            if (auftrag.versuch() == 1) {
+                throw new IllegalStateException("Das LLM hat keine brauchbare Antwort gegeben");
+            }
+            LOG.warn("Dokument {} ist ohne Hilfe des LLM eingeordnet, dessen Antwort war unbrauchbar", dokument);
+        }
+        Vorschlag vorschlag = pruefung.vorschlag(angaben, bestaetigte.zu(dokument, auszug.text()));
+        return () -> zuordnungen.ordneZu(dokument, vorschlag);
+    }
+
+    private Angaben frage(Pruefung pruefung) throws LlmNichtBereit {
+        Anfrage anfrage =
+                Anfrage.zu(pruefung.auszug().text(), pruefung.haushalt(), pruefung.arten(), pruefung.kategorien());
+        return Angaben.lies(llm.antworteImFormat(anfrage.anweisung(), anfrage.text(), anfrage.schema()))
+                .orElse(Angaben.KEINE);
+    }
+
+    private List<Seite> seiten(UUID dokument) {
+        return jdbc.sql("""
+                        select left(text, :zeichen) as text, length(text) <= :zeichen as vollstaendig from seite
+                         where dokument_id = :dokument and text <> '' and nr <= :seiten order by nr
+                        """)
+                .param("zeichen", ZEICHEN_JE_SEITE)
+                .param("dokument", dokument)
+                .param("seiten", SEITEN_HOECHSTENS)
+                .query(Seite.class)
+                .list();
+    }
+
+    /** Weil es so viele sind oder weil ihr Text noch erkannt wird. */
+    private boolean fehlenSeiten(UUID dokument) {
+        return jdbc.sql("select exists (select from seite where dokument_id = ? and (nr > ? or gewinnung is null))")
+                .params(dokument, SEITEN_HOECHSTENS)
+                .query(Boolean.class)
+                .single();
+    }
+
+    private int zeichen() {
+        double frei = (llm.textlaenge().orElse(Integer.MAX_VALUE) - (double) TOKEN_FREI) * ZEICHEN_JE_TOKEN;
+        return (int) Math.clamp(frei, ZEICHEN_MINDESTENS, ZEICHEN_HOECHSTENS);
+    }
+}

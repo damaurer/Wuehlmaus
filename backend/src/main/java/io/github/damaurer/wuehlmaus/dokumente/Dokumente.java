@@ -3,10 +3,12 @@ package io.github.damaurer.wuehlmaus.dokumente;
 import io.github.damaurer.wuehlmaus.api.Abgelehnt;
 import io.github.damaurer.wuehlmaus.api.NichtGefunden;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
+import io.github.damaurer.wuehlmaus.dokumente.Zuordnungen.Grund;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
@@ -17,6 +19,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Liest Dokumente im Namen einer Person und ändert ihre Angaben.
@@ -68,6 +71,7 @@ public class Dokumente {
     /**
      * @param nummer bleibt gleich, auch wenn die Datei umzieht
      * @param ordnerId fehlt, solange das Dokument im Eingang liegt
+     * @param datum das darin steht. Fehlt, solange es nicht feststeht
      * @param erstelltAm wann es in die Wühlmaus kam
      * @param pfad wo die Datei liegt, vom Ordner der Ablage oder des Bestands aus. Fehlt, wenn sie gerade
      *     nirgends zu finden ist
@@ -80,6 +84,7 @@ public class Dokumente {
             String titel,
             @Nullable UUID ordnerId,
             boolean gemeinsam,
+            @Nullable LocalDate datum,
             Instant erstelltAm,
             @Nullable String pfad,
             @Nullable String absender,
@@ -104,15 +109,34 @@ public class Dokumente {
 
     public record Eingang(Quellenart quelle, Instant am) {}
 
+    /** @param besitzer Name, fehlt bei gemeinsam */
+    public record Alternative(@Nullable String besitzer, String kategorie) {}
+
     /**
+     * Wie die Wühlmaus das Dokument eingeordnet hat.
+     *
+     * @param teilweiseGelesen sie hat dafür nur den Anfang und Überschriften gelesen
+     * @param alternativen wohin es auch gepasst hätte, das Wahrscheinlichste zuerst
+     */
+    public record Einordnung(
+            boolean unsicher, boolean teilweiseGelesen, List<Grund> gruende, List<Alternative> alternativen) {}
+
+    /**
+     * @param art zum Beispiel Rechnung, fehlt, solange keine feststeht
      * @param kategorie fehlt, solange keine feststeht
+     * @param ordner Namen der Ordner in der Wühlmaus, der oberste zuerst, leer im Eingang. Die Datei selbst
+     *     kann noch woanders liegen
+     * @param einordnung fehlt, solange es keine gibt
      * @param unlesbar das Lesen ergab keinen Text
      * @param dateien alle mit demselben Inhalt, die für {@link Dokument#pfad} maßgebliche zuerst
      * @param eingaenge der erste zuerst, mehrere, wenn derselbe Inhalt öfter kam
      */
     public record Einzelheiten(
             Dokument dokument,
+            @Nullable String art,
             @Nullable String kategorie,
+            List<String> ordner,
+            @Nullable Einordnung einordnung,
             boolean unlesbar,
             @Nullable String eingeliefertVon,
             List<Dateiort> dateien,
@@ -124,10 +148,12 @@ public class Dokumente {
     private final JdbcClient jdbc;
     private final TransactionTemplate transaktion;
     private final Kategorien kategorien;
+    private final JsonMapper json;
 
-    Dokumente(JdbcClient jdbc, TransactionTemplate transaktion, Kategorien kategorien) {
+    Dokumente(JdbcClient jdbc, TransactionTemplate transaktion, Kategorien kategorien, JsonMapper json) {
         this.jdbc = jdbc;
         this.kategorien = kategorien;
+        this.json = json;
         this.transaktion = transaktion;
     }
 
@@ -208,7 +234,54 @@ public class Dokumente {
                 .param(dokument.id())
                 .query(Boolean.class)
                 .single();
-        return new Einzelheiten(dokument, kategorie, unlesbar, eingeliefertVon, dateien, eingaenge);
+        String art = jdbc.sql(
+                        "select t.name from dokument d join dokumenttyp t on t.id = d.dokumenttyp_id where d.id = ?")
+                .param(dokument.id())
+                .query(String.class)
+                .optional()
+                .orElse(null);
+        return new Einzelheiten(
+                dokument,
+                art,
+                kategorie,
+                ordner(dokument.ordnerId()),
+                einordnung(dokument.id()),
+                unlesbar,
+                eingeliefertVon,
+                dateien,
+                eingaenge);
+    }
+
+    private List<String> ordner(@Nullable UUID ordner) {
+        return jdbc.sql("""
+                        with recursive kette as (
+                          select name, eltern_id, 1 as ebene from ordner where id = cast(? as uuid)
+                          union all
+                          select o.name, o.eltern_id, k.ebene + 1 from kette k join ordner o on o.id = k.eltern_id)
+                        select name from kette order by ebene desc
+                        """).param(ordner).query(String.class).list();
+    }
+
+    private @Nullable Einordnung einordnung(UUID dokument) {
+        List<Alternative> alternativen =
+                jdbc.sql("""
+                        select p.name as besitzer, k.name as kategorie
+                          from zuordnung z join zuordnung_alternative a on a.zuordnung_id = z.id
+                          join kategorie k on k.id = a.kategorie_id left join person p on p.id = a.person_id
+                         where z.dokument_id = ? and z.zustand <> 'ersetzt' order by a.nr
+                        """).param(dokument).query(Alternative.class).list();
+        return jdbc.sql("""
+                        select unsicher, teilweise_gelesen, gruende from zuordnung
+                         where dokument_id = ? and zustand <> 'ersetzt'
+                        """)
+                .param(dokument)
+                .query((satz, zeile) -> new Einordnung(
+                        satz.getBoolean("unsicher"),
+                        satz.getBoolean("teilweise_gelesen"),
+                        List.of(json.readValue(satz.getString("gruende"), Grund[].class)),
+                        alternativen))
+                .optional()
+                .orElse(null);
     }
 
     /**
@@ -237,7 +310,8 @@ public class Dokumente {
                               select d.id, d.nummer, d.titel, d.kategorie_id from dokument d where d.id = :dokument
                                  for no key update),
                             neu as (
-                              update dokument d set titel = :titel, kategorie_id = :kategorie, ergaenzt_am = now()
+                              update dokument d set titel = :titel, titel_von_hand = true, kategorie_id = :kategorie,
+                                     ergaenzt_am = now()
                                 from vorher v where d.id = v.id)
                             insert into protokoll (person_id, art, vorher, nachher)
                             select :ich, 'dokument_ergaenzt',
@@ -274,7 +348,7 @@ public class Dokumente {
         }
         jdbc.sql("""
                         with neu as (
-                          update dokument set titel = :titel where id = :dokument returning nummer)
+                          update dokument set titel = :titel, titel_von_hand = true where id = :dokument returning nummer)
                         insert into protokoll (person_id, art, vorher, nachher)
                         select :ich, 'dokument_umbenannt',
                                jsonb_build_object('dokument', nummer, 'titel', :bisher::text),
@@ -356,6 +430,7 @@ public class Dokumente {
                 satz.getString("titel"),
                 satz.getObject("ordner_id", UUID.class),
                 satz.getBoolean("gemeinsam"),
+                satz.getObject("datum", LocalDate.class),
                 satz.getObject("erstellt_am", OffsetDateTime.class).toInstant(),
                 satz.getString("pfad"),
                 satz.getString("absender"),
