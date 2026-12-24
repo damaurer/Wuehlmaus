@@ -102,6 +102,52 @@ class MigrationTest {
                                   from aktion""").query(String.class).single()).isEqualTo("Umbenennen|Titel|A|B");
     }
 
+    /** Was vor V34 geschah, steht auch im Verlauf des Dokuments. */
+    @Test
+    void ordnetAlteEintraegeIhremDokumentZu() {
+        besitzer("wuehlmaus").sql("create database verlauf").update();
+        JdbcClient verlauf = besitzer("verlauf");
+        flywayFuer("verlauf").target("33").load().migrate();
+        verlauf.sql("""
+                with d as (insert into dokument (titel) values ('Brief') returning id, nummer),
+                     a as (insert into ablage (id, art) values (gen_random_uuid(), 'ordner') returning id),
+                     f as (insert into datei (dokument_id, ablage_id, pfad, sha256, groesse, mime)
+                             select d.id, a.id, 'alt.pdf', sha256('x'), 1, 'application/pdf' from d, a returning id),
+                     hin as (insert into dateibewegung (datei_id, von_pfad, nach_pfad, sha256, zustand, ausgefuehrt_am)
+                               select id, 'alt.pdf', 'neu.pdf', sha256('x'), 'zurueckgenommen', now() from f
+                               returning id, datei_id),
+                     zurueck as (insert into dateibewegung
+                                   (datei_id, von_pfad, nach_pfad, sha256, zustand, ausgefuehrt_am, nimmt_zurueck)
+                                   select datei_id, 'neu.pdf', 'alt.pdf', sha256('x'), 'ausgefuehrt', now(), id from hin
+                                   returning id)
+                insert into protokoll (art, vorgang_id, nachher)
+                  select 'datei_verschoben', hin.id, jsonb_build_object('dokument', nummer, 'pfad', 'neu.pdf') from d, hin
+                  union all
+                  select 'datei_verschoben', zurueck.id, jsonb_build_object('dokument', nummer, 'pfad', 'alt.pdf')
+                    from d, zurueck
+                  union all
+                  select 'dokument_umbenannt', null, jsonb_build_object('dokument', nummer, 'titel', 'Brief') from d
+                  union all
+                  select 'angemeldet', null, '{"dokument": "keine Nummer"}' from d
+                """).update();
+
+        flywayFuer("verlauf").load().migrate();
+
+        assertThat(verlauf.sql("select art from protokoll where dokument_id = (select id from dokument) order by art")
+                        .query(String.class)
+                        .list())
+                .containsExactly("datei_verschoben", "datei_verschoben", "dokument_umbenannt");
+        assertThat(verlauf.sql("""
+                                select q.nachher ->> 'pfad' from protokoll p join protokoll q on q.id = p.nimmt_zurueck
+                                 where p.nachher ->> 'pfad' = 'alt.pdf'
+                                """).query(String.class).single()).isEqualTo("neu.pdf");
+        assertThat(verlauf.sql(
+                                "select count(*) from protokoll where nachher ->> 'datei' = (select id::text from datei)")
+                        .query(Long.class)
+                        .single())
+                .isEqualTo(2);
+    }
+
     @Test
     void jedeTabelleHatZeilenschutz() {
         assertThat(besitzer("wuehlmaus").sql("""

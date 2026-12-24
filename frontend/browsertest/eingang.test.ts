@@ -46,8 +46,32 @@ test('ein Vorschlag lässt sich ändern und auch danach noch einmal', async ({ p
   await einordnung.getByRole('button', { name: 'Verschieben' }).click();
   await expect(einordnung).toContainText('Gemeinsam / Energie / 2019');
   await expect(einordnung.getByRole('combobox')).toHaveCount(0);
-  await expect(page.getByText('Von selbst eingeordnet: Gemeinsam / Wohnen')).toBeVisible();
-  await expect(page.getByText('Verschoben von Prüfung:')).toHaveCount(2);
+
+  const verlauf = page.locator('app-verlaufsliste');
+  await expect(verlauf).toContainText('Eingeordnet in Gemeinsam / Wohnen');
+  await expect(verlauf.getByText(/^Verschoben von Gemeinsam/)).toHaveCount(2);
+  await expect(verlauf).toContainText('Es gibt eine neuere Änderung daran');
+  await verlauf.getByRole('button', { name: 'Rückgängig machen: Verschoben von' }).click();
+  await expect(einordnung).toContainText('Gemeinsam / Versicherung / ');
+  await passtInDieBreite(page);
+
+  // Auch das lässt sich zurücknehmen, hier über den Verlauf aller Dokumente.
+  await page.goto('/assistent');
+  await page.getByRole('textbox').fill('Mach die letzte Änderung rückgängig');
+  await page.getByRole('button', { name: 'Senden' }).click();
+  await page.getByRole('link', { name: 'Verlauf öffnen' }).last().click();
+  await expect(page.getByRole('heading', { name: 'Verlauf', level: 1 })).toBeVisible();
+  // Die Datei zieht im Hintergrund um, auch das steht irgendwann hier.
+  const letzte = verlauf
+    .getByRole('listitem')
+    .filter({ hasText: titel })
+    .filter({ hasText: 'Rückgängig gemacht: Verschoben von' })
+    .first();
+  await passtInDieBreite(page);
+  await letzte.getByRole('button').click();
+  await expect(page.getByText('Rückgängig gemacht.', { exact: true })).toBeVisible();
+  await letzte.getByRole('link', { name: titel }).click();
+  await expect(einordnung).toContainText('Gemeinsam / Energie / 2019');
 });
 
 test('aus einer Änderung ist eine Regel entstanden, sie lässt sich ändern und abschalten', async ({

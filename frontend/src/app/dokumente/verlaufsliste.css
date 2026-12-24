@@ -1,0 +1,57 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.meldung:focus {
+  outline: none;
+}
+
+[role='status']:empty,
+[role='alert']:empty {
+  display: none;
+}
+
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 12px 0;
+  border-top: 1px solid var(--farbe-linie);
+}
+
+li p {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.titel {
+  font-weight: 600;
+}
+
+.neben {
+  color: var(--farbe-nebentext);
+  font-size: 0.9375rem;
+}
+
+.hinweis {
+  padding: 10px 12px;
+  color: var(--farbe-warnung);
+  background: var(--farbe-warnung-flaeche);
+  border-radius: var(--rundung);
+}
+
+.knoepfe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

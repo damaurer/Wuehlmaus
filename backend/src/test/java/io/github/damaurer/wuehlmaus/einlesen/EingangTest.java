@@ -250,6 +250,29 @@ class EingangTest {
         assertThat(orte("geändert " + marke)).containsExactly("Intern/Scan " + marke + ".txt");
     }
 
+    /** Sie liegt schon wieder im Eingang, eingetragen ist das aber erst einen Augenblick später. */
+    @Test
+    void waehrendDesZuruecklegensHoltDerEingangSieNichtWiederHerein() throws Exception {
+        String inhalt = lege("Scan " + marke + ".txt", "unterwegs");
+        UUID dokument = warteAufDokument("Intern/Scan " + marke + ".txt");
+        warteAufRuhe();
+        arbeiter.stop();
+
+        nimmLetzteZurueck(dokument);
+        Files.move(ablage.resolve("Intern/Scan " + marke + ".txt"), ablage.resolve("Eingang/Scan " + marke + ".txt"));
+        // Ist die spätere Datei gefunden, hat ein ganzer Rundgang auch die zurückgelegte gesehen.
+        lege("Später " + marke + ".txt", "danach");
+        String funde = "select count(*) from fund where pfad = ?";
+        warteBis(() ->
+                assertThat(anzahl(funde, "Eingang/Später " + marke + ".txt")).isOne());
+        assertThat(anzahl(funde, "Eingang/Scan " + marke + ".txt")).isZero();
+
+        arbeiter.start();
+        warteAufPfad(dokument, "Eingang/Scan " + marke + ".txt");
+        warteAufDokument("Intern/Später " + marke + ".txt");
+        assertThat(orte(inhalt)).containsExactly("Eingang/Scan " + marke + ".txt");
+    }
+
     @Test
     void nurDieLetzteBewegungUndNurFuerBefugte() throws Exception {
         lege("Scan " + marke + ".txt", "Rechte");
@@ -485,11 +508,8 @@ class EingangTest {
     private List<String> protokoll(UUID dokument) {
         return daten(() -> jdbc.sql("""
                         select (vorher ->> 'pfad') || ' > ' || (nachher ->> 'pfad') from protokoll
-                         where art = 'datei_verschoben' and nachher ->> 'dokument' = ? order by id
-                        """)
-                .param(Long.toString(daten.nummer(dokument)))
-                .query(String.class)
-                .list());
+                         where art = 'datei_verschoben' and dokument_id = ? order by id
+                        """).param(dokument).query(String.class).list());
     }
 
     /** Alle Dateien der Ablage mit genau diesem Inhalt. */

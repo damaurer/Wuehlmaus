@@ -7,6 +7,9 @@ import io.github.damaurer.wuehlmaus.ablage.Pruefsumme;
 import io.github.damaurer.wuehlmaus.api.Abgelehnt;
 import io.github.damaurer.wuehlmaus.api.NichtGefunden;
 import io.github.damaurer.wuehlmaus.api.Text;
+import io.github.damaurer.wuehlmaus.dokumente.Protokoll.Aenderung;
+import io.github.damaurer.wuehlmaus.dokumente.Verlaufsart.Hindernis;
+import io.github.damaurer.wuehlmaus.dokumente.Verlaufsarten.Dateistand;
 import java.io.IOException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.NoSuchFileException;
@@ -67,11 +70,13 @@ public class Dateibewegungen {
     private final JdbcClient jdbc;
     private final TransactionTemplate transaktion;
     private final Dateiablage dateiablage;
+    private final Protokoll protokoll;
 
     /** Einer nach dem anderen: So bleibt ein freier Name frei, bis die Datei dort liegt. */
     private final ReentrantLock einzeln = new ReentrantLock();
 
-    Dateibewegungen(JdbcClient jdbc, TransactionTemplate transaktion, Dateiablage dateiablage) {
+    Dateibewegungen(JdbcClient jdbc, TransactionTemplate transaktion, Dateiablage dateiablage, Protokoll protokoll) {
+        this.protokoll = protokoll;
         this.jdbc = jdbc;
         this.transaktion = transaktion;
         this.dateiablage = dateiablage;
@@ -179,14 +184,20 @@ public class Dateibewegungen {
                         update dateibewegung set zustand = 'zurueckgenommen'
                          where id = (select nimmt_zurueck from dateibewegung where id = ?)
                         """).param(bewegung.id()).update();
-        jdbc.sql("""
-                        insert into protokoll (person_id, art, vorgang_id, vorher, nachher)
-                        select b.person_id, 'datei_verschoben', b.id,
-                               jsonb_build_object('dokument', d.nummer, 'pfad', b.von_pfad),
-                               jsonb_build_object('dokument', d.nummer, 'pfad', b.nach_pfad)
-                          from dateibewegung b join datei f on f.id = b.datei_id join dokument d on d.id = f.dokument_id
-                         where b.id = ?
-                        """).param(bewegung.id()).update();
+        record Umzug(
+                @Nullable UUID ich, UUID dokument, @Nullable UUID nimmtZurueck) {}
+        Umzug umzug = jdbc.sql("""
+                        select b.person_id as ich, f.dokument_id as dokument, b.nimmt_zurueck
+                          from dateibewegung b join datei f on f.id = b.datei_id where b.id = ?
+                        """).param(bewegung.id()).query(Umzug.class).single();
+        protokoll.schreibe(new Aenderung(
+                umzug.ich(),
+                Verlaufsarten.DATEI,
+                umzug.dokument(),
+                bewegung.id(),
+                new Dateistand(datei, bewegung.von().wert()),
+                new Dateistand(datei, bewegung.nach().wert()),
+                umzug.nimmtZurueck() == null ? null : protokoll.zuVorgang(Verlaufsarten.DATEI, umzug.nimmtZurueck())));
     }
 
     /** Die Datei hat jetzt diesen Inhalt. Damit rechnet der nächste Versuch. */
@@ -213,29 +224,10 @@ public class Dateibewegungen {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     Geplant nimmZurueck(UUID ich, UUID bewegung) {
-        Rueckweg weg = jdbc.sql("""
-                        select f.id as datei, b.von_pfad as von, b.nach_pfad as nach, f.pfad,
-                               encode(f.sha256, 'hex') as sha256, b.zustand, d.id as dokument, d.beschraenkt
-                          from dateibewegung b join datei f on f.id = b.datei_id join dokument d on d.id = f.dokument_id
-                         where b.id = :bewegung and
-                        """ + Dokumente.SICHTBAR + " for update of f")
-                .param("bewegung", bewegung)
-                .param("ich", ich)
-                .query(Rueckweg.class)
-                .optional()
-                .orElseThrow(NichtGefunden::new);
-        if (offeneZu(weg.datei()).isPresent()) {
-            throw abgelehnt(Text.von("bewegung.fehler.laeuft"));
-        }
-        if (!weg.zustand().equals("ausgefuehrt") || !weg.pfad().equals(weg.nach())) {
-            throw abgelehnt(Text.von("bewegung.fehler.nichtDieLetzte"));
-        }
-        if (weg.beschraenkt() && weg.von().startsWith(Ordnerschema.OFFEN + "/")) {
-            throw abgelehnt(Text.von("bewegung.fehler.beschraenkt"));
-        }
-        Ablagepfad ziel = new Ablagepfad(weg.von());
-        if (vergeben(ziel)) {
-            throw abgelehnt(Text.von("bewegung.fehler.belegt"));
+        Rueckweg weg = rueckweg(ich, bewegung, " for update of f");
+        Hindernis hindernis = hindernis(weg);
+        if (hindernis != null) {
+            throw abgelehnt(hindernis.grund());
         }
         UUID neu = jdbc.sql("""
                         insert into dateibewegung (datei_id, von_pfad, nach_pfad, sha256, nimmt_zurueck, person_id)
@@ -248,6 +240,39 @@ public class Dateibewegungen {
     }
 
     record Geplant(UUID dokument, UUID bewegung) {}
+
+    /** Warum sich diese Bewegung jetzt nicht zurücknehmen lässt, {@code null}, wenn nichts dagegen spricht. */
+    @Nullable
+    Hindernis hindernis(UUID ich, UUID bewegung) {
+        return hindernis(rueckweg(ich, bewegung, ""));
+    }
+
+    private @Nullable Hindernis hindernis(Rueckweg weg) {
+        if (offeneZu(weg.datei()).isPresent()) {
+            return new Hindernis(Text.von("bewegung.fehler.laeuft"), true);
+        }
+        if (!weg.zustand().equals("ausgefuehrt") || !weg.pfad().equals(weg.nach())) {
+            return new Hindernis(Text.von("bewegung.fehler.nichtDieLetzte"));
+        }
+        if (weg.beschraenkt() && weg.von().startsWith(Ordnerschema.OFFEN + "/")) {
+            return new Hindernis(Text.von("bewegung.fehler.beschraenkt"));
+        }
+        return vergeben(new Ablagepfad(weg.von())) ? new Hindernis(Text.von("bewegung.fehler.belegt")) : null;
+    }
+
+    private Rueckweg rueckweg(UUID ich, UUID bewegung, String sperre) {
+        return jdbc.sql("""
+                        select f.id as datei, b.von_pfad as von, b.nach_pfad as nach, f.pfad,
+                               encode(f.sha256, 'hex') as sha256, b.zustand, d.id as dokument, d.beschraenkt
+                          from dateibewegung b join datei f on f.id = b.datei_id join dokument d on d.id = f.dokument_id
+                         where b.id = :bewegung and
+                        """ + Dokumente.SICHTBAR + sperre)
+                .param("bewegung", bewegung)
+                .param("ich", ich)
+                .query(Rueckweg.class)
+                .optional()
+                .orElseThrow(NichtGefunden::new);
+    }
 
     private Bewegung bewege(
             @Nullable UUID datei,

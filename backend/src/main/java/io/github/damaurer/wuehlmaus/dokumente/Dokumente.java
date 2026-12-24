@@ -6,7 +6,9 @@ import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.dokumente.Aehnliche.Aehnliches;
 import io.github.damaurer.wuehlmaus.dokumente.Einordnungen.Einordnung;
-import io.github.damaurer.wuehlmaus.dokumente.Einordnungen.Ordnerwechsel;
+import io.github.damaurer.wuehlmaus.dokumente.Protokoll.Aenderung;
+import io.github.damaurer.wuehlmaus.dokumente.Verlaufsarten.Ergaenzungsstand;
+import io.github.damaurer.wuehlmaus.dokumente.Verlaufsarten.Titelstand;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
@@ -145,7 +147,6 @@ public class Dokumente {
      * @param ordner Namen der Ordner in der Wühlmaus, der oberste zuerst, leer im Eingang. Die Datei selbst
      *     kann noch woanders liegen
      * @param einordnung fehlt, solange es keine gibt
-     * @param einordnungen die jetzige und alle früheren, die älteste zuerst
      * @param unlesbar das Lesen ergab keinen Text
      * @param dateien alle mit demselben Inhalt, die für {@link Dokument#pfad} maßgebliche zuerst
      * @param eingaenge der erste zuerst, mehrere, wenn derselbe Inhalt öfter kam
@@ -158,7 +159,6 @@ public class Dokumente {
             @Nullable String kategorie,
             List<String> ordner,
             @Nullable Einordnung einordnung,
-            List<Ordnerwechsel> einordnungen,
             boolean unlesbar,
             @Nullable String eingeliefertVon,
             List<Dateiort> dateien,
@@ -175,6 +175,7 @@ public class Dokumente {
     private final Einordnungen einordnungen;
     private final Archivierung archivierung;
     private final Aehnliche aehnliche;
+    private final Protokoll protokoll;
 
     Dokumente(
             JdbcClient jdbc,
@@ -182,7 +183,9 @@ public class Dokumente {
             Kategorien kategorien,
             Einordnungen einordnungen,
             Archivierung archivierung,
-            Aehnliche aehnliche) {
+            Aehnliche aehnliche,
+            Protokoll protokoll) {
+        this.protokoll = protokoll;
         this.archivierung = archivierung;
         this.aehnliche = aehnliche;
         this.jdbc = jdbc;
@@ -288,7 +291,6 @@ public class Dokumente {
                 kategorie,
                 ordner(dokument.id()),
                 einordnungen.zu(List.of(dokument.id())).get(dokument.id()),
-                einordnungen.verlauf(dokument.id()),
                 unlesbar,
                 eingeliefertVon,
                 dateien,
@@ -371,37 +373,84 @@ public class Dokumente {
         }
         Zugriff.alsDienst(() -> transaktion.execute(status -> {
             UUID kategorieId = kategorieName.isEmpty() ? null : kategorien.findeOderLegeAn(kategorieName);
-            jdbc.sql("""
-                            with vorher as (
-                              select d.id, d.nummer, d.titel, d.kategorie_id from dokument d where d.id = :dokument
-                                 for no key update),
-                            neu as (
-                              update dokument d set titel = :titel, titel_von_hand = true, ergaenzt_am = now(),
-                                     kategorie_id = case when ordner_id is null then :kategorie::uuid else d.kategorie_id end
-                                from vorher v where d.id = v.id returning d.titel, d.kategorie_id)
-                            insert into protokoll (person_id, art, vorher, nachher)
-                            select :ich, 'dokument_ergaenzt',
-                                   jsonb_build_object('dokument', v.nummer, 'titel', v.titel,
-                                                      'kategorie', v.kategorie_id),
-                                   jsonb_build_object('dokument', v.nummer, 'titel', n.titel,
-                                                      'kategorie', n.kategorie_id)
-                              from vorher v, neu n
-                            """)
-                    .param("dokument", dokument)
-                    .param("titel", neuerTitel)
-                    .param("kategorie", kategorieId, Types.OTHER)
-                    .param("ich", ich)
-                    .update();
+            Ergaenzungsstand vorher = angaben(dokument);
+            setzeAngaben(
+                    ich,
+                    dokument,
+                    new Ergaenzungsstand(
+                            neuerTitel,
+                            liegtInOrdner(dokument) ? vorher.kategorie() : kategorieId,
+                            Instant.now(),
+                            true),
+                    null);
             return null;
         }));
+    }
+
+    private Ergaenzungsstand angaben(UUID dokument) {
+        return jdbc.sql("""
+                        select titel, kategorie_id, ergaenzt_am, titel_von_hand from dokument where id = ?
+                           for no key update
+                        """)
+                .param(dokument)
+                .query((satz, nr) -> new Ergaenzungsstand(
+                        satz.getString("titel"),
+                        satz.getObject("kategorie_id", UUID.class),
+                        zeitpunkt(satz, "ergaenzt_am"),
+                        satz.getBoolean("titel_von_hand")))
+                .single();
+    }
+
+    private boolean liegtInOrdner(UUID dokument) {
+        return jdbc.sql("select ordner_id is not null from dokument where id = ?")
+                .param(dokument)
+                .query(Boolean.class)
+                .single();
+    }
+
+    /** Ob Titel und Kategorie noch so sind. In einem Ordner gehört die Kategorie zu dessen Ort. */
+    boolean istNoch(UUID dokument, Ergaenzungsstand erwartet) {
+        return jdbc.sql("""
+                        select titel = ? and (ordner_id is not null or kategorie_id is not distinct from cast(? as uuid))
+                          from dokument where id = ?
+                        """)
+                .params(erwartet.titel(), erwartet.kategorie(), dokument)
+                .query(Boolean.class)
+                .single();
+    }
+
+    /**
+     * Setzt, was {@link #ergaenze} ändert. Läuft in einer Transaktion mit {@code Zugriff.alsDienst}. Ob die Person
+     * das darf, prüft der Aufrufer.
+     *
+     * @param nimmtZurueck Eintrag im Protokoll, {@code null}, wenn jemand die Angaben gerade macht
+     */
+    void setzeAngaben(UUID ich, UUID dokument, Ergaenzungsstand neu, @Nullable UUID nimmtZurueck) {
+        Ergaenzungsstand vorher = angaben(dokument);
+        jdbc.sql("""
+                        update dokument set titel = :titel, titel_von_hand = :vonHand, ergaenzt_am = :ergaenztAm,
+                               kategorie_id = case when ordner_id is null then cast(:kategorie as uuid) else kategorie_id end
+                         where id = :dokument
+                        """)
+                .param("titel", neu.titel())
+                .param("vonHand", neu.titelVonHand())
+                .param(
+                        "ergaenztAm",
+                        neu.ergaenztAm() == null ? null : neu.ergaenztAm().atOffset(ZoneOffset.UTC),
+                        Types.TIMESTAMP_WITH_TIMEZONE)
+                .param("kategorie", neu.kategorie())
+                .param("dokument", dokument)
+                .update();
+        protokoll.schreibe(new Aenderung(ich, Verlaufsarten.ERGAENZT, dokument, null, vorher, neu, nimmtZurueck));
     }
 
     /**
      * Ändert nur den Titel. Läuft in einer Transaktion mit {@code Zugriff.alsDienst} und prüft die Rechte selbst.
      *
      * @param bisher lautet er inzwischen anders, bleibt er stehen
+     * @param nimmtZurueck Eintrag im Protokoll, {@code null}, wenn es nicht darum geht, etwas zurückzunehmen
      */
-    void benenneUm(UUID ich, UUID dokument, String bisher, String titel) {
+    void benenneUm(UUID ich, UUID dokument, String bisher, String titel, @Nullable UUID nimmtZurueck) {
         String jetzt = jdbc.sql("select d.titel from dokument d where d.id = :dokument and " + SICHTBAR
                         + " for no key update of d")
                 .param("dokument", dokument)
@@ -412,20 +461,17 @@ public class Dokumente {
         if (!jetzt.equals(bisher)) {
             throw new Abgelehnt(HttpStatus.CONFLICT, Text.von("dokument.fehler.titelInzwischenGeaendert"));
         }
-        jdbc.sql("""
-                        with neu as (
-                          update dokument set titel = :titel, titel_von_hand = true where id = :dokument returning nummer)
-                        insert into protokoll (person_id, art, vorher, nachher)
-                        select :ich, 'dokument_umbenannt',
-                               jsonb_build_object('dokument', nummer, 'titel', :bisher::text),
-                               jsonb_build_object('dokument', nummer, 'titel', :titel::text)
-                          from neu
-                        """)
-                .param("titel", titel)
-                .param("bisher", bisher)
-                .param("dokument", dokument)
-                .param("ich", ich)
+        jdbc.sql("update dokument set titel = ?, titel_von_hand = true where id = ?")
+                .params(titel, dokument)
                 .update();
+        protokoll.schreibe(new Aenderung(
+                ich,
+                Verlaufsarten.UMBENANNT,
+                dokument,
+                null,
+                new Titelstand(bisher),
+                new Titelstand(titel),
+                nimmtZurueck));
     }
 
     /**

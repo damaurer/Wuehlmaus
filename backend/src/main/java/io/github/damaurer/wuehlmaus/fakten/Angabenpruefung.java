@@ -9,8 +9,10 @@ import io.github.damaurer.wuehlmaus.api.NichtGefunden;
 import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente;
+import io.github.damaurer.wuehlmaus.dokumente.Protokoll;
 import io.github.damaurer.wuehlmaus.fakten.Faktenauskunft.Fund;
 import io.github.damaurer.wuehlmaus.fakten.Faktenauskunft.Kennung;
+import io.github.damaurer.wuehlmaus.fakten.Faktenverlauf.Pruefstand;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -34,8 +36,15 @@ public class Angabenpruefung implements Aktionsart<Angabenpruefung.Angaben> {
     private final TransactionTemplate transaktion;
     private final Dokumente dokumente;
     private final Faktenauskunft auskunft;
+    private final Protokoll protokoll;
 
-    Angabenpruefung(JdbcClient jdbc, TransactionTemplate transaktion, Dokumente dokumente, Faktenauskunft auskunft) {
+    Angabenpruefung(
+            JdbcClient jdbc,
+            TransactionTemplate transaktion,
+            Dokumente dokumente,
+            Faktenauskunft auskunft,
+            Protokoll protokoll) {
+        this.protokoll = protokoll;
         this.jdbc = jdbc;
         this.transaktion = transaktion;
         this.dokumente = dokumente;
@@ -51,7 +60,7 @@ public class Angabenpruefung implements Aktionsart<Angabenpruefung.Angaben> {
         Kennung kennung = auskunft.finde(ich, nummer, fakt).kennung();
         String geprueft = bereinige(kennung.art(), wert);
         Zugriff.alsDienst(() -> transaktion.execute(status -> {
-            setze(ich, kennung, geprueft);
+            setze(ich, kennung, geprueft, null);
             return null;
         }));
     }
@@ -83,15 +92,44 @@ public class Angabenpruefung implements Aktionsart<Angabenpruefung.Angaben> {
 
     @Override
     public void fuehreAus(UUID ich, Angaben angaben) {
-        wechsle(ich, angaben.kennung(), angaben.vorher(), angaben.wert());
+        wechsle(ich, angaben.kennung(), angaben.vorher(), angaben.wert(), null);
     }
 
     @Override
     public void nimmZurueck(UUID ich, Angaben angaben) {
-        wechsle(ich, angaben.kennung(), angaben.wert(), angaben.vorher());
+        Kennung kennung = angaben.kennung();
+        UUID eintrag = protokoll.finde(
+                kennung.dokument(),
+                Faktenverlauf.GEPRUEFT,
+                pruefstand(kennung, angaben.vorher()),
+                pruefstand(kennung, angaben.wert()));
+        wechsle(ich, kennung, angaben.wert(), angaben.vorher(), eintrag);
     }
 
-    private void wechsle(UUID ich, Kennung kennung, @Nullable String bisher, @Nullable String neu) {
+    boolean giltNoch(UUID dokument, Pruefstand stand) {
+        return Objects.equals(geprueft(kennung(dokument, stand)), stand.wert());
+    }
+
+    /**
+     * Für den Verlauf. Läuft in einer Transaktion mit {@code Zugriff.alsDienst}. Ob die Person das darf, prüft der
+     * Aufrufer.
+     *
+     * @param nimmtZurueck Eintrag im Protokoll
+     */
+    void stelleHer(UUID ich, UUID dokument, Pruefstand stand, UUID nimmtZurueck) {
+        setze(ich, kennung(dokument, stand), stand.wert(), nimmtZurueck);
+    }
+
+    private static Kennung kennung(UUID dokument, Pruefstand stand) {
+        return new Kennung(dokument, Faktart.aus(stand.art()), stand.gelesen());
+    }
+
+    private static Pruefstand pruefstand(Kennung kennung, @Nullable String wert) {
+        return new Pruefstand(kennung.art().gespeichert(), kennung.gelesen(), wert);
+    }
+
+    private void wechsle(
+            UUID ich, Kennung kennung, @Nullable String bisher, @Nullable String neu, @Nullable UUID nimmtZurueck) {
         if (dokumente.finde(ich, List.of(kennung.dokument())).isEmpty()) {
             throw new NichtGefunden();
         }
@@ -99,12 +137,13 @@ public class Angabenpruefung implements Aktionsart<Angabenpruefung.Angaben> {
         if (!Objects.equals(geprueft(kennung), bisher)) {
             throw new Abgelehnt(HttpStatus.CONFLICT, Text.von("fakt.fehler.inzwischenGeaendert"));
         }
-        setze(ich, kennung, neu);
+        setze(ich, kennung, neu, nimmtZurueck);
     }
 
     /** @param wert {@code null} nimmt die Prüfung zurück */
-    private void setze(UUID ich, Kennung kennung, @Nullable String wert) {
+    private void setze(UUID ich, Kennung kennung, @Nullable String wert, @Nullable UUID nimmtZurueck) {
         sperre(kennung.dokument());
+        String vorher = geprueft(kennung);
         String art = kennung.art().gespeichert();
         if (wert == null) {
             jdbc.sql("delete from faktpruefung where dokument_id = ? and art = ? and gelesen = ?")
@@ -121,12 +160,14 @@ public class Angabenpruefung implements Aktionsart<Angabenpruefung.Angaben> {
                     .params(kennung.dokument(), art, kennung.gelesen(), wert, vergleichswert(kennung.art(), wert), ich)
                     .update();
         }
-        // Ohne den Wert: Das Protokoll bleibt lesbar, auch wenn das Dokument später beschränkt ist.
-        jdbc.sql("""
-                        insert into protokoll (person_id, art, nachher)
-                        select ?, 'angabe_geprueft', jsonb_build_object('dokument', nummer, 'art', ?::text, 'geprueft', ?::boolean)
-                          from dokument where id = ?
-                        """).params(ich, art, wert != null, kennung.dokument()).update();
+        protokoll.schreibe(new Protokoll.Aenderung(
+                ich,
+                Faktenverlauf.GEPRUEFT,
+                kennung.dokument(),
+                null,
+                pruefstand(kennung, vorher),
+                pruefstand(kennung, wert),
+                nimmtZurueck));
     }
 
     private void sperre(UUID dokument) {

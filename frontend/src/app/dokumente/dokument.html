@@ -75,11 +75,7 @@
             <ul>
               @for (fakt of gezeigteFakten(); track fakt.id) {
                 <li>
-                  <app-faktkarte
-                    [fakt]="fakt"
-                    (veraltet)="fakten.reload()"
-                    (gezeigt)="zeigeStelle()"
-                  />
+                  <app-faktkarte [fakt]="fakt" (veraltet)="ladeNeu()" (gezeigt)="zeigeStelle()" />
                 </li>
               }
             </ul>
@@ -197,26 +193,27 @@
             [nummer]="nummer()!"
             [ordner]="einzelheiten.value().ordner"
             [einordnung]="einzelheiten.value().einordnung"
-            (veraltet)="einzelheiten.reload()"
+            (veraltet)="ladeNeu()"
           />
         </section>
         @if (einzelheiten.value().bewegungen.length) {
           <app-umzuege
             [nummer]="nummer()!"
             [bewegungen]="einzelheiten.value().bewegungen"
-            (veraltet)="einzelheiten.reload()"
+            (veraltet)="ladeNeu()"
           />
         }
         <section>
           <h2>{{ t('dokument.verlauf') }}</h2>
-          <ol>
-            @for (eintrag of verlauf(); track $index) {
-              <li>
-                <p>{{ eintrag.was }}</p>
-                <p class="neben">{{ eintrag.am }}</p>
-              </li>
-            }
-          </ol>
+          <app-verlaufsliste [zeilen]="ereignisse()" (veraltet)="ladeNeu()" />
+          @if (verlauf.error(); as fehler) {
+            <p role="alert">{{ t(fehlertext(fehler)) }}</p>
+          }
+          @if (verlauf.hasValue() && verlauf.value().weitere) {
+            <a routerLink="/dokumente/verlauf" [queryParams]="{ dokument: nummer() }">{{
+              t('verlauf.ganzer')
+            }}</a>
+          }
         </section>
       </div>
     </div>

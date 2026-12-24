@@ -11,10 +11,10 @@ import { AngabenFormular } from './angaben-formular';
 import { besitzerVon } from './besitzer';
 import { Betrachter } from './betrachter';
 import { Faktkarte } from './faktkarte';
-import { ordnerpfad } from './einordnung';
 import { EinordnungAbschnitt } from './einordnung-abschnitt';
 import { Texte, angabe } from '../sprache/texte';
 import { Umzuege } from './umzuege';
+import { Verlaufsliste, type Verlaufszeile } from './verlaufsliste';
 
 type Quellenart = components['schemas']['Eingang']['quelle'];
 
@@ -50,6 +50,7 @@ const FAKTEN_ZUERST = 6;
     RouterLink,
     Seite,
     Umzuege,
+    Verlaufsliste,
   ],
   templateUrl: './dokument.html',
   styleUrl: './dokument.css',
@@ -131,55 +132,49 @@ export class Dokumentseite {
 
   protected gespeichert() {
     this.bearbeitet.set(false);
-    this.einzelheiten.reload();
+    this.ladeNeu();
   }
 
-  protected readonly verlauf = computed(() => {
+  protected readonly verlauf = lies('/api/verlauf', () => {
+    const dokument = this.nummer();
+    return dokument === undefined ? undefined : { suche: { dokument } };
+  });
+
+  /** Dazu, was nur am Dokument steht. Wohin die Datei gezogen ist, hat einen eigenen Abschnitt. */
+  protected readonly ereignisse = computed((): Verlaufszeile[] => {
     if (!this.einzelheiten.hasValue()) {
       return [];
     }
-    const { eingaenge, dateien, einordnungen } = this.einzelheiten.value();
+    const { eingaenge, dateien } = this.einzelheiten.value();
     const gelesenAm = this.inhalt.hasValue() ? this.inhalt.value().gelesenAm : undefined;
+    const { eintraege, weitere } = this.verlauf.hasValue()
+      ? this.verlauf.value()
+      : { eintraege: [], weitere: false };
+    // Fehlen ältere Einträge, sähe es sonst aus, als wäre dazwischen nichts geschehen.
+    const seit = weitere ? (eintraege.at(-1)?.am ?? '') : '';
     return [
-      ...eingaenge.map(({ am, quelle }, i) => ({
-        am,
-        was: i
-          ? this.t('dokument.nochEinmalGefunden', { quelle: angabe(QUELLEN[quelle]) })
-          : this.t('dokument.aufgenommen'),
-      })),
-      ...(gelesenAm ? [{ am: gelesenAm, was: this.t('dokument.inhaltGelesen') }] : []),
-      ...einordnungen.flatMap((wechsel) => this.schritte(wechsel)),
-      ...dateien.flatMap(({ vermisstSeit, pfad }) =>
-        vermisstSeit
-          ? [{ am: vermisstSeit, was: this.t('dokument.nichtMehrAnIhremPlatz', { pfad }) }]
-          : [],
-      ),
-    ]
-      .sort((a, b) => a.am.localeCompare(b.am))
-      .map(({ am, was }) => ({ was, am: this.texte.zeitpunkt(am) }));
+      ...eintraege.filter(({ art }) => art !== 'datei_verschoben'),
+      ...[
+        ...eingaenge.map(({ am, quelle }, i) => ({
+          am,
+          text: i
+            ? angabe('dokument.nochEinmalGefunden', { quelle: angabe(QUELLEN[quelle]) })
+            : angabe('dokument.aufgenommen'),
+        })),
+        ...(gelesenAm ? [{ am: gelesenAm, text: angabe('dokument.inhaltGelesen') }] : []),
+        ...dateien.flatMap(({ vermisstSeit, pfad }) =>
+          vermisstSeit
+            ? [{ am: vermisstSeit, text: angabe('dokument.nichtMehrAnIhremPlatz', { pfad }) }]
+            : [],
+        ),
+      ].filter(({ am }) => am >= seit),
+    ].sort((a, b) => b.am.localeCompare(a.am));
   });
 
-  /** Wohin es kam und, wenn das später geschah, dass es dabei blieb. */
-  private schritte({
-    am,
-    ordner: namen,
-    vonHand,
-    zurueck,
-    person: name,
-    entschiedenAm,
-  }: components['schemas']['Ordnerwechsel']) {
-    const ordner = ordnerpfad(namen, this.t);
-    const was = zurueck
-      ? this.t('vorschlag.verlauf.zurueck', { ordner })
-      : !vonHand
-        ? this.t('vorschlag.verlauf.vonSelbst', { ordner })
-        : name
-          ? this.t('vorschlag.verlauf.vonPerson', { ordner, name })
-          : this.t('vorschlag.verlauf.vonHand', { ordner });
-    const danach = name
-      ? this.t('vorschlag.verlauf.bestaetigt', { name })
-      : this.t('vorschlag.verlauf.angenommen');
-    return [{ am, was }, ...(entschiedenAm ? [{ am: entschiedenAm, was: danach }] : [])];
+  protected ladeNeu() {
+    this.einzelheiten.reload();
+    this.fakten.reload();
+    this.verlauf.reload();
   }
 
   protected groesse(bytes: number) {
