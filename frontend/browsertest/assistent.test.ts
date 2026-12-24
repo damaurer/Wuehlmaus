@@ -395,3 +395,49 @@ test('eine Steuernummer steht sofort da, auch ohne LLM, und lässt sich am Bild 
   await liste.getByRole('link', { name: 'Auf Seite 1 ansehen' }).click();
   await expect(page.locator('.wort')).toBeInViewport();
 });
+
+test('eine Nummer, die jemand anderem gehört, lässt sich umhängen und wieder zurück', async ({
+  page,
+}) => {
+  const frage = 'Wie lautet meine Steuernummer?';
+  await schreibe(page, frage);
+  const erste = nachrichten(page).nth(1);
+  const karte = erste.locator('app-faktkarte.gross');
+  await expect(karte).toContainText('Prüfung');
+
+  // Im Chat über eine Karte, die erst nach der Bestätigung gilt.
+  await schreibe(page, 'Das ist nicht meine Steuernummer, die gehört dem Vermieter');
+  const aktion = nachrichten(page).nth(3).locator('app-aktionskarte');
+  await expect(aktion).toContainText('Niemandem von uns');
+  await passtInDieBreite(page);
+  await aktion.getByRole('button', { name: 'Ausführen' }).click();
+  await expect(karte).toContainText('gehört inzwischen nicht mehr zu deiner Frage');
+  await schreibe(page, frage);
+  await expect(nachrichten(page)).toHaveCount(6);
+  await expect(nachrichten(page).last()).toContainText('Dazu kenne ich keine Nummer.');
+  await expect(nachrichten(page).last().locator('app-faktkarte')).toHaveCount(0);
+  await aktion.getByRole('button', { name: 'Rückgängig machen' }).click();
+  await expect(karte).toContainText('Prüfung');
+  await expect(karte).not.toContainText('nicht mehr zu deiner Frage');
+
+  // An der Karte selbst.
+  await karte.getByRole('button', { name: 'Gehört jemand anderem' }).click();
+  await karte.getByRole('button', { name: 'Speichern' }).click();
+  await expect(karte.getByRole('alert')).toContainText('Wähle aus, wem die Nummer gehört.');
+  await karte.getByRole('checkbox', { name: 'Niemandem von uns' }).check();
+  await passtInDieBreite(page);
+  await karte.getByRole('button', { name: 'Speichern' }).click();
+  await expect(karte).toContainText('gehört inzwischen nicht mehr zu deiner Frage');
+  await expect(karte.getByRole('status')).toBeFocused();
+
+  // Auf der Seite des Dokuments zurücknehmen.
+  await karte.getByRole('link', { name: 'Auf Seite 1 ansehen' }).click();
+  const angabe = page.locator('.angaben app-faktkarte').filter({ hasText: 'Steuernummer' }).first();
+  await expect(angabe).toContainText('Gehört jemand anderem');
+  await angabe.getByRole('button', { name: 'Zuordnen' }).click();
+  await angabe.getByRole('checkbox', { name: 'Wie von selbst erkannt' }).check();
+  await passtInDieBreite(page);
+  await angabe.getByRole('button', { name: 'Speichern' }).click();
+  await expect(angabe).toContainText('Zugeordnet.');
+  await expect(angabe).toContainText('Prüfung');
+});

@@ -119,7 +119,7 @@ record Ortsangabe(
     }
 
     /** Der ganze Name und der Vorname, sofern ihn nur eine Person trägt. Die längsten zuerst. */
-    private static Map<String, UUID> namen(Map<UUID, String> personen) {
+    static Map<String, UUID> namen(Map<UUID, String> personen) {
         Map<String, UUID> ergebnis = new HashMap<>();
         Set<String> mehrdeutig = new HashSet<>();
         personen.forEach((id, name) -> {

@@ -264,9 +264,19 @@ export class Assistent {
   /** Womit die App eine Frage selbst beantwortet hat, und was es dazu sonst noch gibt. */
   protected faktenVon({ fakten }: Nachricht) {
     return {
-      antwort: fakten.filter((fakt) => !fakt.weiterer).map(({ angabe }) => angabe),
-      weitere: fakten.filter((fakt) => fakt.weiterer).map(({ angabe }) => angabe),
+      antwort: fakten.filter((fakt) => !fakt.weiterer),
+      weitere: fakten.filter((fakt) => fakt.weiterer),
     };
+  }
+
+  /** Zu einer Nummer, die das LLM jemand anderem zugeschrieben hat. */
+  protected wemGehoert({ wert, personen }: Nachricht['umgehaengte'][number]) {
+    return personen.length
+      ? this.t('chat.fakt.umgehaengt.personen', {
+          wert,
+          namen: this.texte.aufzaehlung(personen),
+        })
+      : this.t('chat.fakt.umgehaengt.niemand', { wert });
   }
 
   /** In wessen Dokumenten gesucht wurde. Bei den eigenen steht es nur da, wenn sich nichts fand. */

@@ -231,7 +231,7 @@ class FunktionskatalogTest {
     }
 
     private @Nullable Ergebnis nimmAn(Funktionskatalog katalog, String nachricht) {
-        return Zugriff.alsPerson(erika, () -> katalog.nimmAn(erika, nachricht, null));
+        return Zugriff.alsPerson(erika, () -> katalog.nimmAn(erika, nachricht, null, List.of()));
     }
 
     private UUID dokument(String titel, UUID besitzer) {

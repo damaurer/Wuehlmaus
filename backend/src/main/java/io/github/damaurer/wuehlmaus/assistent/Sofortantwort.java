@@ -3,7 +3,6 @@ package io.github.damaurer.wuehlmaus.assistent;
 import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.assistent.Fragedeutung.Suchauftrag;
 import io.github.damaurer.wuehlmaus.assistent.Fragedeutung.Vorher;
-import io.github.damaurer.wuehlmaus.fakten.Faktart;
 import io.github.damaurer.wuehlmaus.fakten.Faktenauskunft;
 import io.github.damaurer.wuehlmaus.fakten.Faktenauskunft.Auskunft;
 import io.github.damaurer.wuehlmaus.fakten.Faktenauskunft.Fund;
@@ -25,8 +24,14 @@ class Sofortantwort {
     /**
      * @param text der Satz zu den Werten
      * @param weitere erscheinen nur auf Wunsch
+     * @param dahinter nicht zu sehen, aber der Text sagt etwas darüber. Meistens leer
      */
-    record Ergebnis(Suchauftrag auftrag, Text text, List<Fund> antwort, List<Fund> weitere) {}
+    record Ergebnis(Suchauftrag auftrag, Text text, List<Fund> antwort, List<Fund> weitere, List<Fund> dahinter) {
+
+        Ergebnis(Suchauftrag auftrag, Text text, List<Fund> antwort, List<Fund> weitere) {
+            this(auftrag, text, antwort, weitere, List.of());
+        }
+    }
 
     private static final Pattern MEIN = Pattern.compile("(?iu)(?<!\\p{L})mein");
 
@@ -60,11 +65,21 @@ class Sofortantwort {
         if (auftrag == null || gefragt == null || !auftrag.jahre().isEmpty()) {
             return null;
         }
-        Auskunft auskunft = auskunft(ich, gefragt, auftrag, frage);
+        Gesucht gesucht = gesucht(ich, gefragt, auftrag, frage);
+        Auskunft auskunft = auskunft(ich, gefragt, gesucht);
         List<Fund> aktuelle = auskunft.aktuelle();
         List<Fund> weitere = auskunft.weitere();
         if (aktuelle.isEmpty()) {
-            return null;
+            // Das LLM fände die Nummer im Dokument und hielte sie wieder für die gesuchte.
+            List<Fund> umgehaengte = nurVon(gefragt, fakten.umgehaengte(ich, gesucht));
+            return umgehaengte.isEmpty()
+                    ? null
+                    : new Ergebnis(
+                            auftrag,
+                            Text.von("chat.fakt.gehoertAnderen"),
+                            List.of(),
+                            List.of(),
+                            umgehaengte.subList(0, 1));
         }
         if (!gefragt.aeltere()) {
             Text text = Text.von("chat.fakt.gefunden", "werte", aktuelle.size(), "weitere", weitere.size());
@@ -75,7 +90,7 @@ class Sofortantwort {
                 : new Ergebnis(auftrag, Text.von("chat.fakt.aeltere", "werte", weitere.size()), weitere, aktuelle);
     }
 
-    private Auskunft auskunft(UUID ich, Faktfrage gefragt, Suchauftrag auftrag, String frage) {
+    private static Gesucht gesucht(UUID ich, Faktfrage gefragt, Suchauftrag auftrag, String frage) {
         boolean nurEigene = MEIN.matcher(auftrag.text() + " " + frage).find()
                 || !auftrag.bei().isEmpty() && !auftrag.bei().equals(Set.of(ich));
         boolean auchGemeinsame = switch (gefragt.art()) {
@@ -85,16 +100,19 @@ class Sofortantwort {
             case NUMMER -> !nurEigene;
             default -> true;
         };
-        Auskunft auskunft = fakten.schlageNach(
-                ich, new Gesucht(gefragt.art(), gefragt.bezeichnung(), auftrag.bei(), auchGemeinsame));
-        return gefragt.art() != Faktart.NUMMER || gefragt.absender().isEmpty()
-                ? auskunft
-                : new Auskunft(nurVon(gefragt, auskunft.aktuelle()), nurVon(gefragt, auskunft.weitere()));
+        return new Gesucht(gefragt.art(), gefragt.bezeichnung(), auftrag.bei(), auchGemeinsame);
+    }
+
+    private Auskunft auskunft(UUID ich, Faktfrage gefragt, Gesucht gesucht) {
+        Auskunft auskunft = fakten.schlageNach(ich, gesucht);
+        return new Auskunft(nurVon(gefragt, auskunft.aktuelle()), nurVon(gefragt, auskunft.weitere()));
     }
 
     private static List<Fund> nurVon(Faktfrage gefragt, List<Fund> funde) {
-        return funde.stream()
-                .filter(fund -> gefragt.passtZu(fund.dokument().absender()))
-                .toList();
+        return gefragt.absender().isEmpty()
+                ? funde
+                : funde.stream()
+                        .filter(fund -> gefragt.passtZu(fund.dokument().absender()))
+                        .toList();
     }
 }

@@ -5,13 +5,13 @@
       <div>
         <dt>{{ t('aktion.bisher', { was: zeile.was }) }}</dt>
         <dd>
-          <bdi>{{ zeile.vorher ?? t('aktion.nichts') }}</bdi>
+          <bdi>{{ zeile.vorher ? t(zeile.vorher) : t('aktion.nichts') }}</bdi>
         </dd>
       </div>
       <div>
         <dt>{{ t('aktion.neu', { was: zeile.was }) }}</dt>
         <dd class="neu">
-          <bdi>{{ zeile.nachher ?? t('aktion.nichts') }}</bdi>
+          <bdi>{{ zeile.nachher ? t(zeile.nachher) : t('aktion.nichts') }}</bdi>
         </dd>
       </div>
     }

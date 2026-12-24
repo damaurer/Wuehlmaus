@@ -48,7 +48,7 @@ public class Angabenpruefung implements Aktionsart<Angabenpruefung.Angaben> {
      * @param wert was im Dokument steht. Zum Bestätigen der, den die Person gerade sieht
      */
     void pruefe(UUID ich, long nummer, UUID fakt, @Nullable String wert) {
-        Kennung kennung = auskunft.kennung(ich, nummer, fakt);
+        Kennung kennung = auskunft.finde(ich, nummer, fakt).kennung();
         String geprueft = bereinige(kennung.art(), wert);
         Zugriff.alsDienst(() -> transaktion.execute(status -> {
             setze(ich, kennung, geprueft);
@@ -60,9 +60,6 @@ public class Angabenpruefung implements Aktionsart<Angabenpruefung.Angaben> {
     public Plan<?> plane(Fund fund, String wert) {
         String neu = bereinige(fund.kennung().art(), wert);
         String bisher = fund.angabe().wert();
-        Text was = fund.angabe().bezeichnung() == null
-                ? name(fund.kennung().art())
-                : Text.von("allgemein.wortlaut", "text", fund.angabe().bezeichnung());
         return new Plan<>(
                 this,
                 new Angaben(fund.kennung(), geprueft(fund.kennung()), neu),
@@ -70,7 +67,7 @@ public class Angabenpruefung implements Aktionsart<Angabenpruefung.Angaben> {
                         neu.equals(bisher)
                                 ? Text.von("aktion.angabeBestaetigen")
                                 : Text.von("aktion.angabeBerichtigen"),
-                        List.of(new Aenderung(was, bisher, neu))),
+                        List.of(new Aenderung(fund.angabe().was(), bisher, neu))),
                 Set.of(fund.kennung().dokument()));
     }
 
@@ -186,18 +183,5 @@ public class Angabenpruefung implements Aktionsart<Angabenpruefung.Angaben> {
 
     private static Abgelehnt abgelehnt(Text text) {
         return new Abgelehnt(HttpStatus.BAD_REQUEST, text);
-    }
-
-    private static Text name(Faktart art) {
-        return switch (art) {
-            case IBAN -> Text.von("fakt.art.iban");
-            case STEUER_ID -> Text.von("fakt.art.steuerId");
-            case STEUERNUMMER -> Text.von("fakt.art.steuernummer");
-            case NUMMER -> Text.von("fakt.art.nummer");
-            case BETRAG -> Text.von("fakt.art.betrag");
-            case FRIST -> Text.von("fakt.art.frist");
-            case DATUM -> Text.von("fakt.art.datum");
-            case SONSTIGES -> Text.von("fakt.art.sonstiges");
-        };
     }
 }

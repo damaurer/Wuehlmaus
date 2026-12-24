@@ -1,5 +1,6 @@
 package io.github.damaurer.wuehlmaus.assistent;
 
+import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Faktantwort;
 import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Nachricht;
 import java.text.Normalizer;
 import java.util.List;
@@ -14,8 +15,10 @@ import org.jspecify.annotations.Nullable;
  * @param text die Nachricht der Person in einer Zeile, ohne Satzzeichen am Ende
  * @param vorige die letzte Antwort im Gespräch, fehlt am Anfang. Ihre Karten sagen, worauf sich „es“ bezieht,
  *     ihr Text darf nie einen Auftrag ergeben
+ * @param genannte die Angaben, die die App zuletzt selbst genannt hat, auch wenn sie danach nachgefragt oder eine
+ *     Karte gezeigt hat
  */
-record Auftrag(UUID ich, String text, @Nullable Nachricht vorige) {
+record Auftrag(UUID ich, String text, @Nullable Nachricht vorige, List<Faktantwort> genannte) {
 
     /** „Wie kann ich ein Dokument umbenennen?“ ist eine Frage. */
     static final String KEINE_FRAGE =
@@ -25,8 +28,8 @@ record Auftrag(UUID ich, String text, @Nullable Nachricht vorige) {
     static final String BITTE =
             "(?:(?:hallo|bitte|kannst du|könntest du|würdest du|ich möchte|ich will)(?: bitte)?[ ,]+)*";
 
-    static Auftrag aus(UUID ich, String nachricht, @Nullable Nachricht vorige) {
-        return new Auftrag(ich, einzeilig(nachricht), vorige);
+    static Auftrag aus(UUID ich, String nachricht, @Nullable Nachricht vorige, List<Faktantwort> genannte) {
+        return new Auftrag(ich, einzeilig(nachricht), vorige, genannte);
     }
 
     static String einzeilig(String nachricht) {

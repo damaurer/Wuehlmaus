@@ -96,8 +96,10 @@ class MigrationTest {
                 .isEqualTo("Unvollständig.");
         assertThat(saetze.sql("""
                                 select concat_ws('|', vorschau #>> '{titel,werte,text}',
-                                  vorschau #>> '{aenderungen,0,was,werte,text}', vorschau #>> '{aenderungen,0,nachher}')
-                                  from aktion""").query(String.class).single()).isEqualTo("Umbenennen|Titel|B");
+                                  vorschau #>> '{aenderungen,0,was,werte,text}',
+                                  vorschau #>> '{aenderungen,0,vorher,werte,text}',
+                                  vorschau #>> '{aenderungen,0,nachher,werte,text}')
+                                  from aktion""").query(String.class).single()).isEqualTo("Umbenennen|Titel|A|B");
     }
 
     @Test

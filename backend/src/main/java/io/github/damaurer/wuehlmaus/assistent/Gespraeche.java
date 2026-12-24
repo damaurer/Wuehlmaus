@@ -1,6 +1,7 @@
 package io.github.damaurer.wuehlmaus.assistent;
 
 import static java.util.stream.Collectors.groupingBy;
+import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.mapping;
 import static java.util.stream.Collectors.toList;
 import static java.util.stream.Collectors.toMap;
@@ -31,6 +32,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -39,12 +41,14 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.concurrent.DelegatingSecurityContextRunnable;
 import org.springframework.stereotype.Component;
@@ -137,6 +141,8 @@ public class Gespraeche {
      * @param sprung die Stelle der App, an der es weitergeht
      * @param fakten womit die App eine Frage selbst beantwortet hat. Sie kommen wie die Karten frisch aus der
      *     Datenbank
+     * @param umgehaengte Nummern in {@code text}, von denen jemand gesagt hat, dass sie anderen gehören als denen,
+     *     nach denen gefragt war
      */
     public record Nachricht(
             UUID id,
@@ -153,10 +159,14 @@ public class Gespraeche {
             boolean auftrag,
             @Nullable Aktionskarte aktion,
             @Nullable Sprung sprung,
-            List<Faktantwort> fakten) {}
+            List<Faktantwort> fakten,
+            List<Faktangabe> umgehaengte) {}
 
-    /** @param weiterer nicht die Antwort selbst, etwa ein älterer Wert */
-    public record Faktantwort(Faktangabe angabe, boolean weiterer) {}
+    /**
+     * @param weiterer nicht die Antwort selbst, etwa ein älterer Wert
+     * @param andererPerson gehört inzwischen nicht mehr zu denen, nach denen gefragt war
+     */
+    public record Faktantwort(Faktangabe angabe, boolean weiterer, boolean andererPerson) {}
 
     /** @param nachrichten die älteste zuerst, auf jede Frage folgt eine Antwort */
     public record Gespraech(UUID id, String titel, List<Nachricht> nachrichten) {}
@@ -259,7 +269,8 @@ public class Gespraeche {
                     antworten.antworte(
                             lauf[0],
                             grundlage.nachrichten(),
-                            (inhalt, zustand, hinweis) -> speichere(antwort, inhalt, zustand, hinweis, grundlage));
+                            (inhalt, zustand, hinweis) -> mitUmgehaengten(
+                                    ich, ergebnis.id(), speichere(antwort, inhalt, zustand, hinweis, grundlage)));
                     return null;
                 });
             } finally {
@@ -281,7 +292,7 @@ public class Gespraeche {
         Nachricht antwort = nachrichten.getLast();
         Nachricht vorige = nachrichten.size() < 4 ? null : nachrichten.get(nachrichten.size() - 3);
         try {
-            Ergebnis ergebnis = funktionskatalog.nimmAn(ich, frage, vorige);
+            Ergebnis ergebnis = funktionskatalog.nimmAn(ich, frage, vorige, zuletztGenannte(nachrichten));
             if (ergebnis == null) {
                 return false;
             }
@@ -355,7 +366,8 @@ public class Gespraeche {
         jdbc.sql("select merke_belege(?, ?, '{}')")
                 .params(
                         antwort,
-                        Stream.concat(ergebnis.antwort().stream(), ergebnis.weitere().stream())
+                        Stream.of(ergebnis.antwort(), ergebnis.weitere(), ergebnis.dahinter())
+                                .flatMap(List::stream)
                                 .map(fund -> fund.dokument().id())
                                 .distinct()
                                 .toArray(UUID[]::new))
@@ -495,6 +507,7 @@ public class Gespraeche {
                 false,
                 null,
                 null,
+                List.of(),
                 List.of());
         try {
             transaktion.executeWithoutResult(status -> {
@@ -536,6 +549,7 @@ public class Gespraeche {
                     false,
                     null,
                     null,
+                    List.of(),
                     List.of());
         }
     }
@@ -570,7 +584,8 @@ public class Gespraeche {
                                 n.auftrag(),
                                 n.aktion(),
                                 n.sprung(),
-                                n.fakten())
+                                n.fakten(),
+                                n.umgehaengte())
                         : n)
                 .toList();
     }
@@ -597,6 +612,12 @@ public class Gespraeche {
                         .filter(Nachricht::auftrag)
                         .map(Nachricht::id)
                         .toList());
+        List<UUID> gezeigte = karten.values().stream()
+                .flatMap(List::stream)
+                .map(karte -> karte.dokument().id())
+                .distinct()
+                .toList();
+        Map<UUID, List<Faktangabe>> umgehaengte = umgehaengte(ich, gespraech, nachrichten, gezeigte);
         return nachrichten.stream()
                 .map(n -> new Nachricht(
                         n.id(),
@@ -613,7 +634,8 @@ public class Gespraeche {
                         n.auftrag(),
                         zurAktion.get(n.id()),
                         n.sprung(),
-                        fakten.getOrDefault(n.id(), List.of())))
+                        fakten.getOrDefault(n.id(), List.of()),
+                        umgehaengte.getOrDefault(n.id(), List.of())))
                 .toList();
     }
 
@@ -646,9 +668,10 @@ public class Gespraeche {
 
     /** Je Antwort, die es noch gibt, die Fakten darin, soweit sie noch im Dokument stehen. */
     private Map<UUID, List<Faktantwort>> fakten(UUID ich, UUID gespraech) {
-        record Zeile(UUID nachricht, Kennung kennung, boolean weiterer) {}
+        record Zeile(UUID nachricht, Set<UUID> bei, Kennung kennung, boolean weiterer) {}
         List<Zeile> zeilen = jdbc.sql("""
-                        select f.nachricht_id, f.dokument_id, f.art, f.gelesen, f.weiterer
+                        select f.nachricht_id, f.dokument_id, f.art, f.gelesen, f.weiterer,
+                               coalesce(n.gesucht_bei, '{}') as bei
                           from nachricht_fakt f join nachricht n on n.id = f.nachricht_id
                           join gespraech g on g.id = n.gespraech_id
                          where g.id = ? and g.person_id = ? and nachrichtentext(n.id) is not null
@@ -657,19 +680,110 @@ public class Gespraeche {
                 .params(gespraech, ich)
                 .query((satz, nr) -> new Zeile(
                         satz.getObject("nachricht_id", UUID.class),
+                        Set.of((UUID[]) satz.getArray("bei").getArray()),
                         new Kennung(
                                 satz.getObject("dokument_id", UUID.class),
                                 Faktart.aus(satz.getString("art")),
                                 satz.getString("gelesen")),
                         satz.getBoolean("weiterer")))
                 .list();
-        Map<Kennung, Faktangabe> angaben =
+        Map<Kennung, Fund> funde =
                 faktenauskunft.finde(ich, zeilen.stream().map(Zeile::kennung).toList());
         return zeilen.stream()
-                .filter(zeile -> angaben.containsKey(zeile.kennung()))
+                .filter(zeile -> funde.containsKey(zeile.kennung()))
                 .collect(groupingBy(
                         Zeile::nachricht,
-                        mapping(zeile -> new Faktantwort(angaben.get(zeile.kennung()), zeile.weiterer()), toList())));
+                        mapping(
+                                zeile -> {
+                                    Fund fund = funde.get(zeile.kennung());
+                                    return new Faktantwort(
+                                            fund.angabe(), zeile.weiterer(), !fund.betrifft(zeile.bei()));
+                                },
+                                toList())));
+    }
+
+    /**
+     * Je Antwort des LLM die Nummern darin, die nach Auskunft eines Menschen anderen gehören als denen, nach
+     * denen gefragt war. Der Text selbst bleibt, wie er ist.
+     *
+     * @param dokumente aus denen das LLM sie haben kann
+     */
+    private Map<UUID, List<Faktangabe>> umgehaengte(
+            UUID ich, UUID gespraech, List<Nachricht> nachrichten, List<UUID> dokumente) {
+        List<Fund> zugeordnete = faktenauskunft.zugeordnete(ich, dokumente);
+        if (zugeordnete.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, Set<UUID>> bei = new HashMap<>();
+        jdbc.sql("select id, gesucht_bei from nachricht where gespraech_id = ? and gesucht_bei is not null")
+                .param(gespraech)
+                .query((RowCallbackHandler) satz -> bei.put(satz.getObject("id", UUID.class), Set.of((UUID[])
+                        satz.getArray("gesucht_bei").getArray())));
+        Map<UUID, List<Faktangabe>> ergebnis = new HashMap<>();
+        for (Nachricht nachricht : nachrichten) {
+            if (nachricht.rolle() == Rolle.WUEHLMAUS && !nachricht.text().isEmpty()) {
+                Map<String, Faktangabe> darin = new LinkedHashMap<>();
+                zugeordnete.stream()
+                        .filter(fund -> !fund.betrifft(bei.getOrDefault(nachricht.id(), Set.of(ich))))
+                        .filter(fund -> nennt(nachricht.text(), fund.angabe().wert())
+                                || nennt(nachricht.text(), fund.kennung().gelesen()))
+                        .forEach(fund -> darin.putIfAbsent(fund.angabe().wert(), fund.angabe()));
+                ergebnis.put(nachricht.id(), List.copyOf(darin.values()));
+            }
+        }
+        return ergebnis;
+    }
+
+    /** Ob die Nummer im Text steht, egal wie sie dort gegliedert ist. */
+    private static boolean nennt(String text, String nummer) {
+        String zeichen = nummer.replaceAll("[^\\p{L}\\d]", "");
+        String muster = zeichen.chars()
+                .mapToObj(Character::toString)
+                .collect(joining("[^\\p{L}\\d]{0,3}", "(?iu)(?<![\\p{L}\\d])", "(?![\\p{L}\\d])"));
+        return !zeichen.isEmpty() && Pattern.compile(muster).matcher(text).find();
+    }
+
+    private Nachricht mitUmgehaengten(UUID ich, UUID gespraech, Nachricht n) {
+        List<UUID> dokumente =
+                n.karten().stream().map(karte -> karte.dokument().id()).toList();
+        List<Faktangabe> umgehaengte =
+                umgehaengte(ich, gespraech, List.of(n), dokumente).getOrDefault(n.id(), List.of());
+        return umgehaengte.isEmpty()
+                ? n
+                : new Nachricht(
+                        n.id(),
+                        n.rolle(),
+                        n.text(),
+                        n.eigenerText(),
+                        n.zustand(),
+                        n.hinweis(),
+                        n.erstelltAm(),
+                        n.karten(),
+                        n.beleglage(),
+                        n.unbelegt(),
+                        n.gesucht(),
+                        n.auftrag(),
+                        n.aktion(),
+                        n.sprung(),
+                        n.fakten(),
+                        umgehaengte);
+    }
+
+    /** Siehe {@link Auftrag#genannte}. Nach einer Antwort des LLM ist nicht mehr klar, was gemeint wäre. */
+    private static List<Faktantwort> zuletztGenannte(List<Nachricht> nachrichten) {
+        // Die letzten beiden sind die neue Frage und ihre noch leere Antwort.
+        for (int i = nachrichten.size() - 3; i > 0; i -= 2) {
+            Nachricht antwort = nachrichten.get(i);
+            if (!antwort.auftrag()) {
+                return List.of();
+            }
+            if (!antwort.fakten().isEmpty()) {
+                return antwort.fakten().stream()
+                        .filter(fakt -> !fakt.weiterer())
+                        .toList();
+            }
+        }
+        return List.of();
     }
 
     /** Das Backend wurde beendet, während diese Antwort entstand. */
@@ -679,13 +793,16 @@ public class Gespraeche {
 
     /**
      * Fragen ohne Antwort fehlen, denn viele Modelle verlangen, dass sich beide abwechseln. Aufträge fehlen,
-     * sonst schriebe das LLM selbst, es habe etwas vorbereitet.
+     * sonst schriebe das LLM selbst, es habe etwas vorbereitet. Ebenso Antworten mit einer Nummer, die jemand
+     * anderem gehört, sonst wiederholte es sie.
      */
     private static List<Runde> frueher(List<Nachricht> nachrichten) {
         List<Runde> ergebnis = new ArrayList<>();
         for (int i = 0; i < nachrichten.size() - 2; i += 2) {
             Nachricht antwort = nachrichten.get(i + 1);
-            if (!antwort.text().isBlank() && !antwort.auftrag()) {
+            if (!antwort.text().isBlank()
+                    && !antwort.auftrag()
+                    && antwort.umgehaengte().isEmpty()) {
                 ergebnis.add(new Runde(antwort.id(), nachrichten.get(i).text(), antwort.text(), antwort.unbelegt()));
             }
         }
@@ -737,6 +854,7 @@ public class Gespraeche {
                     zeile.getBoolean("auftrag"),
                     null,
                     null,
+                    List.of(),
                     List.of());
         }
         boolean eigener = rolle == Rolle.WUEHLMAUS && zeile.getBoolean("auftrag");
@@ -759,6 +877,7 @@ public class Gespraeche {
                 zeile.getBoolean("auftrag"),
                 null,
                 Sprungziel.aus(zeile.getString("sprung")),
+                List.of(),
                 List.of());
     }
 

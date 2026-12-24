@@ -130,8 +130,11 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
         .locator('h2 a')
         .click();
       const fakt = page.locator('app-faktkarte').first();
-      await fakt.locator('button').last().click();
+      const knoepfe = fakt.locator('.knoepfe button');
+      await knoepfe.nth(-2).click();
       await expect(fakt.locator('app-ausschnitt img')).toBeVisible();
+      await knoepfe.last().click();
+      await expect(fakt.locator('app-inhaberwahl input')).not.toHaveCount(0);
       await istBenutzbar(page, code, richtung);
 
       await page.goto('/gibt-es-nicht');

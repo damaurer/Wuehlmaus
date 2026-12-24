@@ -16,6 +16,9 @@
 <p class="wert">
   <bdi>{{ fakt().wert }}</bdi>
 </p>
+@if (andererPerson()) {
+  <p class="hinweis">{{ t('fakt.andererPerson') }}</p>
+}
 @if (ausschnitt()) {
   <app-ausschnitt
     [nummer]="fakt().dokument"
@@ -58,6 +61,14 @@
     <button type="submit" app-knopf>{{ t('allgemein.speichern') }}</button>
   </form>
 }
+@if (haengtUm()) {
+  <app-inhaberwahl
+    [dokument]="fakt().dokument"
+    [fakt]="fakt().id"
+    [zugeordnet]="fakt().zugeordnet"
+    (gespeichert)="umgehaengt()"
+  />
+}
 <div class="knoepfe">
   @if (ungeprueft() && !pruefzifferFalsch() && !berichtigt()) {
     <button
@@ -79,6 +90,22 @@
       (click)="berichtigt.set(!berichtigt())"
     >
       {{ t('fakt.berichtigen') }}
+    </button>
+  }
+  @if (istNummer()) {
+    <button
+      type="button"
+      app-knopf
+      [attr.aria-label]="
+        t(hatInhaber() ? 'fakt.umhaengenVon' : 'fakt.zuordnenVon', {
+          was: was(),
+          wert: fakt().wert,
+        })
+      "
+      [attr.aria-expanded]="haengtUm()"
+      (click)="haengtUm.set(!haengtUm())"
+    >
+      {{ t(hatInhaber() ? 'fakt.umhaengen' : 'fakt.zuordnen') }}
     </button>
   }
   @if (gross()) {

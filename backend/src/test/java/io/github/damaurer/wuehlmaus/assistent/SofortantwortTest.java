@@ -2,12 +2,14 @@ package io.github.damaurer.wuehlmaus.assistent;
 
 import static io.github.damaurer.wuehlmaus.personen.Testanmeldung.angemeldet;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 import io.github.damaurer.wuehlmaus.Datenbankcontainer;
 import io.github.damaurer.wuehlmaus.aktionen.Aktionen;
+import io.github.damaurer.wuehlmaus.api.Abgelehnt;
 import io.github.damaurer.wuehlmaus.api.Deutsch;
 import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Faktantwort;
 import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Gespraech;
@@ -28,6 +30,8 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -46,6 +50,8 @@ import tools.jackson.databind.json.JsonMapper;
 class SofortantwortTest {
 
     private static final String FRAGE = "Wie lautet meine Steuernummer?";
+    private static final String IBAN_FRAGE = "Wie lautet meine IBAN?";
+    private static final String VERMIETER = "DE02 1203 0000 0000 2020 51";
     private static final String IBAN = "DE89 3704 0044 0532 0130 00";
     private static final String VERLESENE_IBAN = "DE89 3704 0044 0532 0130 01";
 
@@ -359,6 +365,282 @@ class SofortantwortTest {
         assertThat(weitere(neu)).isEmpty();
         pruefe(angabe, "198/215/08154", max, 404);
         assertThat(werte(frage(erika, null, FRAGE).nachrichten().getLast())).containsExactly("198/215/08154");
+    }
+
+    @Test
+    void nachDemUmhaengenGiltDerNaechsteWertUndFruehereAntwortenSagenEs() {
+        UUID miete = fakt("iban", null, "IBAN: ", VERMIETER, "pruefziffer", erika, "2025-05-06");
+        fakt("iban", null, "IBAN: ", IBAN, "pruefziffer", erika, "2020-05-06");
+        Gespraech gespraech = frage(erika, null, IBAN_FRAGE);
+        assertThat(werte(gespraech.nachrichten().getLast())).containsExactly(VERMIETER);
+
+        haengeUm(angabe(gespraech), Map.of("wem", "NIEMAND"), erika, 204);
+        Faktantwort frueher = gespraeche(erika, gespraech.id())
+                .nachrichten()
+                .getLast()
+                .fakten()
+                .getFirst();
+        assertThat(frueher.andererPerson()).isTrue();
+        assertThat(frueher.angabe().fremd()).isTrue();
+        assertThat(frueher.angabe().zugeordnet()).isTrue();
+        // Wer umhängt, bestätigt damit nicht die Ziffern.
+        assertThat(frueher.angabe().pruefung()).isEqualTo(Pruefstand.PRUEFZIFFER);
+        Nachricht neu = frage(erika, null, IBAN_FRAGE).nachrichten().getLast();
+        assertThat(werte(neu)).containsExactly(IBAN);
+        assertThat(weitere(neu)).isEmpty();
+        assertThat(neu.fakten().getFirst().andererPerson()).isFalse();
+        assertThat(protokoll()).containsExactly("nummer_zugeordnet");
+
+        haengeUm(angaben(miete, erika).getFirst(), Map.of("wem", "AUTOMATISCH"), erika, 204);
+        assertThat(werte(frage(erika, null, IBAN_FRAGE).nachrichten().getLast()))
+                .containsExactly(VERMIETER);
+        assertThat(gespraeche(erika, gespraech.id())
+                        .nachrichten()
+                        .getLast()
+                        .fakten()
+                        .getFirst()
+                        .andererPerson())
+                .isFalse();
+    }
+
+    @Test
+    void istKeineAndereBekanntSagtSieDasStattZuSuchen() {
+        UUID miete = fakt("iban", null, "IBAN: ", VERMIETER, "pruefziffer", erika, "2025-05-06");
+        haengeUm(angaben(miete, erika).getFirst(), Map.of("wem", "NIEMAND"), erika, 204);
+        Gespraech gespraech = frage(erika, null, IBAN_FRAGE);
+        Nachricht antwort = gespraech.nachrichten().getLast();
+        assertThat(antwort.zustand()).isEqualTo(Zustand.FERTIG);
+        assertThat(antwort.fakten()).isEmpty();
+        assertThat(antwort.karten()).isEmpty();
+        assertThat(Deutsch.von(antwort.eigenerText())).startsWith("Dazu kenne ich keine Nummer.");
+        // Max hat mit diesem Dokument nichts zu tun. Für ihn bleibt es bei der Suche.
+        assertThat(frage(max, null, IBAN_FRAGE).nachrichten().getLast().zustand())
+                .isEqualTo(Zustand.GESCHEITERT);
+
+        // Der Text verrät etwas über das Dokument und verschwindet mit ihm.
+        daten.beschraenkeDokument(miete, max);
+        assertThat(gespraeche(erika, gespraech.id()).nachrichten().getLast().eigenerText())
+                .isNull();
+        assertThat(frage(erika, null, IBAN_FRAGE).nachrichten().getLast().zustand())
+                .isEqualTo(Zustand.GESCHEITERT);
+    }
+
+    @Test
+    void auchMehrereDieBesitzerUndUngeklaerteNummernGehen() {
+        UUID konto = fakt("iban", null, "IBAN: ", IBAN, "pruefziffer", erika, "2025-05-06");
+        aendere("update fakt set fremd = null where dokument_id = ?", konto);
+        haengeUm(
+                angaben(konto, erika).getFirst(), Map.of("wem", "PERSONEN", "personen", List.of(max, erika)), max, 204);
+        assertThat(werte(frage(erika, null, IBAN_FRAGE).nachrichten().getLast()))
+                .containsExactly(IBAN);
+        assertThat(werte(frage(max, null, IBAN_FRAGE).nachrichten().getLast())).containsExactly(IBAN);
+
+        haengeUm(angaben(konto, erika).getFirst(), Map.of("wem", "BESITZER"), max, 204);
+        assertThat(angaben(konto, erika).getFirst().personen()).containsExactly("Erika Muster");
+        haengeUm(angaben(konto, erika).getFirst(), Map.of("wem", "AUTOMATISCH"), max, 204);
+        assertThat(angaben(konto, erika).getFirst().fremd()).isNull();
+
+        Faktangabe angabe = angaben(konto, erika).getFirst();
+        haengeUm(angabe, Map.of(), erika, 400);
+        haengeUm(angabe, Map.of("wem", "PERSONEN"), erika, 400);
+        haengeUm(angabe, Map.of("wem", "PERSONEN", "personen", List.of(UUID.randomUUID())), erika, 400);
+        UUID betrag = fakt("betrag", null, "Summe ", "10,00 EUR", "text", erika, "2025-05-06");
+        haengeUm(angaben(betrag, erika).getFirst(), Map.of("wem", "NIEMAND"), erika, 400);
+    }
+
+    @Test
+    void dieZuordnungUeberstehtNeuesLesenUndEineBerichtigung() {
+        UUID dokument = fakt("steuernummer", null, "Steuernummer: ", "198/215/08164", "offen", erika, "2025-05-06");
+        haengeUm(angaben(dokument, erika).getFirst(), Map.of("wem", "PERSONEN", "personen", List.of(max)), erika, 204);
+        pruefe(angaben(dokument, erika).getFirst(), "198/215/08154", erika, 204);
+        assertThat(angaben(dokument, erika).getFirst().personen()).containsExactly("Max Muster");
+
+        liesNeu(dokument, "Steuernummer: 198/215/08164", "198/215/08164", 14);
+        assertThat(angaben(dokument, erika).getFirst().personen()).containsExactly("Max Muster");
+        // Eine bessere Texterkennung liest sie gleich richtig.
+        liesNeu(dokument, "Steuernummer: 198/215/08154", "198/215/08154", 14);
+        Faktangabe besser = angaben(dokument, erika).getFirst();
+        assertThat(besser.personen()).containsExactly("Max Muster");
+        haengeUm(besser, Map.of("wem", "AUTOMATISCH"), erika, 204);
+        assertThat(angaben(dokument, erika).getFirst().personen()).containsExactly("Erika Muster");
+    }
+
+    @Test
+    void umhaengenZeigtNiemandemEinDokument() {
+        UUID geheim = steuernummer(erika, "198/215/08154", "2025-05-06");
+        UUID offen = steuernummer(erika, "198/215/08154", "2024-05-06");
+        daten.beschraenkeDokument(geheim, erika);
+        Faktangabe angabe = angaben(geheim, erika).getFirst();
+        haengeUm(angabe, Map.of("wem", "PERSONEN", "personen", List.of(max)), erika, 204);
+
+        String abfrage = "select count(*) from dokument_sichtbar where dokument_id = ? and person_id = ?";
+        assertThat(Zugriff.alsDienst(() -> jdbc.sql(abfrage)
+                        .params(geheim, max)
+                        .query(Integer.class)
+                        .single()))
+                .isZero();
+        assertThat(frage(max, null, FRAGE).nachrichten().getLast().fakten()).isEmpty();
+        haengeUm(angabe, Map.of("wem", "NIEMAND"), max, 404);
+        gleiche(angabe, max, 404);
+        // Auch die Zahl der weiteren Dokumente zählt nur, was man sieht.
+        haengeUm(angabe, Map.of("wem", "AUTOMATISCH"), erika, 204);
+        assertThat(gleiche(angabe, erika, 200)).contains("\"anzahl\":1");
+        assertThat(gleiche(angaben(offen, max).getFirst(), max, 200)).contains("\"anzahl\":0");
+        haengeUm(angaben(offen, max).getFirst(), Map.of("wem", "NIEMAND", "auchGleiche", true), max, 204);
+        assertThat(angaben(geheim, erika).getFirst().zugeordnet()).isFalse();
+    }
+
+    @Test
+    void anderswoAendertSichDieselbeNummerNurAufWunsch() {
+        UUID eines = steuernummer(erika, "198/215/08154", "2025-05-06");
+        UUID zweites = steuernummer(erika, "198 215 08154", "2024-05-06");
+        UUID beiMax = steuernummer(max, "198/215/08154", "2024-05-06");
+        Map<String, Object> zuMax = Map.of("wem", "PERSONEN", "personen", List.of(max));
+        haengeUm(angaben(eines, erika).getFirst(), zuMax, erika, 204);
+        assertThat(angaben(zweites, erika).getFirst().zugeordnet()).isFalse();
+        haengeUm(angaben(eines, erika).getFirst(), Map.of("wem", "AUTOMATISCH"), erika, 204);
+
+        haengeUm(
+                angaben(eines, erika).getFirst(),
+                Map.of("wem", "PERSONEN", "personen", List.of(max), "auchGleiche", true),
+                erika,
+                204);
+        assertThat(angaben(zweites, erika).getFirst().personen()).containsExactly("Max Muster");
+        assertThat(angaben(beiMax, erika).getFirst().zugeordnet()).isFalse();
+    }
+
+    @Test
+    void imChatGehtUmhaengenUeberEineKarteUndZurueck() {
+        UUID miete = fakt("iban", null, "IBAN: ", VERMIETER, "pruefziffer", erika, "2025-05-06");
+        UUID nochmal = fakt("iban", null, "IBAN: ", VERMIETER, "pruefziffer", erika, "2024-05-06");
+        UUID gespraech = frage(erika, null, IBAN_FRAGE).id();
+        // Sagt die Person nicht, wem sie gehört, fragt die App nach. Die Antwort darauf bezieht sich noch darauf.
+        Nachricht rueckfrage = frage(erika, gespraech, "Das ist nicht meine IBAN!")
+                .nachrichten()
+                .getLast();
+        assertThat(rueckfrage.aktion()).isNull();
+        assertThat(Deutsch.von(rueckfrage.eigenerText())).contains("Wem gehört die Nummer?", "Max Muster");
+        Nachricht antwort = frage(erika, gespraech, "Das ist nicht meine IBAN, die gehört dem Vermieter")
+                .nachrichten()
+                .getLast();
+        assertThat(karte(antwort)).isEqualTo("IBAN " + VERMIETER + ": Erika Muster → Niemandem von uns");
+        assertThat(Deutsch.von(antwort.aktion().vorschau().hinweis()))
+                .contains("noch in einem weiteren Dokument", "dem Vermieter, überall“");
+        assertThat(angaben(miete, erika).getFirst().zugeordnet()).isFalse();
+        fuehreAus(antwort);
+        assertThat(angaben(miete, erika).getFirst().fremd()).isTrue();
+        assertThat(angaben(nochmal, erika).getFirst().fremd()).isFalse();
+        nimmZurueck(antwort);
+        assertThat(angaben(miete, erika).getFirst().zugeordnet()).isFalse();
+
+        Nachricht ueberall =
+                frage(erika, gespraech, "Die gehört Max, überall").nachrichten().getLast();
+        assertThat(ueberall.aktion().dokumente()).isEqualTo(2);
+        assertThat(ueberall.aktion().vorschau().hinweis()).isNull();
+        // Hat inzwischen jemand anders entschieden, gilt die Karte nicht mehr.
+        haengeUm(angaben(nochmal, erika).getFirst(), Map.of("wem", "NIEMAND"), max, 204);
+        assertThatThrownBy(() -> fuehreAus(ueberall)).isInstanceOf(Abgelehnt.class);
+        assertThat(angaben(miete, erika).getFirst().zugeordnet()).isFalse();
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            Das ist nicht meine IBAN, sondern die von Max       | Max Muster
+            Nein, das ist nicht meine IBAN, die gehört Max.     | Max Muster
+            Die IBAN gehört nicht mir, sondern Max Muster       | Max Muster
+            Die Nummer gehört Max und mir                       | Erika Muster, Max Muster
+            Das ist Max' IBAN                                   | Max Muster
+            Das ist die IBAN von Max                            | Max Muster
+            Sie gehört Max                                      | Max Muster
+            Ordne die IBAN bitte Max zu                         | Max Muster
+            Die IBAN gehört der Firma Nagel                     | Niemandem von uns
+            Die IBAN gehört niemandem von uns                   | Niemandem von uns
+            Die IBAN gehört jemand anderem                      | Niemandem von uns
+            Die IBAN gehört den Besitzern des Dokuments         | Den Besitzern des Dokuments
+            Die IBAN gehört nicht mir                           | ?
+            Die IBAN gehört meiner Frau                         | ?
+            Die IBAN gehört Maxi                                | ?
+            Die IBAN gehört Max und dem Vermieter               | ?
+            Die IBAN gehört Erika                               | !
+            Das ist nicht meine Steuernummer, die gehört Max    | ??
+            """)
+    void werGemeintIstStehtAufDerKarte(String nachricht, String wem) {
+        fakt("iban", null, "IBAN: ", VERMIETER, "pruefziffer", erika, "2025-05-06");
+        UUID gespraech = frage(erika, null, IBAN_FRAGE).id();
+        Nachricht antwort = frage(erika, gespraech, nachricht).nachrichten().getLast();
+        switch (wem) {
+            case "?" -> assertThat(Deutsch.von(antwort.eigenerText())).startsWith("Wem gehört die Nummer?");
+            case "??" -> assertThat(Deutsch.von(antwort.eigenerText())).contains("welche Nummer du meinst");
+            case "!" -> assertThat(Deutsch.von(antwort.eigenerText())).contains("Dort steht die Nummer schon.");
+            default -> assertThat(karte(antwort)).endsWith("→ " + wem);
+        }
+    }
+
+    @Test
+    void auchEineFruehereAntwortDesLlmSagtWennDieNummerAnderenGehoert() {
+        UUID miete = fakt("iban", null, "IBAN: ", VERMIETER, "pruefziffer", erika, "2025-05-06");
+        UUID gespraech = Zugriff.alsPerson(erika, () -> {
+            UUID neu = jdbc.sql("insert into gespraech (person_id, titel) values (?, 'x') returning id")
+                    .param(erika)
+                    .query(UUID.class)
+                    .single();
+            jdbc.sql("insert into nachricht (gespraech_id, rolle, text, zustand) values (?, 'person', 'x', 'fertig')")
+                    .param(neu)
+                    .update();
+            UUID antwort = jdbc.sql("""
+                            insert into nachricht (gespraech_id, rolle, text, zustand, gesucht, gesucht_bei)
+                            values (?, 'wuehlmaus', ?, 'fertig', 'x', array[?]) returning id
+                            """)
+                    .params(neu, "Deine IBAN ist " + VERMIETER.replace(" ", "") + " [1].", erika)
+                    .query(UUID.class)
+                    .single();
+            jdbc.sql("insert into nachricht_dokument (nachricht_id, nr, dokument_id, seite) values (?, 1, ?, 1)")
+                    .params(antwort, miete)
+                    .update();
+            return neu;
+        });
+        assertThat(gespraeche(erika, gespraech).nachrichten().getLast().umgehaengte())
+                .isEmpty();
+        haengeUm(angaben(miete, erika).getFirst(), Map.of("wem", "PERSONEN", "personen", List.of(max)), erika, 204);
+        assertThat(gespraeche(erika, gespraech).nachrichten().getLast().umgehaengte())
+                .singleElement()
+                .satisfies(a -> assertThat(a.personen()).containsExactly("Max Muster"));
+    }
+
+    private static String karte(Nachricht antwort) {
+        assertThat(antwort.aktion()).as(antwort.toString()).isNotNull();
+        var aenderung = antwort.aktion().vorschau().aenderungen().getFirst();
+        return Deutsch.von(aenderung.was()) + ": " + Deutsch.von(aenderung.vorher()) + " → "
+                + Deutsch.von(aenderung.nachher());
+    }
+
+    private void fuehreAus(Nachricht antwort) {
+        Zugriff.alsPerson(erika, () -> {
+            aktionen.fuehreAus(erika, antwort.aktion().id(), antwort.aktion().pruefwert());
+            return null;
+        });
+    }
+
+    private void nimmZurueck(Nachricht antwort) {
+        Zugriff.alsPerson(erika, () -> {
+            aktionen.nimmZurueck(erika, antwort.aktion().id());
+            return null;
+        });
+    }
+
+    private void haengeUm(Faktangabe angabe, Map<String, Object> wahl, UUID person, int status) {
+        sende(
+                put("/api/dokumente/" + angabe.dokument() + "/fakten/" + angabe.id() + "/inhaber")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(wahl))
+                        .with(csrf()),
+                person,
+                status);
+    }
+
+    private String gleiche(Faktangabe angabe, UUID person, int status) {
+        return sende(
+                get("/api/dokumente/" + angabe.dokument() + "/fakten/" + angabe.id() + "/gleiche"), person, status);
     }
 
     private boolean ohneFakten(String frage) {

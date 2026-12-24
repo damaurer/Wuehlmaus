@@ -69,8 +69,13 @@
               @let fakten = faktenVon(nachricht);
               @if (fakten.antwort.length) {
                 <section class="karten" [attr.aria-label]="t('chat.fakt.antwort')">
-                  @for (fakt of fakten.antwort; track fakt.id) {
-                    <app-faktkarte [fakt]="fakt" [gross]="true" (veraltet)="quelle.reload()" />
+                  @for (fakt of fakten.antwort; track fakt.angabe.id) {
+                    <app-faktkarte
+                      [fakt]="fakt.angabe"
+                      [gross]="true"
+                      [andererPerson]="fakt.andererPerson"
+                      (veraltet)="quelle.reload()"
+                    />
                   }
                 </section>
               }
@@ -124,6 +129,9 @@
                     />
                   </p>
                 }
+                @for (nummer of nachricht.umgehaengte; track nummer.id) {
+                  <p class="hinweis">{{ wemGehoert(nummer) }}</p>
+                }
                 @if (nachricht.unbelegt.length) {
                   <p class="hinweis">
                     {{ t('chat.unbelegt') }}
@@ -143,8 +151,14 @@
                     {{ t('chat.fakt.weitere', { anzahl: fakten.weitere.length }) }}
                   </summary>
                   <ul class="weitere">
-                    @for (fakt of fakten.weitere; track fakt.id) {
-                      <li><app-faktkarte [fakt]="fakt" (veraltet)="quelle.reload()" /></li>
+                    @for (fakt of fakten.weitere; track fakt.angabe.id) {
+                      <li>
+                        <app-faktkarte
+                          [fakt]="fakt.angabe"
+                          [andererPerson]="fakt.andererPerson"
+                          (veraltet)="quelle.reload()"
+                        />
+                      </li>
                     }
                   </ul>
                 </details>
@@ -186,7 +200,7 @@
                   </div>
                 </details>
               }
-              @if (nachricht.karten.length && (!nachricht.auftrag || nachricht.fakten.length)) {
+              @if (nachricht.auftrag ? nachricht.gesucht : nachricht.karten.length) {
                 <a
                   routerLink="/dokumente"
                   [queryParams]="{
