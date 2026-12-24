@@ -266,3 +266,41 @@ test('ein Dokument heißt erst nach der Bestätigung anders, und das lässt sich
   await expect(titel).toHaveText('Bescheid');
   await expect(karte.getByRole('button')).toHaveCount(0);
 });
+
+test('per Nachricht erscheinen ein Dokument, der Stand des Einlesens und die Einstellungen', async ({
+  page,
+}) => {
+  zuletztGefragt = '';
+  await schreibe(page, 'Öffne den Bescheid');
+  const antwort = nachrichten(page).last();
+  await expect(antwort).toContainText('Hier ist das Dokument.');
+  await expect(antwort.getByRole('article')).toHaveCount(1);
+  await passtInDieBreite(page);
+
+  await schreibe(page, 'Wie weit ist das Einlesen?');
+  await expect(nachrichten(page)).toHaveCount(4);
+  await expect(antwort).toContainText(/Von \d+ Dokumenten sind \d+ gelesen\./);
+  await antwort.getByRole('link', { name: 'Stand des Einlesens öffnen' }).click();
+  await expect(page.getByRole('heading', { name: 'Stand des Einlesens', level: 1 })).toBeVisible();
+  await page.goBack();
+
+  await schreibe(page, 'Wo kann ich das LLM einstellen?');
+  await expect(nachrichten(page)).toHaveCount(6);
+  await passtInDieBreite(page);
+  await antwort.getByRole('link', { name: 'Einstellungen des LLM öffnen' }).click();
+  await expect(page).toHaveURL(/\/einstellungen#llm$/);
+  const ueberschrift = page.getByRole('heading', { name: 'LLM', exact: true });
+  await expect(ueberschrift).toBeFocused();
+  await expect(ueberschrift).toBeInViewport();
+  // Nichts davon ging an das LLM.
+  expect(zuletztGefragt).toBe('');
+});
+
+test('was der Chat nicht kann, sagt die App selbst', async ({ page }) => {
+  zuletztGefragt = '';
+  await schreibe(page, 'Lösche alle Dokumente');
+  await expect(nachrichten(page).last()).toContainText('es hat sich nichts geändert');
+  await expect(nachrichten(page).last().getByRole('region')).toHaveCount(0);
+  await passtInDieBreite(page);
+  expect(zuletztGefragt).toBe('');
+});

@@ -491,8 +491,27 @@ Aus dem Chat ändert sich nur etwas über eine Bestätigungskarte. `Aktionen` sp
 - **Rechte:** Fremde Karten gibt es nicht. Darf die Person eines der Dokumente nicht mehr sehen, gibt es auch ihre Karte nicht mehr. Beim Ausführen prüft die Aktion die Rechte noch einmal selbst.
 - **Protokoll:** `aktion_ausgefuehrt`, `aktion_abgelehnt` und `aktion_zurueckgenommen` mit der Id der Karte als `vorgang_id`, dazu der Eintrag der Änderung selbst.
 - **Neue Aktion:** eine Bean vom Typ `Aktionsart` in dem Modul, dem die Änderung gehört, Beispiel `Titelaenderung`. Ihre Angaben enthalten auch den Stand davor. Weicht er beim Ausführen oder Zurücknehmen ab, lehnt sie ab. Die Vorschau nennt alles, was sich ändert.
-- **Aufträge erkennt** bisher `Umbenennung`, etwa „Benenne Dokument 12 in „Mietvertrag“ um“. Das sind feste Regeln und kein LLM, der Auftrag kommt also nie aus einem Dokument. `Auftragsannahme` sucht das Dokument nach Nummer, Titel oder in der vorigen Antwort und fragt nach, wenn das nicht eindeutig ist.
-- **Ohne LLM:** Auf einen Auftrag antwortet die App selbst (`nachricht.auftrag`). Das LLM erfährt auch später nichts davon, sonst behauptet es irgendwann selbst, etwas vorbereitet zu haben.
+- **Nur auf einen Auftrag:** Eine Karte hängt immer an einer Antwort der App selbst. Hat die App für die Antwort in Dokumenten gesucht, lehnt auch die Datenbank die Karte ab.
+
+### Funktionen im Chat
+
+So gut wie alles, was die App kann, soll auch per Nachricht gehen. Der `Funktionskatalog` prüft jede Nachricht, bevor die App in Dokumenten sucht. Passt eine `Chatfunktion`, antwortet die App selbst, sonst wird daraus eine Frage an die Dokumente:
+
+| Art | Darf | Beispiele |
+| --- | --- | --- |
+| `Lesen` | Text und Dokumente zeigen | `DokumentZeigen`, `EinlesestandZeigen` |
+| `Aendern` | nur eine [Bestätigungskarte](#änderungen-aus-dem-chat) vorbereiten | `Umbenennen` |
+| `Springen` | nur an eine Stelle der App führen (`Sprungziel`) | `EinstellungenOeffnen` |
+
+- **Nur als Sprung** gibt es alles Heikle: Zugangsdaten, Konten und Gruppen, Wechsel der Ablage, Sicherung zurückspielen. Endgültiges Löschen gibt es im Chat gar nicht.
+- **Neue Funktion:** eine Bean im Modul `assistent`, die `Lesen`, `Aendern` oder `Springen` umsetzt. Mehr ist nicht nötig. `FunktionskatalogTest` prüft von selbst, dass ihre `beispiele()` genau sie meinen und dass sie keine Frage des Testsatzes für sich hält. Was sie tut, steht wie sonst im Modul, dem es gehört.
+- **Feste Regeln, kein LLM:** Welche Funktion gemeint ist, folgt allein aus der Nachricht der Person. Das LLM bekommt keine Funktionen angeboten, seine Antwort ist nur Text. Deshalb kann ein Dokument mit eingebauten Anweisungen nichts auslösen, auch wenn das LLM sie befolgt (`AnweisungenInDokumentenTest`).
+- **Im Zweifel eine Frage:** Eine Funktion meldet sich nur, wenn sie sicher gemeint ist. „Zeig mir den Mietvertrag“ bleibt eine Suche, „Öffne den Mietvertrag“ zeigt das Dokument mit diesem Titel.
+- **Rückfragen:** Fehlt eine Angabe, fragt die Funktion nach. Passen mehrere Funktionen, fragt der Katalog. Will jemand etwas, das im Chat nicht geht, sagt der Katalog das, sonst behauptet das LLM vielleicht, es sei erledigt.
+- **Rechte:** Funktionen laufen in `Zugriff.alsPerson` und mit der Anmeldung der Person, `@PreAuthorize` gilt also auch hier. Zu Stellen, an denen nur der Verwalter etwas ändern darf, führt die App andere nicht.
+- **Dokumente nennen** Nachrichten mit Nummer, Titel oder „es“ für das aus der vorigen Antwort (`Dokumentbezug`).
+- **Sprungziele** stehen mit Adresse und Beschriftung in `Sprungziel`. Ein Abschnitt darin ist die `id` eines Elements der Ansicht, dessen Überschrift danach den Fokus bekommt.
+- **Ohne LLM:** All das geht auch, wenn keines eingestellt ist (`nachricht.auftrag`). Das LLM erfährt auch später nichts von einem Auftrag, sonst behauptet es irgendwann selbst, etwas vorbereitet zu haben.
 
 ### Nach wem gefragt ist
 
@@ -581,7 +600,7 @@ Für Docker gibt es zwei Skripte. Sie prüfen die Images, die `docker compose bu
 | Skript | Prüft |
 | --- | --- |
 | `deploy/pruefung/image-inhalt.sh` | In den Images liegen nur die fertige Anwendung und Pakete der Distribution, kein Quelltext, kein README, kein Wiki |
-| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel, ohne Dateiablage oder mit einem ausgeschalteten LLM läuft die Anwendung mit einem Hinweis weiter, das Backend erreicht das eigene Gerät und sonst nur eingestellte Ziele, das eingebaute Modell wird einmal geladen und hat keinen Weg ins Internet, jeder Abschnitt hat Volltext und Vektor, die Suche findet ein Dokument nach seiner Bedeutung, vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, und bleiben unverändert, im Browser lassen sie sich suchen, öffnen und herunterladen, eine beschädigte Datei steht nur beim Stand des Einlesens und lässt sich ergänzen, im Chat erscheint eine Antwort Wort für Wort und übersteht das Neuladen, ein Dokument lässt sich dort umbenennen und wieder zurück, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
+| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel, ohne Dateiablage oder mit einem ausgeschalteten LLM läuft die Anwendung mit einem Hinweis weiter, das Backend erreicht das eigene Gerät und sonst nur eingestellte Ziele, das eingebaute Modell wird einmal geladen und hat keinen Weg ins Internet, jeder Abschnitt hat Volltext und Vektor, die Suche findet ein Dokument nach seiner Bedeutung, vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, und bleiben unverändert, im Browser lassen sie sich suchen, öffnen und herunterladen, eine beschädigte Datei steht nur beim Stand des Einlesens und lässt sich ergänzen, im Chat erscheint eine Antwort Wort für Wort und übersteht das Neuladen, ein Dokument lässt sich dort umbenennen und wieder zurück, der Chat zeigt ein Dokument und den Stand des Einlesens und führt in die Einstellungen, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
 
 `betrieb.sh` startet ein eigenes Compose-Projekt auf Port 18080 und räumt es wieder ab. Eine laufende Installation bleibt unberührt. Es braucht Node.js, `npm ci` in `frontend/` und einmal `npx playwright install chromium`.
 

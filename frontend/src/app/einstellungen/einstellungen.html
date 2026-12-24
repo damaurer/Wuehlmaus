@@ -1,9 +1,10 @@
+<!-- Die Ids nennt Sprungziel im Backend. -->
 <app-seite titel="Einstellungen">
-  <app-mein-konto />
+  <app-mein-konto id="konto" />
 
   @if (anmeldung.person()?.rolle === 'VERWALTER') {
-    <app-personen />
-    <app-sprachmodell (geaendert)="ziele.aktualisiere()" />
+    <app-personen id="personen" />
+    <app-sprachmodell id="llm" (geaendert)="ziele.aktualisiere()" />
     <app-ziele #ziele />
   }
 

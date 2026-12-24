@@ -1,0 +1,121 @@
+package io.github.damaurer.wuehlmaus.assistent;
+
+import io.github.damaurer.wuehlmaus.assistent.Chatfunktion.Springen;
+import java.util.List;
+import java.util.regex.Pattern;
+import org.jspecify.annotations.Nullable;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+
+/** Führt zur richtigen Stelle der Einstellungen. Eingestellt wird dort, nie im Chat. */
+@Component
+class EinstellungenOeffnen implements Springen {
+
+    /** Auch „Wo kann ich …“ sucht den Weg. */
+    private static final String ANFANG =
+            "(?:(?:wo|wie) (?:kann|muss|soll) (?:ich|man) |" + Auftrag.BITTE + ")(?:hier )?";
+
+    private static final String LLM =
+            "(?:(?:ein|das|dein|mein|unser|den|die)(?:e[mnrs]?)? )?(?:andere[snr]? |neue[snr]? )?"
+                    + "(?:llm|sprachmodell|ki-modell)";
+    private static final String SCHLUESSEL = "(?:den |einen )?(?:neuen )?(?:api-?schlüssel|api-?key)(?: .*)?";
+    private static final String KONTO =
+            "(?:(?:ein|eine|einen|das|den|die) )?(?:neue[snr]? )?(?:benutzerkonto|benutzer|nutzer|person|konto)";
+
+    /** Ein Wort danach darf der Name der Person sein, „Konto bei der Bank“ ist etwas anderes. */
+    private static final String FUER = "(?: (?:für|von) (?:mein\\w* )?[\\p{L}-]+)?";
+
+    private static final String ABLAGE =
+            "(?:(?:den|die) )?(?:ablage|dateiablage|speicherort)(?: (?:der|meiner|für die) (?:dokumente|dateien))?";
+
+    private record Weg(
+            List<Pattern> muster, String text, @Nullable Sprungziel ziel, boolean nurVerwalter) {}
+
+    private static final List<Weg> WEGE = List.of(
+            new Weg(
+                    Auftrag.muster(
+                            ANFANG + "ändere (?:bitte )?mein (?:passwort|kennwort)(?: .*)?",
+                            ANFANG + "mein (?:passwort|kennwort) (?:.* )?(?:ändern|zurücksetzen|neu setzen)",
+                            "wo ändere ich mein (?:passwort|kennwort)"),
+                    "Dein Passwort änderst du unter „Mein Konto“. Schreib es bitte nie in den Chat.",
+                    Sprungziel.KONTO,
+                    false),
+            new Weg(
+                    Auftrag.muster(
+                            ANFANG + "(?:lege?|richte?|erstelle?) (?:bitte )?" + KONTO + FUER + "(?: an| ein)?",
+                            ANFANG + "(?:sperre?|lösche?|entferne?) (?:bitte )?" + KONTO + " (?:von|für) [\\p{L}-]+",
+                            ANFANG + KONTO + FUER + " (?:anlegen|einrichten|erstellen|sperren|entfernen|löschen)",
+                            ANFANG + "setze? (?:bitte )?das passwort (?:von|für) [\\p{L}-]+ zurück",
+                            ANFANG + "das passwort (?:von|für) [\\p{L}-]+ zurücksetzen",
+                            ANFANG + "personen verwalten"),
+                    "Konten verwaltest du in den Einstellungen unter „Personen“.",
+                    Sprungziel.PERSONEN,
+                    true),
+            new Weg(
+                    Auftrag.muster(
+                            ANFANG + "(?:stelle?|richte?|ändere|wechsle|verbinde|tausche) (?:bitte )?" + LLM
+                                    + "(?: (?:ein|um|aus))?",
+                            "(?:wo|wie) (?:stelle|richte|ändere|wechsle|verbinde) ich " + LLM + "(?: (?:ein|um|aus))?",
+                            ANFANG + LLM + " (?:einstellen|umstellen|einrichten|ändern|wechseln|verbinden|austauschen)",
+                            ANFANG + "(?:ändere|trage?|hinterlege?) (?:bitte )?" + SCHLUESSEL,
+                            ANFANG + SCHLUESSEL + " (?:ändern|eintragen|hinterlegen)"),
+                    "Welches LLM antwortet und den Schlüssel dafür stellst du in den Einstellungen unter „LLM“ ein.",
+                    Sprungziel.LLM,
+                    true),
+            new Weg(
+                    Auftrag.muster(
+                            ANFANG + "(?:ändere|wechsle|verlege?) (?:bitte )?" + ABLAGE,
+                            ANFANG + ABLAGE + " (?:ändern|wechseln|verlegen)"),
+                    "Wo die Dateien liegen, wird beim Installieren festgelegt. In der App lässt es sich noch nicht"
+                            + " ändern.",
+                    null,
+                    false),
+            new Weg(
+                    Auftrag.muster(
+                            "einstellungen",
+                            ANFANG + "(?:öffne|zeige?)(?: mir)?(?: bitte)? (?:die |deine )?einstellungen(?: an)?",
+                            ANFANG + "(?:die )?einstellungen (?:öffnen|zeigen|anzeigen|ändern)",
+                            "wo (?:sind|finde ich|stehen) (?:die |deine )?einstellungen"),
+                    "Hier geht es zu den Einstellungen.",
+                    Sprungziel.EINSTELLUNGEN,
+                    false));
+
+    private final JdbcClient jdbc;
+
+    EinstellungenOeffnen(JdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    @Override
+    public List<String> beispiele() {
+        return List.of(
+                "Öffne die Einstellungen.",
+                "Wo sind die Einstellungen?",
+                "Wie kann ich mein Passwort ändern?",
+                "Ändere mein Passwort auf [Passwort entfernt]",
+                "Lege ein Konto für Lina an",
+                "Lösche das Konto von Max",
+                "Setze das Passwort von Max zurück",
+                "Wo kann ich das LLM einstellen?",
+                "Ändere den API-Schlüssel",
+                "Wechsle die Ablage");
+    }
+
+    @Override
+    public @Nullable Hinweis zeigeWeg(Auftrag auftrag) {
+        return WEGE.stream()
+                .filter(weg -> auftrag.passtZu(weg.muster()))
+                .findFirst()
+                .map(weg -> weg.nurVerwalter() && !istVerwalter(auftrag)
+                        ? new Hinweis("Das kann nur der Verwalter der Wühlmaus in den Einstellungen ändern.", null)
+                        : new Hinweis(weg.text(), weg.ziel()))
+                .orElse(null);
+    }
+
+    private boolean istVerwalter(Auftrag auftrag) {
+        return jdbc.sql("select rolle = 'verwalter' from person where id = ?")
+                .param(auftrag.ich())
+                .query(Boolean.class)
+                .single();
+    }
+}

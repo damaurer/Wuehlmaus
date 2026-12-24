@@ -1,0 +1,62 @@
+package io.github.damaurer.wuehlmaus.assistent;
+
+import io.github.damaurer.wuehlmaus.aktionen.Plan;
+import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Dokument;
+import java.util.List;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Etwas, das sich per Nachricht erledigen lässt. Jede Bean dieses Typs steht von selbst im {@link
+ * Funktionskatalog}, mehr ist für eine neue Funktion nicht nötig.
+ *
+ * <p>Ihre Art legt fest, was sie kann: {@link Lesen} zeigt etwas, {@link Aendern} bereitet nur eine
+ * Bestätigungskarte vor, {@link Springen} führt nur an eine Stelle der App. Alle laufen mit den Rechten der
+ * Person und bevor Text aus Dokumenten im Spiel ist. Das LLM ruft sie nie auf.
+ *
+ * <p>Alle Methoden liefern {@code null}, wenn die Nachricht etwas anderes will. Im Zweifel ist das so, denn
+ * dann wird daraus eine Frage an die Dokumente.
+ */
+sealed interface Chatfunktion {
+
+    /**
+     * Nachrichten, die genau diese Funktion meinen. Das erste zeigt die App, wenn sie nachfragt. Ein Test
+     * prüft, dass keine andere Funktion sie für sich hält.
+     */
+    List<String> beispiele();
+
+    /**
+     * @param gezeigt erscheinen als Karten
+     * @param genannt stehen nur im Text. Sieht die Person eines davon nicht mehr, verschwindet er
+     */
+    record Auskunft(
+            String text,
+            List<Dokument> gezeigt,
+            List<Dokument> genannt,
+            @Nullable Sprungziel sprung) {}
+
+    /**
+     * @param plan fehlt, wenn die App nachfragt
+     * @param dokumente alle, von denen im Text oder im Plan etwas steht
+     */
+    record Vorbereitung(String text, @Nullable Plan<?> plan, List<Dokument> dokumente) {}
+
+    /** @param ziel fehlt, wenn es die Stelle in der App nicht gibt oder die Person dort nichts darf */
+    record Hinweis(String text, @Nullable Sprungziel ziel) {}
+
+    non-sealed interface Lesen extends Chatfunktion {
+        @Nullable
+        Auskunft lies(Auftrag auftrag);
+    }
+
+    non-sealed interface Aendern extends Chatfunktion {
+        /** Ändert selbst nichts. Das geschieht erst, wenn die Person die Karte bestätigt. */
+        @Nullable
+        Vorbereitung bereiteVor(Auftrag auftrag);
+    }
+
+    /** Für alles Heikle: Zugangsdaten, Konten, Gruppen, Ablage, Sicherung. */
+    non-sealed interface Springen extends Chatfunktion {
+        @Nullable
+        Hinweis zeigeWeg(Auftrag auftrag);
+    }
+}

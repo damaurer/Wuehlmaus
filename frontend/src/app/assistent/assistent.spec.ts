@@ -401,4 +401,15 @@ describe('Assistent', () => {
     expect(text('.chat')[0]).toContain('gibt es nicht, oder du hast keinen Zugriff');
     expect(seite().querySelector('form')).toBeNull();
   });
+
+  it('führt zu der Stelle der App, die eine Antwort nennt', async () => {
+    const sprung = { text: 'Mein Konto öffnen', adresse: '/einstellungen', abschnitt: 'konto' };
+    const antwort = { ...offen, zustand: 'FERTIG', text: 'Dort.', auftrag: true, sprung };
+    await oeffne('/assistent?gespraech=g1');
+    await beantworte('GET', '/api/gespraeche/g1', { ...gespraech, nachrichten: [frage, antwort] });
+    const [weg] = [...seite().querySelectorAll('li a')].filter(
+      (link) => link.textContent?.trim() === sprung.text,
+    );
+    expect(weg.getAttribute('href')).toBe('/einstellungen#konto');
+  });
 });

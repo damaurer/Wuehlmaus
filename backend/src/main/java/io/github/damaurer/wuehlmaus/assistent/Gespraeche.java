@@ -11,9 +11,10 @@ import io.github.damaurer.wuehlmaus.aktionen.Aktionen.Aktionskarte;
 import io.github.damaurer.wuehlmaus.api.Abgelehnt;
 import io.github.damaurer.wuehlmaus.api.NichtGefunden;
 import io.github.damaurer.wuehlmaus.assistent.Antwortlauf.Stand;
-import io.github.damaurer.wuehlmaus.assistent.Auftragsannahme.Ergebnis;
+import io.github.damaurer.wuehlmaus.assistent.Funktionskatalog.Ergebnis;
 import io.github.damaurer.wuehlmaus.assistent.Grundlagen.Grundlage;
 import io.github.damaurer.wuehlmaus.assistent.Grundlagen.Runde;
+import io.github.damaurer.wuehlmaus.assistent.Sprungziel.Sprung;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Dokument;
@@ -38,6 +39,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.concurrent.DelegatingSecurityContextRunnable;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -120,8 +122,9 @@ public class Gespraeche {
      * @param beleglage fehlt, wenn es nichts zu belegen gab
      * @param unbelegt Nummern, Beträge und Daten in {@code text}, die in keiner Textstelle stehen
      * @param gesucht fehlt, wenn es nichts zu suchen gab, etwa nach einem Gruß
-     * @param auftrag die Person wollte etwas ändern, darauf hat die App geantwortet und nicht das LLM
+     * @param auftrag die Person wollte etwas von der App, darauf hat sie selbst geantwortet und nicht das LLM
      * @param aktion die Änderung, über die sie entscheidet
+     * @param sprung die Stelle der App, an der es weitergeht
      */
     public record Nachricht(
             UUID id,
@@ -135,7 +138,8 @@ public class Gespraeche {
             List<Marke> unbelegt,
             @Nullable Gesucht gesucht,
             boolean auftrag,
-            @Nullable Aktionskarte aktion) {}
+            @Nullable Aktionskarte aktion,
+            @Nullable Sprung sprung) {}
 
     /** @param nachrichten die älteste zuerst, auf jede Frage folgt eine Antwort */
     public record Gespraech(UUID id, String titel, List<Nachricht> nachrichten) {}
@@ -145,7 +149,7 @@ public class Gespraeche {
     private final Antworten antworten;
     private final Grundlagen grundlagen;
     private final Dokumente dokumente;
-    private final Auftragsannahme auftragsannahme;
+    private final Funktionskatalog funktionskatalog;
     private final Aktionen aktionen;
 
     Gespraeche(
@@ -154,14 +158,14 @@ public class Gespraeche {
             Antworten antworten,
             Grundlagen grundlagen,
             Dokumente dokumente,
-            Auftragsannahme auftragsannahme,
+            Funktionskatalog funktionskatalog,
             Aktionen aktionen) {
         this.jdbc = jdbc;
         this.transaktion = transaktion;
         this.antworten = antworten;
         this.grundlagen = grundlagen;
         this.dokumente = dokumente;
-        this.auftragsannahme = auftragsannahme;
+        this.funktionskatalog = funktionskatalog;
         this.aktionen = aktionen;
     }
 
@@ -217,7 +221,8 @@ public class Gespraeche {
                 .findFirst()
                 .orElse(null);
         Nachricht antwort = ergebnis.nachrichten().getLast();
-        Thread.ofVirtual().name("antwort").start(() -> {
+        // Mit der Anmeldung der Person, damit auch Methoden nur für den Verwalter richtig entscheiden.
+        Thread.ofVirtual().name("antwort").start(new DelegatingSecurityContextRunnable(() -> {
             try {
                 Zugriff.alsPerson(ich, () -> {
                     if (erledige(ich, ergebnis, frage, lauf[0])) {
@@ -235,7 +240,7 @@ public class Gespraeche {
                 // Auch nach einem unerwarteten Fehler, sonst ruhte die Hintergrundarbeit bis zum Neustart.
                 antworten.vergiss(lauf[0]);
             }
-        });
+        }));
         return ergebnis;
     }
 
@@ -250,7 +255,7 @@ public class Gespraeche {
         Nachricht antwort = nachrichten.getLast();
         Nachricht vorige = nachrichten.size() < 4 ? null : nachrichten.get(nachrichten.size() - 3);
         try {
-            Ergebnis ergebnis = auftragsannahme.nimmAn(ich, frage, vorige);
+            Ergebnis ergebnis = funktionskatalog.nimmAn(ich, frage, vorige);
             if (ergebnis == null) {
                 return false;
             }
@@ -259,26 +264,32 @@ public class Gespraeche {
                 jdbc.sql("select merke_belege(?, ?, '{}')")
                         .params(
                                 antwort.id(),
-                                ergebnis.dokumente().stream().map(Dokument::id).toArray(UUID[]::new))
+                                ergebnis.genannt().stream().map(Dokument::id).toArray(UUID[]::new))
                         .query((zeile, nr) -> true)
                         .list();
-                jdbc.sql("update nachricht set text = ?, zustand = 'fertig', auftrag = true where id = ?")
-                        .params(ergebnis.text(), antwort.id())
+                jdbc.sql("update nachricht set text = ?, zustand = 'fertig', auftrag = true, sprung = ?"
+                                + " where id = ?")
+                        .params(
+                                ergebnis.text(),
+                                ergebnis.sprung() == null
+                                        ? null
+                                        : ergebnis.sprung().gespeichert(),
+                                antwort.id())
                         .update();
+                int nr = 1;
+                for (Dokument dokument : ergebnis.gezeigt()) {
+                    jdbc.sql("insert into nachricht_dokument (nachricht_id, nr, dokument_id, seite)"
+                                    + " values (?, ?, ?, 1)")
+                            .params(antwort.id(), nr++, dokument.id())
+                            .update();
+                }
                 if (ergebnis.plan() != null) {
-                    int nr = 1;
-                    for (Dokument dokument : ergebnis.dokumente()) {
-                        jdbc.sql("insert into nachricht_dokument (nachricht_id, nr, dokument_id, seite)"
-                                        + " values (?, ?, ?, 1)")
-                                .params(antwort.id(), nr++, dokument.id())
-                                .update();
-                    }
                     aktionen.plane(ich, antwort.id(), ergebnis.plan());
                 }
             });
             lauf.beende(finde(ich, gespraech.id(), antwort.id()));
         } catch (RuntimeException e) {
-            LOG.error("Ein Auftrag aus dem Chat ließ sich nicht vorbereiten", e);
+            LOG.error("Ein Auftrag aus dem Chat ist gescheitert", e);
             lauf.beende(speichere(
                     antwort,
                     "",
@@ -393,6 +404,7 @@ public class Gespraeche {
                 pruefung.unbelegt(),
                 grundlage.gesucht(),
                 false,
+                null,
                 null);
         try {
             transaktion.executeWithoutResult(status -> {
@@ -431,6 +443,7 @@ public class Gespraeche {
                     fertig.unbelegt(),
                     fertig.gesucht(),
                     false,
+                    null,
                     null);
         }
     }
@@ -462,7 +475,8 @@ public class Gespraeche {
                                 n.unbelegt(),
                                 n.gesucht(),
                                 n.auftrag(),
-                                n.aktion())
+                                n.aktion(),
+                                n.sprung())
                         : n)
                 .toList();
     }
@@ -470,6 +484,7 @@ public class Gespraeche {
     private List<Nachricht> ausDatenbank(UUID ich, UUID gespraech) {
         List<Nachricht> nachrichten = jdbc.sql("""
                         select n.id, n.rolle, n.zustand, n.hinweis, n.erstellt_am, n.beleglage, n.unbelegt, n.auftrag,
+                               n.sprung,
                                nachrichtentext(n.id) as text, n.gesucht, coalesce(n.gesucht_bei, '{}') as gesucht_bei,
                                array(select p.name from person p where p.id = any (n.gesucht_bei)
                                       order by lower(p.name)) as gesucht_namen
@@ -500,7 +515,8 @@ public class Gespraeche {
                         n.unbelegt(),
                         n.gesucht(),
                         n.auftrag(),
-                        zurAktion.get(n.id())))
+                        zurAktion.get(n.id()),
+                        n.sprung()))
                 .toList();
     }
 
@@ -593,6 +609,7 @@ public class Gespraeche {
                     List.of(),
                     null,
                     zeile.getBoolean("auftrag"),
+                    null,
                     null);
         }
         String lage = zeile.getString("beleglage");
@@ -611,7 +628,8 @@ public class Gespraeche {
                         .toList(),
                 gesucht,
                 zeile.getBoolean("auftrag"),
-                null);
+                null,
+                Sprungziel.aus(zeile.getString("sprung")));
     }
 
     private static Instant zeit(ResultSet zeile, String spalte) throws SQLException {
