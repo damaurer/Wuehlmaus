@@ -19,6 +19,11 @@ import io.github.damaurer.wuehlmaus.assistent.Sprungziel.Sprung;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Dokument;
+import io.github.damaurer.wuehlmaus.fakten.Faktart;
+import io.github.damaurer.wuehlmaus.fakten.Faktenauskunft;
+import io.github.damaurer.wuehlmaus.fakten.Faktenauskunft.Faktangabe;
+import io.github.damaurer.wuehlmaus.fakten.Faktenauskunft.Fund;
+import io.github.damaurer.wuehlmaus.fakten.Faktenauskunft.Kennung;
 import io.github.damaurer.wuehlmaus.suche.Suche.Marke;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -26,6 +31,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -126,9 +132,11 @@ public class Gespraeche {
      * @param beleglage fehlt, wenn es nichts zu belegen gab
      * @param unbelegt Nummern, Beträge und Daten in {@code text}, die in keiner Textstelle stehen
      * @param gesucht fehlt, wenn es nichts zu suchen gab, etwa nach einem Gruß
-     * @param auftrag die Person wollte etwas von der App, darauf hat sie selbst geantwortet und nicht das LLM
+     * @param auftrag die App hat selbst geantwortet und nicht das LLM: auf einen Auftrag oder aus gespeicherten Fakten
      * @param aktion die Änderung, über die sie entscheidet
      * @param sprung die Stelle der App, an der es weitergeht
+     * @param fakten womit die App eine Frage selbst beantwortet hat. Sie kommen wie die Karten frisch aus der
+     *     Datenbank
      */
     public record Nachricht(
             UUID id,
@@ -144,7 +152,11 @@ public class Gespraeche {
             @Nullable Gesucht gesucht,
             boolean auftrag,
             @Nullable Aktionskarte aktion,
-            @Nullable Sprung sprung) {}
+            @Nullable Sprung sprung,
+            List<Faktantwort> fakten) {}
+
+    /** @param weiterer nicht die Antwort selbst, etwa ein älterer Wert */
+    public record Faktantwort(Faktangabe angabe, boolean weiterer) {}
 
     /** @param nachrichten die älteste zuerst, auf jede Frage folgt eine Antwort */
     public record Gespraech(UUID id, String titel, List<Nachricht> nachrichten) {}
@@ -156,6 +168,8 @@ public class Gespraeche {
     private final Dokumente dokumente;
     private final Funktionskatalog funktionskatalog;
     private final Aktionen aktionen;
+    private final Sofortantwort sofortantwort;
+    private final Faktenauskunft faktenauskunft;
     private final JsonMapper json;
 
     Gespraeche(
@@ -166,6 +180,8 @@ public class Gespraeche {
             Dokumente dokumente,
             Funktionskatalog funktionskatalog,
             Aktionen aktionen,
+            Sofortantwort sofortantwort,
+            Faktenauskunft faktenauskunft,
             JsonMapper json) {
         this.jdbc = jdbc;
         this.transaktion = transaktion;
@@ -174,6 +190,8 @@ public class Gespraeche {
         this.dokumente = dokumente;
         this.funktionskatalog = funktionskatalog;
         this.aktionen = aktionen;
+        this.sofortantwort = sofortantwort;
+        this.faktenauskunft = faktenauskunft;
         this.json = json;
     }
 
@@ -232,7 +250,8 @@ public class Gespraeche {
         Thread.ofVirtual().name("antwort").start(new DelegatingSecurityContextRunnable(() -> {
             try {
                 Zugriff.alsPerson(ich, () -> {
-                    if (erledige(ich, ergebnis, frage, lauf[0])) {
+                    if (erledige(ich, ergebnis, frage, lauf[0])
+                            || schlageNach(ich, ergebnis.id(), antwort.id(), frage, vorige, lauf[0])) {
                         return null;
                     }
                     Grundlage grundlage = grundlagen.ermittle(ich, antwort.id(), frage, frueher, vorige);
@@ -306,6 +325,70 @@ public class Gespraeche {
                     new Grundlage(List.of(), Vorlage.LEER, List.of(), "", null)));
         }
         return true;
+    }
+
+    /**
+     * Beantwortet eine Frage nach einer Nummer gleich aus den gespeicherten Fakten. Geht dabei etwas schief,
+     * bleibt der übliche Weg über die Suche und das LLM.
+     *
+     * @return ob das ging
+     */
+    private boolean schlageNach(
+            UUID ich, UUID gespraech, UUID antwort, String frage, @Nullable UUID vorige, Antwortlauf lauf) {
+        try {
+            Sofortantwort.Ergebnis ergebnis = sofortantwort.zu(ich, frage, vorige);
+            if (ergebnis == null) {
+                return false;
+            }
+            transaktion.executeWithoutResult(status -> speichere(ich, antwort, ergebnis));
+            lauf.beende(finde(ich, gespraech, antwort));
+            return true;
+        } catch (RuntimeException e) {
+            LOG.warn("Eine Frage ließ sich nicht aus den Fakten beantworten", e);
+            return false;
+        }
+    }
+
+    private void speichere(UUID ich, UUID antwort, Sofortantwort.Ergebnis ergebnis) {
+        grundlagen.merke(ich, antwort, ergebnis.auftrag());
+        // Darf die Person eines der Dokumente später nicht mehr sehen, verschwindet die ganze Antwort.
+        jdbc.sql("select merke_belege(?, ?, '{}')")
+                .params(
+                        antwort,
+                        Stream.concat(ergebnis.antwort().stream(), ergebnis.weitere().stream())
+                                .map(fund -> fund.dokument().id())
+                                .distinct()
+                                .toArray(UUID[]::new))
+                .query((zeile, nr) -> true)
+                .list();
+        // Wie nach einem Auftrag, denn auch hier antwortet die App. Das LLM erfährt die Werte nicht.
+        jdbc.sql("update nachricht set text = ?, zustand = 'fertig', auftrag = true where id = ?")
+                .params(json.writeValueAsString(ergebnis.text()), antwort)
+                .update();
+        Map<UUID, Integer> seiten = new LinkedHashMap<>();
+        int nr = 1;
+        for (Fund fund : ergebnis.antwort()) {
+            seiten.putIfAbsent(fund.dokument().id(), fund.angabe().seite());
+            speichere(antwort, nr++, fund, false);
+        }
+        for (Fund fund : ergebnis.weitere()) {
+            speichere(antwort, nr++, fund, true);
+        }
+        int karte = 1;
+        for (var dokument : seiten.entrySet()) {
+            jdbc.sql("insert into nachricht_dokument (nachricht_id, nr, dokument_id, seite, quelle)"
+                            + " values (?, ?, ?, ?, true)")
+                    .params(antwort, karte++, dokument.getKey(), dokument.getValue())
+                    .update();
+        }
+    }
+
+    private void speichere(UUID antwort, int nr, Fund fund, boolean weiterer) {
+        Kennung kennung = fund.kennung();
+        jdbc.sql("insert into nachricht_fakt (nachricht_id, nr, dokument_id, art, gelesen, weiterer)"
+                        + " values (?, ?, ?, ?, ?, ?)")
+                .params(antwort, nr, kennung.dokument(), kennung.art().gespeichert(), kennung.gelesen(), weiterer)
+                .update();
     }
 
     /** Was eine Antwort bisher ergeben hat. Das Warten übernimmt der Aufrufer mit dem Ergebnis. */
@@ -411,7 +494,8 @@ public class Gespraeche {
                 grundlage.gesucht(),
                 false,
                 null,
-                null);
+                null,
+                List.of());
         try {
             transaktion.executeWithoutResult(status -> {
                 jdbc.sql("""
@@ -451,7 +535,8 @@ public class Gespraeche {
                     fertig.gesucht(),
                     false,
                     null,
-                    null);
+                    null,
+                    List.of());
         }
     }
 
@@ -484,7 +569,8 @@ public class Gespraeche {
                                 n.gesucht(),
                                 n.auftrag(),
                                 n.aktion(),
-                                n.sprung())
+                                n.sprung(),
+                                n.fakten())
                         : n)
                 .toList();
     }
@@ -504,6 +590,7 @@ public class Gespraeche {
                 .list();
         // Erst danach: Sonst fehlten einer Antwort, die gerade fertig wird, ihre Quellen.
         Map<UUID, List<Karte>> karten = karten(ich, gespraech);
+        Map<UUID, List<Faktantwort>> fakten = fakten(ich, gespraech);
         Map<UUID, Aktionskarte> zurAktion = aktionen.zu(
                 ich,
                 nachrichten.stream()
@@ -525,7 +612,8 @@ public class Gespraeche {
                         n.gesucht(),
                         n.auftrag(),
                         zurAktion.get(n.id()),
-                        n.sprung()))
+                        n.sprung(),
+                        fakten.getOrDefault(n.id(), List.of())))
                 .toList();
     }
 
@@ -554,6 +642,34 @@ public class Gespraeche {
                                 zeile -> new Karte(
                                         zeile.nr(), sichtbar.get(zeile.dokumentId()), zeile.seite(), zeile.quelle()),
                                 toList())));
+    }
+
+    /** Je Antwort, die es noch gibt, die Fakten darin, soweit sie noch im Dokument stehen. */
+    private Map<UUID, List<Faktantwort>> fakten(UUID ich, UUID gespraech) {
+        record Zeile(UUID nachricht, Kennung kennung, boolean weiterer) {}
+        List<Zeile> zeilen = jdbc.sql("""
+                        select f.nachricht_id, f.dokument_id, f.art, f.gelesen, f.weiterer
+                          from nachricht_fakt f join nachricht n on n.id = f.nachricht_id
+                          join gespraech g on g.id = n.gespraech_id
+                         where g.id = ? and g.person_id = ? and nachrichtentext(n.id) is not null
+                         order by f.nachricht_id, f.nr
+                        """)
+                .params(gespraech, ich)
+                .query((satz, nr) -> new Zeile(
+                        satz.getObject("nachricht_id", UUID.class),
+                        new Kennung(
+                                satz.getObject("dokument_id", UUID.class),
+                                Faktart.aus(satz.getString("art")),
+                                satz.getString("gelesen")),
+                        satz.getBoolean("weiterer")))
+                .list();
+        Map<Kennung, Faktangabe> angaben =
+                faktenauskunft.finde(ich, zeilen.stream().map(Zeile::kennung).toList());
+        return zeilen.stream()
+                .filter(zeile -> angaben.containsKey(zeile.kennung()))
+                .collect(groupingBy(
+                        Zeile::nachricht,
+                        mapping(zeile -> new Faktantwort(angaben.get(zeile.kennung()), zeile.weiterer()), toList())));
     }
 
     /** Das Backend wurde beendet, während diese Antwort entstand. */
@@ -620,7 +736,8 @@ public class Gespraeche {
                     null,
                     zeile.getBoolean("auftrag"),
                     null,
-                    null);
+                    null,
+                    List.of());
         }
         boolean eigener = rolle == Rolle.WUEHLMAUS && zeile.getBoolean("auftrag");
         String lage = zeile.getString("beleglage");
@@ -641,7 +758,8 @@ public class Gespraeche {
                 gesucht,
                 zeile.getBoolean("auftrag"),
                 null,
-                Sprungziel.aus(zeile.getString("sprung")));
+                Sprungziel.aus(zeile.getString("sprung")),
+                List.of());
     }
 
     private static Instant zeit(ResultSet zeile, String spalte) throws SQLException {

@@ -17,7 +17,7 @@ echo 'erfundene Rechnung' >"$WUEHLMAUS_BESTAND/Rechnung.txt"
 cp "$WUEHLMAUS_BESTAND/Rechnung.txt" "$WUEHLMAUS_BESTAND/Verträge/Kopie.txt"
 cp ../backend/src/test/resources/dokumente/brief.pdf "$WUEHLMAUS_BESTAND/Bescheid.pdf"
 cp ../backend/src/test/resources/dokumente/beleg.{tif,heic,jp2} "$WUEHLMAUS_BESTAND"
-cp ../backend/src/test/resources/dokumente/geschuetzt.pdf "$WUEHLMAUS_BESTAND"
+cp ../backend/src/test/resources/dokumente/{geschuetzt.pdf,steuerbescheid.png} "$WUEHLMAUS_BESTAND"
 for breite in PC Handy; do # je eine beschädigte Datei mit eigenem Inhalt für den Browsertest
   { cat ../backend/src/test/resources/dokumente/kaputt.pdf && echo "% $breite"; } >"$WUEHLMAUS_BESTAND/kaputt-$breite.pdf"
 done
@@ -153,13 +153,13 @@ if compose exec -T backend bash -c 'echo x >bestand/neu.txt || rm bestand/Rechnu
   fehler 'Das Backend kann den Bestand ändern.'
 fi
 for _ in {1..120}; do
-  [ "$(sql 'SELECT count(*) FROM datei')" = 10 ] && break
+  [ "$(sql 'SELECT count(*) FROM datei')" = 11 ] && break
   sleep 1
 done
-[ "$(sql 'SELECT count(*), count(DISTINCT dokument_id) FROM datei')" = '10|9' ] ||
+[ "$(sql 'SELECT count(*), count(DISTINCT dokument_id) FROM datei')" = '11|10' ] ||
   fehler 'Die vorhandenen Dokumente werden nicht vollständig eingelesen.'
 for _ in {1..60}; do
-  [ "$(sql 'SELECT count(*) FROM textstand')" = 9 ] && break
+  [ "$(sql 'SELECT count(*) FROM textstand')" = 10 ] && break
   sleep 1
 done
 bescheid="JOIN datei USING (dokument_id) WHERE pfad = 'Bescheid.pdf'"
@@ -207,7 +207,7 @@ sql "UPDATE dokument SET beschraenkt_selbst = true
 verborgen=$(sql "SELECT nummer FROM dokument WHERE beschraenkt_selbst")
 (cd ../frontend && WUEHLMAUS_ADRESSE=$adresse WUEHLMAUS_VERBORGEN=$verborgen npm run test:browser) ||
   fehler 'Im Browser verhalten sich Assistent, Dokumente, der Stand des Einlesens oder die Sprachen nicht wie erwartet.'
-echo 'Im Browser antwortet der Assistent Wort für Wort. Dokumente lassen sich suchen, öffnen, herunterladen und zurücklegen und unlesbare ergänzen, auch in Handybreite. Zwei Personen nutzen zugleich zwei Sprachen.'
+echo 'Im Browser antwortet der Assistent Wort für Wort und nennt gespeicherte Nummern auch ohne LLM. Dokumente lassen sich suchen, öffnen, herunterladen und zurücklegen und unlesbare ergänzen, auch in Handybreite. Zwei Personen nutzen zugleich zwei Sprachen.'
 [ "$(bestand_stand)" = "$bestand_vorher" ] || fehler 'Das Einlesen hat den Bestand verändert.'
 echo 'Vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, ihr Ordner bleibt unverändert.'
 

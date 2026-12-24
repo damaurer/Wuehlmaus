@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import io.github.damaurer.wuehlmaus.einordnung.Haushalt;
 import io.github.damaurer.wuehlmaus.einordnung.Haushalt.Person;
-import io.github.damaurer.wuehlmaus.fakten.Fakt.Art;
 import io.github.damaurer.wuehlmaus.fakten.Fakt.Zugehoerigkeit;
 import io.github.damaurer.wuehlmaus.fakten.Pruefung.Ergebnis;
 import io.github.damaurer.wuehlmaus.fakten.Textteil.Stelle;
@@ -40,8 +39,8 @@ class PruefungTest {
                 lies(TEXT, angabe("nummer", "Kundennummer:", "47 11-A", "", "")).fakten();
         int anfang = TEXT.indexOf("47 11-A");
         assertThat(fakten)
-                .containsExactly(
-                        new Fakt(1, anfang, anfang + 7, Art.NUMMER, "Kundennummer", "47 11-A", "4711A", null, null));
+                .containsExactly(new Fakt(
+                        1, anfang, anfang + 7, Faktart.NUMMER, "Kundennummer", "47 11-A", "4711A", null, null));
     }
 
     @ParameterizedTest
@@ -76,7 +75,7 @@ class PruefungTest {
                 .fakten()
                 .getFirst();
         assertThat(summe.wert()).isEqualTo("22,44");
-        assertThat(summe.art()).isEqualTo(Art.BETRAG);
+        assertThat(summe.art()).isEqualTo(Faktart.BETRAG);
     }
 
     @ParameterizedTest
@@ -109,10 +108,10 @@ class PruefungTest {
                         .fakten())
                 .extracting(Fakt::art, Fakt::vergleichswert)
                 .containsExactly(
-                        tuple(Art.DATUM, "2025-02-13"),
-                        tuple(Art.FRIST, "2025-02-13"),
-                        tuple(Art.BETRAG, "95.00"),
-                        tuple(Art.SONSTIGES, "STADTWERKEMUSTERSTADT"));
+                        tuple(Faktart.DATUM, "2025-02-13"),
+                        tuple(Faktart.FRIST, "2025-02-13"),
+                        tuple(Faktart.BETRAG, "95.00"),
+                        tuple(Faktart.SONSTIGES, "STADTWERKEMUSTERSTADT"));
     }
 
     @Test

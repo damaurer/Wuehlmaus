@@ -66,7 +66,7 @@ record Anfrage(String anweisung, String text, String schema) {
 
     /** Die Nummer steht im Namen des Feldes, sonst schreibt das LLM sie selbst hinein statt den Inhaber. */
     static String feld(Fakt nummer) {
-        return (nummer.art() == Fakt.Art.IBAN ? "Kontoinhaber von " : "Name zu ")
+        return (nummer.art() == Faktart.IBAN ? "Kontoinhaber von " : "Name zu ")
                 + nummer.wert().replaceAll("\\s+", " ");
     }
 

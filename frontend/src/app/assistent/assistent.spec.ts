@@ -37,6 +37,7 @@ describe('Assistent', () => {
     karten: [],
     unbelegt: [],
     auftrag: false,
+    fakten: [],
   };
   const offen = {
     id: 'a1',
@@ -47,6 +48,7 @@ describe('Assistent', () => {
     karten: [],
     unbelegt: [],
     auftrag: false,
+    fakten: [],
   };
   const gespraech = { id: 'g1', titel: 'Hallo', nachrichten: [frage, offen] };
   let http: HttpTestingController;
@@ -434,5 +436,63 @@ describe('Assistent', () => {
       (link) => link.textContent?.trim() === 'Mein Konto öffnen',
     );
     expect(weg.getAttribute('href')).toBe('/einstellungen#konto');
+  });
+
+  it('stellt den Wert aus den Fakten voran, ältere gibt es auf Wunsch', async () => {
+    const angabe = {
+      id: 'k1',
+      dokument: 7,
+      art: 'STEUERNUMMER',
+      wert: '198/215/08154',
+      pruefung: 'TEXT',
+      vomBild: false,
+      fremd: false,
+      personen: ['Erika'],
+      gemeinsam: false,
+      seite: 1,
+      anfang: 0,
+      ende: 13,
+    };
+    await oeffne('/assistent?gespraech=g1');
+    await beantworte('GET', '/api/gespraeche/g1', {
+      ...gespraech,
+      nachrichten: [
+        frage,
+        {
+          ...offen,
+          zustand: 'FERTIG',
+          auftrag: true,
+          eigenerText: { schluessel: 'chat.fakt.gefunden', werte: { werte: 1, weitere: 1 } },
+          gesucht: { text: 'Wie lautet meine Steuernummer?', umfang: 'EIGENE', personen: [] },
+          karten: [
+            {
+              nr: 1,
+              seite: 1,
+              quelle: true,
+              dokument: {
+                id: 'd1',
+                nummer: 7,
+                titel: 'Bescheid',
+                gemeinsam: false,
+                erstelltAm: am,
+                besitzer: ['Erika'],
+              },
+            },
+          ],
+          fakten: [
+            { angabe, weiterer: false },
+            { angabe: { ...angabe, id: 'k2', wert: '198/215/00001' }, weiterer: true },
+          ],
+        },
+      ],
+    });
+    expect(text('.gross .wert')).toEqual(['198/215/08154']);
+    expect(text('details .wert')).toEqual(['198/215/00001']);
+    expect(text('summary')).toEqual(['Weitere Angaben (1)']);
+    expect(text('app-dokumentkarte h3')).toEqual(['Bescheid']);
+    expect(seite().textContent).toContain('Das ist die neueste Angabe.');
+    expect(seite().querySelector('a.neben')?.getAttribute('href')).toBe(
+      '/dokumente?frage=Wie%20lautet%20meine%20Steuernummer%3F',
+    );
   });
 });

@@ -63,9 +63,17 @@
         }
         <ol [attr.aria-label]="t('chat.nachrichten')">
           @for (nachricht of offen.nachrichten; track nachricht.id) {
-            <li [class.person]="nachricht.rolle === 'PERSON'">
+            <li #eintrag [class.person]="nachricht.rolle === 'PERSON'">
               <p class="wer">{{ nachricht.rolle === 'PERSON' ? t('chat.du') : 'Wühlmaus' }}</p>
               @let auswahl = auswahlVon(nachricht);
+              @let fakten = faktenVon(nachricht);
+              @if (fakten.antwort.length) {
+                <section class="karten" [attr.aria-label]="t('chat.fakt.antwort')">
+                  @for (fakt of fakten.antwort; track fakt.id) {
+                    <app-faktkarte [fakt]="fakt" [gross]="true" (veraltet)="quelle.reload()" />
+                  }
+                </section>
+              }
               @if (auswahl.gezeigt.length) {
                 <section
                   class="karten"
@@ -129,6 +137,18 @@
                   <p class="hinweis">{{ t('chat.abgebrochen') }}</p>
                 }
               }
+              @if (fakten.weitere.length) {
+                <details>
+                  <summary>
+                    {{ t('chat.fakt.weitere', { anzahl: fakten.weitere.length }) }}
+                  </summary>
+                  <ul class="weitere">
+                    @for (fakt of fakten.weitere; track fakt.id) {
+                      <li><app-faktkarte [fakt]="fakt" (veraltet)="quelle.reload()" /></li>
+                    }
+                  </ul>
+                </details>
+              }
               @if (nachricht.aktion; as aktion) {
                 <app-aktionskarte [aktion]="aktion" (veraltet)="quelle.reload()" />
               }
@@ -166,11 +186,11 @@
                   </div>
                 </details>
               }
-              @if (nachricht.karten.length && !nachricht.auftrag) {
+              @if (nachricht.karten.length && (!nachricht.auftrag || nachricht.fakten.length)) {
                 <a
                   routerLink="/dokumente"
                   [queryParams]="{
-                    frage: frageZu(offen, nachricht),
+                    frage: nachricht.gesucht?.text ?? frageZu(offen, nachricht),
                     wer: (nachricht.gesucht?.umfang ?? 'EIGENE') === 'EIGENE' ? null : 'alle',
                   }"
                   class="neben"

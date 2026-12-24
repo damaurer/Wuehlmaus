@@ -1,0 +1,101 @@
+<div class="kopf">
+  <p class="was">
+    <bdi>{{ was() }}</bdi>
+    @if (wen(); as wen) {
+      <span class="neben"
+        ><bdi>{{ wen }}</bdi></span
+      >
+    }
+  </p>
+  @if (ungeprueft()) {
+    <p class="zeichen offen">{{ t('fakt.ungeprueft') }}</p>
+  } @else if (fakt().pruefung === 'MENSCH') {
+    <p class="zeichen">{{ t('fakt.geprueft') }}</p>
+  }
+</div>
+<p class="wert">
+  <bdi>{{ fakt().wert }}</bdi>
+</p>
+@if (ausschnitt()) {
+  <app-ausschnitt
+    [nummer]="fakt().dokument"
+    [seite]="fakt().seite"
+    [anfang]="fakt().anfang"
+    [ende]="fakt().ende"
+  />
+}
+@if (gross() || berichtigt()) {
+  @if (pruefzifferFalsch()) {
+    <p class="hinweis">{{ t('fakt.pruefzifferFalsch') }}</p>
+  } @else if (ungeprueft()) {
+    <p class="hinweis">{{ t('fakt.vergleiche') }}</p>
+  }
+}
+@if (fakt().giltAb || fakt().gueltigBis) {
+  <p class="neben">
+    @if (fakt().giltAb; as tag) {
+      <span>{{ t('fakt.stand', { tag: kalendertag(tag) }) }}</span>
+    }
+    @if (fakt().gueltigBis; as tag) {
+      <span>{{ t('fakt.gueltigBis', { tag: kalendertag(tag) }) }}</span>
+    }
+  </p>
+}
+<p #stand class="stand neben" role="status" tabindex="-1">{{ t(meldung()) }}</p>
+@if (fehler()) {
+  <p role="alert" class="hinweis">{{ t(fehler()) }}</p>
+}
+@if (berichtigt()) {
+  <form [app-formular]="berichtige">
+    <app-eingabe
+      [titel]="t('fakt.richtig')"
+      feld="wert"
+      [hoechstens]="200"
+      [technisch]="true"
+      [wert]="fakt().wert"
+      [hilfe]="t('fakt.richtigHilfe')"
+    />
+    <button type="submit" app-knopf>{{ t('allgemein.speichern') }}</button>
+  </form>
+}
+<div class="knoepfe">
+  @if (ungeprueft() && !pruefzifferFalsch() && !berichtigt()) {
+    <button
+      type="button"
+      app-knopf
+      [attr.aria-label]="t('fakt.bestaetigenVon', { was: was(), wert: fakt().wert })"
+      [attr.aria-disabled]="laeuft()"
+      (click)="bestaetige()"
+    >
+      {{ t('fakt.bestaetigen') }}
+    </button>
+  }
+  @if (ungeprueft() || fakt().vomBild || fakt().pruefung === 'MENSCH') {
+    <button
+      type="button"
+      app-knopf
+      [attr.aria-label]="t('fakt.berichtigenVon', { was: was(), wert: fakt().wert })"
+      [attr.aria-expanded]="berichtigt()"
+      (click)="berichtigt.set(!berichtigt())"
+    >
+      {{ t('fakt.berichtigen') }}
+    </button>
+  }
+  @if (gross()) {
+    <button
+      type="button"
+      app-knopf
+      [attr.aria-label]="t('fakt.kopierenVon', { was: was() })"
+      (click)="kopiere()"
+    >
+      {{ t('betrachter.kopieren') }}
+    </button>
+  }
+  <a
+    [routerLink]="['/dokumente', fakt().dokument]"
+    [queryParams]="{ seite: fakt().seite, stelle: fakt().anfang + '-' + fakt().ende }"
+    [attr.aria-label]="t('fakt.zeigeVon', { seite: fakt().seite, was: was(), wert: fakt().wert })"
+    (click)="gezeigt.emit()"
+    >{{ t('fakt.zeige', { seite: fakt().seite }) }}</a
+  >
+</div>

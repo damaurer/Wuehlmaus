@@ -14,7 +14,7 @@ import { lies } from '../api/api';
 import { Knopf } from '../bausteine/knopf';
 import { Symbolbild } from '../bausteine/symbol';
 import { Zwischenablage } from '../bausteine/zwischenablage';
-import { MarkierterText, artVon, markenAuf } from './fundstelle';
+import { type Fundstelle, type Marke, MarkierterText, artVon, markenAuf } from './fundstelle';
 import { Texte } from '../sprache/texte';
 
 const STUFEN = [100, 150, 200, 300];
@@ -39,15 +39,24 @@ export class Betrachter {
   readonly seiten = input.required<number>();
   readonly alsBild = input.required<boolean>();
   readonly frage = input('');
+  /** Statt einer Frage eine feste Stelle auf der Startseite. */
+  readonly markiert = input<Marke>();
   /** Gilt, solange die Fundstellen noch nicht da sind oder es keine gibt. */
   readonly startseite = input(1);
 
   private readonly suche = lies('/api/suche/{nummer}', () =>
-    this.frage() ? { pfad: { nummer: this.nummer() }, suche: { frage: this.frage() } } : undefined,
+    this.frage() && !this.markiert()
+      ? { pfad: { nummer: this.nummer() }, suche: { frage: this.frage() } }
+      : undefined,
   );
-  protected readonly fundstellen = computed(() =>
-    this.suche.hasValue() ? this.suche.value() : [],
-  );
+  protected readonly fundstellen = computed<Fundstelle[]>(() => {
+    const marke = this.markiert();
+    return marke
+      ? [{ seite: this.startseite(), ...marke, marken: [marke] }]
+      : this.suche.hasValue()
+        ? this.suche.value()
+        : [];
+  });
   protected readonly stelle = linkedSignal({ source: this.fundstellen, computation: () => 0 });
 
   protected readonly seite = linkedSignal(() =>
@@ -97,17 +106,27 @@ export class Betrachter {
     }));
   });
 
+  /** Zählt mit, damit die Ansicht auch dann zur Stelle springt, wenn sie schon gewählt ist. */
+  private readonly spruenge = signal(0);
   private readonly flaeche = viewChild<ElementRef<HTMLElement>>('flaeche');
 
   constructor() {
     afterRenderEffect(() => {
       this.stelle();
+      this.spruenge();
       const flaeche = this.flaeche()?.nativeElement;
       const bereit = this.marken().length && this.text() && (this.nurText() || this.bildDa());
       if (flaeche && bereit) {
         this.zeigeFund(flaeche);
       }
     });
+  }
+
+  /** Zurück zur gewählten Fundstelle, falls es eine gibt. */
+  zeigeStelle() {
+    if (this.fundstellen().length) {
+      this.springe(0);
+    }
   }
 
   protected geheZu(seite: number) {
@@ -121,6 +140,7 @@ export class Betrachter {
     this.stelle.update((stelle) => (stelle + schritt + anzahl) % anzahl);
     // Auch wenn zwischendurch geblättert wurde und die Stelle auf derselben Seite liegt
     this.seite.set(this.fundstellen()[this.stelle()].seite);
+    this.spruenge.update((spruenge) => spruenge + 1);
   }
 
   protected merkeBild(bild: HTMLImageElement) {

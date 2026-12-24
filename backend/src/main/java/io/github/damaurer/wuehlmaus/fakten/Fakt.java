@@ -17,31 +17,12 @@ record Fakt(
         int seite,
         int anfang,
         int ende,
-        Art art,
+        Faktart art,
         @Nullable String bezeichnung,
         String wert,
         String vergleichswert,
         @Nullable LocalDate gueltigAb,
         @Nullable LocalDate gueltigBis) {
-
-    /** Steht kleingeschrieben in der Datenbank. */
-    enum Art {
-        IBAN,
-        STEUER_ID,
-        STEUERNUMMER,
-        /** Alle anderen Nummern, zum Beispiel Kundennummer oder Aktenzeichen */
-        NUMMER,
-        BETRAG,
-        /** Bis zu diesem Tag ist etwas zu tun */
-        FRIST,
-        DATUM,
-        SONSTIGES;
-
-        /** Solche Nummern finden feste Muster, nicht das LLM. */
-        boolean ausMuster() {
-            return this == IBAN || this == STEUER_ID || this == STEUERNUMMER;
-        }
-    }
 
     /**
      * Wem eine Nummer gehört.

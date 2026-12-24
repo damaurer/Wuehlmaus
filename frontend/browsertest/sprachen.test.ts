@@ -116,6 +116,18 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
       await expect(page.locator('app-umzuege li').first()).toBeVisible();
       await istBenutzbar(page, code, richtung);
 
+      // Hier steht, was die Texterkennung an Nummern gefunden hat, erst noch ohne Person.
+      await page.goto('/dokumente?wer=alle&frage=Einkommensteuer');
+      await page
+        .locator('main li')
+        .filter({ hasText: 'steuerbescheid.png' })
+        .locator('h2 a')
+        .click();
+      const fakt = page.locator('app-faktkarte').first();
+      await fakt.locator('button').last().click();
+      await expect(fakt.locator('app-ausschnitt img')).toBeVisible();
+      await istBenutzbar(page, code, richtung);
+
       await page.goto('/gibt-es-nicht');
       await istBenutzbar(page, code, richtung);
       await page.goto('/dokumente/einlesen');

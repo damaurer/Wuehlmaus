@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, linkedSignal, signal, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -10,6 +10,7 @@ import { Seite } from '../bausteine/seite';
 import { AngabenFormular } from './angaben-formular';
 import { besitzerVon } from './besitzer';
 import { Betrachter } from './betrachter';
+import { Faktkarte } from './faktkarte';
 import { begruende, ordnerpfad } from './einordnung';
 import { Texte, angabe } from '../sprache/texte';
 import { Umzuege } from './umzuege';
@@ -33,10 +34,13 @@ const UNLESBAR: Record<
   ABGEBROCHEN: 'dokument.unlesbar.abgebrochen',
 };
 
+/** Ein Kontoauszug hat Dutzende, die übrigen gibt es auf Wunsch. */
+const FAKTEN_ZUERST = 6;
+
 /** Ein Dokument mit Betrachter, Ort, Herkunft und Verlauf. */
 @Component({
   selector: 'app-dokument',
-  imports: [AngabenFormular, Betrachter, Knopf, RouterLink, Seite, Umzuege],
+  imports: [AngabenFormular, Betrachter, Faktkarte, Knopf, RouterLink, Seite, Umzuege],
   templateUrl: './dokument.html',
   styleUrl: './dokument.css',
 })
@@ -62,12 +66,33 @@ export class Dokumentseite {
   protected readonly wer = computed(() => this.angaben().get('wer'));
   protected readonly startseite = computed(() => Number(this.angaben().get('seite')) || 1);
 
+  /** Stelle im Text der Startseite, so wie `120-134`. */
+  protected readonly markiert = computed(() => {
+    const [, anfang, ende] = /^(\d{1,9})-(\d{1,9})$/.exec(this.angaben().get('stelle') ?? '') ?? [];
+    return Number(anfang) < Number(ende)
+      ? { anfang: Number(anfang), ende: Number(ende) }
+      : undefined;
+  });
+
   private readonly fuerNummer = () => {
     const nummer = this.nummer();
     return nummer === undefined ? undefined : { pfad: { nummer } };
   };
   protected readonly einzelheiten = lies('/api/dokumente/{nummer}', this.fuerNummer);
   protected readonly inhalt = lies('/api/dokumente/{nummer}/inhalt', this.fuerNummer);
+
+  protected readonly fakten = lies('/api/dokumente/{nummer}/fakten', this.fuerNummer);
+  protected readonly alleFakten = linkedSignal({ source: this.nummer, computation: () => false });
+  protected readonly gezeigteFakten = computed(() => {
+    const fakten = this.fakten.hasValue() ? this.fakten.value() : [];
+    return this.alleFakten() ? fakten : fakten.slice(0, FAKTEN_ZUERST);
+  });
+
+  private readonly betrachter = viewChild(Betrachter);
+
+  protected zeigeStelle() {
+    this.betrachter()?.zeigeStelle();
+  }
 
   protected readonly fehlt = computed(() => {
     const fehler = this.einzelheiten.error();
