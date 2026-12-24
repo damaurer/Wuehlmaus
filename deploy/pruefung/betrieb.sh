@@ -9,7 +9,9 @@ export WUEHLMAUS_PORT=${PRUEF_PORT:-18080}
 WUEHLMAUS_SCHLUESSEL=$(mktemp -d)
 export WUEHLMAUS_SCHLUESSEL
 export WUEHLMAUS_ABLAGE=ablage # das Volume, auch wenn die .env einen echten Ordner nennt
+export WUEHLMAUS_SICHERUNG= # noch keine, auch wenn die .env eine nennt
 eigene_ablage=$(mktemp -d)
+sicherung=$(mktemp -d)
 WUEHLMAUS_BESTAND=$(mktemp -d)
 export WUEHLMAUS_BESTAND
 mkdir "$WUEHLMAUS_BESTAND/Verträge"
@@ -23,6 +25,7 @@ for breite in PC Handy; do # je eine beschädigte Datei mit eigenem Inhalt für 
   { cat ../backend/src/test/resources/dokumente/kaputt.pdf && echo "% $breite"; } >"$WUEHLMAUS_BESTAND/kaputt-$breite.pdf"
 done
 chmod 755 "$WUEHLMAUS_SCHLUESSEL"
+chmod 777 "$sicherung"
 chmod -R u=rwX,go=rX "$WUEHLMAUS_BESTAND"
 cookies=$(mktemp)
 adresse="http://127.0.0.1:$WUEHLMAUS_PORT"
@@ -46,7 +49,9 @@ bestand_stand() { # Rechte, Größe, Zeitpunkt, Name und Inhalt von allem
 }
 bestand_vorher=$(bestand_stand)
 
-trap 'compose down --volumes >/dev/null 2>&1; rm -rf "$WUEHLMAUS_SCHLUESSEL" "$WUEHLMAUS_BESTAND" "$cookies" "$eigene_ablage"' EXIT
+in_sicherung() { docker run --rm --user 0 --network none --entrypoint "$1" --volume "$sicherung:/sicherung" wuehlmaus-backend "${@:2}"; }
+leere_sicherung() { in_sicherung find /sicherung -mindepth 1 -delete; } # gehört der Kennung des Backends
+trap 'compose down --volumes >/dev/null 2>&1; leere_sicherung; rm -rf "$sicherung" "$WUEHLMAUS_SCHLUESSEL" "$WUEHLMAUS_BESTAND" "$cookies" "$eigene_ablage"' EXIT
 compose down --volumes >/dev/null 2>&1
 compose up --no-build --wait || fehler 'Die Container werden nicht bereit.'
 
@@ -77,6 +82,7 @@ for breite in PC Handy; do
   einrichtung "$breite" beginn
   lege_schluessel_an
   chmod 777 "$eigene_ablage"
+  export WUEHLMAUS_SICHERUNG=$sicherung
   compose restart backend
   compose up --no-build --wait || fehler 'Während der Einrichtung wird das Backend nach dem Neustart nicht bereit.'
   einrichtung "$breite" fortsetzung
@@ -84,10 +90,12 @@ for breite in PC Handy; do
   docker volume rm --force wuehlmaus-pruefung_datenbank wuehlmaus-pruefung_ablage >/dev/null
   rm "$WUEHLMAUS_SCHLUESSEL/hauptschluessel"
   chmod 700 "$eigene_ablage"
+  export WUEHLMAUS_SICHERUNG=
+  leere_sicherung
 done
 export WUEHLMAUS_ABLAGE=ablage
 compose up --no-build --wait || fehler 'Die Container werden nach der Einrichtung nicht wieder bereit.'
-echo 'Eine leere Installation lässt sich im Browser einrichten, auch in Handybreite. Nach Abbruch und Neustart geht es weiter, fehlende Rechte und ein fehlender Hauptschlüssel werden erklärt.'
+echo 'Eine leere Installation lässt sich im Browser einrichten, auch in Handybreite. Nach Abbruch und Neustart geht es weiter, fehlende Rechte und ein fehlender Hauptschlüssel werden erklärt. Die erste Sicherung gelingt schon dort.'
 
 [ "$(curl -sS -o /dev/null -w '%{http_code}' "$adresse/api/personen")" = 401 ] ||
   fehler 'Ohne Anmeldung ist mehr als die Anmeldung erreichbar.'
@@ -112,10 +120,14 @@ echo 'Ohne Anmeldung sind nur Anmeldung und Zustand erreichbar, das erste Konto 
 
 angemeldet -f "$adresse/api/zustand" | grep -q '"zugang.hauptschluesselFehlt"' ||
   fehler 'Ohne Hauptschlüssel fehlt der Hinweis darauf.'
+angemeldet -f "$adresse/api/zustand" | grep -q '"sicherung.nichtEingerichtet"' ||
+  fehler 'Ohne Sicherung fehlt der Hinweis darauf.'
 lege_schluessel_an
+export WUEHLMAUS_SICHERUNG=$sicherung
 compose restart backend
 compose up --no-build --wait || fehler 'Mit Hauptschlüssel wird das Backend nicht bereit.'
 if angemeldet -f "$adresse/api/zustand" | grep -qi hauptschluessel; then fehler 'Der Hauptschlüssel wird nicht angenommen.'; fi
+[ "$(sende PUT /api/sicherung/ziel '')" = 204 ] || fehler 'Die Sicherung lässt sich nicht einrichten.'
 echo 'Ohne Hauptschlüssel startet die Anwendung mit einem Hinweis, mit ihm ohne.'
 
 warte_auf_hinweise() { # Muster, Fehlertext, Sekunden; die Ablage wird alle 10 Sekunden geprüft
@@ -305,6 +317,47 @@ for netz in intern ausgang modell; do
     fehler "Das Netz \"$netz\" ist nicht abgeschottet."
 done
 echo 'Nur das Frontend veröffentlicht einen Port, kein Container läuft als root.'
+
+sichere() { # Muster für die Hinweise danach, Fehlertext
+  [ "$(sende POST /api/sicherung '')" = 204 ] || fehler 'Eine Sicherung lässt sich nicht starten.'
+  warte_auf_hinweise "$1" "$2" 120
+  warte_auf_ruhe
+}
+warte_auf_ruhe() {
+  for _ in {1..60}; do
+    if angemeldet -f "$adresse/api/sicherung" | grep -q '"laeuft":false'; then return; fi
+    sleep 1
+  done
+  fehler 'Die Sicherung wird nicht fertig.'
+}
+warte_auf_ruhe
+gelungen=$(sql 'SELECT count(*) FROM sicherung WHERE gelungen')
+sichere '"hinweise":\[\]' 'Eine Sicherung im Betrieb scheitert.'
+[ "$(sql 'SELECT count(*) FROM sicherung WHERE gelungen')" -gt "$gelungen" ] || fehler 'Es entsteht keine neue Sicherung.'
+[ "$(sql 'SELECT dateien FROM sicherung ORDER BY beendet_am DESC LIMIT 1')" -ge 2 ] || fehler 'In der Sicherung fehlen Dateien.'
+in_sicherung find /sicherung -name '*.verzeichnis' | grep -q . || fehler 'Am Ziel liegt keine Sicherung.'
+schluessel=$(cut -d : -f 2 "$WUEHLMAUS_SCHLUESSEL/hauptschluessel")
+if in_sicherung grep -raqF -e "$schluessel" -e PGDMP -e Laubbläser -e pruefung /sicherung ||
+  in_sicherung find /sicherung | grep -E 'Archiv|Intern|Scan|Rechnung'; then
+  fehler 'Am Ziel der Sicherung ist etwas ohne Schlüssel lesbar.'
+fi
+echo 'Die Sicherung ist ohne Schlüssel nicht lesbar, und der Hauptschlüssel ist nicht dabei.'
+
+# Ein Ziel, auf das fast nichts passt. Zuerst fehlt dort das Kennzeichen, wie bei einer Freigabe, die nicht eingehängt ist.
+export WUEHLMAUS_SICHERUNG=sicherung
+compose rm --stop --force backend
+docker volume rm --force wuehlmaus-pruefung_sicherung >/dev/null
+docker volume create --driver local --opt type=tmpfs --opt device=tmpfs --opt o=size=64k,uid=10001 \
+  wuehlmaus-pruefung_sicherung >/dev/null
+compose up --no-build --wait || fehler 'Mit einem anderen Ziel für die Sicherung wird die Anwendung nicht bereit.'
+sichere '"sicherung.gescheitert".*"sicherung.ziel.kennzeichenFehlt"' 'Ist das Ziel der Sicherung nicht da, fehlt die Warnung.'
+[ "$(sende PUT /api/sicherung/ziel '')" = 204 ] || fehler 'Ein neues Ziel für die Sicherung lässt sich nicht bestätigen.'
+warte_auf_hinweise '"sicherung.gescheitert".*"sicherung.grund.voll"' 'Ist das Ziel der Sicherung voll, fehlt die Warnung.' 120
+warte_auf_ruhe
+export WUEHLMAUS_SICHERUNG=$sicherung
+compose up --no-build --wait || fehler 'Mit dem früheren Ziel für die Sicherung wird die Anwendung nicht bereit.'
+sichere '"hinweise":\[\]' 'Nach einer gelungenen Sicherung bleibt die Warnung stehen.'
+echo 'Ist das Ziel der Sicherung voll oder nicht da, erscheint eine Warnung, bis wieder eine gelingt.'
 
 sql "CREATE TABLE neustart_pruefung AS SELECT 'noch da' AS inhalt"
 compose down

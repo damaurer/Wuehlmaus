@@ -127,7 +127,7 @@
     },
     "/api/anmeldung/ersteinrichtung" : {
       "post" : {
-        "operationId" : "richteEin",
+        "operationId" : "richteEin_1",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -769,7 +769,7 @@
           "required" : true,
           "schema" : {
             "type" : "string",
-            "enum" : [ "GERAET", "LLM", "PERSONEN" ]
+            "enum" : [ "GERAET", "LLM", "PERSONEN", "SICHERUNG" ]
           }
         } ],
         "responses" : {
@@ -789,7 +789,7 @@
           "required" : true,
           "schema" : {
             "type" : "string",
-            "enum" : [ "GERAET", "LLM", "PERSONEN" ]
+            "enum" : [ "GERAET", "LLM", "PERSONEN", "SICHERUNG" ]
           }
         } ],
         "responses" : {
@@ -821,7 +821,7 @@
         "tags" : [ "gespraeche-controller" ]
       },
       "post" : {
-        "operationId" : "beginne",
+        "operationId" : "beginne_1",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -1358,6 +1358,44 @@
           }
         },
         "tags" : [ "regeln-controller" ]
+      }
+    },
+    "/api/sicherung" : {
+      "get" : {
+        "operationId" : "lage",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Sicherungslage"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "sicherung-controller" ]
+      },
+      "post" : {
+        "operationId" : "beginne",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "sicherung-controller" ]
+      }
+    },
+    "/api/sicherung/ziel" : {
+      "put" : {
+        "operationId" : "richteEin",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "sicherung-controller" ]
       }
     },
     "/api/suche" : {
@@ -2754,7 +2792,7 @@
         "properties" : {
           "art" : {
             "type" : "string",
-            "enum" : [ "GERAET", "LLM", "PERSONEN" ]
+            "enum" : [ "GERAET", "LLM", "PERSONEN", "SICHERUNG" ]
           },
           "bearbeitet" : {
             "type" : "boolean"
@@ -2789,6 +2827,51 @@
           }
         },
         "required" : [ "text", "unsicher", "wartet" ]
+      },
+      "Sicherungslage" : {
+        "type" : "object",
+        "properties" : {
+          "befehle" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "dateien" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "einrichtbar" : {
+            "type" : "boolean"
+          },
+          "laeuft" : {
+            "type" : "boolean"
+          },
+          "letzte" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "ordner" : {
+            "type" : "string"
+          },
+          "selberDatentraeger" : {
+            "type" : "boolean"
+          },
+          "text" : {
+            "$ref" : "#/components/schemas/Text"
+          },
+          "warnung" : {
+            "$ref" : "#/components/schemas/Text"
+          },
+          "zeile" : {
+            "type" : "string"
+          },
+          "zustand" : {
+            "type" : "string",
+            "enum" : [ "KEINES", "NICHT_DA", "KEINE_RECHTE", "ANTWORTET_NICHT", "NEU", "KENNZEICHEN_FEHLT", "FREMD", "IST_DIE_ABLAGE", "BEREIT" ]
+          }
+        },
+        "required" : [ "befehle", "dateien", "einrichtbar", "laeuft", "selberDatentraeger", "text", "zustand" ]
       },
       "Sprachwahl" : {
         "type" : "object",

@@ -1,6 +1,7 @@
 package io.github.damaurer.wuehlmaus;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.regex.Pattern;
@@ -28,7 +29,24 @@ public class Datenbankcontainer {
             angaben.add("spring.datasource.url", datenbank::getJdbcUrl);
             angaben.add("spring.datasource.username", datenbank::getUsername);
             angaben.add("spring.datasource.password", datenbank::getPassword);
+            angaben.add("wuehlmaus.sicherung.pg-dump", () -> pgDump(datenbank));
         };
+    }
+
+    /** Auf dem eigenen Rechner fehlt pg_dump oder ist zu alt. Das im Container passt immer. */
+    private static String pgDump(PostgreSQLContainer datenbank) {
+        try {
+            Path skript = Files.createTempFile("pg_dump", ".sh");
+            skript.toFile().deleteOnExit();
+            Files.writeString(skript, """
+                    #!/bin/sh
+                    exec docker exec -e PGPASSWORD -e PGUSER -e PGDATABASE %s pg_dump --host=localhost "$@"
+                    """.formatted(datenbank.getContainerId()));
+            skript.toFile().setExecutable(true);
+            return skript.toString();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     private static String imageImBetrieb() throws IOException {

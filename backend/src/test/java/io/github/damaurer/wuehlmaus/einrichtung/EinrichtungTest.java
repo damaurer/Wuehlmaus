@@ -64,6 +64,7 @@ class EinrichtungTest {
         schritt(erika, "GERAET", false, false);
         schritt(erika, "LLM", false, false);
         schritt(erika, "PERSONEN", false, false);
+        schritt(erika, "SICHERUNG", false, false);
 
         // Hier fehlt etwas, bestätigen lässt es sich deshalb nicht.
         sende(erika, "GERAET/bestaetigung", 409);
@@ -227,6 +228,6 @@ class EinrichtungTest {
                 .andReturn()
                 .getResponse()
                 .getContentAsString();
-        assertThat(antwort).containsSubsequence("GERAET", "LLM", "PERSONEN");
+        assertThat(antwort).containsSubsequence("GERAET", "LLM", "PERSONEN", "SICHERUNG");
     }
 }

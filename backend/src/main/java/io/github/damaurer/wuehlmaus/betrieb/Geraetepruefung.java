@@ -1,13 +1,19 @@
 package io.github.damaurer.wuehlmaus.betrieb;
 
+import static io.github.damaurer.wuehlmaus.einrichtung.Geraetebefehle.KENNUNG;
+import static io.github.damaurer.wuehlmaus.einrichtung.Geraetebefehle.STARTE;
+import static io.github.damaurer.wuehlmaus.einrichtung.Geraetebefehle.STARTE_BACKEND_NEU;
+import static io.github.damaurer.wuehlmaus.einrichtung.Geraetebefehle.gibRechte;
+import static io.github.damaurer.wuehlmaus.einrichtung.Geraetebefehle.inAnfuehrung;
+
 import io.github.damaurer.wuehlmaus.ablage.Dateiablage;
 import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.einlesen.Bestandsueberwachung;
 import io.github.damaurer.wuehlmaus.einrichtung.Einrichtungsschritt;
+import io.github.damaurer.wuehlmaus.einrichtung.Geraetebefehle;
 import io.github.damaurer.wuehlmaus.zugaenge.Zugaenge;
 import java.util.List;
 import java.util.Optional;
-import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -45,15 +51,8 @@ class Geraetepruefung implements Einrichtungsschritt {
             @Nullable String zeile,
             List<String> befehle) {}
 
-    private static final String STARTE = "docker compose up --detach --wait";
-    private static final String STARTE_BACKEND_NEU = "docker compose restart backend";
-    /** Mit dieser Kennung läuft das Backend, siehe Dockerfile. */
-    private static final String KENNUNG = "10001";
-
     private static final String ABLAGE_BEISPIEL = "/mnt/nas/wuehlmaus";
     private static final String BESTAND_BEISPIEL = "/mnt/nas/dokumente";
-    private static final Pattern VOLUME = Pattern.compile("[A-Za-z0-9][A-Za-z0-9_.-]*");
-    private static final Pattern OHNE_ANFUEHRUNG = Pattern.compile("[A-Za-z0-9_./:-]+");
 
     private final Dateiablage dateiablage;
     private final Bestandsueberwachung bestand;
@@ -73,7 +72,7 @@ class Geraetepruefung implements Einrichtungsschritt {
         this.dateiablage = dateiablage;
         this.bestand = bestand;
         this.zugaenge = zugaenge;
-        this.ablageOrdner = VOLUME.matcher(ablageOrdner).matches() ? "" : ablageOrdner;
+        this.ablageOrdner = Geraetebefehle.nurOrdner(ablageOrdner);
         this.bestandOrdner = bestandOrdner;
         this.schluesselOrdner = schluesselOrdner;
     }
@@ -182,13 +181,5 @@ class Geraetepruefung implements Einrichtungsschritt {
 
     private static Befund gut(Punkt punkt, Text text) {
         return new Befund(punkt, Ergebnis.GUT, text, null, List.of());
-    }
-
-    private static String gibRechte(String ordner) {
-        return "sudo chown " + KENNUNG + " " + inAnfuehrung(ordner);
-    }
-
-    private static String inAnfuehrung(String pfad) {
-        return OHNE_ANFUEHRUNG.matcher(pfad).matches() ? pfad : "'" + pfad.replace("'", "'\\''") + "'";
     }
 }

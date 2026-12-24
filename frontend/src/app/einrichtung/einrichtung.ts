@@ -15,6 +15,7 @@ import type { components } from '../api/beschreibung';
 import { Knopf } from '../bausteine/knopf';
 import { Symbolbild } from '../bausteine/symbol';
 import { Personen } from '../einstellungen/personen';
+import { Sicherung } from '../einstellungen/sicherung';
 import { Sprachmodell } from '../einstellungen/sprachmodell';
 import { Sprachwahl } from '../sprache/sprachwahl';
 import { type Angabe, Texte } from '../sprache/texte';
@@ -31,7 +32,7 @@ const NACHSEHEN = 5_000;
  */
 @Component({
   selector: 'app-einrichtung',
-  imports: [Geraetepruefung, Knopf, Personen, Sprachmodell, Sprachwahl, Symbolbild],
+  imports: [Geraetepruefung, Knopf, Personen, Sicherung, Sprachmodell, Sprachwahl, Symbolbild],
   templateUrl: './einrichtung.html',
   styleUrl: './einrichtung.css',
 })

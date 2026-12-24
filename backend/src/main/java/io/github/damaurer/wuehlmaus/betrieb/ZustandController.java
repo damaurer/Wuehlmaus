@@ -8,6 +8,7 @@ import io.github.damaurer.wuehlmaus.einlesen.Bestandsueberwachung;
 import io.github.damaurer.wuehlmaus.einlesen.Eingangsueberwachung;
 import io.github.damaurer.wuehlmaus.modelle.EingebautesModell;
 import io.github.damaurer.wuehlmaus.modelle.Llm;
+import io.github.damaurer.wuehlmaus.sicherung.Sicherungen;
 import io.github.damaurer.wuehlmaus.zugaenge.Ausgang;
 import io.github.damaurer.wuehlmaus.zugaenge.Zugaenge;
 import java.security.Principal;
@@ -39,6 +40,7 @@ class ZustandController {
     private final Llm llm;
     private final EingebautesModell eingebautesModell;
     private final Auftraege auftraege;
+    private final Sicherungen sicherungen;
 
     ZustandController(
             HealthEndpoint gesundheit,
@@ -49,7 +51,8 @@ class ZustandController {
             Ausgang ausgang,
             Llm llm,
             EingebautesModell eingebautesModell,
-            Auftraege auftraege) {
+            Auftraege auftraege,
+            Sicherungen sicherungen) {
         this.gesundheit = gesundheit;
         this.zugaenge = zugaenge;
         this.dateiablage = dateiablage;
@@ -59,6 +62,7 @@ class ZustandController {
         this.llm = llm;
         this.eingebautesModell = eingebautesModell;
         this.auftraege = auftraege;
+        this.sicherungen = sicherungen;
     }
 
     @GetMapping("/zustand")
@@ -67,8 +71,9 @@ class ZustandController {
         if (person == null) {
             return new Zustand(bereit, List.of());
         }
-        // Ohne Datenbank ist nichts bereit, dann ließe sich auch nicht nach Aufträgen fragen.
+        // Ohne Datenbank ist nichts bereit, dann ließe sich auch nicht nach Aufträgen und Sicherungen fragen.
         Optional<Text> gescheitert = bereit ? Zugriff.alsDienst(auftraege::hinweis) : Optional.empty();
+        Optional<Text> sicherung = bereit ? Zugriff.alsDienst(sicherungen::hinweis) : Optional.empty();
         return new Zustand(
                 bereit,
                 Stream.of(
@@ -79,6 +84,7 @@ class ZustandController {
                                 ausgang.hinweis(),
                                 llm.hinweis(),
                                 eingebautesModell.hinweis(),
+                                sicherung,
                                 gescheitert)
                         .flatMap(Optional::stream)
                         .toList());

@@ -105,6 +105,14 @@ public class Auftraege {
                 .single();
     }
 
+    /** Ob ein Auftrag dieser Art gerade läuft oder jetzt an der Reihe ist, also nicht erst später. */
+    public boolean faellig(String art) {
+        return jdbc.sql("""
+                        select exists (select from auftrag
+                         where art = ? and (zustand = 'laeuft' or zustand = 'bereit' and fruehestens_am <= now()))
+                        """).param(art).query(Boolean.class).single();
+    }
+
     /** Sagt, dass Aufträge endgültig gescheitert sind, ohne Inhalte daraus. */
     public Optional<Text> hinweis() {
         long anzahl = jdbc.sql("select count(*) from auftrag where zustand = 'gescheitert'")

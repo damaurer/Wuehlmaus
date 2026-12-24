@@ -71,6 +71,9 @@ class RechteTest {
             "POST /api/einrichtung/{art}/bestaetigung",
             "POST /api/einrichtung/{art}/ueberspringen",
             "POST /api/einrichtung/abschluss",
+            "GET /api/sicherung",
+            "POST /api/sicherung",
+            "PUT /api/sicherung/ziel",
             // Wer fremde Gespräche nicht öffnen kann, zeigt GespraecheTest.
             "GET /api/gespraeche",
             "POST /api/gespraeche",

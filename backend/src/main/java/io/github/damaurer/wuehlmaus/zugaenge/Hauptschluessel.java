@@ -18,8 +18,10 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.crypto.AEADBadTagException;
 import javax.crypto.Cipher;
+import javax.crypto.KDF;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
+import javax.crypto.spec.HKDFParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
 /**
@@ -106,6 +108,20 @@ final class Hauptschluessel {
 
     int aktuelleVersion() {
         return schluessel.lastKey();
+    }
+
+    /** Ein eigener Schlüssel je Zweck. Aus ihm lässt sich der Hauptschlüssel nicht zurückrechnen. */
+    SecretKey ableitung(String zweck) {
+        try {
+            return KDF.getInstance("HKDF-SHA256")
+                    .deriveKey(
+                            "Generic",
+                            HKDFParameterSpec.ofExtract()
+                                    .addIKM(schluessel.lastEntry().getValue())
+                                    .thenExpand(zweck.getBytes(StandardCharsets.UTF_8), 32));
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     Verschluesselt verschluessele(UUID zugang, Geheimnis geheimnis) {

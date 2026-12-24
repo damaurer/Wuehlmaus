@@ -53,6 +53,9 @@ services:
       WUEHLMAUS_AUF_DEM_GERAET_ABLAGE: ${WUEHLMAUS_ABLAGE:-}
       WUEHLMAUS_AUF_DEM_GERAET_BESTAND: ${WUEHLMAUS_BESTAND:-}
       WUEHLMAUS_AUF_DEM_GERAET_SCHLUESSEL: ${WUEHLMAUS_SCHLUESSEL:-}
+      WUEHLMAUS_AUF_DEM_GERAET_SICHERUNG: ${WUEHLMAUS_SICHERUNG:-}
+      # Leer, solange WUEHLMAUS_SICHERUNG fehlt, wie beim Bestand
+      WUEHLMAUS_SICHERUNG_ORDNER: ${WUEHLMAUS_SICHERUNG:+/opt/wuehlmaus/sicherung}
       WUEHLMAUS_AUSGANG_PROXY: ausgang:1080
       WUEHLMAUS_AUSGANG_ZIELE: /opt/wuehlmaus/ziele/ziele
       WUEHLMAUS_EINGEBAUTES_MODELL_ADRESSE: http://modell:8080/v1
@@ -63,6 +66,8 @@ services:
       - ${WUEHLMAUS_ABLAGE:-ablage}:/opt/wuehlmaus/ablage
       # Vorhandene Dokumente, nur lesend: Selbst ein Fehler im Backend kann hier nichts ändern.
       - ${WUEHLMAUS_BESTAND:-bestand}:/opt/wuehlmaus/bestand:ro
+      # Ziel der täglichen Sicherung, am besten auf einem anderen Gerät
+      - ${WUEHLMAUS_SICHERUNG:-sicherung}:/opt/wuehlmaus/sicherung
       - ziele:/opt/wuehlmaus/ziele
     tmpfs:
       - /tmp
@@ -228,5 +233,6 @@ volumes:
   datenbank:
   ablage:
   bestand: # bleibt immer leer
+  sicherung: # bleibt leer, solange WUEHLMAUS_SICHERUNG einen Ordner nennt
   ziele:
   modelle: # lädt sich neu, braucht keine Sicherung

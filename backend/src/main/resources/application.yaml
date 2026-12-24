@@ -41,6 +41,12 @@ wuehlmaus:
     ablage: ''
     bestand: ''
     schluessel: ''
+    sicherung: ''
+  # Hierhin kommt jede Nacht die Sicherung, siehe docs/entwicklung.md. Leer: keine.
+  sicherung:
+    ordner: ''
+    # Muss zur Version der Datenbank passen, also mindestens so neu sein.
+    pg-dump: pg_dump
   # Der Ordner „Eingang“ in der Ablage. So oft wird nachgesehen, ob etwas Neues darin liegt.
   eingang:
     takt: 10s

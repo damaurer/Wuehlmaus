@@ -71,6 +71,9 @@
       @case ('PERSONEN') {
         <app-personen (geaendert)="lade()" />
       }
+      @case ('SICHERUNG') {
+        <app-sicherung (geaendert)="lade()" />
+      }
       @default never;
     }
   } @else {
