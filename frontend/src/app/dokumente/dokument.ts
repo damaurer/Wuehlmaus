@@ -9,6 +9,7 @@ import { Knopf } from '../bausteine/knopf';
 import { Seite } from '../bausteine/seite';
 import { AngabenFormular } from './angaben-formular';
 import { besitzerVon } from './besitzer';
+import { BeschraenkungAbschnitt } from './beschraenkung-abschnitt';
 import { Betrachter } from './betrachter';
 import { Faktkarte } from './faktkarte';
 import { EinordnungAbschnitt } from './einordnung-abschnitt';
@@ -43,6 +44,7 @@ const FAKTEN_ZUERST = 6;
   selector: 'app-dokument',
   imports: [
     AngabenFormular,
+    BeschraenkungAbschnitt,
     Betrachter,
     EinordnungAbschnitt,
     Faktkarte,
@@ -99,6 +101,7 @@ export class Dokumentseite {
   });
 
   private readonly betrachter = viewChild(Betrachter);
+  private readonly beschraenkung = viewChild(BeschraenkungAbschnitt);
 
   protected zeigeStelle() {
     this.betrachter()?.zeigeStelle();
@@ -175,6 +178,7 @@ export class Dokumentseite {
     this.einzelheiten.reload();
     this.fakten.reload();
     this.verlauf.reload();
+    this.beschraenkung()?.ladeNeu();
   }
 
   protected groesse(bytes: number) {

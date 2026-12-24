@@ -41,6 +41,15 @@ public class Gruppen {
         this.transaktion = transaktion;
     }
 
+    /**
+     * Zum Auswählen, wer etwas sehen darf. Das darf jede Person einstellen und muss dafür wissen, wer dazugehört.
+     * Angemeldet ist sie, das prüft schon die Adresse.
+     */
+    @PreAuthorize("permitAll()")
+    public List<Gruppe> zurWahl() {
+        return alle();
+    }
+
     public List<Gruppe> alle() {
         return alsDienst(() -> {
             Map<UUID, Gruppe> gruppen = new LinkedHashMap<>();

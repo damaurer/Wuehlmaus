@@ -12,6 +12,8 @@ import io.github.damaurer.wuehlmaus.aktionen.Aktionsart;
 import io.github.damaurer.wuehlmaus.aktionen.Plan;
 import io.github.damaurer.wuehlmaus.api.Deutsch;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
+import io.github.damaurer.wuehlmaus.dokumente.Beschraenkungen.Sichtregel;
+import io.github.damaurer.wuehlmaus.dokumente.Beschraenkungen.Sichtziel;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Einzelheiten;
 import io.github.damaurer.wuehlmaus.dokumente.Einordnungen.Zustand;
 import io.github.damaurer.wuehlmaus.dokumente.Protokoll.Aenderung;
@@ -76,6 +78,10 @@ class VerlaufTest {
     private static final Set<String> KEIN_DOKUMENT = Set.of(
             "PUT /api/regeln/{id}",
             "PUT /api/regeln/{id}/aktiv",
+            "POST /api/dokumente/{nummer}/beschraenkung/vorschau",
+            "POST /api/ordner/{id}/beschraenkung/vorschau",
+            // Was für einen Ordner gilt, steht am Dokument, siehe BeschraenkungenTest.
+            "PUT /api/ordner/{id}/beschraenkung",
             // Liest die Datei nur noch einmal. Was dabei herauskommt, hat seine eigenen Einträge.
             "POST /api/einlesen/gescheitert/{id}/versuch");
 
@@ -130,6 +136,9 @@ class VerlaufTest {
     private Umhaengen umhaengen;
 
     @Autowired
+    private Beschraenkungen beschraenkungen;
+
+    @Autowired
     private List<Aktionsart<?>> aktionsarten;
 
     @Autowired
@@ -164,7 +173,13 @@ class VerlaufTest {
                 () -> angabenpruefung.plane(fakt(dokument()), "K-4712"),
                 "nummer_umhaengen",
                 () -> umhaengen.plane(
-                        erika, fakt(dokument()), new Inhaber(Wem.PERSONEN, List.of(max)), false, "Beispiel"));
+                        erika, fakt(dokument()), new Inhaber(Wem.PERSONEN, List.of(max)), false, "Beispiel"),
+                "beschraenkung_aendern",
+                () -> beschraenkungen.plane(
+                        erika,
+                        List.of(Sichtziel.dokument(dokument())),
+                        new Sichtregel(true, List.of(erika), List.of()),
+                        null));
         assertThat(aktionsarten).extracting(Aktionsart::name).containsExactlyInAnyOrderElementsOf(beispiele.keySet());
 
         for (var beispiel : beispiele.entrySet()) {
@@ -222,6 +237,18 @@ class VerlaufTest {
                 () -> {
                     UUID dokument = dokument();
                     return new Beispiel(dokument, put(faktadresse(dokument) + "/inhaber"), Map.of("wem", "NIEMAND"));
+                },
+                "PUT /api/dokumente/{nummer}/beschraenkung",
+                () -> {
+                    UUID dokument = dokument();
+                    return new Beispiel(
+                            dokument,
+                            put("/api/dokumente/" + daten.nummer(dokument) + "/beschraenkung"),
+                            Map.of(
+                                    "vorher",
+                                    Sichtregel.OFFEN,
+                                    "nachher",
+                                    new Sichtregel(true, List.of(erika), List.of())));
                 },
                 "POST /api/dokumente/{nummer}/bewegungen/{bewegung}/ruecknahme",
                 () -> {

@@ -14,11 +14,13 @@ import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.UUID;
 import java.util.function.Function;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -63,6 +65,7 @@ class RechteTest {
             "PUT /api/personen/{id}/passwort",
             // Ob an einer Gruppe noch Regeln hängen, erfährt nur der Verwalter, und nicht welche, siehe GruppenTest.
             "GET /api/gruppen",
+            "GET /api/gruppen/namen",
             "POST /api/gruppen",
             "PUT /api/gruppen/{id}",
             "DELETE /api/gruppen/{id}",
@@ -98,7 +101,19 @@ class RechteTest {
     private static final int JAHR = 1923;
 
     /** Das geheime Dokument samt Besitzerin. Vor dem Anlegen stehen hier Werte, die es nicht gibt. */
-    private record Geheim(UUID besitzerin, UUID id, long nummer, UUID art, UUID absender) {}
+    private record Geheim(
+            UUID besitzerin,
+            UUID id,
+            long nummer,
+            UUID art,
+            UUID absender,
+            @Nullable UUID ordner) {
+
+        /** Im Eingang gibt es keinen Ordner. */
+        UUID ordnerId() {
+            return ordner == null ? new UUID(0, 0) : ordner;
+        }
+    }
 
     /**
      * Je Adresse alle Aufrufe, über die das Dokument zu finden sein könnte, auch Filter und Zähler. Sortiert,
@@ -115,6 +130,26 @@ class RechteTest {
                                     geheim -> get("/api/dokumente?besitzer=" + geheim.besitzerin()))),
                     Map.entry(
                             "GET /api/dokumente/{nummer}", List.of(geheim -> get("/api/dokumente/" + geheim.nummer()))),
+                    Map.entry(
+                            "GET /api/dokumente/{nummer}/beschraenkung",
+                            List.of(geheim -> get("/api/dokumente/" + geheim.nummer() + "/beschraenkung"))),
+                    // Eingestellt ist etwas anderes. Das erfährt nur die Besitzerin.
+                    Map.entry(
+                            "POST /api/dokumente/{nummer}/beschraenkung/vorschau",
+                            List.of(geheim -> beschraenke(
+                                    post("/api/dokumente/" + geheim.nummer() + "/beschraenkung/vorschau")))),
+                    Map.entry(
+                            "PUT /api/dokumente/{nummer}/beschraenkung",
+                            List.of(geheim ->
+                                    beschraenke(put("/api/dokumente/" + geheim.nummer() + "/beschraenkung")))),
+                    Map.entry("GET /api/ordner", List.of(geheim -> get("/api/ordner"))),
+                    Map.entry(
+                            "POST /api/ordner/{id}/beschraenkung/vorschau",
+                            List.of(geheim ->
+                                    beschraenke(post("/api/ordner/" + geheim.ordnerId() + "/beschraenkung/vorschau")))),
+                    Map.entry(
+                            "PUT /api/ordner/{id}/beschraenkung",
+                            List.of(geheim -> beschraenke(put("/api/ordner/" + geheim.ordnerId() + "/beschraenkung")))),
                     Map.entry(
                             "GET /api/dokumente/{nummer}/datei",
                             List.of(geheim -> get("/api/dokumente/" + geheim.nummer() + "/datei"))),
@@ -232,6 +267,13 @@ class RechteTest {
                                     .content("{\"titel\": \"Neu\"}")
                                     .with(csrf())))));
 
+    private static MockHttpServletRequestBuilder beschraenke(MockHttpServletRequestBuilder aufruf) {
+        String niemand = "{\"beschraenkt\": true, \"personen\": [], \"gruppen\": []}";
+        return aufruf.contentType(MediaType.APPLICATION_JSON)
+                .content("{\"vorher\": " + niemand + ", \"nachher\": " + niemand + "}")
+                .with(csrf());
+    }
+
     private static String auswahl(Geheim geheim) {
         return "{\"nummer\": " + geheim.nummer() + ", \"einordnung\": \"" + UUID.randomUUID() + "\"}";
     }
@@ -275,16 +317,19 @@ class RechteTest {
 
     @Test
     void fuerUnbefugteAntwortetJedeAdresseAlsGaebeEsDasDokumentNicht() throws Exception {
-        Geheim ohne = new Geheim(besitzerin, UUID.randomUUID(), 999_999_999, UUID.randomUUID(), UUID.randomUUID());
+        Geheim ohne = new Geheim(
+                besitzerin, UUID.randomUUID(), 999_999_999, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
         Map<String, String> unbefugtVorher = antworten(unbefugt, ohne);
         Map<String, String> besitzerinVorher = antworten(besitzerin, ohne);
 
         for (Geheim geheim : List.of(imEingang(), imBeschraenktenOrdner(), selbstBeschraenkt())) {
             assertThat(antworten(unbefugt, geheim)).isEqualTo(unbefugtVorher);
             // Gegenprobe: Bei der Besitzerin macht das Dokument in jeder Antwort einen Unterschied.
-            antworten(besitzerin, geheim)
-                    .forEach((aufruf, antwort) ->
-                            assertThat(antwort).as(aufruf).isNotEqualTo(besitzerinVorher.get(aufruf)));
+            antworten(besitzerin, geheim).forEach((aufruf, antwort) -> {
+                if (geheim.ordner() != null || !aufruf.contains("/api/ordner")) {
+                    assertThat(antwort).as(aufruf).isNotEqualTo(besitzerinVorher.get(aufruf));
+                }
+            });
         }
     }
 
@@ -508,7 +553,12 @@ class RechteTest {
                 values ('text_gewinnen', 100, false, 'gescheitert', 5, now(), now(),
                         jsonb_build_object('dokument', ?::uuid))
                 """, dokument);
-        return new Geheim(besitzerin, dokument, daten.nummer(dokument), art, absender);
+        UUID ordner = Zugriff.alsDienst(() -> jdbc.sql("select ordner_id from dokument where id = ?")
+                .param(dokument)
+                .query((satz, nr) -> Optional.ofNullable(satz.getObject("ordner_id", UUID.class)))
+                .single()
+                .orElse(null));
+        return new Geheim(besitzerin, dokument, daten.nummer(dokument), art, absender, ordner);
     }
 
     private Map<String, String> antworten(UUID person, Geheim geheim) throws Exception {
@@ -523,6 +573,7 @@ class RechteTest {
                 String inhalt = antwort.getContentAsString(StandardCharsets.UTF_8)
                         .replace("/api/dokumente/" + geheim.nummer(), "/api/dokumente/…")
                         .replace("/api/suche/" + geheim.nummer(), "/api/suche/…")
+                        .replace("/api/ordner/" + geheim.ordnerId(), "/api/ordner/…")
                         .replace("/api/regeln/" + geheim.id(), "/api/regeln/…")
                         .replace("/gescheitert/" + geheim.id(), "/gescheitert/…")
                         .replace("/verlauf/" + geheim.id(), "/verlauf/…")

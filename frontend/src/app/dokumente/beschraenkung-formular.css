@@ -1,0 +1,63 @@
+:host {
+  display: block;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+
+fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  padding: 0;
+  font-weight: 500;
+}
+
+label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: var(--bedienhoehe);
+  cursor: pointer;
+}
+
+input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--farbe-haupt);
+}
+
+.vorschau {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vorschau:empty {
+  display: none;
+}
+
+.titel {
+  font-weight: 500;
+}
+
+.neben {
+  color: var(--farbe-nebentext);
+  font-size: 0.9375rem;
+}
+
+.hinweis {
+  padding: 10px 12px;
+  color: var(--farbe-warnung);
+  background: var(--farbe-warnung-flaeche);
+  border-radius: var(--rundung);
+}

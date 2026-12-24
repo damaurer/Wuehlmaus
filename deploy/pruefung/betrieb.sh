@@ -265,8 +265,8 @@ sql "UPDATE dokument SET beschraenkt_selbst = true
        WHERE id = (SELECT dokument_id FROM datei WHERE pfad = 'Verträge/Müller.txt')"
 verborgen=$(sql "SELECT nummer FROM dokument WHERE beschraenkt_selbst")
 (cd ../frontend && WUEHLMAUS_ADRESSE=$adresse WUEHLMAUS_VERBORGEN=$verborgen npm run test:browser) ||
-  fehler 'Im Browser verhalten sich Assistent, Dokumente, der Eingang, die Neuigkeiten, der Stand des Einlesens oder die Sprachen nicht wie erwartet.'
-echo 'Im Browser antwortet der Assistent Wort für Wort und nennt gespeicherte Nummern auch ohne LLM. Dokumente lassen sich suchen, öffnen, herunterladen und zurücklegen und unlesbare ergänzen, Vorschläge für ihren Ordner bestätigen und ändern, auch in Handybreite. Wer ein Dokument bekommt, erfährt das beim Öffnen der App genau einmal. Zwei Personen nutzen zugleich zwei Sprachen.'
+  fehler 'Im Browser verhalten sich Assistent, Dokumente, der Eingang, die Neuigkeiten, der Stand des Einlesens, die Sprachen oder der Zugriff nicht wie erwartet.'
+echo 'Im Browser antwortet der Assistent Wort für Wort und nennt gespeicherte Nummern auch ohne LLM. Dokumente lassen sich suchen, öffnen, herunterladen und zurücklegen und unlesbare ergänzen, Vorschläge für ihren Ordner bestätigen und ändern, auch in Handybreite. Wer ein Dokument bekommt, erfährt das beim Öffnen der App genau einmal. Zwei Personen nutzen zugleich zwei Sprachen. Ein beschränktes Dokument gibt es für andere nicht.'
 [ "$(bestand_stand)" = "$bestand_vorher" ] || fehler 'Das Einlesen hat den Bestand verändert.'
 echo 'Vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, ihr Ordner bleibt unverändert.'
 
