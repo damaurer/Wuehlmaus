@@ -6,6 +6,8 @@
 !tsconfig.json
 !tsconfig.app.json
 !nginx.conf
+!zugriff.sh
+!heimnetz-ipv6.sh
 !ngsw-config.json
 !api/openapi.json
 !public/

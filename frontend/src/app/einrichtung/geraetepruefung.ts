@@ -12,6 +12,7 @@ const PUNKTE: Record<Befund['punkt'], Schluessel> = {
   ABLAGE: 'geraetepruefung.punkt.ablage',
   BESTAND: 'geraetepruefung.punkt.bestand',
   HAUPTSCHLUESSEL: 'geraetepruefung.punkt.hauptschluessel',
+  ZUGRIFF: 'geraetepruefung.punkt.zugriff',
   VERSCHLUESSELUNG: 'geraetepruefung.punkt.verschluesselung',
 };
 

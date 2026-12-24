@@ -78,5 +78,5 @@ oberflaeche+='|ngsw\.json|(ngsw|safety)-worker\.js|worker-basic\.min\.js|3rdpart
 
 # index.html liegt schon im Basis-Image und wird überschrieben, deshalb zählt hier das Hauptskript.
 pruefe_image wuehlmaus-frontend frontend/Dockerfile \
-  "^usr/share/nginx/html/($oberflaeche)$" \
+  "^(usr/share/nginx/html/($oberflaeche)|docker-entrypoint\.d/50-zugriff\.sh|opt/wuehlmaus/heimnetz-ipv6\.sh)$" \
   usr/share/nginx/html/3rdpartylicenses.txt
