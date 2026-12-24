@@ -33,6 +33,11 @@ export const BEREICHE: readonly Bereich[] = [
     laden: () => import('../dokumente/dokumente').then((m) => m.Dokumente),
     unterseiten: [
       {
+        path: 'einlesen',
+        title: 'Stand des Einlesens',
+        loadComponent: () => import('../dokumente/einlesen').then((m) => m.Einlesen),
+      },
+      {
         path: ':nummer',
         title: 'Dokument',
         loadComponent: () => import('../dokumente/dokument').then((m) => m.Dokumentseite),

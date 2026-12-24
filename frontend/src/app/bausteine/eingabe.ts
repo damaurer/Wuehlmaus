@@ -21,8 +21,16 @@ let anzahl = 0;
           passwort() || technisch() || feld() === 'anmeldename' ? 'none' : null
         "
         [attr.spellcheck]="false"
+        [attr.list]="vorschlaege().length ? id + '-vorschlaege' : null"
         [required]="pflicht()"
       />
+      @if (vorschlaege().length) {
+        <datalist [id]="id + '-vorschlaege'">
+          @for (vorschlag of vorschlaege(); track vorschlag) {
+            <option [value]="vorschlag"></option>
+          }
+        </datalist>
+      }
       @if (passwort()) {
         <button
           type="button"
@@ -54,6 +62,8 @@ export class Eingabe {
   /** Adressen und Ähnliches: Das Handy soll nichts großschreiben. */
   readonly technisch = input(false);
   readonly hilfe = input('');
+  /** Bietet der Browser beim Tippen an. Etwas anderes geht auch. */
+  readonly vorschlaege = input<readonly string[]>([]);
 
   protected readonly id = `eingabe-${++anzahl}`;
   protected readonly sichtbar = signal(false);

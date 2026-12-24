@@ -79,7 +79,7 @@ An der Datei `.wuehlmaus-ablage` erkennt die Wühlmaus ihre Ablage wieder. Fehlt
 - **Wer die Dokumente sieht:** Bis sie einem Ordner zugeordnet sind, nur der Verwalter mit dem ältesten Konto.
 - **Doppelte Dateien** ergeben ein einziges Dokument, auch wenn sie anders heißen.
 - **Übergangen** werden leere und versteckte Dateien, Verknüpfungen, Papierkörbe und Hilfsdateien von Systemen, halbe Downloads und Sperrdateien von Office.
-- **Text lesen kann sie** aus PDF, Word, Excel, PowerPoint, LibreOffice, RTF, E-Mail-Dateien (`.eml`, `.msg`), HTML und reinem Text. Mit Passwort geschützte und beschädigte Dateien nimmt sie auf, aber ohne Text.
+- **Text lesen kann sie** aus PDF, Word, Excel, PowerPoint, LibreOffice, RTF, E-Mail-Dateien (`.eml`, `.msg`), HTML und reinem Text. Mit Passwort geschützte und beschädigte Dateien nimmt sie auf, aber ohne Text. Sie stehen unter „Dokumente“ beim [Stand des Einlesens](#stand-des-einlesens).
 - **Scans und Fotos** liest sie mit Texterkennung, auch schief oder verkehrt herum: PDF, JPEG, PNG, TIFF, WebP und HEIC (iPhone). Das dauert einige Sekunden je Seite, bei vielen Dokumenten also Stunden. Gedrucktes erkennt sie, Handschrift nicht.
 - **Freigabe:** Hänge sie ein, bevor die Container starten. Ist der Ordner leer, zeigt die Wühlmaus unter „Einstellungen“ einen Hinweis.
 
@@ -188,7 +188,7 @@ Was daraus folgt, rechnen Trigger bei jeder Änderung aus. Das Ergebnis steht in
 | `styles.css` | Farben, Schrift und Maße als Variablen. Ansichten nennen keine eigenen Farben |
 | `app/bausteine/` | Wiederverwendbare Teile: `app-seite` (Überschrift und Inhalt), `app-knopf`, `app-symbol`, `app-formular` und `app-eingabe` |
 | `app/anmeldung/` | Wer angemeldet ist, und alles, was vor dem Menü steht |
-| `app/dokumente/` | Suche, Trefferliste, Betrachter und die Seite eines Dokuments |
+| `app/dokumente/` | Suche, Trefferliste, Betrachter, die Seite eines Dokuments und der Stand des Einlesens |
 | `app/rahmen/` | Menü, Hinweis ohne Heimnetz, Installation als App, neue Version |
 
 - **Neuer Bereich:** `app/rahmen/bereiche.ts` nennt alle Bereiche des Menüs. Fehlt `laden`, ist der Bereich noch leer und bleibt ausgeblendet. Mit `laden` erscheint er in Menü und Leiste und bekommt seine Adresse, `unterseiten` ergänzt weitere.
@@ -328,6 +328,24 @@ Hat ein Dokument Seiten, die nur ein Bild sind, folgt der Auftrag `text_erkennen
 - **HEIC und JPEG 2000** wandelt `Umwandler` mit kleinen Programmen aus dem Image um. Danach lesen sie auch `ImageIO` und PDFBox.
 - **Ergebnis messen:** `TestsatzErkennungTest` prüft alle Scans und Fotos des Testsatzes. Die Bewertung steht in [messungen/texterkennung.md](messungen/texterkennung.md). Wer etwas an der Vorbereitung ändert, misst neu und passt sie an.
 
+### Stand des Einlesens
+
+`Einlesestand` im Modul `einlesen` zählt, was gelesen ist, wartet oder gescheitert ist, und nennt zu allem Gescheiterten den Grund. Beides kommt aus der Datenbankfunktion `einlesestand` (`V15__einlesestand.sql`). Dort steht jedes Dokument in genau einem Zustand, dazu jede Datei, die noch kein Dokument ist.
+
+| Zustand | Heißt |
+| --- | --- |
+| `gelesen` | Der jetzige Inhalt ist gelesen und enthält Text |
+| `wartend` | Noch aufzunehmen, zu lesen oder vom Bild abzulesen |
+| `gescheitert` | Kein Text, oder ein Auftrag dazu ist nach allen Versuchen gescheitert, oder die Datei verschwand vorher |
+| `von_hand` | Wie `gescheitert`, aber jemand hat Titel und Kategorie angegeben |
+
+- **Unlesbare stehen nur dort:** `dokument.unlesbar` heißt, dass das Lesen gar keinen Text ergab. Solche Dokumente fehlen in der Liste der Dokumente, bis `Dokumente.ergaenze` Titel und Kategorie bekommt. Über ihre Nummer sind sie immer zu öffnen.
+- **Rechte:** Die Funktion umgeht den Zeilenschutz, weil Personen weder `fund` noch `auftrag` lesen dürfen, und prüft selbst. Dateien ohne Dokument sieht nur der Verwalter, der das Dokument bekäme.
+- **Erneut versuchen** verwirft den Stand und beginnt von vorn, vor allem, was von selbst läuft. Das darf jeder, der das Dokument sieht. Dasselbe gilt für Titel und Kategorie.
+- **Kategorien** stehen in der Tabelle `kategorie`. Vorgegebene sehen alle, selbst vergebene nur, wer ein Dokument damit sehen darf.
+- **Live:** Die Oberfläche fragt alle fünf Sekunden nach, solange etwas wartet, sonst alle zwanzig. Im Hintergrund ruht das. Bei 100.000 Dokumenten dauert eine Antwort rund 0,6 Sekunden.
+- **Neuer Grund:** in die Funktion, in `Einlesestand.Grund` und in `GRUENDE` in `frontend/src/app/dokumente/einlesen.ts`.
+
 ### Seiten ansehen
 
 Der Browser bekommt nie die Datei selbst zu sehen, sondern Seiten als JPEG, die der eigene Prozess zeichnet (`Seitenansicht`). So sehen PDF, Scans, HEIC und TIFF überall gleich aus, und nichts aus einer fremden Datei läuft im Browser.
@@ -455,7 +473,7 @@ Für Docker gibt es zwei Skripte. Sie prüfen die Images, die `docker compose bu
 | Skript | Prüft |
 | --- | --- |
 | `deploy/pruefung/image-inhalt.sh` | In den Images liegen nur die fertige Anwendung und Pakete der Distribution, kein Quelltext, kein README, kein Wiki |
-| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel, ohne Dateiablage oder mit einem ausgeschalteten LLM läuft die Anwendung mit einem Hinweis weiter, das Backend erreicht das eigene Gerät und sonst nur eingestellte Ziele, das eingebaute Modell wird einmal geladen und hat keinen Weg ins Internet, jeder Abschnitt hat Volltext und Vektor, die Suche findet ein Dokument nach seiner Bedeutung, vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, und bleiben unverändert, im Browser lassen sie sich suchen, öffnen und herunterladen, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
+| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel, ohne Dateiablage oder mit einem ausgeschalteten LLM läuft die Anwendung mit einem Hinweis weiter, das Backend erreicht das eigene Gerät und sonst nur eingestellte Ziele, das eingebaute Modell wird einmal geladen und hat keinen Weg ins Internet, jeder Abschnitt hat Volltext und Vektor, die Suche findet ein Dokument nach seiner Bedeutung, vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, und bleiben unverändert, im Browser lassen sie sich suchen, öffnen und herunterladen, eine beschädigte Datei steht nur beim Stand des Einlesens und lässt sich ergänzen, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
 
 `betrieb.sh` startet ein eigenes Compose-Projekt auf Port 18080 und räumt es wieder ab. Eine laufende Installation bleibt unberührt. Es braucht Node.js, `npm ci` in `frontend/` und einmal `npx playwright install chromium`.
 

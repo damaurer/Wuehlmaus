@@ -21,13 +21,18 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/dokumente")
 class DokumenteController {
+
+    record Ergaenzung(String titel, @Nullable String kategorie) {}
 
     private final Dokumente dokumente;
     private final Originale originale;
@@ -50,6 +55,14 @@ class DokumenteController {
     @GetMapping("/{nummer}")
     Einzelheiten finde(@AuthenticationPrincipal Angemeldet ich, @PathVariable long nummer) {
         return dokumente.einzelheiten(ich.id(), nummer);
+    }
+
+    /** Titel und Kategorie, von Hand angegeben. Ohne Kategorie hat das Dokument danach keine. */
+    @PutMapping("/{nummer}/angaben")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void ergaenze(
+            @AuthenticationPrincipal Angemeldet ich, @PathVariable long nummer, @RequestBody Ergaenzung ergaenzung) {
+        dokumente.ergaenze(ich.id(), nummer, ergaenzung.titel(), ergaenzung.kategorie());
     }
 
     /** Das Original zum Speichern. Es öffnet sich nie im Browser, denn darin könnten Skripte stecken. */

@@ -1,0 +1,100 @@
+<app-seite titel="Stand des Einlesens">
+  <a aktionen app-knopf routerLink="/dokumente">Zu den Dokumenten</a>
+
+  @if (stand.hasValue()) {
+    <dl>
+      @for (eintrag of zaehler(); track eintrag.name) {
+        <div>
+          <dt>{{ eintrag.name }}</dt>
+          <dd>{{ eintrag.anzahl }}</dd>
+        </div>
+      }
+    </dl>
+    <p class="neben">
+      Gezählt wird, was du sehen darfst. Mehrere Dateien mit demselben Inhalt zählen einmal. Solange
+      etwas wartet, aktualisieren sich die Zahlen von selbst.
+    </p>
+  } @else if (stand.error(); as fehler) {
+    <p role="alert">{{ fehlertext(fehler) }}</p>
+  }
+
+  <section>
+    <h2 #ueberschrift tabindex="-1">Nicht gelesen</h2>
+    <p role="status" [class.hinweis]="meldung()">{{ meldung() }}</p>
+    @if (liste.hasValue()) {
+      @if (liste.value().eintraege.length) {
+        <p class="neben">
+          Diese Dateien fehlen in der Suche. Gibst du Titel und Kategorie an, stehen sie bei den
+          Dokumenten.
+        </p>
+        <ul>
+          @for (eintrag of liste.value().eintraege; track eintrag.id) {
+            <li>
+              <h3>
+                @if (eintrag.nummer; as nummer) {
+                  <a [routerLink]="['/dokumente', nummer]">{{ eintrag.titel }}</a>
+                } @else {
+                  {{ eintrag.titel }}
+                }
+              </h3>
+              <p>{{ gruende[eintrag.grund] }}</p>
+              @if (eintrag.pfad) {
+                <p class="neben">{{ eintrag.pfad }}</p>
+              }
+              @if (eintrag.seit) {
+                <p class="neben">{{ zeitpunkt(eintrag.seit) }}</p>
+              }
+              <div class="knoepfe">
+                @if (eintrag.grund !== 'DATEI_FEHLT') {
+                  <button
+                    type="button"
+                    app-knopf
+                    [attr.aria-label]="eintrag.titel + ' erneut versuchen'"
+                    [attr.aria-busy]="inArbeit() === eintrag.id"
+                    (click)="versucheErneut(eintrag)"
+                  >
+                    Erneut versuchen
+                  </button>
+                }
+                @if (eintrag.nummer) {
+                  <button
+                    type="button"
+                    app-knopf
+                    [attr.aria-label]="'Titel und Kategorie angeben für ' + eintrag.titel"
+                    [attr.aria-expanded]="offen() === eintrag.id"
+                    (click)="oeffne(eintrag.id)"
+                  >
+                    Titel und Kategorie
+                  </button>
+                }
+              </div>
+              @if (eintrag.nummer && offen() === eintrag.id) {
+                <app-angaben-formular
+                  [nummer]="eintrag.nummer"
+                  [titel]="eintrag.titel"
+                  (gespeichert)="fertig('„' + $event + '“ steht jetzt bei den Dokumenten.')"
+                />
+              }
+            </li>
+          }
+        </ul>
+      } @else {
+        <p>Es gibt nichts, was sich nicht lesen ließ.</p>
+      }
+    } @else if (liste.error(); as fehler) {
+      <p role="alert">{{ fehlertext(fehler) }}</p>
+    }
+
+    @if (teile() > 1) {
+      <nav aria-label="Teile der Liste">
+        @if (teil() > 1) {
+          <button type="button" app-knopf (click)="blaettere(-1)">Neuere</button>
+        }
+        <span>Teil {{ teil() }} von {{ teile() }}</span>
+        @if (teil() < teile()) {
+          <button type="button" app-knopf (click)="blaettere(1)">Ältere</button>
+        }
+      </nav>
+    }
+  </section>
+</app-seite>

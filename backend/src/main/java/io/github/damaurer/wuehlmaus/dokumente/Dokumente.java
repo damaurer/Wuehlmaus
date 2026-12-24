@@ -1,8 +1,11 @@
 package io.github.damaurer.wuehlmaus.dokumente;
 
+import io.github.damaurer.wuehlmaus.api.Abgelehnt;
 import io.github.damaurer.wuehlmaus.api.NichtGefunden;
+import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.Collection;
@@ -10,11 +13,13 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Liest Dokumente im Namen einer Person.
+ * Liest Dokumente im Namen einer Person und ändert ihre Angaben.
  *
  * <p>Jede Abfrage enthält {@link #SICHTBAR} und prüft die Rechte damit selbst. Der Zeilenschutz der
  * Datenbank ist das zweite Netz, falls die Bedingung einmal fehlt.
@@ -35,7 +40,12 @@ public class Dokumente {
               or exists (select from dokument_besitzer b where b.dokument_id = d.id and b.person_id = :besitzer))
             """;
 
+    /** Was sich nicht lesen ließ, steht beim Stand des Einlesens, bis jemand die Angaben ergänzt. */
+    private static final String BRAUCHBAR = "(not d.unlesbar or d.ergaenzt_am is not null)";
+
     private static final int JE_SEITE = 50;
+    private static final int TITEL_HOECHSTENS = 200;
+    private static final int KATEGORIE_HOECHSTENS = 60;
 
     /** Alles aus der Tabelle samt dem Ort der Datei. Eigene Ablage vor Bestand, wie {@link Originale#zu}. */
     private static final String SPALTEN = """
@@ -79,12 +89,16 @@ public class Dokumente {
     public record Eingang(Quellenart quelle, Instant am) {}
 
     /**
+     * @param kategorie fehlt, solange keine feststeht
+     * @param unlesbar das Lesen ergab keinen Text
      * @param besitzer Namen, leer bei gemeinsamen und solange es niemandem zugeordnet ist
      * @param dateien alle mit demselben Inhalt, die für {@link Dokument#pfad} maßgebliche zuerst
      * @param eingaenge der erste zuerst, mehrere, wenn derselbe Inhalt öfter kam
      */
     public record Einzelheiten(
             Dokument dokument,
+            @Nullable String kategorie,
+            boolean unlesbar,
             List<String> besitzer,
             @Nullable String eingeliefertVon,
             List<Dateiort> dateien,
@@ -94,19 +108,21 @@ public class Dokumente {
     public record Dokumentliste(long gesamt, List<Dokument> dokumente) {}
 
     private final JdbcClient jdbc;
+    private final TransactionTemplate transaktion;
 
-    Dokumente(JdbcClient jdbc) {
+    Dokumente(JdbcClient jdbc, TransactionTemplate transaktion) {
         this.jdbc = jdbc;
+        this.transaktion = transaktion;
     }
 
     /**
-     * Neueste zuerst.
+     * Neueste zuerst, ohne die unlesbaren, zu denen noch niemand etwas ergänzt hat.
      *
      * @param besitzer nur Dokumente dieser Person samt den gemeinsamen, {@code null} für alle
      * @param seite beginnt bei 0
      */
     public Dokumentliste liste(UUID ich, @Nullable UUID besitzer, int seite) {
-        String auswahl = " from dokument d where " + SICHTBAR + " and " + GEHOERT;
+        String auswahl = " from dokument d where " + SICHTBAR + " and " + BRAUCHBAR + " and " + GEHOERT;
         long gesamt = jdbc.sql("select count(*)" + auswahl)
                 .param("ich", ich)
                 .param("besitzer", besitzer)
@@ -166,7 +182,81 @@ public class Dokumente {
                         Quellenart.valueOf(satz.getString("art").toUpperCase(Locale.ROOT)),
                         zeitpunkt(satz, "eingegangen_am")))
                 .list();
-        return new Einzelheiten(dokument, besitzer, eingeliefertVon, dateien, eingaenge);
+        String kategorie = jdbc.sql(
+                        "select k.name from dokument d join kategorie k on k.id = d.kategorie_id where d.id = ?")
+                .param(dokument.id())
+                .query(String.class)
+                .optional()
+                .orElse(null);
+        boolean unlesbar = jdbc.sql("select unlesbar from dokument where id = ?")
+                .param(dokument.id())
+                .query(Boolean.class)
+                .single();
+        return new Einzelheiten(dokument, kategorie, unlesbar, besitzer, eingeliefertVon, dateien, eingaenge);
+    }
+
+    /** Die vorgegebenen Kategorien und die von Dokumenten, die die Person sehen darf. */
+    public List<String> kategorien() {
+        return jdbc.sql("select name from kategorie order by lower(name)")
+                .query(String.class)
+                .list();
+    }
+
+    /**
+     * Titel und Kategorie, von Hand angegeben. Danach steht auch ein unlesbares Dokument in der Liste.
+     *
+     * @param kategorie eine vorhandene in beliebiger Schreibweise oder eine neue, leer für keine
+     */
+    public void ergaenze(UUID ich, long nummer, @Nullable String titel, @Nullable String kategorie) {
+        UUID dokument = finde(ich, nummer).id();
+        String neuerTitel = bereinige(titel);
+        String neueKategorie = bereinige(kategorie);
+        if (neuerTitel.isEmpty() || neuerTitel.length() > TITEL_HOECHSTENS) {
+            throw new Abgelehnt(
+                    HttpStatus.BAD_REQUEST, "Titel ungültig", "Gib einen Titel mit höchstens 200 Zeichen an.");
+        }
+        if (neueKategorie.length() > KATEGORIE_HOECHSTENS) {
+            throw new Abgelehnt(
+                    HttpStatus.BAD_REQUEST, "Kategorie ungültig", "Die Kategorie darf höchstens 60 Zeichen haben.");
+        }
+        Zugriff.alsDienst(() -> transaktion.execute(status -> {
+            UUID kategorieId = neueKategorie.isEmpty() ? null : kategorie(neueKategorie);
+            jdbc.sql("""
+                            with vorher as (
+                              select d.id, d.nummer, d.titel, d.kategorie_id from dokument d where d.id = :dokument
+                                 for no key update),
+                            neu as (
+                              update dokument d set titel = :titel, kategorie_id = :kategorie, ergaenzt_am = now()
+                                from vorher v where d.id = v.id)
+                            insert into protokoll (person_id, art, vorher, nachher)
+                            select :ich, 'dokument_ergaenzt',
+                                   jsonb_build_object('dokument', nummer, 'titel', titel, 'kategorie', kategorie_id),
+                                   jsonb_build_object('dokument', nummer, 'titel', :titel::text,
+                                                      'kategorie', :kategorie::uuid)
+                              from vorher
+                            """)
+                    .param("dokument", dokument)
+                    .param("titel", neuerTitel)
+                    .param("kategorie", kategorieId, Types.OTHER)
+                    .param("ich", ich)
+                    .update();
+            return null;
+        }));
+    }
+
+    private UUID kategorie(String name) {
+        jdbc.sql("insert into kategorie (name) values (?) on conflict do nothing")
+                .param(name)
+                .update();
+        return jdbc.sql("select id from kategorie where lower(name) = lower(?)")
+                .param(name)
+                .query(UUID.class)
+                .single();
+    }
+
+    /** Eine Zeile ohne Steuerzeichen und ohne Leerraum an den Enden. */
+    private static String bereinige(@Nullable String eingabe) {
+        return eingabe == null ? "" : eingabe.replaceAll("\\p{Cntrl}", " ").strip();
     }
 
     private static @Nullable Instant zeitpunkt(ResultSet satz, String spalte) throws SQLException {

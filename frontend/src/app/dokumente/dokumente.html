@@ -34,6 +34,11 @@
     </button>
   </div>
 
+  <p class="neben">
+    {{ einlesen() }}
+    <a routerLink="/dokumente/einlesen">Stand des Einlesens</a>
+  </p>
+
   <div class="ergebnis">
     <p role="status" class="neben">{{ meldung() }}</p>
     @if (quelle().error(); as fehler) {

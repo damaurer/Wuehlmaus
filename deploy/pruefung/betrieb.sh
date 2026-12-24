@@ -17,6 +17,10 @@ echo 'erfundene Rechnung' >"$WUEHLMAUS_BESTAND/Rechnung.txt"
 cp "$WUEHLMAUS_BESTAND/Rechnung.txt" "$WUEHLMAUS_BESTAND/Verträge/Kopie.txt"
 cp ../backend/src/test/resources/dokumente/brief.pdf "$WUEHLMAUS_BESTAND/Bescheid.pdf"
 cp ../backend/src/test/resources/dokumente/beleg.{tif,heic,jp2} "$WUEHLMAUS_BESTAND"
+cp ../backend/src/test/resources/dokumente/geschuetzt.pdf "$WUEHLMAUS_BESTAND"
+for breite in PC Handy; do # je eine beschädigte Datei mit eigenem Inhalt für den Browsertest
+  { cat ../backend/src/test/resources/dokumente/kaputt.pdf && echo "% $breite"; } >"$WUEHLMAUS_BESTAND/kaputt-$breite.pdf"
+done
 chmod 755 "$WUEHLMAUS_SCHLUESSEL"
 chmod -R u=rwX,go=rX "$WUEHLMAUS_BESTAND"
 cookies=$(mktemp)
@@ -149,13 +153,13 @@ if compose exec -T backend bash -c 'echo x >bestand/neu.txt || rm bestand/Rechnu
   fehler 'Das Backend kann den Bestand ändern.'
 fi
 for _ in {1..120}; do
-  [ "$(sql 'SELECT count(*) FROM datei')" = 7 ] && break
+  [ "$(sql 'SELECT count(*) FROM datei')" = 10 ] && break
   sleep 1
 done
-[ "$(sql 'SELECT count(*), count(DISTINCT dokument_id) FROM datei')" = '7|6' ] ||
+[ "$(sql 'SELECT count(*), count(DISTINCT dokument_id) FROM datei')" = '10|9' ] ||
   fehler 'Die vorhandenen Dokumente werden nicht vollständig eingelesen.'
 for _ in {1..60}; do
-  [ "$(sql 'SELECT count(*) FROM textstand')" = 6 ] && break
+  [ "$(sql 'SELECT count(*) FROM textstand')" = 9 ] && break
   sleep 1
 done
 bescheid="JOIN datei USING (dokument_id) WHERE pfad = 'Bescheid.pdf'"
@@ -189,8 +193,8 @@ sql "UPDATE dokument SET beschraenkt_selbst = true
        WHERE id = (SELECT dokument_id FROM datei WHERE pfad = 'Verträge/Müller.txt')"
 verborgen=$(sql "SELECT nummer FROM dokument WHERE beschraenkt_selbst")
 (cd ../frontend && WUEHLMAUS_ADRESSE=$adresse WUEHLMAUS_VERBORGEN=$verborgen npm run test:browser) ||
-  fehler 'Im Browser lassen sich Dokumente nicht wie erwartet suchen, öffnen und herunterladen.'
-echo 'Im Browser lassen sich Dokumente suchen, öffnen und herunterladen, auch in Handybreite.'
+  fehler 'Im Browser verhalten sich Dokumente oder der Stand des Einlesens nicht wie erwartet.'
+echo 'Im Browser lassen sich Dokumente suchen, öffnen und herunterladen und unlesbare ergänzen, auch in Handybreite.'
 [ "$(bestand_stand)" = "$bestand_vorher" ] || fehler 'Das Einlesen hat den Bestand verändert.'
 echo 'Vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, ihr Ordner bleibt unverändert.'
 

@@ -154,6 +154,17 @@ public class Dokumentaufnahme {
                 .update();
     }
 
+    /**
+     * Merkt sich, ob das Lesen gar keinen Text ergab. Solche Dokumente stehen nur beim Stand des
+     * Einlesens, bis jemand Titel und Kategorie ergänzt.
+     */
+    public void setzeUnlesbar(UUID dokument, boolean unlesbar) {
+        jdbc.sql("update dokument set unlesbar = :unlesbar where id = :dokument and unlesbar <> :unlesbar")
+                .param("unlesbar", unlesbar)
+                .param("dokument", dokument)
+                .update();
+    }
+
     /** Das Dokument bleibt. Taucht die Datei wieder auf, nimmt {@link #nimmAuf} den Vermerk zurück. */
     public void vermisse(UUID datei) {
         jdbc.sql("update datei set vermisst_seit = now() where id = ?")
