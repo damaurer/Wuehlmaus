@@ -1,0 +1,175 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { routes } from '../app.routes';
+
+class Strom extends EventTarget {
+  static readonly CLOSED = 2;
+  static readonly alle: Strom[] = [];
+  readyState = 1;
+  onerror?: () => void;
+
+  constructor(readonly url: string) {
+    super();
+    Strom.alle.push(this);
+  }
+
+  close() {
+    this.readyState = Strom.CLOSED;
+  }
+
+  schicke(art: string, inhalt: object) {
+    this.dispatchEvent(new MessageEvent(art, { data: JSON.stringify(inhalt) }));
+  }
+}
+
+describe('Assistent', () => {
+  const am = '2026-01-02T10:00:00Z';
+  const frage = { id: 'f1', rolle: 'PERSON', text: 'Hallo', zustand: 'FERTIG', erstelltAm: am };
+  const offen = { id: 'a1', rolle: 'WUEHLMAUS', text: '', zustand: 'LAEUFT', erstelltAm: am };
+  const gespraech = { id: 'g1', titel: 'Hallo', nachrichten: [frage, offen] };
+  let http: HttpTestingController;
+  let rahmen: RouterTestingHarness;
+
+  const seite = () => rahmen.routeNativeElement!;
+  const text = (auswahl: string) =>
+    [...seite().querySelectorAll(auswahl)].map((e) => e.textContent?.replace(/\s+/g, ' ').trim());
+  const knopf = (name: string) =>
+    [...seite().querySelectorAll('button')].find((k) => k.textContent?.trim() === name);
+
+  async function zeichne() {
+    await new Promise((weiter) => setTimeout(weiter));
+    rahmen.detectChanges();
+  }
+
+  async function beantworte(method: string, url: string, antwort: object | null, status = 200) {
+    const anfrage = await vi.waitFor(() => {
+      rahmen.detectChanges();
+      return http.expectOne({ method, url });
+    });
+    anfrage.flush(antwort, { status, statusText: String(status) });
+    await zeichne();
+    return anfrage.request;
+  }
+
+  async function oeffne(adresse: string) {
+    rahmen = await RouterTestingHarness.create(adresse);
+    await beantworte('GET', '/api/gespraeche', []);
+  }
+
+  function schreibe(nachricht: string) {
+    seite().querySelector('textarea')!.value = nachricht;
+    knopf('Senden')!.click();
+  }
+
+  beforeEach(() => {
+    Strom.alle.length = 0;
+    vi.stubGlobal('EventSource', Strom);
+    vi.stubGlobal('scrollTo', vi.fn());
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter(routes)],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('beginnt ein Gespräch und zeigt die Antwort, während sie entsteht', async () => {
+    await oeffne('/assistent');
+    schreibe(' Hallo ');
+    expect((await beantworte('POST', '/api/gespraeche', gespraech)).body).toEqual({
+      text: 'Hallo',
+    });
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/assistent?gespraech=g1'));
+    await beantworte('GET', '/api/gespraeche', [{ id: 'g1', titel: 'Hallo', geaendertAm: am }]);
+    await zeichne();
+    expect(text('nav a')).toEqual(['Hallo 2. Januar 2026'.replace(' ', '')]);
+    expect(text('.text')).toEqual(['Hallo', '…']);
+
+    const [strom] = Strom.alle;
+    expect(strom.url).toBe('/api/gespraeche/g1/antworten/a1?ngsw-bypass');
+    strom.schicke('text', { ab: 0, text: 'Guten ' });
+    strom.schicke('text', { ab: 6, text: 'Tag' });
+    await zeichne();
+    expect(text('.text')).toEqual(['Hallo', 'Guten Tag']);
+    expect(knopf('Senden')).toBeUndefined();
+
+    // Nach dem Wiederverbinden kommt alles noch einmal.
+    strom.schicke('text', { ab: 0, text: 'Guten Tag, Er' });
+    await zeichne();
+    expect(text('.text')[1]).toBe('Guten Tag, Er');
+
+    strom.schicke('ende', { ...offen, zustand: 'FERTIG', text: 'Guten Tag, Erika.' });
+    await zeichne();
+    expect(text('.text')[1]).toBe('Guten Tag, Erika.');
+    expect(text('[role=status]')).toEqual(['Die Antwort ist da.']);
+    expect(strom.readyState).toBe(Strom.CLOSED);
+    expect(knopf('Senden')).toBeDefined();
+    expect(Strom.alle.length).toBe(1);
+  });
+
+  it('nimmt eine laufende Antwort nach dem Neuladen wieder auf und bricht sie ab', async () => {
+    await oeffne('/assistent?gespraech=g1');
+    await beantworte('GET', '/api/gespraeche/g1', gespraech);
+    Strom.alle[0].schicke('text', { ab: 0, text: 'Anfang' });
+    await zeichne();
+
+    knopf('Abbrechen')!.click();
+    await beantworte('POST', '/api/gespraeche/g1/antworten/a1/abbruch', null, 204);
+    Strom.alle[0].schicke('ende', { ...offen, zustand: 'ABGEBROCHEN', text: 'Anfang' });
+    await zeichne();
+    expect(text('.text')[1]).toBe('Anfang');
+    expect(text('.hinweis')[0]).toContain('Abgebrochen');
+  });
+
+  it('verbindet sich neu, wenn der Server zwischendurch aus ist', async () => {
+    await oeffne('/assistent?gespraech=g1');
+    await beantworte('GET', '/api/gespraeche/g1', gespraech);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    Strom.alle[0].close();
+    Strom.alle[0].onerror!();
+    vi.advanceTimersByTime(3_000);
+    vi.useRealTimers();
+    expect(Strom.alle.length).toBe(2);
+
+    // Scheitert auch das Neuladen, bleibt das Gespräch stehen.
+    await beantworte('GET', '/api/gespraeche/g1', {}, 502);
+    expect(text('.text')).toEqual(['Hallo', '…']);
+    Strom.alle[1].schicke('ende', {
+      ...offen,
+      zustand: 'GESCHEITERT',
+      hinweis: 'Es ist noch kein LLM eingestellt.',
+    });
+    await zeichne();
+    expect(text('.hinweis')).toEqual(['Es ist noch kein LLM eingestellt.']);
+  });
+
+  it('behält eine abgelehnte Nachricht im Eingabefeld', async () => {
+    await oeffne('/assistent');
+    schreibe('Noch da?');
+    await beantworte('POST', '/api/gespraeche', { detail: 'Gerade nicht.' }, 409);
+    expect(text('[role=alert]')).toEqual(['Gerade nicht.']);
+    expect(seite().querySelector('textarea')!.value).toBe('Noch da?');
+  });
+
+  it('löscht ein Gespräch erst nach einer Rückfrage', async () => {
+    await oeffne('/assistent?gespraech=g1');
+    await beantworte('GET', '/api/gespraeche/g1', { ...gespraech, nachrichten: [frage] });
+    knopf('Löschen')!.click();
+    await zeichne();
+    http.expectNone({ method: 'DELETE' });
+    knopf('Endgültig löschen')!.click();
+    await beantworte('DELETE', '/api/gespraeche/g1', null, 204);
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/assistent'));
+    await zeichne();
+    expect(text('ol')).toEqual([]);
+  });
+
+  it('verrät nicht, ob es ein fremdes Gespräch gibt', async () => {
+    await oeffne('/assistent?gespraech=fremd');
+    await beantworte('GET', '/api/gespraeche/fremd', {}, 404);
+    expect(text('.chat')[0]).toContain('gibt es nicht, oder du hast keinen Zugriff');
+    expect(seite().querySelector('form')).toBeNull();
+  });
+});
