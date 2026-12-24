@@ -558,7 +558,7 @@ Wer die App öffnet oder zu ihr zurückkehrt, sieht oben je Bereich höchstens e
 
 - **Neuer Bereich:** eine Bean vom Typ `Neuigkeitenquelle` in dem Modul, dem die Daten gehören. Sie liefert Satz, Adresse und Zeitpunkt, mehr ist nicht nötig. Sie zählt nur, was die Person sehen darf, und nennt keine Titel.
 - **Gesehen:** Antippen oder Schließen merkt sich in `neuigkeit_gesehen` je Person und Art, bis wohin sie alles kennt. Den Zeitpunkt nennt die Zeile selbst (`bis`). Was zwischen Anzeige und Antippen dazukam, erscheint deshalb noch. Anzeigen allein ändert nichts, denn wer die App nur kurz öffnet, hat vielleicht nicht hingesehen. Ohne Eintrag gilt `person.angelegt_am`.
-- **Neu für wen:** `dokument_neu` hält fest, seit wann ein Dokument eine Person betrifft. Der Eintrag entsteht, wenn sie es einliefert, wenn es ihr oder allen zugeordnet wird und wenn es jemand später zu ihr verschiebt. Je Person gibt es ihn nur einmal, danach meldet die App das Dokument nicht noch einmal. Wer es selbst verschiebt, bekommt keine Meldung darüber.
+- **Neu für wen:** `dokument_neu` hält fest, seit wann ein Dokument eine Person betrifft. Der Eintrag entsteht, wenn sie es einliefert, wenn es ihr oder allen zugeordnet wird und wenn es jemand später zu ihr verschiebt. Gemeinsame betreffen schon alle. Je Person gibt es ihn nur einmal, danach meldet die App das Dokument nicht noch einmal. Wer es selbst verschiebt, bekommt keine Meldung darüber.
 - **Rechte** gelten beim Lesen: Darf die Person ein Dokument nicht mehr sehen oder betrifft es sie nicht mehr, zählt es nicht mit.
 - **Dieselbe Bedingung:** `NeueDokumente` und `Dokumente.liste` mit `neuSeit` müssen dasselbe auswählen, sonst stimmt die Zahl nicht mit der Liste überein.
 

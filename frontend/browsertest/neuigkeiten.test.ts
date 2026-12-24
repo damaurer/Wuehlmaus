@@ -44,10 +44,13 @@ test('wer ein Dokument bekommt, erfährt das beim Öffnen der App genau einmal',
   await page.goto('/dokumente?wer=alle&frage=Laubbläser');
   await page.getByRole('link', { name: titel }).click();
   const einordnung = page.locator('app-einordnung-abschnitt');
-  await einordnung.getByRole('button', { name: 'Anderen Ordner wählen' }).click();
-  await einordnung.getByRole('combobox', { name: 'Besitzer' }).selectOption(person);
-  await einordnung.getByRole('button', { name: 'Verschieben' }).click();
-  await expect(einordnung).toContainText(`${person} / `);
+  // Als gemeinsames gehörte es der neuen Person schon mit, erst danach ist es neu für sie.
+  for (const besitzer of ['Prüfung', person]) {
+    await einordnung.getByRole('button', { name: 'Anderen Ordner wählen' }).click();
+    await einordnung.getByRole('combobox', { name: 'Besitzer' }).selectOption(besitzer);
+    await einordnung.getByRole('button', { name: 'Verschieben' }).click();
+    await expect(einordnung).toContainText(`${besitzer} / `);
+  }
 
   await andere.goto('/assistent');
   await expect(neuigkeiten.getByRole('link')).toHaveText(
