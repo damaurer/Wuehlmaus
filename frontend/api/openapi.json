@@ -97,6 +97,13 @@
           }
         }, {
           "in" : "query",
+          "name" : "verzeichnis",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "in" : "query",
           "name" : "seite",
           "required" : false,
           "schema" : {
@@ -850,6 +857,15 @@
       "Dokument" : {
         "type" : "object",
         "properties" : {
+          "absender" : {
+            "type" : "string"
+          },
+          "besitzer" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
           "erstelltAm" : {
             "type" : "string",
             "format" : "date-time"
@@ -876,7 +892,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "erstelltAm", "gemeinsam", "id", "nummer", "titel" ]
+        "required" : [ "besitzer", "erstelltAm", "gemeinsam", "id", "nummer", "titel" ]
       },
       "Dokumentliste" : {
         "type" : "object",
@@ -937,12 +953,6 @@
       "Einzelheiten" : {
         "type" : "object",
         "properties" : {
-          "besitzer" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string"
-            }
-          },
           "dateien" : {
             "type" : "array",
             "items" : {
@@ -968,7 +978,7 @@
             "type" : "boolean"
           }
         },
-        "required" : [ "besitzer", "dateien", "dokument", "eingaenge", "unlesbar" ]
+        "required" : [ "dateien", "dokument", "eingaenge", "unlesbar" ]
       },
       "Ergaenzung" : {
         "type" : "object",

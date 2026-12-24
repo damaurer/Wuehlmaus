@@ -16,6 +16,7 @@ const dokument = {
   gemeinsam: false,
   erstelltAm: '2026-01-02T10:00:00Z',
   pfad: 'Wohnen/mietvertrag.pdf',
+  besitzer: ['Erika', 'Max'],
 };
 
 @Component({ imports: [RouterOutlet], template: '<router-outlet />' })
@@ -79,6 +80,19 @@ describe('Dokumente', () => {
     expect(knopf('Alle').getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('zeigen nur einen Ordner, bis jemand alle wählt oder sucht', async () => {
+    await oeffne('/dokumente?ordner=Wohnen%2F2025&wer=alle');
+    await beantworte('/api/dokumente?alle=true&verzeichnis=Wohnen/2025&seite=0', {
+      gesamt: 1,
+      dokumente: [dokument],
+    });
+    expect(text('.ordner p')).toEqual(['Ordner Wohnen/2025']);
+
+    knopf('Alle Ordner').click();
+    await beantworte('/api/dokumente?alle=true&seite=0', { gesamt: 1, dokumente: [dokument] });
+    expect(text('.ordner')).toEqual([]);
+  });
+
   it('finden Text und führen zur Fundstelle', async () => {
     await oeffne('/dokumente?frage=Kaution');
     const stelle = { seite: 3, text: 'Die Kaution beträgt', marken: [{ anfang: 4, ende: 11 }] };
@@ -108,7 +122,6 @@ describe('Dokumente', () => {
 
   const einzelheiten = {
     dokument,
-    besitzer: ['Erika', 'Max'],
     dateien: [{ pfad: dokument.pfad, eigene: false, groesse: 26_400 }],
     eingaenge: [{ quelle: 'BESTAND', am: '2026-01-02T10:00:00Z' }],
   };

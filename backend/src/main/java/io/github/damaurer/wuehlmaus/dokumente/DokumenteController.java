@@ -48,8 +48,10 @@ class DokumenteController {
             @AuthenticationPrincipal Angemeldet ich,
             @RequestParam(defaultValue = "false") boolean alle,
             @RequestParam(required = false) @Nullable UUID besitzer,
+            @RequestParam(required = false) @Nullable String verzeichnis,
             @RequestParam(defaultValue = "0") int seite) {
-        return dokumente.liste(ich.id(), alle ? null : besitzer == null ? ich.id() : besitzer, seite);
+        UUID vonWem = alle ? null : besitzer == null ? ich.id() : besitzer;
+        return dokumente.liste(ich.id(), vonWem, verzeichnis, seite);
     }
 
     @GetMapping("/{nummer}")

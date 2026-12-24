@@ -1,0 +1,60 @@
+<article>
+  <app-vorschaubild [nummer]="dokument().nummer" />
+  <div class="text">
+    <h3>{{ dokument().titel }}</h3>
+    @if (auszug(); as auszug) {
+      <p><app-markierter-text [text]="auszug.text" [marken]="auszug.marken" /></p>
+    }
+    <dl>
+      @if (dokument().absender; as absender) {
+        <div>
+          <dt>Absender</dt>
+          <dd>{{ absender }}</dd>
+        </div>
+      }
+      <div>
+        <dt>Aufgenommen</dt>
+        <dd>{{ tag(dokument().erstelltAm) }}</dd>
+      </div>
+      <div>
+        <dt>Besitzer</dt>
+        <dd>{{ besitzer() }}</dd>
+      </div>
+      <div>
+        <dt>Datei</dt>
+        @if (datei(); as datei) {
+          <dd>
+            @if (datei.ordner; as ordner) {
+              <a routerLink="/dokumente" [queryParams]="{ ordner, wer: 'alle' }">{{ ordner }}</a> /
+            }
+            {{ datei.name }}
+          </dd>
+        } @else {
+          <dd>Liegt nicht mehr an ihrem Platz</dd>
+        }
+      </div>
+      <div>
+        <dt>Original auf Papier</dt>
+        <dd>{{ papierort() ?? 'Ort nicht erfasst' }}</dd>
+      </div>
+    </dl>
+    <div class="knoepfe">
+      <a
+        app-knopf
+        [routerLink]="['/dokumente', dokument().nummer]"
+        [queryParams]="{ frage: frage() || null, seite: stelle()?.seite }"
+        [attr.aria-label]="oeffnen() + ': ' + dokument().titel"
+        >{{ oeffnen() }}</a
+      >
+      @if (datei()) {
+        <a
+          app-knopf
+          download
+          [href]="'/api/dokumente/' + dokument().nummer + '/datei?ngsw-bypass'"
+          [attr.aria-label]="'Herunterladen: ' + dokument().titel"
+          >Herunterladen</a
+        >
+      }
+    </div>
+  </div>
+</article>

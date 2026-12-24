@@ -8,6 +8,7 @@ import type { components } from '../api/beschreibung';
 import { Knopf } from '../bausteine/knopf';
 import { Seite } from '../bausteine/seite';
 import { AngabenFormular } from './angaben-formular';
+import { besitzerVon } from './besitzer';
 import { Betrachter } from './betrachter';
 
 type Quellenart = components['schemas']['Eingang']['quelle'];
@@ -72,13 +73,9 @@ export class Dokumentseite {
         : 'Dokument',
   );
 
-  protected readonly besitzer = computed(() => {
-    if (!this.einzelheiten.hasValue()) {
-      return '';
-    }
-    const { dokument, besitzer } = this.einzelheiten.value();
-    return dokument.gemeinsam ? 'Alle gemeinsam' : besitzer.join(', ') || 'Noch nicht zugeordnet';
-  });
+  protected readonly besitzer = computed(() =>
+    this.einzelheiten.hasValue() ? besitzerVon(this.einzelheiten.value().dokument) : '',
+  );
 
   protected readonly unlesbar = computed(() => {
     const ergebnis = this.inhalt.hasValue() ? this.inhalt.value().ergebnis : undefined;

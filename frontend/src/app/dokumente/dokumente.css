@@ -113,3 +113,11 @@ nav {
   align-items: center;
   gap: 12px;
 }
+
+.ordner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  overflow-wrap: anywhere;
+}

@@ -34,6 +34,15 @@
     </button>
   </div>
 
+  @if (ordner(); as ordner) {
+    <div class="ordner">
+      <p>
+        Ordner <strong>{{ ordner }}</strong>
+      </p>
+      <button type="button" app-knopf (click)="waehle({ ordner: null })">Alle Ordner</button>
+    </div>
+  }
+
   <p class="neben">
     {{ einlesen() }}
     <a routerLink="/dokumente/einlesen">Stand des Einlesens</a>

@@ -83,6 +83,7 @@ class RechteTest {
                             "GET /api/dokumente",
                             List.of(
                                     geheim -> get("/api/dokumente?alle=true"),
+                                    geheim -> get("/api/dokumente?alle=true&verzeichnis=" + INHALT),
                                     geheim -> get("/api/dokumente?besitzer=" + geheim.besitzerin()))),
                     Map.entry(
                             "GET /api/dokumente/{nummer}", List.of(geheim -> get("/api/dokumente/" + geheim.nummer()))),
@@ -222,6 +223,13 @@ class RechteTest {
         String quellen = "select count(*) from quelle where id = ?";
         assertThat(Zugriff.alsPerson(besitzerin, () -> anzahl(quellen, quelle))).isOne();
         assertThat(Zugriff.alsPerson(unbefugt, () -> anzahl(quellen, quelle))).isZero();
+
+        // Ebenso, dass jemand etwas geschickt hat.
+        String absender = "select count(*) from absender where id = ?";
+        assertThat(Zugriff.alsPerson(besitzerin, () -> anzahl(absender, geheim.absender())))
+                .isOne();
+        assertThat(Zugriff.alsPerson(unbefugt, () -> anzahl(absender, geheim.absender())))
+                .isZero();
     }
 
     /** Solche Funktionen umgehen den Zeilenschutz und müssen die Rechte selbst prüfen. Das zeigen SucheTest und EinlesestandTest. */
@@ -268,6 +276,11 @@ class RechteTest {
         daten.aendere(
                 "insert into seite (dokument_id, nr, text, gewinnung) values (?, 1, ?, 'struktur')", dokument, INHALT);
         daten.aendere("insert into abschnitt (dokument_id, seite, nr, text) values (?, 1, 1, ?)", dokument, INHALT);
+        UUID quelle = daten.neu("insert into quelle (art, name) values ('ordner', 'Test') returning id");
+        daten.aendere("""
+                insert into datei (dokument_id, quelle_id, pfad, sha256, groesse, mime)
+                values (?, ?, ?, sha256('x'), 1, 'application/pdf')
+                """, dokument, quelle, INHALT + "/x.pdf");
         daten.aendere("insert into vorschau (dokument_id, jpeg) values (?, 'x')", dokument);
         UUID kategorie = daten.neu("insert into kategorie (name) values (gen_random_uuid()::text) returning id");
         daten.aendere("update dokument set kategorie_id = ? where id = ?", kategorie, dokument);
