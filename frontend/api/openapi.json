@@ -1943,6 +1943,9 @@
           "anmeldename" : {
             "type" : "string"
           },
+          "code" : {
+            "type" : "string"
+          },
           "name" : {
             "type" : "string"
           },
@@ -1950,7 +1953,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "anmeldename", "name", "passwort" ]
+        "required" : [ "anmeldename", "code", "name", "passwort" ]
       },
       "Faktangabe" : {
         "type" : "object",

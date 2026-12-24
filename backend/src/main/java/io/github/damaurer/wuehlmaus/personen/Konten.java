@@ -55,6 +55,7 @@ public class Konten {
 
     private final PersonRepository personen;
     private final Sitzungen sitzungen;
+    private final Einrichtungscodes einrichtungscodes;
     private final Passwoerter passwoerter;
     private final JdbcClient jdbc;
     private final TransactionTemplate transaktion;
@@ -62,11 +63,13 @@ public class Konten {
     Konten(
             PersonRepository personen,
             Sitzungen sitzungen,
+            Einrichtungscodes einrichtungscodes,
             Passwoerter passwoerter,
             JdbcClient jdbc,
             TransactionTemplate transaktion) {
         this.personen = personen;
         this.sitzungen = sitzungen;
+        this.einrichtungscodes = einrichtungscodes;
         this.passwoerter = passwoerter;
         this.jdbc = jdbc;
         this.transaktion = transaktion;
@@ -83,17 +86,25 @@ public class Konten {
                 .optional());
     }
 
-    /** Legt das erste Konto an, danach nie wieder. */
-    void richteEin(@Nullable String name, @Nullable String anmeldename, @Nullable String passwort) {
+    /** Legt das erste Konto an, danach nie wieder. Den Code gibt es nur am Gerät. */
+    void richteEin(
+            @Nullable String code, @Nullable String name, @Nullable String anmeldename, @Nullable String passwort) {
         if (eingerichtet()) {
             throw schonEingerichtet();
         }
+        // Zuerst, damit ohne Code auch niemand Passwörter verschlüsseln lässt. Eingelöst wird er erst
+        // mit dem Konto, sonst wäre er nach einem zu kurzen Passwort verbraucht.
+        alsDienst(() -> {
+            einrichtungscodes.pruefe(code);
+            return null;
+        });
         Person verwalter = neu(name, anmeldename, passwort, Person.Rolle.VERWALTER, false);
         alsDienst(() -> {
             sperreAenderungen();
             if (personen.count() > 0) {
                 throw schonEingerichtet();
             }
+            einrichtungscodes.loeseEin(code);
             UUID id = personen.save(verwalter).id();
             protokolliere(id, "konto_angelegt", id);
             return id;

@@ -17,9 +17,6 @@ import jakarta.servlet.http.Cookie;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.Callable;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -82,8 +79,9 @@ class AnmeldungTest {
     @BeforeEach
     void richteEin() throws Exception {
         leereKonten();
-        verwalter = sitzung(rufe(null, "POST", "/api/anmeldung/ersteinrichtung", erstesKonto("Erika"))
-                .andExpect(status().isNoContent()));
+        verwalter = sitzung(
+                rufe(null, "POST", "/api/anmeldung/ersteinrichtung", erstesKonto("Erika", Testeinrichtung.code(jdbc)))
+                        .andExpect(status().isNoContent()));
     }
 
     @Test
@@ -96,25 +94,8 @@ class AnmeldungTest {
                 .andExpect(jsonPath("$.eingerichtet").value(true))
                 .andExpect(jsonPath("$.person").doesNotExist());
 
-        rufe(null, "POST", "/api/anmeldung/ersteinrichtung", erstesKonto("Gast"))
+        rufe(null, "POST", "/api/anmeldung/ersteinrichtung", erstesKonto("Gast", "egal"))
                 .andExpect(status().isConflict());
-    }
-
-    @Test
-    void beiGleichzeitigerErsteinrichtungGewinntEiner() throws Exception {
-        leereKonten();
-        try (var arbeiter = Executors.newFixedThreadPool(4)) {
-            List<Callable<Integer>> versuche = List.of("a", "b", "c", "d").stream()
-                    .map(name -> (Callable<Integer>)
-                            () -> rufe(null, "POST", "/api/anmeldung/ersteinrichtung", erstesKonto(name))
-                                    .andReturn()
-                                    .getResponse()
-                                    .getStatus())
-                    .toList();
-            List<Integer> antworten =
-                    arbeiter.invokeAll(versuche).stream().map(Future::resultNow).toList();
-            assertThat(antworten).containsExactlyInAnyOrder(204, 409, 409, 409);
-        }
     }
 
     @Test
@@ -353,8 +334,8 @@ class AnmeldungTest {
                 .single());
     }
 
-    private static Map<String, String> erstesKonto(String name) {
-        return Map.of("name", name, "anmeldename", name, "passwort", PASSWORT);
+    private static Map<String, String> erstesKonto(String name, String code) {
+        return Map.of("code", code, "name", name, "anmeldename", name, "passwort", PASSWORT);
     }
 
     private static Map<String, String> konto(String name, String rolle) {

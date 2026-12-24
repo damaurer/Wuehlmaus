@@ -83,9 +83,9 @@ export class Anmeldung {
     return this.aenderung.sende('put', '/api/ich/sprache', { inhalt: { sprache } });
   }
 
-  async richteEin(name: string, anmeldename: string, passwort: string) {
+  async richteEin(code: string, name: string, anmeldename: string, passwort: string) {
     await this.aenderung.sende('post', '/api/anmeldung/ersteinrichtung', {
-      inhalt: { name, anmeldename, passwort },
+      inhalt: { code, name, anmeldename, passwort },
     });
     await this.lade();
   }
