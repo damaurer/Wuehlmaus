@@ -61,6 +61,11 @@ class RechteTest {
             "PUT /api/personen/{id}/sperre",
             "DELETE /api/personen/{id}/sperre",
             "PUT /api/personen/{id}/passwort",
+            // Ob an einer Gruppe noch Regeln hängen, erfährt nur der Verwalter, und nicht welche, siehe GruppenTest.
+            "GET /api/gruppen",
+            "POST /api/gruppen",
+            "PUT /api/gruppen/{id}",
+            "DELETE /api/gruppen/{id}",
             "GET /api/llm",
             "PUT /api/llm",
             "DELETE /api/llm",

@@ -278,7 +278,7 @@ Jedes Paket direkt unter `io.github.damaurer.wuehlmaus` ist ein Modul. Wofür es
 
 | Modul              | Inhalt                                                                                                                    |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------- |
-| `personen`         | Konten, Anmeldung und Sitzungen. Hier steht auch, welche Adressen ohne Anmeldung gehen                                    |
+| `personen`         | Konten, Gruppen, Anmeldung und Sitzungen. Hier steht auch, welche Adressen ohne Anmeldung gehen                           |
 | `dokumente`        | Dokumente, Kategorien, Ordner und Dateinamen, das Verschieben der Dateien, wer was sehen darf und der [Verlauf](#verlauf) |
 | `zugaenge`         | Verschlüsselte Zugangsdaten für fremde Dienste, erlaubte Ziele und der Weg nach außen                                     |
 | `modelle`          | Eingestelltes LLM samt Verbindungstest und das eingebaute Modell, später auch das Ersatzmodell                            |
@@ -317,6 +317,7 @@ Jedes Paket direkt unter `io.github.damaurer.wuehlmaus` ist ein Modul. Wofür es
 - **Ändern** geht nur mit dem Wert aus dem Cookie `XSRF-TOKEN` im Kopf `X-XSRF-TOKEN`. Angular schickt ihn von selbst mit.
 - **Vorläufiges Passwort:** Vergibt der Verwalter ein Passwort, kann die Person damit nur ein eigenes festlegen. Bis dahin hat sie keine Rolle.
 - **Protokoll:** Einträge zu einem Dokument liest jeder, der das Dokument sieht, siehe [Verlauf](#verlauf). Kontoänderungen nennen, wer gehandelt hat (`person_id`) und wen es betrifft (`betroffene_person_id`). Beide dürfen den Eintrag lesen. Fehlt `person_id` bei einer Kontoänderung, geschah sie mit einem Befehl am Gerät.
+- **Gruppen** verwaltet nur der Verwalter, unter „Einstellungen“, „Gruppen“ oder mit `/api/gruppen`. Beim Ändern nennt der Aufruf nur, wer dazukommt (`dazu`) und wer geht (`weg`), damit sich zwei Verwalter nicht gegenseitig etwas zurückdrehen. Jede Änderung steht mit der Id der Gruppe als `vorgang_id` im Protokoll. Wie Gruppen wirken, steht unter [Wer welches Dokument sieht](#wer-welches-dokument-sieht).
 - **Durchprobieren:** Ab dem fünften falschen Versuch für ein Konto wächst die Wartezeit von 30 Sekunden auf höchstens 5 Minuten. Ein neues Passwort oder ein Neustart des Backends setzt sie zurück. Für den Einrichtungscode gilt dasselbe, dort setzt ein neuer Code sie zurück.
 - **Befehle am Gerät** laufen als eigener Prozess neben dem Backend: `WuehlmausAnwendung.main` erkennt ihren Namen, bevor Spring startet. Ihre Klassen sind keine Komponenten, damit weder API noch Chat sie erreichen. Beispiele sind `Zugangsbefehl` und `Einrichtungsbefehl`, die Datenbank bekommen sie über `Geraetebefehl`. Nur `Rueckspielbefehl` läuft statt des Backends und als Besitzer der Datenbank. Geheimnisse stehen nur in ihrer Ausgabe, nie in der Befehlszeile oder im Protokoll.
 - **Erstes Konto:** `/api/anmeldung/ersteinrichtung` verlangt den Einrichtungscode, den der Befehl `einrichtungscode` am Gerät zeigt. In der Datenbank steht nur sein SHA-256. Eingelöst wird er zusammen mit dem Anlegen des Kontos, danach bleibt die Ersteinrichtung geschlossen. In Tests liefert ihn `Testeinrichtung.code`.
@@ -331,6 +332,7 @@ Alle sehen alles, außer etwas ist beschränkt. Eingestellt wird das in `ordner.
 - **Vererbung:** Eine Beschränkung gilt für alles, was darunter liegt. Weiter unten lässt sie sich verschärfen, nie lockern: Wer ein Dokument sehen will, muss auf jeder beschränkten Ebene berechtigt sein.
 - **Im Eingang** (`ordner_id` leer) sieht ein Dokument nur, wer es eingeliefert hat.
 - **Im Zweifel zu:** Ist etwas beschränkt und niemand mehr berechtigt, sieht es niemand.
+- **Gruppen** wirken sofort und ohne neue Anmeldung: Wer entfernt wird, verliert den Zugriff in derselben Transaktion. Eine Gruppe, an der noch eine Beschränkung oder Zuständigkeit hängt, lässt sich nicht löschen, das verhindert der Fremdschlüssel. Eine neue Tabelle mit `gruppe_id` braucht deshalb ebenfalls `on delete restrict`. Wer gesperrt wird, bleibt in seinen Gruppen.
 - **Besitzer und Verantwortung geben keinen Zugriff.** Besitzer bestimmen nur den Vorfilter „eigene“.
 
 Was daraus folgt, rechnen Trigger bei jeder Änderung aus. Das Ergebnis steht in `beschraenkt`, `ordner_sichtbar` und `dokument_sichtbar` und lässt sich von Hand nicht ändern. Deshalb hat `wm_dienst` an `dokument` und `ordner` nur Rechte auf einzelne Spalten: Eine neue Spalte braucht `grant update (spalte)`.
@@ -735,7 +737,7 @@ Was mit einem Dokument geschieht, steht im Protokoll und erscheint unter „Doku
 - **Wer es danach sieht:** Sehen danach andere das Dokument, fragt die API wie beim Verschieben mit 409 nach.
 - **Nicht rückgängig** geht, was die Wühlmaus selbst entscheidet, also Einordnung, Annahme nach sieben Tagen und Nachgetragenes. Dafür gibt es am Dokument „Anderen Ordner wählen“.
 - **Vor V34** fehlte im Protokoll der Stand davor. Diese Einträge stehen im Verlauf, nur Umzüge der Datei gehen noch zurück.
-- **Nicht im Verlauf** stehen Konten, das LLM und Regeln, weil sie kein Dokument betreffen.
+- **Nicht im Verlauf** stehen Konten, Gruppen, das LLM und Regeln, weil sie kein Dokument betreffen.
 
 | Adresse unter `/api`                                    | Zweck                                                                                                                                                                                   |
 | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

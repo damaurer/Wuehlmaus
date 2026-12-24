@@ -27,7 +27,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class Konten {
 
     private static final String NUR_VERWALTER = "hasRole('VERWALTER')";
-    private static final int NAME_HOECHSTENS = 100;
+    static final int NAME_HOECHSTENS = 100;
     /** Kürzel wie im Browser, etwa {@code pt} oder {@code pt-BR}. Dieselbe Regel steht in der Datenbank. */
     private static final Pattern SPRACHE = Pattern.compile("[a-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}");
 
@@ -319,7 +319,7 @@ public class Konten {
                 vorlaeufig);
     }
 
-    private static String gueltig(@Nullable String text, Text sonst) {
+    static String gueltig(@Nullable String text, Text sonst) {
         String ergebnis = text == null ? "" : text.strip();
         if (ergebnis.isEmpty() || ergebnis.length() > NAME_HOECHSTENS) {
             throw new Abgelehnt(HttpStatus.BAD_REQUEST, sonst);

@@ -1,0 +1,83 @@
+<h2>{{ t('gruppen.titel') }}</h2>
+<p class="neben">
+  {{ t('gruppen.erklaerung') }}
+</p>
+<p #status role="status" tabindex="-1" [class.hinweis]="meldung()">{{ t(meldung()) }}</p>
+@if (gruppen.error()) {
+  <p>{{ t('gruppen.nichtGeladen') }}</p>
+}
+@if (gruppen.hasValue()) {
+  @if (gruppen.value().length) {
+    <ul class="personen" [attr.aria-label]="t('gruppen.titel')">
+      @for (gruppe of gruppen.value(); track gruppe.id) {
+        <li>
+          <div>
+            <p class="name">
+              <bdi>{{ gruppe.name }}</bdi>
+            </p>
+            <p class="neben">
+              @if (gruppe.mitglieder.length) {
+                <bdi>{{ aufzaehlung(namen(gruppe)) }}</bdi>
+              } @else {
+                {{ t('gruppen.ohneMitglieder') }}
+              }
+            </p>
+          </div>
+          <div class="knoepfe">
+            <button
+              type="button"
+              app-knopf
+              [attr.aria-label]="t('gruppen.aendernVon', { name: gruppe.name })"
+              [attr.aria-expanded]="offen() === gruppe.id"
+              (click)="oeffne(gruppe.id)"
+            >
+              {{ t('gruppen.aendern') }}
+            </button>
+            <button
+              type="button"
+              app-knopf
+              [attr.aria-label]="t('gruppen.loeschenVon', { name: gruppe.name })"
+              (click)="loesche(gruppe)"
+            >
+              {{ t('gruppen.loeschen') }}
+            </button>
+          </div>
+          @if (offen() === gruppe.id && personen.hasValue()) {
+            <form [app-formular]="speichere(gruppe)">
+              <ng-container [ngTemplateOutlet]="felder" [ngTemplateOutletContext]="{ gruppe }" />
+              <button type="submit" app-knopf>{{ t('gruppen.speichern') }}</button>
+            </form>
+          }
+        </li>
+      }
+    </ul>
+  } @else {
+    <p>{{ t('gruppen.keine') }}</p>
+  }
+}
+<button type="button" app-knopf [attr.aria-expanded]="offen() === 'neu'" (click)="oeffne('neu')">
+  {{ t('gruppen.anlegen') }}
+</button>
+@if (offen() === 'neu' && personen.hasValue()) {
+  <form [app-formular]="legeAn">
+    <ng-container [ngTemplateOutlet]="felder" [ngTemplateOutletContext]="{}" />
+    <button type="submit" app-knopf>{{ t('gruppen.speichern') }}</button>
+  </form>
+}
+
+<ng-template #felder let-gruppe="gruppe">
+  <app-eingabe [titel]="t('gruppen.name')" feld="name" [wert]="gruppe?.name ?? ''" />
+  <fieldset>
+    <legend>{{ t('gruppen.mitglieder') }}</legend>
+    @for (person of personen.value() ?? []; track person.id) {
+      <label
+        ><input
+          type="checkbox"
+          [name]="person.id"
+          [checked]="gruppe && gehoertDazu(gruppe, person.id)"
+        />
+        <bdi>{{ person.name }}</bdi></label
+      >
+    }
+  </fieldset>
+</ng-template>
