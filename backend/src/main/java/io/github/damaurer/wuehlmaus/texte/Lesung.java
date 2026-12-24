@@ -42,7 +42,9 @@ record Lesung(
         /** Aus einem Format, das Text statt fertiger Seiten speichert, etwa Word */
         STRUKTUR,
         /** Von einem Bild abgelesen, siehe {@link Erkennung} */
-        TEXTERKENNUNG
+        TEXTERKENNUNG,
+        /** Aus einer PDF-Datei, aber ein anderes Programm hat ihn vom Bild der Seite abgelesen */
+        TEXTEBENE_SCAN
     }
 
     /**

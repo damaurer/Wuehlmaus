@@ -15,6 +15,12 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.font.PDType1Font;
+import org.apache.pdfbox.pdmodel.font.Standard14Fonts.FontName;
+import org.apache.pdfbox.pdmodel.graphics.state.RenderingMode;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -126,6 +132,27 @@ class TextgewinnungTest {
                 """;
         assertThat(werte(ausLagen, schlechtes))
                 .containsExactly(texte(schlechtes).getFirst().replaceAll("\\s+", " "));
+    }
+
+    /** Ein anderes Programm hat den Text schon erkannt und unsichtbar über das Bild gelegt. */
+    @Test
+    void merktSichTextAusEinemScanner() throws Exception {
+        try (PDDocument pdf = new PDDocument()) {
+            PDPage seite = new PDPage();
+            pdf.addPage(seite);
+            try (var inhalt = new PDPageContentStream(pdf, seite)) {
+                inhalt.beginText();
+                inhalt.setRenderingMode(RenderingMode.NEITHER);
+                inhalt.setFont(new PDType1Font(FontName.HELVETICA), 12);
+                inhalt.newLineAtOffset(50, 700);
+                inhalt.showText("Wir bestaetigen den Eingang Ihrer Rechnung vom Montag.");
+                inhalt.endText();
+            }
+            pdf.save(bestand.resolve("vom scanner.pdf").toFile());
+        }
+        String angaben =
+                "select gewinnung || ' ' || jsonb_array_length(woerter) from seite join datei using (dokument_id)";
+        warteBis(() -> assertThat(werte(angaben, "vom scanner.pdf")).containsExactly("textebene_scan 8"));
     }
 
     /** Während der Texterkennung kann die Datei neuen Inhalt bekommen und schon neu gelesen sein. */

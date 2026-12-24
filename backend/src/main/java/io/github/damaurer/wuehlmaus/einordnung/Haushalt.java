@@ -13,9 +13,9 @@ import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 /** Die Personen mit Konto und woran sie in einem Text zu erkennen sind. */
-record Haushalt(List<Person> personen) {
+public record Haushalt(List<Person> personen) {
 
-    record Person(UUID id, String name) {}
+    public record Person(UUID id, String name) {}
 
     /** Ab dieser Länge darf ein Buchstabe falsch sein. Die Texterkennung verliest sich manchmal. */
     private static final int UNGENAU_AB = 5;
@@ -36,7 +36,7 @@ record Haushalt(List<Person> personen) {
     }
 
     /** Wen der Text beim Namen nennt. Es zählen nur Teile des Namens, die sonst niemand im Haushalt trägt. */
-    List<Person> genannte(String text) {
+    public List<Person> genannte(String text) {
         List<String> woerter = WORTGRENZE
                 .splitAsStream(text.toLowerCase(Locale.GERMAN))
                 .distinct()

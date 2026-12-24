@@ -138,6 +138,7 @@ Jedes Paket direkt unter `io.github.damaurer.wuehlmaus` ist ein Modul. Wofür es
 | `texte` | Text je Seite und Vorschaubild aus den Dateien gewinnen, Seiten als Bild zeigen |
 | `suche` | Suchindex, also Text in Abschnitten mit Volltext und Vektor, und die Suche darin |
 | `einordnung` | Bestimmt mit dem LLM Art, Absender, Datum, Titel und Ordner jedes Dokuments |
+| `fakten` | Liest Nummern, Beträge und Fristen aus den Dokumenten, jeweils mit Fundstelle |
 | `aktionen` | Bestätigungskarten: Änderungen aus dem Chat vorbereiten, ausführen und zurücknehmen |
 | `assistent` | Gespräche mit dem Assistenten und die Antworten des LLM |
 | `betrieb` | Zustand der Anwendung und Protokolldateien |
@@ -358,6 +359,7 @@ Nach jeder Aufnahme stellt das Modul `texte` den Auftrag `text_gewinnen` ein, we
 
 - **Unlesbar ist ein Ergebnis, kein Fehler:** Dateien mit Passwort, beschädigte, zu große und solche ohne Text stehen mit ihrem Grund in `textstand.ergebnis`. Der Auftrag gilt als fertig. `gescheitert` heißt dagegen, dass sich die Datei nicht holen ließ.
 - **`unvollstaendig`** heißt: Es gibt Text, aber eine Grenze war erreicht, oder ein Anhang ließ sich nicht lesen.
+- **`textebene_scan`** heißt: Der Text liegt unsichtbar über einem Bild. Ein anderes Programm hat ihn abgelesen, er kann also falsch sein.
 - **Seiten ohne `gewinnung`** sind Bilder, die noch auf die [Texterkennung](#text-von-scans-und-fotos) warten: Fotos, Scans und PDF-Seiten, deren Text nicht zu gebrauchen ist. Das entscheidet `Seitenurteil`, im Zweifel für die Texterkennung.
 - **Was eine Seite ist:** bei PDF und TIFF die Seite, sonst eine Folie oder ein Tabellenblatt. Word speichert keine festen Seiten, dort steht alles auf der ersten. Jeder Anhang beginnt am Ende auf einer neuen, mit seinem Namen in der ersten Zeile.
 - **Eigener Prozess:** Gelesen wird im `Leseprogramm`, das `Leseprozesse` startet, mit höchstens 512 MB Heap und ohne die Umgebung des Backends. Füllt eine Datei den Speicher oder dauert sie länger als 5 Minuten, endet nur dieser Prozess. Es laufen höchstens so viele wie Aufträge gleichzeitig, und ohne Arbeit enden sie nach einer Minute.
@@ -480,6 +482,33 @@ Sobald ein Dokument gelesen ist, stellt das Modul `einordnung` den Auftrag `doku
 - **Bösartiger Text:** Was in einem Dokument steht, kann es höchstens an einen Ort bringen, der ohnehin erlaubt ist: im Schema, in einer vorhandenen Kategorie und bei einer Person, die im übrigen Text genannt ist. Das setzen `Pruefung` und `Zuordnungen` durch, egal was das LLM antwortet. Zwischen diesen Orten kann geschickter Text noch lenken, denn `Auszug` erkennt nicht jeden Versuch. Mehr Rechte bekommt dadurch niemand.
 - **Messen:** `WUEHLMAUS_TEST_LLM='http://localhost:11434 gemma4:e4b' ./mvnw test -Dtest=EinordnungsgueteLauf` ordnet alle Testdokumente ein. Der Bericht liegt danach unter `backend/target/testsatz/<Modell>/einordnung.md`. `WUEHLMAUS_TEST_DOKUMENTE=mietvertrag,hoffest-2025` nimmt nur diese. Die Bewertung steht in [messungen/einordnung.md](messungen/einordnung.md).
 
+## Fakten
+
+Steht der ganze Text eines Dokuments fest, sucht das Modul `fakten` darin nach Angaben, die man später nachschlagen will. Jede liegt mit Seite und Stelle in der Tabelle `fakt`:
+
+1. **`Mustersuche`** (Auftrag `fakten_muster`) findet IBAN, Steuer-Identifikationsnummer und Steuernummer mit festen Mustern (`Muster`) und rechnet die Prüfziffern nach (`Pruefziffern`). Das geht ohne LLM.
+2. **`Auslesen`** (Auftrag `fakten_auslesen`) legt den Text dem LLM vor, bis zu 4.000 Zeichen je Auftrag und höchstens 25 Teile. Es nennt weitere Nummern, Beträge und Fristen und schreibt ab, wem die gefundenen Nummern gehören.
+3. **`Pruefung`** übernimmt davon nur, was wörtlich im Text steht. `Fakten` vergleicht das beim Speichern noch einmal mit der Seite.
+
+| Spalte in `fakt` | Inhalt |
+| --- | --- |
+| `seite`, `anfang`, `ende` | Fundstelle: Dort steht in `seite.text` genau `wert` |
+| `vergleichswert` | Unabhängig von der Schreibweise: Beträge als `1234.50`, Tage als `2025-02-13`, sonst nur Buchstaben und Ziffern |
+| `pruefung` | `pruefziffer`: Sie stimmt. `text`: Der Wert stand als Text in der Datei. `offen`: von einem Bild abgelesen, oder die Prüfziffer ist falsch |
+| `fremd` | Die Nummer gehört dem Absender oder sonst jemandem. Leer heißt, dass es nicht feststeht |
+| `person_id` | Nur, wenn der Fakt eine bestimmte Person betrifft. Sonst gilt er für die Besitzer des Dokuments |
+| `gueltig_ab`, `gueltig_bis` | Nur, wenn das Dokument sie zum Wert nennt |
+
+- **Lesen über `fakt_geltung`:** Diese Sicht ergänzt, wen ein Fakt betrifft (`personen`, `gemeinsam`) und ab wann er gilt (`gilt_ab`). Sagt der Fakt selbst nichts dazu, zählen Besitzer und Datum des Dokuments, auch nach einer Berichtigung. Ist das Datum unbekannt, bleibt `gilt_ab` leer. Der Tag des Einlesens steht dort nie.
+- **Verlauf:** Jedes Dokument behält seine Fakten. Was heute gilt, ergibt sich aus `gilt_ab`, ältere Werte bleiben stehen.
+- **Falsche Prüfziffer:** Solche Nummern bleiben gespeichert, aber immer `offen`. Bei einer IBAN lehnt auch die Datenbank alles andere ab (`iban_stimmt`).
+- **Bilder:** Scanner und Apps legen oft selbst erkannten Text unsichtbar über das Bild. `PdfLeser` merkt das, `seite.gewinnung` ist dann `textebene_scan`, und die Werte sind `offen` wie nach der eigenen Texterkennung.
+- **Wem eine Nummer gehört:** Eine IBAN, auf die man laut demselben Satz zahlen soll, ist fremd, egal was das LLM sagt. Einer Person gehört eine Nummer nur, wenn deren Name im Dokument steht.
+- **Neu gelesen:** Ändert sich der Text einer Seite, verschwinden ihre Fakten und entstehen neu.
+- **Unbrauchbare Antwort:** Nach dem zweiten Versuch bleibt es für diesen Teil bei dem, was die Muster gefunden haben.
+- **Bösartiger Text:** Zeilen, die sich an eine KI wenden, bekommt das LLM nicht zu sehen, und die Muster überspringen sie. Alles andere, was ein Dokument behauptet, kann als Fakt entstehen, aber immer mit seiner Fundstelle.
+- **Messen:** `WUEHLMAUS_TEST_LLM='http://localhost:11434 gemma4:e4b' ./mvnw test -Dtest=FaktengueteLauf` liest alle Testdokumente aus. Der Bericht liegt danach unter `backend/target/testsatz/<Modell>/fakten.md`. Mit `WUEHLMAUS_TEST_TEXT=dateien` liest der Lauf statt des fehlerfreien Textes die PDF-Dateien, Scans und Fotos, dafür muss Tesseract installiert sein. `WUEHLMAUS_TEST_DOKUMENTE=mietvertrag,hoffest-2025` nimmt nur diese. Die Bewertung steht in [messungen/fakten.md](messungen/fakten.md).
+
 ## Hintergrundarbeit
 
 Was länger dauert oder einen Neustart überstehen muss, läuft als Auftrag aus der Tabelle `auftrag`. Eine Art von Aufträgen ist eine Bean vom Typ `Auftragsart`, eingestellt wird mit `Auftraege.stelleEin` in `Zugriff.alsDienst`:
@@ -495,7 +524,7 @@ auftraege.stelleEin(NeuerAuftrag.fuer("datei_pruefen")
 - **Höchstdauer:** Nach 10 Minuten wird der Thread unterbrochen, `hoechstdauer` ändert das je Art. Arbeit, die darauf nicht reagiert, belegt ihren Platz weiter und gehört in einen eigenen Prozess.
 - **LLM:** Arten mit `brauchtLlm` warten, bis `LlmBereitschaft` ein bereites LLM meldet, siehe unten. Ist keines eingestellt, warten sie immer. Sie laufen in einer eigenen Spur, einer nach dem anderen und neben den übrigen Aufträgen.
 - **Fragen im Chat gehen vor:** Von der Frage bis zum Ende der Antwort und während des Verbindungstests (`Chatvorrang`) ruhen alle Arten mit `machtPlatz`: was das LLM braucht, Text gewinnen und erkennen und die Vektoren. Laufende Arbeit wird sofort unterbrochen und beginnt danach von vorn, ohne dass es als Versuch zählt. Wer viel rechnet, setzt `machtPlatz`, reagiert auf die Unterbrechung und gibt zurück, was schon fertig ist, so wie `Scanlesung`. Gemessen ist das in [messungen/vorrang.md](messungen/vorrang.md).
-- **Reihenfolge:** Kleinere Zahlen in `vorrang` kommen zuerst. 100 ist die Vorgabe und gilt auch für alles, worauf jemand wartet. Neue Dokumente folgen mit 200 bis 500 je nach Schritt, der Altbestand mit 1.200 bis 1.500. Dafür sorgt `fuerAltbestand`. Laufende Arbeit am Altbestand macht für neue Dokumente nicht Platz, nach höchstens etwa 3 Minuten kommen sie an die Reihe.
+- **Reihenfolge:** Kleinere Zahlen in `vorrang` kommen zuerst. 100 ist die Vorgabe und gilt auch für alles, worauf jemand wartet. Neue Dokumente folgen mit 200 bis 600 je nach Schritt, der Altbestand mit 1.200 bis 1.600. Dafür sorgt `fuerAltbestand`. Laufende Arbeit am Altbestand macht für neue Dokumente nicht Platz, nach höchstens etwa 3 Minuten kommen sie an die Reihe.
 - **Täglich:** Eine Art mit `taeglichUm` stellt sich selbst ein. War die Anwendung zu der Uhrzeit aus, holt sie den letzten Termin nach dem Start nach. Uhrzeiten gelten in der Zeitzone aus `wuehlmaus.zeitzone`.
 - **Kennzeichen:** `nurEinmal` wirkt auch, wenn der frühere Auftrag schon beendet ist. Fertige Aufträge werden nach 30 Tagen entfernt, danach ist das Kennzeichen wieder frei.
 - **Inhalte:** In `angaben` stehen am besten nur Kennungen. `letzter_fehler` kann Inhalte enthalten und wird nicht ungeprüft angezeigt.
