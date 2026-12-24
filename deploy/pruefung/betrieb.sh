@@ -67,13 +67,13 @@ konto='{"name": "Prüfung", "anmeldename": "pruefung", "passwort": "nur-fuer-die
 angemeldet -f "$adresse/api/personen" | grep -q '"rolle":"VERWALTER"' || fehler 'Die Anmeldung gilt nicht.'
 echo 'Ohne Anmeldung sind nur Anmeldung und Zustand erreichbar, das erste Konto lässt sich einmal anlegen.'
 
-angemeldet -f "$adresse/api/zustand" | grep -q 'Der Hauptschlüssel fehlt' ||
+angemeldet -f "$adresse/api/zustand" | grep -q '"zugang.hauptschluesselFehlt"' ||
   fehler 'Ohne Hauptschlüssel fehlt der Hinweis darauf.'
 echo "1:$(openssl rand -base64 32)" >"$WUEHLMAUS_SCHLUESSEL/hauptschluessel"
 chmod 644 "$WUEHLMAUS_SCHLUESSEL/hauptschluessel"
 compose restart backend
 compose up --no-build --wait || fehler 'Mit Hauptschlüssel wird das Backend nicht bereit.'
-if angemeldet -f "$adresse/api/zustand" | grep -q Hauptschlüssel; then fehler 'Der Hauptschlüssel wird nicht angenommen.'; fi
+if angemeldet -f "$adresse/api/zustand" | grep -qi hauptschluessel; then fehler 'Der Hauptschlüssel wird nicht angenommen.'; fi
 echo 'Ohne Hauptschlüssel startet die Anwendung mit einem Hinweis, mit ihm ohne.'
 
 warte_auf_hinweise() { # Muster, Fehlertext, Sekunden; die Ablage wird alle 10 Sekunden geprüft
@@ -93,7 +93,7 @@ grep -q 'sun.jnu.encoding = UTF-8' <<<"$java_angaben" ||
   fehler 'Das Backend kann keine Dateinamen mit Umlauten anlegen.'
 kennzeichen=ablage/.wuehlmaus-ablage
 compose exec -T backend mv "$kennzeichen" ablage/verlegt
-warte_auf_hinweise '"bereit":true.*Kennzeichen' 'Ohne Dateiablage fehlt der Hinweis, oder die Anwendung steht still.'
+warte_auf_hinweise '"bereit":true.*"ablage.kennzeichenFehlt"' 'Ohne Dateiablage fehlt der Hinweis, oder die Anwendung steht still.'
 compose exec -T backend mv ablage/verlegt "$kennzeichen"
 warte_auf_hinweise '"hinweise":\[\]' 'Die Dateiablage wird nicht wieder erkannt.'
 echo 'Ohne Dateiablage läuft die Anwendung mit einem Hinweis weiter.'
@@ -102,11 +102,11 @@ llm() { echo "{\"adresse\": \"$1\", \"modell\": \"probe\", \"ausserhalbBestaetig
 [ "$(sende PUT /api/llm "$(llm https://192.0.2.1)")" = 409 ] ||
   fehler 'Ein LLM außerhalb des Heimnetzes geht ohne Bestätigung.'
 [ "$(sende PUT /api/llm "$(llm http://host.docker.internal:1)")" = 204 ] || fehler 'Das LLM lässt sich nicht einstellen.'
-warte_auf_hinweise '"bereit":true.*kein LLM erreichbar' 'Ohne erreichbares LLM fehlt der Hinweis.'
+warte_auf_hinweise '"bereit":true.*"llm.stoerung.nichtErreichbar"' 'Ohne erreichbares LLM fehlt der Hinweis.'
 # Unter dieser Adresse antwortet die Wühlmaus selbst. Das Backend muss sie erreichen und merken, dass es kein LLM ist.
 [ "$(sende PUT /api/llm "$(llm "http://host.docker.internal:$WUEHLMAUS_PORT")")" = 204 ] ||
   fehler 'Das LLM lässt sich nicht ändern.'
-warte_auf_hinweise 'antwortet etwas, aber kein LLM' 'Das Backend erreicht das Gerät nicht, auf dem es läuft.'
+warte_auf_hinweise '"llm.stoerung.keinLlm"' 'Das Backend erreicht das Gerät nicht, auf dem es läuft.'
 
 # Der Port des Frontends am Gerät dient als Ziel: Es gibt ihn sicher, und der Ausgang kommt dorthin.
 geraet_in() { # Netz; die Adresse, die Docker dem Gerät darin gibt
@@ -193,8 +193,8 @@ sql "UPDATE dokument SET beschraenkt_selbst = true
        WHERE id = (SELECT dokument_id FROM datei WHERE pfad = 'Verträge/Müller.txt')"
 verborgen=$(sql "SELECT nummer FROM dokument WHERE beschraenkt_selbst")
 (cd ../frontend && WUEHLMAUS_ADRESSE=$adresse WUEHLMAUS_VERBORGEN=$verborgen npm run test:browser) ||
-  fehler 'Im Browser verhalten sich Assistent, Dokumente oder der Stand des Einlesens nicht wie erwartet.'
-echo 'Im Browser antwortet der Assistent Wort für Wort. Dokumente lassen sich suchen, öffnen und herunterladen und unlesbare ergänzen, auch in Handybreite.'
+  fehler 'Im Browser verhalten sich Assistent, Dokumente, der Stand des Einlesens oder die Sprachen nicht wie erwartet.'
+echo 'Im Browser antwortet der Assistent Wort für Wort. Dokumente lassen sich suchen, öffnen und herunterladen und unlesbare ergänzen, auch in Handybreite. Zwei Personen nutzen zugleich zwei Sprachen.'
 [ "$(bestand_stand)" = "$bestand_vorher" ] || fehler 'Das Einlesen hat den Bestand verändert.'
 echo 'Vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, ihr Ordner bleibt unverändert.'
 
@@ -209,7 +209,7 @@ if curl -fsS "$adresse/" "$adresse/$stile" | grep -E '(src|href)="(https?:)?//|(
 fi
 echo 'Die Oberfläche lädt nichts von fremden Servern, Geräte speichern keine API-Antworten.'
 
-angemeldet "$adresse/api/gibt-es-nicht?suche=geheim-eins" | grep -q '"title":"Nicht gefunden"' ||
+angemeldet "$adresse/api/gibt-es-nicht?suche=geheim-eins" | grep -q '"schluessel":"fehler.nichtGefunden"' ||
   fehler 'Eine unbekannte Adresse bekommt nicht die einheitliche Fehlerantwort.'
 [ "$(sende POST /api/anmeldung '{"anmeldename": "geheim-vier", "passwort": "geheim-fuenf"}')" = 400 ] ||
   fehler 'Eine falsche Anmeldung wird nicht abgelehnt.'

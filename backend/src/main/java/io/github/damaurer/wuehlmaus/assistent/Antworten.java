@@ -1,5 +1,6 @@
 package io.github.damaurer.wuehlmaus.assistent;
 
+import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Nachricht;
 import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Zustand;
 import io.github.damaurer.wuehlmaus.auftraege.Chatvorrang;
@@ -42,7 +43,8 @@ class Antworten implements SmartLifecycle {
 
     private static final Duration GEDULD_BEIM_BEENDEN = Duration.ofSeconds(5);
 
-    private static final String UNVOLLSTAENDIG = "Das LLM hat mittendrin aufgehört, die Antwort ist nicht vollständig.";
+    private static final Text UNVOLLSTAENDIG = Text.von("chat.hinweis.unvollstaendig");
+    private static final Text BEENDET = Text.von("chat.hinweis.beendet");
 
     private static final String ANWEISUNG = """
             Du bist der Assistent der Wühlmaus, einer Dokumentenverwaltung für einen Haushalt. Antworte auf \
@@ -63,7 +65,7 @@ class Antworten implements SmartLifecycle {
 
     /** Schreibt das Ergebnis in die Datenbank und liefert die Nachricht, wie sie jetzt ist. */
     interface Abschluss {
-        Nachricht speichere(String text, Zustand zustand, @Nullable String hinweis);
+        Nachricht speichere(String text, Zustand zustand, @Nullable Text hinweis);
     }
 
     private final Llm llm;
@@ -115,17 +117,17 @@ class Antworten implements SmartLifecycle {
      */
     void antworte(Antwortlauf lauf, List<Message> verlauf, Abschluss abschluss) {
         Zustand zustand = Zustand.GESCHEITERT;
-        String hinweis = null;
+        Text hinweis = null;
         try {
             if (!laeuft) {
-                lauf.brichAb("Die Wühlmaus wurde gerade beendet.");
+                lauf.brichAb(BEENDET);
             }
             String schluss = lasseSchreiben(llm.modell(), lauf, verlauf);
             if (lauf.abgebrochen()) {
                 zustand = Zustand.ABGEBROCHEN;
                 hinweis = lauf.grund();
             } else if (lauf.text().isBlank()) {
-                hinweis = "Das LLM hat nichts geantwortet. Stelle die Frage noch einmal oder anders.";
+                hinweis = Text.von("chat.hinweis.leereAntwort");
             } else if (schluss.isEmpty() || schluss.equalsIgnoreCase("length")) {
                 // Die Verbindung endete ohne Schluss, oder der Platz im Modell war voll.
                 hinweis = UNVOLLSTAENDIG;
@@ -133,12 +135,10 @@ class Antworten implements SmartLifecycle {
                 zustand = Zustand.FERTIG;
             }
         } catch (LlmNichtBereit e) {
-            hinweis = e.getMessage();
+            hinweis = e.text();
         } catch (RuntimeException e) {
             LOG.warn("Das LLM hat eine Antwort nicht zu Ende gebracht", e);
-            hinweis = lauf.text().isBlank()
-                    ? "Das LLM hat nicht geantwortet. Versuche es gleich noch einmal."
-                    : UNVOLLSTAENDIG;
+            hinweis = lauf.text().isBlank() ? Text.von("chat.hinweis.keineAntwort") : UNVOLLSTAENDIG;
         }
         try {
             lauf.beende(abschluss.speichere(lauf.text().strip(), zustand, hinweis));
@@ -165,7 +165,7 @@ class Antworten implements SmartLifecycle {
                                 schluss.set(grund);
                             }
                             if (lauf.text().length() > ZEICHEN_HOECHSTENS) {
-                                lauf.brichAb("Die Antwort wurde zu lang.");
+                                lauf.brichAb(Text.von("chat.hinweis.zuLang"));
                             }
                         },
                         fehler -> lauf.geschrieben().completeExceptionally(fehler),
@@ -195,7 +195,7 @@ class Antworten implements SmartLifecycle {
     public void stop() {
         laeuft = false;
         List<Antwortlauf> offen = List.copyOf(laeufe.values());
-        offen.forEach(lauf -> lauf.brichAb("Die Wühlmaus wurde gerade beendet."));
+        offen.forEach(lauf -> lauf.brichAb(BEENDET));
         long bis = System.nanoTime() + GEDULD_BEIM_BEENDEN.toNanos();
         try {
             while (!laeufe.isEmpty() && System.nanoTime() < bis) {

@@ -1,8 +1,7 @@
 package io.github.damaurer.wuehlmaus.assistent;
 
-import static java.util.stream.Collectors.joining;
-
 import io.github.damaurer.wuehlmaus.aktionen.Plan;
+import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.assistent.Chatfunktion.Aendern;
 import io.github.damaurer.wuehlmaus.assistent.Chatfunktion.Lesen;
 import io.github.damaurer.wuehlmaus.assistent.Chatfunktion.Springen;
@@ -47,13 +46,13 @@ class Funktionskatalog {
      * @param genannt alle, von denen im Text oder im Plan etwas steht
      */
     record Ergebnis(
-            String text,
+            Text text,
             List<Dokument> gezeigt,
             List<Dokument> genannt,
             @Nullable Plan<?> plan,
             @Nullable Sprungziel sprung) {
 
-        private static Ergebnis nurText(String text) {
+        private static Ergebnis nurText(Text text) {
             return new Ergebnis(text, List.of(), List.of(), null, null);
         }
     }
@@ -85,16 +84,13 @@ class Funktionskatalog {
             }
         }
         if (treffer.size() > 1) {
-            return Ergebnis.nurText("Das kann ich auf mehrere Arten verstehen. Was davon meinst du? Zum Beispiel:\n"
-                    + beispiele(List.copyOf(treffer.keySet())));
+            return Ergebnis.nurText(Text.von("chat.mehrdeutig", "beispiele", beispiele(List.copyOf(treffer.keySet()))));
         }
         if (treffer.size() == 1) {
             return treffer.values().iterator().next();
         }
         return auftrag.passtZu(AENDERUNGSWUNSCH)
-                ? Ergebnis.nurText("Das kann ich im Chat nicht erledigen, es hat sich nichts geändert. Was hier geht,"
-                        + " zum Beispiel:\n" + beispiele(funktionen)
-                        + "\n\nWolltest du etwas aus deinen Dokumenten wissen, stell es bitte als Frage.")
+                ? Ergebnis.nurText(Text.von("chat.gehtHierNicht", "beispiele", beispiele(funktionen)))
                 : null;
     }
 
@@ -127,9 +123,10 @@ class Funktionskatalog {
         };
     }
 
-    private static String beispiele(List<Chatfunktion> funktionen) {
+    /** Auf Deutsch, denn nur das versteht der Katalog. */
+    private static List<String> beispiele(List<Chatfunktion> funktionen) {
         return funktionen.stream()
                 .map(funktion -> "– " + funktion.beispiele().getFirst())
-                .collect(joining("\n"));
+                .toList();
     }
 }

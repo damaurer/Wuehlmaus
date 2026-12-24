@@ -3,6 +3,7 @@ package io.github.damaurer.wuehlmaus.texte;
 import static io.github.damaurer.wuehlmaus.personen.Testanmeldung.angemeldet;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.equalTo;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -10,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import io.github.damaurer.wuehlmaus.Datenbankcontainer;
+import io.github.damaurer.wuehlmaus.api.Deutsch;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.dokumente.Testdokumente;
 import io.github.damaurer.wuehlmaus.personen.Person;
@@ -137,7 +139,8 @@ class SeitenansichtTest {
 
         hole(erika, weg + "/datei")
                 .andExpect(status().isServiceUnavailable())
-                .andExpect(jsonPath("$.detail").value("Die Datei liegt nicht mehr dort, wo sie war."));
+                .andExpect(jsonPath("$.text")
+                        .value(Deutsch.lautet(equalTo("Die Datei liegt nicht mehr dort, wo sie war."))));
         hole(erika, weg + "/seiten/1/bild").andExpect(status().isServiceUnavailable());
         hole(erika, weg + "/seiten/1").andExpect(jsonPath("$.text").value("bald weg"));
     }

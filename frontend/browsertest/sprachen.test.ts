@@ -1,0 +1,174 @@
+import { type Browser, type Page, expect, test } from '@playwright/test';
+import { PROBESPRACHEN } from '../src/sprachen/probesprachen';
+
+/**
+ * Jede Ansicht in den beiden erfundenen Sprachen aus `src/sprachen/probesprachen.ts`: eine rund 40 Prozent
+ * länger als Deutsch, eine von rechts nach links. Das Konto selbst behält keine Sprache, sonst wären die
+ * übrigen Tests nicht mehr auf Deutsch.
+ */
+const PASSWORT = 'nur-fuer-die-pruefung';
+const hinweis = async (code: string) => {
+  const { default: texte } = await PROBESPRACHEN.find((eine) => eine.code === code)!.laden();
+  return texte['sprache.kiHinweis']!;
+};
+
+async function meldeAn(page: Page, anmeldename: string, passwort = PASSWORT) {
+  await page.locator('input[name=anmeldename]').fill(anmeldename);
+  await page.locator('input[name=passwort]').fill(passwort);
+  await page.locator('button[type=submit]').click();
+}
+
+/** Nichts ragt seitlich hinaus, weder die Seite noch etwas zum Bedienen oder eine Überschrift. */
+async function istBenutzbar(page: Page, code: string, richtung: string) {
+  await expect(page.locator('html')).toHaveAttribute('lang', code);
+  await expect(page.locator('html')).toHaveAttribute('dir', richtung);
+  await expect(page.locator('main h1')).toBeVisible();
+  const abgeschnitten = () =>
+    page.evaluate(() => {
+      const breite = document.documentElement.clientWidth;
+      const sichtbar = [
+        ...document.querySelectorAll<HTMLElement>(
+          'main :is(a, button, input, select, h1, h2, h3, p, label), nav a',
+        ),
+      ].filter((e) => e.checkVisibility({ visibilityProperty: true }) && !e.closest('.schicht'));
+      const hinaus = sichtbar.filter((e) => {
+        const { left, right } = e.getBoundingClientRect();
+        return (
+          left < -1 ||
+          right > breite + 1 ||
+          (e.matches('button, a') && e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0)
+        );
+      });
+      const zuBreit = document.documentElement.scrollWidth > breite ? ['Seite'] : [];
+      return [...zuBreit, ...hinaus.map((e) => `${e.tagName} ${e.textContent?.trim()}`)];
+    });
+  await expect.poll(abgeschnitten).toEqual([]);
+}
+
+/** Das Menü für die übrigen Bereiche gibt es nur in Handybreite, daneben steht sonst der Hinweis. */
+async function hinweisImMenue(page: Page, hinweis: string) {
+  const menue = page.locator('app-weitere-bereiche button');
+  if (await menue.isVisible()) {
+    await menue.click();
+    await expect(page.getByRole('menuitem').filter({ hasText: hinweis })).toBeInViewport({
+      ratio: 1,
+    });
+    await page.keyboard.press('Escape');
+  } else {
+    await expect(page.locator('header app-ki-hinweis')).toHaveText(hinweis);
+  }
+}
+
+async function seiteFuer(browser: Browser, locale: string, vorlage: Page) {
+  const context = await browser.newContext({
+    locale,
+    baseURL: test.info().project.use.baseURL,
+    viewport: vorlage.viewportSize(),
+  });
+  return context.newPage();
+}
+
+for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
+  test.describe(code, () => {
+    test.use({ locale: code });
+
+    test(`jede Ansicht ist benutzbar: ${code}`, async ({ page }) => {
+      await page.goto('/assistent');
+      await istBenutzbar(page, code, richtung);
+      await expect(page.locator('main app-ki-hinweis')).toHaveText(await hinweis(code));
+
+      await meldeAn(page, 'pruefung');
+      await expect(page.locator('textarea')).toBeVisible();
+      await istBenutzbar(page, code, richtung);
+      await hinweisImMenue(page, await hinweis(code));
+
+      await page.locator('textarea').fill('Wo sind die Einstellungen?');
+      await page.locator('main form button').last().click();
+      await expect(page.locator('main a[href="/einstellungen"]')).toBeVisible();
+      // Die Antwort der App steht in der gewählten Sprache da, die Frage so, wie sie geschrieben wurde.
+      await expect(page.getByText('Wo sind die Einstellungen?').last()).toBeVisible();
+      await expect(page.getByText('Einstellungen öffnen')).toHaveCount(0);
+      await istBenutzbar(page, code, richtung);
+
+      await page.locator('textarea').fill('Benenne „Bescheid“ in Müllgebühren um');
+      await page.locator('main form button').last().click();
+      const karte = page.locator('app-aktionskarte');
+      await expect(karte.getByText('Müllgebühren')).toBeVisible();
+      await istBenutzbar(page, code, richtung);
+      await karte.getByRole('button').last().click();
+      await expect(karte.getByRole('button')).toHaveCount(0);
+
+      for (const adresse of ['/dokumente?wer=alle', '/dokumente?wer=alle&frage=Gebührenbescheid']) {
+        await page.goto(adresse);
+        await expect(page.locator('main li h2').first()).toBeVisible();
+        await istBenutzbar(page, code, richtung);
+      }
+      await page.locator('main li').filter({ hasText: 'Bescheid.pdf' }).locator('h2 a').click();
+      await expect(page.locator('.wort').first()).toBeInViewport();
+      await istBenutzbar(page, code, richtung);
+
+      await page.goto('/gibt-es-nicht');
+      await istBenutzbar(page, code, richtung);
+      await page.goto('/dokumente/einlesen');
+      await page.locator('main li button').last().click();
+      await expect(page.locator('main li form')).toBeVisible();
+      await istBenutzbar(page, code, richtung);
+
+      await page.goto('/einstellungen');
+      await expect(page.locator('app-sprachwahl app-ki-hinweis')).toHaveText(await hinweis(code));
+      await istBenutzbar(page, code, richtung);
+      // Jedes Formular einmal aufklappen.
+      for (const teil of ['app-mein-konto', 'app-personen', 'app-sprachmodell']) {
+        const knoepfe = page.locator(`${teil} button:not([type=submit])`);
+        await knoepfe.last().click();
+        await expect(page.locator(`${teil} form`)).toBeVisible();
+      }
+      await istBenutzbar(page, code, richtung);
+    });
+  });
+}
+
+test('auf Deutsch steht kein Hinweis auf eine Übersetzung', async ({ page }) => {
+  await page.goto('/einstellungen');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+  await meldeAn(page, 'pruefung');
+  await expect(page.getByRole('heading', { name: 'Einstellungen', level: 1 })).toBeVisible();
+  await expect(page.getByText(/mit KI erzeugt/)).toHaveCount(0);
+});
+
+test('zwei Personen nutzen die App gleichzeitig in verschiedenen Sprachen', async ({
+  page,
+  browser,
+}, { project }) => {
+  await page.goto('/einstellungen');
+  await meldeAn(page, 'pruefung');
+  const person = `sprache-${project.name.toLowerCase()}-${Date.now()}`;
+  const personen = page.locator('app-personen');
+  await personen.getByRole('button', { name: 'Person anlegen' }).click();
+  await personen.getByLabel('Name', { exact: true }).fill(person);
+  await personen.getByLabel('Anmeldename').fill(person);
+  await personen.locator('input[name=passwort]').fill('vorlaeufig-fuer-die-pruefung');
+  await personen.getByRole('button', { name: 'Konto anlegen' }).click();
+  await expect(personen.getByText(`${person} kann sich jetzt anmelden`)).toBeVisible();
+
+  const andere = await seiteFuer(browser, 'en-XA', page);
+  await andere.goto('/einstellungen');
+  await andere.locator('#sprachwahl').selectOption('ar-XB');
+  await expect(andere.locator('html')).toHaveAttribute('dir', 'rtl');
+  await meldeAn(andere, person, 'vorlaeufig-fuer-die-pruefung');
+  await andere.locator('input[name=bisher]').fill('vorlaeufig-fuer-die-pruefung');
+  await andere.locator('input[name=neu]').fill(PASSWORT);
+  await istBenutzbar(andere, 'ar-XB', 'rtl');
+  await andere.locator('button[type=submit]').first().click();
+  await expect(andere.locator('app-mein-konto')).toBeVisible();
+
+  // Die Wahl gehört zum Konto, nicht zum Browser, und bleibt nach dem Neuladen.
+  await Promise.all([page.reload(), andere.reload()]);
+  await expect(andere.locator('html')).toHaveAttribute('lang', 'ar-XB');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+  await expect(page.getByRole('heading', { name: 'Einstellungen', level: 1 })).toBeVisible();
+  await andere.locator('#sprachwahl').selectOption('de');
+  await expect(andere.getByRole('heading', { name: 'Einstellungen', level: 1 })).toBeVisible();
+  await expect(andere.locator('html')).toHaveAttribute('dir', 'ltr');
+  await andere.context().close();
+});

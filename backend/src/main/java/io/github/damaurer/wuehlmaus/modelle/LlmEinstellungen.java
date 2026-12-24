@@ -2,6 +2,7 @@ package io.github.damaurer.wuehlmaus.modelle;
 
 import io.github.damaurer.wuehlmaus.api.Abgelehnt;
 import io.github.damaurer.wuehlmaus.api.NichtGefunden;
+import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.modelle.Einstellung.Schritt;
 import io.github.damaurer.wuehlmaus.modelle.Llm.Stand;
@@ -29,6 +30,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class LlmEinstellungen {
 
     private static final String NUR_VERWALTER = "hasRole('VERWALTER')";
+    private static final String BEISPIEL = "http://192.168.178.20:11434";
     private static final int ADRESSE_HOECHSTENS = 500;
     private static final int MODELL_HOECHSTENS = 200;
     private static final Pattern SCHLUESSEL = Pattern.compile("[\\x21-\\x7e]{1,1000}");
@@ -36,7 +38,7 @@ public class LlmEinstellungen {
     /** @param problem was dagegen spricht, das LLM zu benutzen, und was zu prüfen ist */
     record Uebersicht(
             Zustand zustand,
-            @Nullable String problem,
+            @Nullable Text problem,
             @Nullable Angaben angaben,
             boolean testLaeuft,
             @Nullable Instant getestetAm,
@@ -112,11 +114,11 @@ public class LlmEinstellungen {
         URI ziel = bereinige(adresse);
         String name = modell == null ? "" : modell.strip();
         if (name.isEmpty() || name.length() > MODELL_HOECHSTENS) {
-            throw passtNicht("Der Modellname braucht 1 bis " + MODELL_HOECHSTENS + " Zeichen.");
+            throw passtNicht(Text.von("llm.fehler.modellLaenge", "hoechstens", MODELL_HOECHSTENS));
         }
         String geheim = schluessel == null ? "" : schluessel.strip();
         if (!geheim.isEmpty() && !SCHLUESSEL.matcher(geheim).matches()) {
-            throw passtNicht("Der Schlüssel darf nur Buchstaben, Ziffern und Satzzeichen ohne Leerzeichen enthalten.");
+            throw passtNicht(Text.von("llm.fehler.schluesselZeichen"));
         }
         Lage lage = ausgang.lage(ziel.getHost());
         if (lage != Lage.HEIMNETZ && !ausserhalbBestaetigt) {
@@ -173,10 +175,7 @@ public class LlmEinstellungen {
             zugaenge.ersetze(zugang, geheimnis);
             return zugang;
         } catch (IllegalStateException e) {
-            throw new Abgelehnt(
-                    HttpStatus.SERVICE_UNAVAILABLE,
-                    "Schlüssel nicht gespeichert",
-                    "Ohne Hauptschlüssel lässt sich kein Schlüssel speichern. Unter „Zustand“ steht, was zu tun ist.");
+            throw new Abgelehnt(HttpStatus.SERVICE_UNAVAILABLE, Text.von("llm.fehler.ohneHauptschluessel"));
         }
     }
 
@@ -198,7 +197,7 @@ public class LlmEinstellungen {
     static URI bereinige(@Nullable String eingabe) {
         String text = eingabe == null ? "" : eingabe.strip();
         if (text.isEmpty() || text.length() > ADRESSE_HOECHSTENS) {
-            throw passtNicht("Die Adresse braucht 1 bis " + ADRESSE_HOECHSTENS + " Zeichen.");
+            throw passtNicht(Text.von("llm.fehler.adresseLaenge", "hoechstens", ADRESSE_HOECHSTENS));
         }
         try {
             URI uri = new URI(text.contains("://") ? text : "http://" + text);
@@ -230,22 +229,17 @@ public class LlmEinstellungen {
     }
 
     private static Abgelehnt adresseUngueltig() {
-        return passtNicht("Die Adresse sieht zum Beispiel so aus: http://192.168.178.20:11434");
+        return passtNicht(Text.von("llm.fehler.adresseUngueltig", "beispiel", BEISPIEL));
     }
 
-    private static Abgelehnt passtNicht(String text) {
-        return new Abgelehnt(HttpStatus.BAD_REQUEST, "Angabe passt nicht", text);
+    private static Abgelehnt passtNicht(Text text) {
+        return new Abgelehnt(HttpStatus.BAD_REQUEST, text);
     }
 
     private static Abgelehnt ausserhalb(Lage lage, URI ziel) {
-        String text = lage == Lage.UNBEKANNT
-                ? "Ob diese Adresse in deinem Heimnetz liegt, lässt sich nicht feststellen, denn der Name ist nicht"
-                        + " bekannt. Liegt sie außerhalb, gehen Textstellen aus deinen Dokumenten dorthin."
-                : "Diese Adresse liegt außerhalb deines Heimnetzes. Textstellen aus deinen Dokumenten und deine"
-                        + " Fragen gehen dann dorthin, auch Sensibles wie eine Steuernummer.";
+        Text text = lage == Lage.UNBEKANNT ? Text.von("llm.fehler.lageUnbekannt") : Text.von("llm.fehler.ausserhalb");
         return new Abgelehnt(
                 HttpStatus.CONFLICT,
-                "Außerhalb des Heimnetzes",
-                ziel.getScheme().equals("http") ? text + " Mit http sind sie unterwegs nicht verschlüsselt." : text);
+                ziel.getScheme().equals("http") ? text.dann(Text.von("llm.fehler.unverschluesselt")) : text);
     }
 }

@@ -1,7 +1,7 @@
 package io.github.damaurer.wuehlmaus.modelle;
 
+import io.github.damaurer.wuehlmaus.api.Text;
 import java.time.Duration;
-import java.util.Locale;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Function;
 
@@ -149,37 +149,32 @@ final class Textlaenge {
         return new Messung(antwort.text().contains(kennwort), antwort.token());
     }
 
-    static String text(Befund befund) {
-        String mehr = String.format(
-                Locale.GERMANY, " Stelle dort eine Kontextlänge von mindestens %,d Token ein.", EMPFOHLEN);
+    static Text text(Befund befund) {
+        Text mehr = Text.von("llm.textlaenge.mehr", "token", EMPFOHLEN);
         if (befund.token() == 0) {
             return switch (befund.grenze()) {
                 case ABGESCHNITTEN ->
-                    "Der Server schneidet schon einen Text von zwei Seiten ab, ohne es zu melden." + mehr;
-                case ABGELEHNT -> "Der Server lehnt schon einen Text von zwei Seiten ab." + mehr;
-                case ABBRUCH -> "Bei einem Text von zwei Seiten brach die Verbindung ab oder die Antwort kam zu spät.";
-                default ->
-                    "Das Modell findet eine Angabe am Anfang eines Texts von zwei Seiten nicht wieder. Versuche es mit"
-                            + " einem anderen Modell oder einer größeren Kontextlänge.";
+                    Text.von("llm.textlaenge.kurzAbgeschnitten").dann(mehr);
+                case ABGELEHNT -> Text.von("llm.textlaenge.kurzAbgelehnt").dann(mehr);
+                case ABBRUCH -> Text.von("llm.textlaenge.kurzAbbruch");
+                default -> Text.von("llm.textlaenge.kurzAnfangFehlt");
             };
         }
         boolean offen =
                 befund.grenze() == Grenze.KEINE || befund.grenze() == Grenze.ZEIT || befund.grenze() == Grenze.ABBRUCH;
         int gerundet = befund.token() / 100 * 100;
-        String nutzbar = String.format(
-                Locale.GERMANY,
-                "Nutzbar sind %srund %,d Token, das sind etwa %d Seiten Text.",
-                offen ? "mindestens " : "",
-                gerundet,
-                Math.round(gerundet / 600.0));
-        String warum = switch (befund.grenze()) {
-            case KEINE -> "";
-            case ZEIT -> " Mehr dauert auf diesem Gerät zu lange für den Test.";
-            case ABBRUCH -> " Bei längeren Texten brach die Verbindung ab, oder die Antwort kam zu spät.";
-            case ABGESCHNITTEN -> " Längere Texte schneidet der Server ab, ohne es zu melden.";
-            case ABGELEHNT -> " Längere Texte lehnt der Server ab.";
-            case ANFANG_FEHLT -> " Bei längeren Texten geht der Anfang verloren.";
+        long seiten = Math.round(gerundet / 600.0);
+        Text nutzbar = offen
+                ? Text.von("llm.textlaenge.nutzbarMindestens", "token", gerundet, "seiten", seiten)
+                : Text.von("llm.textlaenge.nutzbar", "token", gerundet, "seiten", seiten);
+        Text text = switch (befund.grenze()) {
+            case KEINE -> nutzbar;
+            case ZEIT -> nutzbar.dann(Text.von("llm.textlaenge.zeit"));
+            case ABBRUCH -> nutzbar.dann(Text.von("llm.textlaenge.abbruch"));
+            case ABGESCHNITTEN -> nutzbar.dann(Text.von("llm.textlaenge.abgeschnitten"));
+            case ABGELEHNT -> nutzbar.dann(Text.von("llm.textlaenge.abgelehnt"));
+            case ANFANG_FEHLT -> nutzbar.dann(Text.von("llm.textlaenge.anfangFehlt"));
         };
-        return nutzbar + warum + (offen || befund.token() >= EMPFOHLEN ? "" : mehr);
+        return offen || befund.token() >= EMPFOHLEN ? text : text.dann(mehr);
     }
 }

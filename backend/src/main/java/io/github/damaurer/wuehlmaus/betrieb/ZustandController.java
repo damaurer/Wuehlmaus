@@ -1,6 +1,7 @@
 package io.github.damaurer.wuehlmaus.betrieb;
 
 import io.github.damaurer.wuehlmaus.ablage.Dateiablage;
+import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.auftraege.Auftraege;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.einlesen.Bestandsueberwachung;
@@ -26,7 +27,7 @@ class ZustandController {
      * Hinweise nennen, was eingeschränkt ist, obwohl die Anwendung läuft. Ohne Anmeldung bleiben sie
      * leer: Einen Gast im WLAN gehen sie nichts an.
      */
-    record Zustand(boolean bereit, List<String> hinweise) {}
+    record Zustand(boolean bereit, List<Text> hinweise) {}
 
     private final HealthEndpoint gesundheit;
     private final Zugaenge zugaenge;
@@ -63,7 +64,7 @@ class ZustandController {
             return new Zustand(bereit, List.of());
         }
         // Ohne Datenbank ist nichts bereit, dann ließe sich auch nicht nach Aufträgen fragen.
-        Optional<String> gescheitert = bereit ? Zugriff.alsDienst(auftraege::hinweis) : Optional.empty();
+        Optional<Text> gescheitert = bereit ? Zugriff.alsDienst(auftraege::hinweis) : Optional.empty();
         return new Zustand(
                 bereit,
                 Stream.of(

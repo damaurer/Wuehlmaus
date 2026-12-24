@@ -26,6 +26,8 @@ class AnmeldungController {
 
     record Passwortwechsel(String bisher, String neu) {}
 
+    record Sprachwahl(String sprache) {}
+
     private final Konten konten;
 
     AnmeldungController(Konten konten) {
@@ -69,5 +71,11 @@ class AnmeldungController {
             HttpServletRequest anfrage,
             HttpServletResponse antwort) {
         Sitzungscookie.setze(anfrage, antwort, konten.aenderePasswort(ich.id(), wechsel.bisher(), wechsel.neu()));
+    }
+
+    @PutMapping("/ich/sprache")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void setzeSprache(@AuthenticationPrincipal Angemeldet ich, @RequestBody Sprachwahl wahl) {
+        konten.setzeSprache(ich.id(), wahl.sprache());
     }
 }

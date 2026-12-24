@@ -8,10 +8,11 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { zeitpunkt } from '../anmeldung/zeitpunkt';
+
 import { Aenderung, fehlertext } from '../api/api';
 import type { components } from '../api/beschreibung';
 import { Knopf } from '../bausteine/knopf';
+import { type Angabe, Texte } from '../sprache/texte';
 
 type Aktion = components['schemas']['Aktionskarte'];
 
@@ -26,16 +27,18 @@ type Aktion = components['schemas']['Aktionskarte'];
   styleUrl: './aktionskarte.css',
 })
 export class Aktionskarte {
+  private readonly texte = inject(Texte);
+  protected readonly t = this.texte.t;
   private readonly aenderung = inject(Aenderung);
 
   readonly aktion = input.required<Aktion>();
   /** Etwas ist geschehen oder nicht mehr möglich. Was auf der Seite steht, kann veraltet sein. */
   readonly veraltet = output<void>();
 
-  protected readonly zeitpunkt = zeitpunkt;
+  protected readonly zeitpunkt = this.texte.zeitpunkt;
   protected readonly zustand = linkedSignal(() => this.aktion().zustand);
   protected readonly laeuft = signal(false);
-  protected readonly fehler = signal('');
+  protected readonly fehler = signal<Angabe | undefined>(undefined);
   private readonly stand = viewChild.required<ElementRef<HTMLElement>>('stand');
 
   protected fuehreAus() {
@@ -69,7 +72,7 @@ export class Aktionskarte {
       return;
     }
     this.laeuft.set(true);
-    this.fehler.set('');
+    this.fehler.set(undefined);
     try {
       await arbeit();
       this.zustand.set(danach);

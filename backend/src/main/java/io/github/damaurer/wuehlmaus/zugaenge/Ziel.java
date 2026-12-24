@@ -1,5 +1,6 @@
 package io.github.damaurer.wuehlmaus.zugaenge;
 
+import io.github.damaurer.wuehlmaus.api.Text;
 import java.net.URI;
 
 /**
@@ -9,7 +10,7 @@ import java.net.URI;
  * @param inhalt was dorthin fließt, als Satz für die Oberfläche
  * @param ausserhalbErlaubt der Verwalter hat bestätigt, dass es außerhalb des Heimnetzes liegen darf
  */
-public record Ziel(String rechner, int port, String zweck, String inhalt, boolean ausserhalbErlaubt) {
+public record Ziel(String rechner, int port, Text zweck, Text inhalt, boolean ausserhalbErlaubt) {
 
     public Ziel {
         rechner = Heimnetz.einheitlich(rechner);
@@ -19,7 +20,7 @@ public record Ziel(String rechner, int port, String zweck, String inhalt, boolea
     }
 
     /** @param adresse beginnt mit http oder https */
-    public static Ziel fuer(URI adresse, String zweck, String inhalt, boolean ausserhalbErlaubt) {
+    public static Ziel fuer(URI adresse, Text zweck, Text inhalt, boolean ausserhalbErlaubt) {
         int port = adresse.getPort() != -1
                 ? adresse.getPort()
                 : adresse.getScheme().equals("https") ? 443 : 80;

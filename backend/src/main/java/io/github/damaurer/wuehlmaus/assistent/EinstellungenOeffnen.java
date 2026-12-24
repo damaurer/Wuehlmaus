@@ -1,5 +1,6 @@
 package io.github.damaurer.wuehlmaus.assistent;
 
+import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.assistent.Chatfunktion.Springen;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -29,7 +30,7 @@ class EinstellungenOeffnen implements Springen {
             "(?:(?:den|die) )?(?:ablage|dateiablage|speicherort)(?: (?:der|meiner|für die) (?:dokumente|dateien))?";
 
     private record Weg(
-            List<Pattern> muster, String text, @Nullable Sprungziel ziel, boolean nurVerwalter) {}
+            List<Pattern> muster, Text text, @Nullable Sprungziel ziel, boolean nurVerwalter) {}
 
     private static final List<Weg> WEGE = List.of(
             new Weg(
@@ -37,7 +38,7 @@ class EinstellungenOeffnen implements Springen {
                             ANFANG + "ändere (?:bitte )?mein (?:passwort|kennwort)(?: .*)?",
                             ANFANG + "mein (?:passwort|kennwort) (?:.* )?(?:ändern|zurücksetzen|neu setzen)",
                             "wo ändere ich mein (?:passwort|kennwort)"),
-                    "Dein Passwort änderst du unter „Mein Konto“. Schreib es bitte nie in den Chat.",
+                    Text.von("chat.weg.passwort"),
                     Sprungziel.KONTO,
                     false),
             new Weg(
@@ -48,7 +49,7 @@ class EinstellungenOeffnen implements Springen {
                             ANFANG + "setze? (?:bitte )?das passwort (?:von|für) [\\p{L}-]+ zurück",
                             ANFANG + "das passwort (?:von|für) [\\p{L}-]+ zurücksetzen",
                             ANFANG + "personen verwalten"),
-                    "Konten verwaltest du in den Einstellungen unter „Personen“.",
+                    Text.von("chat.weg.konten"),
                     Sprungziel.PERSONEN,
                     true),
             new Weg(
@@ -59,15 +60,14 @@ class EinstellungenOeffnen implements Springen {
                             ANFANG + LLM + " (?:einstellen|umstellen|einrichten|ändern|wechseln|verbinden|austauschen)",
                             ANFANG + "(?:ändere|trage?|hinterlege?) (?:bitte )?" + SCHLUESSEL,
                             ANFANG + SCHLUESSEL + " (?:ändern|eintragen|hinterlegen)"),
-                    "Welches LLM antwortet und den Schlüssel dafür stellst du in den Einstellungen unter „LLM“ ein.",
+                    Text.von("chat.weg.llm"),
                     Sprungziel.LLM,
                     true),
             new Weg(
                     Auftrag.muster(
                             ANFANG + "(?:ändere|wechsle|verlege?) (?:bitte )?" + ABLAGE,
                             ANFANG + ABLAGE + " (?:ändern|wechseln|verlegen)"),
-                    "Wo die Dateien liegen, wird beim Installieren festgelegt. In der App lässt es sich noch nicht"
-                            + " ändern.",
+                    Text.von("chat.weg.ablage"),
                     null,
                     false),
             new Weg(
@@ -76,7 +76,7 @@ class EinstellungenOeffnen implements Springen {
                             ANFANG + "(?:öffne|zeige?)(?: mir)?(?: bitte)? (?:die |deine )?einstellungen(?: an)?",
                             ANFANG + "(?:die )?einstellungen (?:öffnen|zeigen|anzeigen|ändern)",
                             "wo (?:sind|finde ich|stehen) (?:die |deine )?einstellungen"),
-                    "Hier geht es zu den Einstellungen.",
+                    Text.von("chat.weg.einstellungen"),
                     Sprungziel.EINSTELLUNGEN,
                     false));
 
@@ -107,7 +107,7 @@ class EinstellungenOeffnen implements Springen {
                 .filter(weg -> auftrag.passtZu(weg.muster()))
                 .findFirst()
                 .map(weg -> weg.nurVerwalter() && !istVerwalter(auftrag)
-                        ? new Hinweis("Das kann nur der Verwalter der Wühlmaus in den Einstellungen ändern.", null)
+                        ? new Hinweis(Text.von("chat.weg.nurVerwalter"), null)
                         : new Hinweis(weg.text(), weg.ziel()))
                 .orElse(null);
     }

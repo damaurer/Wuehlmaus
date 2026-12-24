@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 import io.github.damaurer.wuehlmaus.Datenbankcontainer;
+import io.github.damaurer.wuehlmaus.api.Deutsch;
 import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Beleglage;
 import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Gespraech;
 import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Gesucht;
@@ -296,7 +297,7 @@ class GespraecheTest {
         assertThat(List.of(nachrichten.get(1), nachrichten.get(3))).allSatisfy(n -> {
             assertThat(n.text()).isEmpty();
             assertThat(n.karten()).isEmpty();
-            assertThat(n.hinweis()).isEqualTo("Diese Antwort ist nicht mehr verfügbar.");
+            assertThat(Deutsch.von(n.hinweis())).isEqualTo("Diese Antwort ist nicht mehr verfügbar.");
         });
         // Am Text vorbei an der Funktion lässt die Datenbank niemanden.
         assertThatThrownBy(() -> Zugriff.alsPerson(erika, () -> anzahl("select count(text) from nachricht")))
@@ -402,16 +403,16 @@ class GespraecheTest {
         Nachricht halb = fertig(beginne("Hallo?").id());
         assertThat(halb.zustand()).isEqualTo(Zustand.GESCHEITERT);
         assertThat(halb.text()).isEqualTo("Halb");
-        assertThat(halb.hinweis()).contains("nicht vollständig");
+        assertThat(Deutsch.von(halb.hinweis())).contains("nicht vollständig");
 
         server.fehlerBeimAntworten = 500;
-        assertThat(fertig(beginne("Hallo?").id()).hinweis()).contains("nicht geantwortet");
+        assertThat(Deutsch.von(fertig(beginne("Hallo?").id()).hinweis())).contains("nicht geantwortet");
 
         frage(delete("/api/llm"), erika, Person.Rolle.VERWALTER, 204);
         warteBis(() -> !llm.bereit());
         Nachricht ohne = fertig(beginne("Hallo?").id());
         assertThat(ohne.zustand()).isEqualTo(Zustand.GESCHEITERT);
-        assertThat(ohne.hinweis()).isNotBlank();
+        assertThat(ohne.hinweis()).isNotNull();
     }
 
     @Test

@@ -8,22 +8,26 @@ describe('Bereiche', () => {
     const menue = menueAus(alle);
 
     expect(namen(menue.seite)).toEqual([
-      'Assistent',
-      'Dokumente',
-      'Eingang',
-      'Überblick',
-      'Ablageorte',
-      'Quellen',
-      'Einstellungen',
+      'bereich.assistent',
+      'bereich.dokumente',
+      'bereich.eingang',
+      'bereich.ueberblick',
+      'bereich.ablageorte',
+      'bereich.quellen',
+      'bereich.einstellungen',
     ]);
     expect(namen(menue.leiste)).toEqual([
-      'Assistent',
-      'Dokumente',
-      'Erfassen',
-      'Eingang',
-      'Überblick',
+      'bereich.assistent',
+      'bereich.dokumente',
+      'bereich.erfassen',
+      'bereich.eingang',
+      'bereich.ueberblick',
     ]);
-    expect(namen(menue.weitere)).toEqual(['Ablageorte', 'Quellen', 'Einstellungen']);
+    expect(namen(menue.weitere)).toEqual([
+      'bereich.ablageorte',
+      'bereich.quellen',
+      'bereich.einstellungen',
+    ]);
   });
 
   it('haben ohne Inhalt weder Menüpunkt noch Adresse', () => {

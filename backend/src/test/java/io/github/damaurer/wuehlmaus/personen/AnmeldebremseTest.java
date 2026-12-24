@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 import io.github.damaurer.wuehlmaus.api.Abgelehnt;
+import io.github.damaurer.wuehlmaus.api.Deutsch;
 import java.time.Duration;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
@@ -56,7 +57,7 @@ class AnmeldebremseTest {
     }
 
     private String abgelehnt(String konto) {
-        return catchThrowableOfType(Abgelehnt.class, () -> bremse.versuch(konto))
-                .detail();
+        return Deutsch.von(catchThrowableOfType(Abgelehnt.class, () -> bremse.versuch(konto))
+                .text());
     }
 }

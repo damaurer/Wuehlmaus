@@ -3,6 +3,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom, tap } from 'rxjs';
 import { Aenderung } from '../api/api';
 import type { components } from '../api/beschreibung';
+import { Texte } from '../sprache/texte';
 
 type Stand = components['schemas']['Anmeldestand'];
 
@@ -11,6 +12,10 @@ type Stand = components['schemas']['Anmeldestand'];
 export class Anmeldung {
   private readonly http = inject(HttpClient);
   private readonly aenderung = inject(Aenderung);
+  private readonly texte = inject(Texte);
+
+  /** Vor der Anmeldung gewählt. Hat das Konto noch keine eigene Sprache, bekommt es diese. */
+  private vorabGewaehlt?: string;
 
   private readonly stand = signal<Stand | undefined>(undefined);
   private readonly gestoertIntern = signal(false);
@@ -37,11 +42,45 @@ export class Anmeldung {
   async lade() {
     this.gestoertIntern.set(false);
     try {
-      this.stand.set(await firstValueFrom(this.http.get<Stand>('/api/anmeldung')));
+      const stand = await firstValueFrom(this.http.get<Stand>('/api/anmeldung'));
+      // Erst danach erscheint etwas, sonst wäre es kurz in der falschen Sprache zu sehen.
+      await this.texte.wechsle(await this.spracheZu(stand));
+      this.stand.set(stand);
     } catch (fehler) {
       // Ohne Verbindung meldet sich das Heimnetz, dann steht der Hinweis schon da.
       this.gestoertIntern.set(!(fehler instanceof HttpErrorResponse && fehler.status === 0));
     }
+  }
+
+  /** Die des Kontos geht vor. */
+  private async spracheZu({ person }: Stand) {
+    if (!person) {
+      return this.vorabGewaehlt;
+    }
+    const vorab = this.vorabGewaehlt;
+    this.vorabGewaehlt = undefined;
+    if (!person.sprache && vorab) {
+      person.sprache = vorab;
+      await this.speichereSprache(vorab).catch((fehler) => console.error(fehler));
+    }
+    return person.sprache;
+  }
+
+  /** Gilt für das Konto auf allen Geräten, vor der Anmeldung nur hier und bis zum Neuladen. */
+  async waehleSprache(sprache: string) {
+    if (this.person()) {
+      await this.speichereSprache(sprache);
+      this.stand.update(
+        (stand) => stand?.person && { ...stand, person: { ...stand.person, sprache } },
+      );
+    } else {
+      this.vorabGewaehlt = sprache;
+    }
+    await this.texte.wechsle(sprache);
+  }
+
+  private speichereSprache(sprache: string) {
+    return this.aenderung.sende('put', '/api/ich/sprache', { inhalt: { sprache } });
   }
 
   async richteEin(name: string, anmeldename: string, passwort: string) {
@@ -69,6 +108,7 @@ export class Anmeldung {
   /** Die Sitzung gilt nicht mehr. Damit verschwindet auch alles, was noch auf dem Bildschirm stand. */
   beendet() {
     this.stand.update((stand) => stand && { eingerichtet: true });
+    void this.texte.wechsle();
   }
 }
 

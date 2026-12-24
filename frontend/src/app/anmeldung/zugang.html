@@ -2,68 +2,70 @@
 @switch (anmeldung.schritt()) {
   @case ('laden') {
     @if (anmeldung.gestoert()) {
-      <h1 tabindex="-1">Die Wühlmaus ist noch nicht bereit</h1>
-      <p>Vielleicht startet sie gerade. Versuche es in einer Minute noch einmal.</p>
-      <button type="button" app-knopf (click)="anmeldung.lade()">Erneut versuchen</button>
+      <h1 tabindex="-1">{{ t('anmeldung.nochNichtBereit') }}</h1>
+      <p>{{ t('anmeldung.startetGerade') }}</p>
+      <button type="button" app-knopf (click)="anmeldung.lade()">
+        {{ t('allgemein.erneutVersuchen') }}
+      </button>
     }
   }
   @case ('einrichten') {
-    <h1 tabindex="-1">Erstes Konto anlegen</h1>
-    <p>
-      Mit diesem Konto verwaltest du die Wühlmaus und legst später Konten für andere Personen an.
-      Bewahre das Passwort gut auf: Nur ein anderer Verwalter kann es zurücksetzen.
-    </p>
+    <h1 tabindex="-1">{{ t('anmeldung.erstesKonto') }}</h1>
+    <p>{{ t('anmeldung.erstesKontoErklaerung') }}</p>
     <form [app-formular]="richteEin">
-      <app-eingabe titel="Dein Name" feld="name" autocomplete="name" />
-      <app-eingabe titel="Anmeldename" feld="anmeldename" autocomplete="username" />
+      <app-eingabe [titel]="t('anmeldung.deinName')" feld="name" autocomplete="name" />
+      <app-eingabe [titel]="t('konto.anmeldename')" feld="anmeldename" autocomplete="username" />
       <app-eingabe
-        titel="Passwort"
+        [titel]="t('konto.passwort')"
         feld="passwort"
         [passwort]="true"
         autocomplete="new-password"
         [mindestens]="10"
-        hilfe="Mindestens 10 Zeichen"
+        [hilfe]="t('konto.passwortHilfe', { mindestens: 10 })"
       />
-      <button type="submit" app-knopf art="haupt">Konto anlegen</button>
+      <button type="submit" app-knopf art="haupt">{{ t('konto.anlegen') }}</button>
     </form>
   }
   @case ('anmelden') {
-    <h1 tabindex="-1">Anmelden</h1>
+    <h1 tabindex="-1">{{ t('anmeldung.anmelden') }}</h1>
     <form [app-formular]="meldeAn">
-      <app-eingabe titel="Anmeldename" feld="anmeldename" autocomplete="username" />
+      <app-eingabe [titel]="t('konto.anmeldename')" feld="anmeldename" autocomplete="username" />
       <app-eingabe
-        titel="Passwort"
+        [titel]="t('konto.passwort')"
         feld="passwort"
         [passwort]="true"
         autocomplete="current-password"
       />
-      <button type="submit" app-knopf art="haupt">Anmelden</button>
+      <button type="submit" app-knopf art="haupt">{{ t('anmeldung.anmelden') }}</button>
     </form>
-    <p class="neben">Passwort vergessen? Der Verwalter kann es zurücksetzen.</p>
+    <p class="neben">{{ t('anmeldung.passwortVergessen') }}</p>
   }
   @case ('passwort') {
-    <h1 tabindex="-1">Eigenes Passwort festlegen</h1>
+    <h1 tabindex="-1">{{ t('anmeldung.eigenesPasswort') }}</h1>
     @if (zurueckgesetzt()) {
-      <p class="hinweis">{{ zurueckgesetzt() }} Weißt du nichts davon, frag nach.</p>
+      <p class="hinweis">{{ zurueckgesetzt() }}</p>
     }
-    <p>Dein jetziges Passwort kennt auch der Verwalter. Lege eines fest, das nur du kennst.</p>
+    <p>{{ t('anmeldung.eigenesPasswortErklaerung') }}</p>
     <form [app-formular]="aenderePasswort">
       <app-eingabe
-        titel="Bisheriges Passwort"
+        [titel]="t('konto.bisherigesPasswort')"
         feld="bisher"
         [passwort]="true"
         autocomplete="current-password"
       />
       <app-eingabe
-        titel="Neues Passwort"
+        [titel]="t('konto.neuesPasswort')"
         feld="neu"
         [passwort]="true"
         autocomplete="new-password"
         [mindestens]="10"
-        hilfe="Mindestens 10 Zeichen"
+        [hilfe]="t('konto.passwortHilfe', { mindestens: 10 })"
       />
-      <button type="submit" app-knopf art="haupt">Passwort festlegen</button>
+      <button type="submit" app-knopf art="haupt">{{ t('anmeldung.passwortFestlegen') }}</button>
     </form>
-    <form [app-formular]="meldeAb"><button type="submit" app-knopf>Abmelden</button></form>
+    <form [app-formular]="meldeAb">
+      <button type="submit" app-knopf>{{ t('konto.abmelden') }}</button>
+    </form>
   }
 }
+<app-sprachwahl />

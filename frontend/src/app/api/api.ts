@@ -2,6 +2,7 @@ import { HttpClient, HttpErrorResponse, httpResource } from '@angular/common/htt
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { Heimnetz } from '../rahmen/heimnetz';
+import { type Angabe, angabe } from '../sprache/texte';
 import type { paths } from './beschreibung';
 
 type AntwortVon<Adresse> = Adresse extends {
@@ -96,16 +97,16 @@ export class Aenderung {
   }
 }
 
-/** Der Grund für einen gescheiterten Aufruf, so wie ihn die Oberfläche zeigt. */
-export function fehlertext(fehler: unknown): string {
+/** Der Grund für einen gescheiterten Aufruf, für `t`. */
+export function fehlertext(fehler: unknown): Angabe {
   if (fehler instanceof HttpErrorResponse) {
     if (fehler.status === 0) {
-      return 'Keine Verbindung zur Wühlmaus. Versuche es gleich noch einmal.';
+      return angabe('fehler.keineVerbindung');
     }
-    const detail: unknown = fehler.error?.detail;
-    if (typeof detail === 'string') {
-      return detail;
+    const text: Angabe | undefined = fehler.error?.text;
+    if (typeof text?.schluessel === 'string') {
+      return text;
     }
   }
-  return 'Das hat nicht geklappt. Versuche es gleich noch einmal.';
+  return angabe('fehler.unbekannt');
 }

@@ -1,6 +1,7 @@
 package io.github.damaurer.wuehlmaus.assistent;
 
 import io.github.damaurer.wuehlmaus.api.Abgelehnt;
+import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.assistent.Chatfunktion.Aendern;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Dokument;
@@ -12,8 +13,6 @@ import org.springframework.stereotype.Component;
 /** Gibt einem Dokument einen neuen Titel. */
 @Component
 class Umbenennen implements Aendern {
-
-    static final String VORBEREITET = "Ich habe die Änderung vorbereitet. Sie gilt erst, wenn du sie bestätigst.";
 
     private static final String BEISPIEL = "Benenne Dokument 12 in „Mietvertrag“ um.";
 
@@ -48,12 +47,13 @@ class Umbenennen implements Aendern {
             return new Vorbereitung(Dokumentbezug.welches(gemeint, BEISPIEL), null, Dokumentbezug.genannt(gemeint));
         }
         if (umbenennung.neu() == null) {
-            return new Vorbereitung("Wie soll das Dokument heißen? Schreib zum Beispiel: " + BEISPIEL, null, List.of());
+            return new Vorbereitung(Text.von("chat.umbenennen.wieHeissen", "beispiel", BEISPIEL), null, List.of());
         }
         try {
-            return new Vorbereitung(VORBEREITET, titelaenderung.plane(gemeint.getFirst(), umbenennung.neu()), gemeint);
+            return new Vorbereitung(
+                    Text.von("chat.vorbereitet"), titelaenderung.plane(gemeint.getFirst(), umbenennung.neu()), gemeint);
         } catch (Abgelehnt e) {
-            return new Vorbereitung(e.detail(), null, gemeint);
+            return new Vorbereitung(e.text(), null, gemeint);
         }
     }
 }

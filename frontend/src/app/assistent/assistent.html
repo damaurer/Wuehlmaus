@@ -1,4 +1,4 @@
-<app-seite titel="Assistent" [breit]="true">
+<app-seite [titel]="t('bereich.assistent')" [breit]="true">
   @if (liste.hasValue() && liste.value().length) {
     <button
       aktionen
@@ -8,17 +8,17 @@
       [attr.aria-expanded]="listeOffen()"
       (click)="listeOffen.set(!listeOffen())"
     >
-      Gespräche
+      {{ t('chat.gespraeche') }}
     </button>
   }
   @if (id()) {
-    <a aktionen app-knopf routerLink="/assistent">Neues Gespräch</a>
+    <a aktionen app-knopf routerLink="/assistent">{{ t('chat.neuesGespraech') }}</a>
   }
 
   <div class="spalten">
     @if (liste.hasValue() && liste.value().length) {
-      <nav aria-label="Gespräche" [class.offen]="listeOffen()">
-        <h2>Gespräche</h2>
+      <nav [attr.aria-label]="t('chat.gespraeche')" [class.offen]="listeOffen()">
+        <h2>{{ t('chat.gespraeche') }}</h2>
         <ul>
           @for (eintrag of liste.value(); track eintrag.id) {
             <li>
@@ -27,7 +27,9 @@
                 [queryParams]="{ gespraech: eintrag.id }"
                 [attr.aria-current]="eintrag.id === id() ? 'page' : null"
               >
-                <span class="titel">{{ eintrag.titel }}</span>
+                <span class="titel"
+                  ><bdi>{{ eintrag.titel }}</bdi></span
+                >
                 <span class="neben">{{ tag(eintrag.geaendertAm) }}</span>
               </a>
             </li>
@@ -39,31 +41,46 @@
     <div class="chat">
       @if (gespraech(); as offen) {
         <div class="kopf">
-          <h2>{{ offen.titel }}</h2>
+          <h2>
+            <bdi>{{ offen.titel }}</bdi>
+          </h2>
           @if (!loeschtNach()) {
-            <button type="button" app-knopf (click)="loeschtNach.set(true)">Löschen</button>
+            <button type="button" app-knopf (click)="loeschtNach.set(true)">
+              {{ t('chat.loeschen') }}
+            </button>
           }
         </div>
         @if (loeschtNach()) {
-          <div class="frage-loeschen" role="group" aria-label="Gespräch löschen">
-            <p>Dieses Gespräch endgültig löschen?</p>
-            <button type="button" app-knopf (click)="loesche(offen.id)">Endgültig löschen</button>
-            <button type="button" app-knopf (click)="loeschtNach.set(false)">Behalten</button>
+          <div class="frage-loeschen" role="group" [attr.aria-label]="t('chat.gespraechLoeschen')">
+            <p>{{ t('chat.loeschenFrage') }}</p>
+            <button type="button" app-knopf (click)="loesche(offen.id)">
+              {{ t('chat.endgueltigLoeschen') }}
+            </button>
+            <button type="button" app-knopf (click)="loeschtNach.set(false)">
+              {{ t('chat.behalten') }}
+            </button>
           </div>
         }
-        <ol aria-label="Nachrichten">
+        <ol [attr.aria-label]="t('chat.nachrichten')">
           @for (nachricht of offen.nachrichten; track nachricht.id) {
             <li [class.person]="nachricht.rolle === 'PERSON'">
-              <p class="wer">{{ nachricht.rolle === 'PERSON' ? 'Du' : 'Wühlmaus' }}</p>
+              <p class="wer">{{ nachricht.rolle === 'PERSON' ? t('chat.du') : 'Wühlmaus' }}</p>
               @let auswahl = auswahlVon(nachricht);
               @if (auswahl.gezeigt.length) {
                 <section
                   class="karten"
-                  [attr.aria-label]="auswahl.quellen ? 'Quellen' : 'Gefundene Dokumente'"
+                  [attr.aria-label]="t(auswahl.quellen ? 'chat.quellen' : 'suche.gefundene')"
                 >
                   @for (karte of auswahl.gezeigt; track karte.dokument.id) {
                     @if (auswahl.quellen) {
-                      <p class="neben">Quelle {{ karte.nr }}, {{ wessen(karte.dokument) }}</p>
+                      <p class="neben">
+                        {{
+                          t('chat.quelleMitBesitzer', {
+                            nr: karte.nr,
+                            wessen: wessen(karte.dokument, texte),
+                          })
+                        }}
+                      </p>
                     }
                     <app-dokumentkarte
                       [dokument]="karte.dokument"
@@ -74,7 +91,7 @@
                 </section>
               }
               @if (nachricht.zustand === 'LAEUFT') {
-                <p>
+                <p dir="auto" lang="de">
                   <app-antworttext
                     [text]="entsteht() || '…'"
                     [karten]="nachricht.karten"
@@ -83,9 +100,14 @@
                 </p>
               } @else {
                 @if (nachricht.rolle === 'PERSON') {
-                  <p class="text">{{ nachricht.text }}</p>
+                  <p class="text" dir="auto">{{ nachricht.text }}</p>
+                } @else if (nachricht.eigenerText) {
+                  <p class="text">{{ t(nachricht.eigenerText) }}</p>
+                } @else if (fandNichts(nachricht)) {
+                  <p class="text">{{ t('chat.nichtsGefunden') }}</p>
                 } @else if (nachricht.text) {
-                  <p>
+                  <!-- Das LLM antwortet auf Deutsch, auch wenn die Oberfläche anders spricht. -->
+                  <p dir="auto" lang="de">
                     <app-antworttext
                       [text]="nachricht.text"
                       [karten]="nachricht.karten"
@@ -96,16 +118,15 @@
                 }
                 @if (nachricht.unbelegt.length) {
                   <p class="hinweis">
-                    Die markierten Angaben stehen so in keiner gefundenen Textstelle. Prüfe sie im
-                    Dokument, bevor du sie verwendest.
+                    {{ t('chat.unbelegt') }}
                   </p>
                 } @else if (nachricht.beleglage === 'OHNE_QUELLE') {
-                  <p class="neben">Zu dieser Antwort ist kein Dokument als Quelle genannt.</p>
+                  <p class="neben">{{ t('chat.ohneQuelle') }}</p>
                 }
                 @if (nachricht.hinweis) {
-                  <p class="hinweis">{{ nachricht.hinweis }}</p>
+                  <p class="hinweis">{{ t(nachricht.hinweis) }}</p>
                 } @else if (nachricht.zustand === 'ABGEBROCHEN') {
-                  <p class="hinweis">Abgebrochen, die Antwort ist nicht vollständig.</p>
+                  <p class="hinweis">{{ t('chat.abgebrochen') }}</p>
                 }
               }
               @if (nachricht.aktion; as aktion) {
@@ -113,7 +134,7 @@
               }
               @if (nachricht.sprung; as sprung) {
                 <a app-knopf [routerLink]="sprung.adresse" [fragment]="sprung.abschnitt">{{
-                  sprung.text
+                  t(sprung.text)
                 }}</a>
               }
               @if (gesuchtBei(nachricht); as wo) {
@@ -126,12 +147,14 @@
                   [attr.aria-busy]="sendet()"
                   (click)="sucheBeiAllen()"
                 >
-                  Bei allen suchen
+                  {{ t('chat.beiAllenSuchen') }}
                 </button>
               }
               @if (auswahl.weitere.length) {
                 <details>
-                  <summary>Ähnliche Dokumente ({{ auswahl.weitere.length }})</summary>
+                  <summary>
+                    {{ t('chat.aehnlicheDokumente', { anzahl: auswahl.weitere.length }) }}
+                  </summary>
                   <div class="karten">
                     @for (karte of auswahl.weitere; track karte.dokument.id) {
                       <app-dokumentkarte
@@ -151,54 +174,57 @@
                     wer: (nachricht.gesucht?.umfang ?? 'EIGENE') === 'EIGENE' ? null : 'alle',
                   }"
                   class="neben"
-                  >Mehr dazu in den Dokumenten suchen</a
+                  >{{ t('chat.mehrDazu') }}</a
                 >
               }
             </li>
           }
         </ol>
       } @else if (fehlt()) {
-        <p>Dieses Gespräch gibt es nicht, oder du hast keinen Zugriff darauf.</p>
+        <p>{{ t('chat.gespraechFehlt') }}</p>
       } @else if (quelle.error(); as fehler) {
-        <p role="alert">{{ fehlertext(fehler) }}</p>
-        <button type="button" app-knopf (click)="quelle.reload()">Erneut versuchen</button>
+        <p role="alert">{{ t(fehlertext(fehler)) }}</p>
+        <button type="button" app-knopf (click)="quelle.reload()">
+          {{ t('allgemein.erneutVersuchen') }}
+        </button>
       } @else if (!id()) {
         <div class="anfang">
-          <p>Womit kann ich dir helfen? Deine Gespräche siehst nur du.</p>
+          <p>{{ t('chat.begruessung') }}</p>
           <p class="neben">
-            Ich antworte aus deinen Dokumenten und nenne sie als Quelle. Prüfe Wichtiges dort nach,
-            auch ein LLM verliest sich. Alle Dokumente findest du unter
-            <a routerLink="/dokumente">Dokumente</a>.
+            @let text = texte.teile('chat.ausDokumenten', 'verweis');
+            {{ text.davor }}<a routerLink="/dokumente">{{ t('bereich.dokumente') }}</a
+            >{{ text.danach }}
           </p>
           <p class="neben">
-            Du kannst mir auch Aufträge geben, zum Beispiel: „Öffne Dokument 12“, „Wie weit ist das
-            Einlesen?“, „Wo sind die Einstellungen?“ oder „Benenne Dokument 12 in Mietvertrag um“.
-            Änderungen gelten erst, wenn du sie bestätigst.
+            {{ t('chat.auftraege', { beispiele: beispiele() }) }}
           </p>
         </div>
       }
 
       @if (!fehlt()) {
         <form (submit)="$event.preventDefault(); frage(feld)">
-          <p role="status" [class.unsichtbar]="!laufend()">{{ meldung() }}</p>
+          <p role="status" [class.unsichtbar]="!laufend()">{{ t(meldung()) }}</p>
           @if (fehler()) {
-            <p role="alert" class="hinweis">{{ fehler() }}</p>
+            <p role="alert" class="hinweis">{{ t(fehler()) }}</p>
           }
-          <label for="assistent-frage" class="unsichtbar">Nachricht an den Assistenten</label>
+          <label for="assistent-frage" class="unsichtbar">{{ t('chat.nachrichtAn') }}</label>
           <div class="zeile">
             <textarea
               #feld
               id="assistent-frage"
               rows="1"
               maxlength="4000"
-              placeholder="Schreib eine Nachricht"
+              dir="auto"
+              [placeholder]="t('chat.schreib')"
               (keydown.enter)="taste($event, feld)"
             ></textarea>
             @if (laufend()) {
-              <button type="button" app-knopf (click)="brichAb()">Abbrechen</button>
+              <button type="button" app-knopf (click)="brichAb()">
+                {{ t('chat.abbrechen') }}
+              </button>
             } @else {
               <button type="submit" app-knopf art="haupt" [attr.aria-busy]="sendet()">
-                Senden
+                {{ t('chat.senden') }}
               </button>
             }
           </div>

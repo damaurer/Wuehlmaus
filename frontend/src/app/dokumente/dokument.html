@@ -4,7 +4,7 @@
     app-knopf
     routerLink="/dokumente"
     [queryParams]="{ frage: frage() || null, wer: wer() }"
-    >Zurück zur Liste</a
+    >{{ t('dokument.zurueckZurListe') }}</a
   >
   @if (einzelheiten.hasValue() && einzelheiten.value().dokument.pfad) {
     <a
@@ -13,29 +13,30 @@
       art="haupt"
       download
       [href]="'/api/dokumente/' + nummer() + '/datei?ngsw-bypass'"
-      >Herunterladen</a
+      >{{ t('dokument.herunterladen') }}</a
     >
   }
 
   @if (fehlt()) {
-    <p>Das gibt es nicht, oder du hast keinen Zugriff darauf.</p>
+    <p>{{ t('fehler.nichtGefunden') }}</p>
   } @else if (einzelheiten.error()) {
-    <p role="alert">{{ fehlertext(einzelheiten.error()) }}</p>
+    <p role="alert">{{ t(fehlertext(einzelheiten.error())) }}</p>
   } @else if (einzelheiten.hasValue()) {
     <div class="spalten">
-      <section class="ansicht" aria-label="Inhalt">
+      <section class="ansicht" [attr.aria-label]="t('dokument.inhalt')">
         @if (inhalt.hasValue()) {
           @if (unlesbar(); as grund) {
-            <p class="hinweis">{{ grund }}</p>
+            <p class="hinweis">{{ t(grund) }}</p>
           } @else if (!inhalt.value().ergebnis) {
-            <p class="hinweis">Das Dokument ist noch nicht gelesen.</p>
-            <a routerLink="/dokumente/einlesen">Stand des Einlesens</a>
-            <button type="button" app-knopf (click)="inhalt.reload()">Erneut nachsehen</button>
+            <p class="hinweis">{{ t('dokument.nochNichtGelesen') }}</p>
+            <a routerLink="/dokumente/einlesen">{{ t('einlesen.titel') }}</a>
+            <button type="button" app-knopf (click)="inhalt.reload()">
+              {{ t('dokument.erneutNachsehen') }}
+            </button>
           }
           @if (inhalt.value().unvollstaendig) {
             <p class="hinweis">
-              Das Dokument ist nicht vollständig gelesen. Hier und in der Suche fehlt ein Teil, das
-              Original enthält alles.
+              {{ t('dokument.unvollstaendig') }}
             </p>
           }
           @if (inhalt.value().seiten) {
@@ -48,72 +49,79 @@
             />
           }
         } @else if (inhalt.error()) {
-          <p role="alert">{{ fehlertext(inhalt.error()) }}</p>
+          <p role="alert">{{ t(fehlertext(inhalt.error())) }}</p>
         }
       </section>
 
       <div class="angaben">
         <section>
-          <h2>Ort der Datei</h2>
+          <h2>{{ t('dokument.ortDerDatei') }}</h2>
           <ul>
             @for (datei of einzelheiten.value().dateien; track datei.pfad + datei.eigene) {
               <li>
-                <p class="pfad">{{ datei.pfad }}</p>
+                <p class="pfad">
+                  <bdi>{{ datei.pfad }}</bdi>
+                </p>
                 <p class="neben">
-                  {{ datei.eigene ? 'In der Ablage der Wühlmaus' : quellen.BESTAND }},
-                  {{ groesse(datei.groesse) }}
+                  {{
+                    t(datei.eigene ? 'dokument.ablageUndGroesse' : 'dokument.bestandUndGroesse', {
+                      groesse: groesse(datei.groesse),
+                    })
+                  }}
                 </p>
                 @if (datei.vermisstSeit) {
-                  <p class="hinweis">Die Datei liegt nicht mehr dort.</p>
+                  <p class="hinweis">{{ t('dokument.nichtMehrDort') }}</p>
                 }
               </li>
             }
           </ul>
         </section>
         <section>
-          <h2>Angaben</h2>
+          <h2>{{ t('dokument.angaben') }}</h2>
           <dl>
             <div>
-              <dt>Nummer</dt>
+              <dt>{{ t('dokument.nummer') }}</dt>
               <dd>{{ nummer() }}</dd>
             </div>
             <div>
-              <dt>Besitzer</dt>
+              <dt>{{ t('dokument.besitzer') }}</dt>
               <dd>{{ besitzer() }}</dd>
             </div>
             @if (einzelheiten.value().art; as art) {
               <div>
-                <dt>Art</dt>
+                <dt>{{ t('dokument.art') }}</dt>
                 <dd>{{ art }}</dd>
               </div>
             }
             @if (einzelheiten.value().dokument.absender; as absender) {
               <div>
-                <dt>Absender</dt>
-                <dd>{{ absender }}</dd>
+                <dt>{{ t('dokument.absender') }}</dt>
+                <dd>
+                  <bdi>{{ absender }}</bdi>
+                </dd>
               </div>
             }
             @if (einzelheiten.value().dokument.datum; as datum) {
               <div>
-                <dt>Datum</dt>
+                <dt>{{ t('dokument.datum') }}</dt>
                 <dd>{{ kalendertag(datum) }}</dd>
               </div>
             }
             @if (einzelheiten.value().kategorie; as kategorie) {
               <div>
-                <dt>Kategorie</dt>
+                <dt>{{ t('dokument.kategorie') }}</dt>
                 <dd>{{ kategorie }}</dd>
               </div>
             }
             @if (einzelheiten.value().eingaenge.at(0); as eingang) {
               <div>
-                <dt>Herkunft</dt>
-                <dd>{{ quellen[eingang.quelle] }}</dd>
+                <dt>{{ t('dokument.herkunft') }}</dt>
+                <dd>{{ t(quellen[eingang.quelle]) }}</dd>
               </div>
             }
             @if (einzelheiten.value().eingeliefertVon; as name) {
               <div>
-                <dt>Eingeliefert von</dt>
+                <dt>{{ t('dokument.eingeliefertVon') }}</dt>
                 <dd>{{ name }}</dd>
               </div>
             }
@@ -126,7 +134,7 @@
               [attr.aria-expanded]="bearbeitet()"
               (click)="bearbeitet.set(!bearbeitet())"
             >
-              Titel und Kategorie
+              {{ t('dokument.titelUndKategorie') }}
             </button>
             @if (bearbeitet()) {
               <app-angaben-formular
@@ -140,29 +148,30 @@
         </section>
         @if (einzelheiten.value().einordnung; as einordnung) {
           <section>
-            <h2>Einordnung</h2>
-            <p class="pfad">{{ ordnerpfad(einzelheiten.value().ordner) }}</p>
+            <h2>{{ t('einordnung.titel') }}</h2>
+            <p class="pfad">
+              <bdi>{{ ordnerpfad(einzelheiten.value().ordner, t) }}</bdi>
+            </p>
             @if (einordnung.unsicher) {
-              <p class="hinweis">Hier ist sich die Wühlmaus nicht sicher.</p>
+              <p class="hinweis">{{ t('einordnung.unsicher') }}</p>
             }
             <ul>
               @for (grund of einordnung.gruende; track $index) {
-                <li>{{ begruende(grund) }}</li>
+                <li>{{ t(begruende(grund)) }}</li>
               }
               @if (einordnung.teilweiseGelesen) {
                 <li>
-                  Nur teilweise gelesen: Bei langen Dokumenten zählen der Anfang und die
-                  Überschriften.
+                  {{ t('einordnung.teilweiseGelesen') }}
                 </li>
               }
               @if (einordnung.alternativen.length) {
-                <li>Auch möglich: {{ alternativen() }}</li>
+                <li>{{ t('einordnung.auchMoeglich', { alternativen: alternativen() }) }}</li>
               }
             </ul>
           </section>
         }
         <section>
-          <h2>Verlauf</h2>
+          <h2>{{ t('dokument.verlauf') }}</h2>
           <ol>
             @for (eintrag of verlauf(); track $index) {
               <li>

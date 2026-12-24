@@ -1,6 +1,7 @@
 package io.github.damaurer.wuehlmaus.zugaenge;
 
 import io.github.damaurer.wuehlmaus.api.NichtGefunden;
+import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.zugaenge.Hauptschluessel.Unbrauchbar;
 import io.github.damaurer.wuehlmaus.zugaenge.Hauptschluessel.Verschluesselt;
@@ -38,7 +39,7 @@ public class Zugaenge implements SmartInitializingSingleton {
     private final Set<UUID> unlesbar = ConcurrentHashMap.newKeySet();
 
     private volatile Hauptschluessel schluessel;
-    private volatile String problem;
+    private volatile Text problem;
 
     Zugaenge(JdbcClient jdbc, @Value("${wuehlmaus.hauptschluessel}") Path datei) {
         this.jdbc = jdbc;
@@ -61,24 +62,21 @@ public class Zugaenge implements SmartInitializingSingleton {
                 schluessel = Hauptschluessel.lies(datei);
                 stelleUm(zeilen);
             } catch (Unbrauchbar e) {
-                problem = e.getMessage() + " " + abhilfe(e, !zeilen.isEmpty());
+                problem = e.text().dann(abhilfe(e, !zeilen.isEmpty()));
             }
             return null;
         });
-        hinweis().ifPresent(LOG::warn);
+        hinweis().ifPresent(text -> LOG.warn("Zugangsdaten sind nicht oder nicht alle zu gebrauchen: {}", text));
     }
 
     /** Was mit dem Hauptschlüssel nicht stimmt und was dagegen hilft, ohne geheime Werte. */
-    public Optional<String> hinweis() {
+    public Optional<Text> hinweis() {
         if (problem != null) {
             return Optional.of(problem);
         }
         return unlesbar.isEmpty()
                 ? Optional.empty()
-                : Optional.of(("Gespeicherte Zugangsdaten, die nicht zum Hauptschlüssel passen: %d. Spiele die"
-                                + " frühere Schlüsseldatei zurück und starte das Backend neu, oder gib diese"
-                                + " Zugangsdaten neu ein.")
-                        .formatted(unlesbar.size()));
+                : Optional.of(Text.von("zugang.unlesbar", "anzahl", unlesbar.size()));
     }
 
     public UUID speichere(Geheimnis geheimnis) {
@@ -146,14 +144,10 @@ public class Zugaenge implements SmartInitializingSingleton {
         }
     }
 
-    private static String abhilfe(Unbrauchbar fehler, boolean schonZugangsdaten) {
-        String folge = "Zugangsdaten lassen sich deshalb weder speichern noch verwenden, alles andere läuft weiter. ";
+    private static Text abhilfe(Unbrauchbar fehler, boolean schonZugangsdaten) {
         if (!fehler.fehlt()) {
-            return folge + "Prüfe Inhalt und Leserechte der Datei und starte das Backend neu.";
+            return Text.von("zugang.abhilfe.pruefen");
         }
-        return folge
-                + (schonZugangsdaten
-                        ? "Spiele die Datei aus deiner Sicherung zurück und starte das Backend neu."
-                        : "Lege die Datei an, wie es die Anleitung beschreibt, und starte das Backend neu.");
+        return schonZugangsdaten ? Text.von("zugang.abhilfe.zurueckspielen") : Text.von("zugang.abhilfe.anlegen");
     }
 }

@@ -1,6 +1,7 @@
-import { Component, input } from '@angular/core';
+import { Component, inject, input } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { Symbolbild } from '../bausteine/symbol';
+import { Texte } from '../sprache/texte';
 import type { Bereich } from './bereiche';
 
 /** Links zu den Bereichen, als Liste an der Seite oder als Leiste am unteren Rand. */
@@ -8,7 +9,7 @@ import type { Bereich } from './bereiche';
   selector: 'app-navigation',
   imports: [RouterLink, RouterLinkActive, Symbolbild],
   template: `
-    <nav aria-label="Hauptmenü">
+    <nav [attr.aria-label]="t('app.hauptmenue')">
       <ul>
         @for (bereich of bereiche(); track bereich.adresse) {
           <li>
@@ -18,7 +19,7 @@ import type { Bereich } from './bereiche';
               ariaCurrentWhenActive="page"
             >
               <app-symbol [name]="bereich.adresse" />
-              <span>{{ bereich.name }}</span>
+              <span>{{ t(bereich.name) }}</span>
             </a>
           </li>
         }
@@ -29,6 +30,7 @@ import type { Bereich } from './bereiche';
   host: { '[class]': 'form()' },
 })
 export class Navigation {
+  protected readonly t = inject(Texte).t;
   readonly bereiche = input.required<readonly Bereich[]>();
   readonly form = input.required<'liste' | 'leiste'>();
 }

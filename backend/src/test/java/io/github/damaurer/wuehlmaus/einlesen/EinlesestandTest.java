@@ -7,6 +7,7 @@ import static org.assertj.core.groups.Tuple.tuple;
 
 import io.github.damaurer.wuehlmaus.Datenbankcontainer;
 import io.github.damaurer.wuehlmaus.api.Abgelehnt;
+import io.github.damaurer.wuehlmaus.api.Deutsch;
 import io.github.damaurer.wuehlmaus.api.NichtGefunden;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente;
@@ -115,7 +116,7 @@ class EinlesestandTest {
 
         assertThatThrownBy(() -> ergaenze(verwalter, nummer, "Alter Mietvertrag", kategorie))
                 .isInstanceOfSatisfying(
-                        Abgelehnt.class, a -> assertThat(a.detail()).contains("noch nicht", "„Wohnen“"));
+                        Abgelehnt.class, a -> assertThat(Deutsch.von(a.text())).contains("noch nicht", "„Wohnen“"));
         assertThat(kategorien(verwalter)).doesNotContain(kategorie);
         ergaenze(verwalter, nummer, "  Alter\nMietvertrag " + name, " " + kategorie + " ", true);
 

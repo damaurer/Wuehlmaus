@@ -60,6 +60,46 @@ class MigrationTest {
                 .isEqualTo(1);
     }
 
+    /** Was die App vor V25 gesagt hat, bleibt als deutscher Satz lesbar. */
+    @Test
+    void behaeltFertigeSaetzeVonFrueher() {
+        besitzer("wuehlmaus").sql("create database saetze").update();
+        JdbcClient saetze = besitzer("saetze");
+        flywayFuer("saetze").target("24").load().migrate();
+        saetze.sql("""
+                with p as (insert into person (anmeldename, name, passwort_hash, rolle)
+                             values ('erika', 'Erika', 'hash', 'nutzer') returning id),
+                     g as (insert into gespraech (person_id, titel) select id, 'Titel' from p returning id),
+                     n as (insert into nachricht (gespraech_id, rolle, text, zustand, hinweis, auftrag)
+                             select id, r, t, 'fertig', h, a from g,
+                               (values ('person', 'Benenne es um', null, true),
+                                       ('wuehlmaus', 'Vorbereitet.', null, true),
+                                       ('wuehlmaus', 'Vom LLM.', 'Unvollständig.', false)) as v (r, t, h, a)
+                             returning id, text)
+                insert into aktion (person_id, nachricht_id, art, angaben, vorschau, dokumente, gueltig_bis)
+                  select p.id, n.id, 'umbenennen', '{}', '{"titel": "Umbenennen", "aenderungen":
+                    [{"was": "Titel", "vorher": "A", "nachher": "B"}]}', '{}', now()
+                    from p, n where n.text = 'Vorbereitet.'
+                """).update();
+
+        flywayFuer("saetze").load().migrate();
+
+        assertThat(saetze.sql("select text from nachricht order by text")
+                        .query(String.class)
+                        .list())
+                .hasSize(3)
+                .contains("Benenne es um", "Vom LLM.")
+                .anyMatch(text -> text.contains("allgemein.wortlaut") && text.contains("Vorbereitet."));
+        assertThat(saetze.sql("select hinweis -> 'werte' ->> 'text' from nachricht where hinweis is not null")
+                        .query(String.class)
+                        .single())
+                .isEqualTo("Unvollständig.");
+        assertThat(saetze.sql("""
+                                select concat_ws('|', vorschau #>> '{titel,werte,text}',
+                                  vorschau #>> '{aenderungen,0,was,werte,text}', vorschau #>> '{aenderungen,0,nachher}')
+                                  from aktion""").query(String.class).single()).isEqualTo("Umbenennen|Titel|B");
+    }
+
     @Test
     void jedeTabelleHatZeilenschutz() {
         assertThat(besitzer("wuehlmaus").sql("""

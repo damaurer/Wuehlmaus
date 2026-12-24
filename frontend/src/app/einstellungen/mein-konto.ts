@@ -1,66 +1,79 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { fehlertext } from '../api/api';
 import { Anmeldung } from '../anmeldung/anmeldung';
-import { zeitpunkt } from '../anmeldung/zeitpunkt';
+
 import { Eingabe } from '../bausteine/eingabe';
 import { Formular } from '../bausteine/formular';
 import { Knopf } from '../bausteine/knopf';
+import { Sprachwahl } from '../sprache/sprachwahl';
+import { type Angabe, Texte, angabe } from '../sprache/texte';
 
-/** Abmelden und das eigene Passwort ändern. */
+/** Abmelden, das eigene Passwort ändern und die Sprache wählen. */
 @Component({
   selector: 'app-mein-konto',
-  imports: [Eingabe, Formular, Knopf],
+  imports: [Eingabe, Formular, Knopf, Sprachwahl],
   template: `
-    <h2>Mein Konto</h2>
+    <h2>{{ t('konto.titel') }}</h2>
     @if (anmeldung.person(); as person) {
-      <p>Angemeldet als {{ person.name }} ({{ person.anmeldename }})</p>
+      <p>
+        {{ t('konto.angemeldetAls', { name: person.name, anmeldename: person.anmeldename }) }}
+      </p>
     }
     @if (zurueckgesetzt()) {
       <p class="neben">{{ zurueckgesetzt() }}</p>
     }
-    <p role="status" [class.hinweis]="meldung()">{{ meldung() }}</p>
+    <p role="status" [class.hinweis]="meldung()">{{ t(meldung()) }}</p>
     <div class="knoepfe">
-      <button type="button" app-knopf (click)="meldeAb()">Abmelden</button>
+      <button type="button" app-knopf (click)="meldeAb()">
+        {{ t('konto.abmelden') }}
+      </button>
       <button
         type="button"
         app-knopf
         [attr.aria-expanded]="aendern()"
         (click)="aendern.set(!aendern())"
       >
-        Passwort ändern
+        {{ t('konto.passwortAendern') }}
       </button>
     </div>
     @if (aendern()) {
       <form [app-formular]="aenderePasswort">
         <app-eingabe
-          titel="Bisheriges Passwort"
+          [titel]="t('konto.bisherigesPasswort')"
           feld="bisher"
           [passwort]="true"
           autocomplete="current-password"
         />
         <app-eingabe
-          titel="Neues Passwort"
+          [titel]="t('konto.neuesPasswort')"
           feld="neu"
           [passwort]="true"
           autocomplete="new-password"
           [mindestens]="10"
-          hilfe="Mindestens 10 Zeichen. Deine anderen Geräte werden abgemeldet."
+          [hilfe]="t('konto.passwortHilfeGeraete', { mindestens: 10 })"
         />
-        <button type="submit" app-knopf>Neues Passwort speichern</button>
+        <button type="submit" app-knopf>{{ t('konto.neuesPasswortSpeichern') }}</button>
       </form>
     }
+    <app-sprachwahl />
   `,
   styleUrls: ['./abschnitt.css'],
 })
 export class MeinKonto {
+  private readonly texte = inject(Texte);
+  protected readonly t = this.texte.t;
   protected readonly anmeldung = inject(Anmeldung);
   protected readonly aendern = signal(false);
-  protected readonly meldung = signal('');
+  protected readonly meldung = signal<Angabe | undefined>(undefined);
 
   protected readonly zurueckgesetzt = computed(() => {
-    const angabe = this.anmeldung.person()?.passwortZurueckgesetzt;
+    const zuletzt = this.anmeldung.person()?.passwortZurueckgesetzt;
     return (
-      angabe && `Zuletzt hat ${angabe.von} dein Passwort am ${zeitpunkt(angabe.am)} zurückgesetzt.`
+      zuletzt &&
+      this.t('konto.zurueckgesetzt', {
+        name: zuletzt.von,
+        zeitpunkt: this.texte.zeitpunkt(zuletzt.am),
+      })
     );
   });
 
@@ -75,6 +88,6 @@ export class MeinKonto {
   protected readonly aenderePasswort = async (werte: Record<string, string>) => {
     await this.anmeldung.aenderePasswort(werte['bisher'], werte['neu']);
     this.aendern.set(false);
-    this.meldung.set('Dein Passwort ist geändert.');
+    this.meldung.set(angabe('konto.passwortGeaendert'));
   };
 }

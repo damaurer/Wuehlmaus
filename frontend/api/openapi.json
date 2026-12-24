@@ -680,6 +680,27 @@
         "tags" : [ "anmeldung-controller" ]
       }
     },
+    "/api/ich/sprache" : {
+      "put" : {
+        "operationId" : "setzeSprache",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Sprachwahl"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "anmeldung-controller" ]
+      }
+    },
     "/api/kategorien" : {
       "get" : {
         "operationId" : "kategorien",
@@ -1042,7 +1063,7 @@
             "type" : "string"
           },
           "was" : {
-            "type" : "string"
+            "$ref" : "#/components/schemas/Text"
           }
         },
         "required" : [ "was" ]
@@ -1136,10 +1157,10 @@
             "type" : "string"
           },
           "inhalt" : {
-            "type" : "string"
+            "$ref" : "#/components/schemas/Text"
           },
           "zweck" : {
-            "type" : "string"
+            "$ref" : "#/components/schemas/Text"
           }
         },
         "required" : [ "adresse", "inhalt", "zweck" ]
@@ -1255,6 +1276,9 @@
           "rolle" : {
             "type" : "string",
             "enum" : [ "VERWALTER", "NUTZER" ]
+          },
+          "sprache" : {
+            "type" : "string"
           }
         },
         "required" : [ "anmeldename", "id", "name", "passwortVorlaeufig", "rolle" ]
@@ -1621,6 +1645,9 @@
             "type" : "string",
             "enum" : [ "BELEGT", "OHNE_QUELLE", "NICHTS_GEFUNDEN" ]
           },
+          "eigenerText" : {
+            "$ref" : "#/components/schemas/Text"
+          },
           "erstelltAm" : {
             "type" : "string",
             "format" : "date-time"
@@ -1629,7 +1656,7 @@
             "$ref" : "#/components/schemas/Gesucht"
           },
           "hinweis" : {
-            "type" : "string"
+            "$ref" : "#/components/schemas/Text"
           },
           "id" : {
             "type" : "string",
@@ -1734,7 +1761,7 @@
             "enum" : [ "GUT", "EINGESCHRAENKT", "FEHLT" ]
           },
           "text" : {
-            "type" : "string"
+            "$ref" : "#/components/schemas/Text"
           }
         },
         "required" : [ "art", "ergebnis", "text" ]
@@ -1764,6 +1791,15 @@
         },
         "required" : [ "text", "unsicher", "wartet" ]
       },
+      "Sprachwahl" : {
+        "type" : "object",
+        "properties" : {
+          "sprache" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "sprache" ]
+      },
       "Sprung" : {
         "type" : "object",
         "properties" : {
@@ -1774,7 +1810,7 @@
             "type" : "string"
           },
           "text" : {
-            "type" : "string"
+            "$ref" : "#/components/schemas/Text"
           }
         },
         "required" : [ "adresse", "text" ]
@@ -1839,6 +1875,19 @@
         },
         "required" : [ "nurWortlaut", "treffer" ]
       },
+      "Text" : {
+        "type" : "object",
+        "properties" : {
+          "schluessel" : {
+            "type" : "string"
+          },
+          "werte" : {
+            "type" : "object",
+            "additionalProperties" : { }
+          }
+        },
+        "required" : [ "schluessel", "werte" ]
+      },
       "Treffer" : {
         "type" : "object",
         "properties" : {
@@ -1865,7 +1914,7 @@
             "format" : "date-time"
           },
           "problem" : {
-            "type" : "string"
+            "$ref" : "#/components/schemas/Text"
           },
           "schritte" : {
             "type" : "array",
@@ -1893,7 +1942,7 @@
             }
           },
           "titel" : {
-            "type" : "string"
+            "$ref" : "#/components/schemas/Text"
           }
         },
         "required" : [ "aenderungen", "titel" ]
@@ -1920,7 +1969,7 @@
           "hinweise" : {
             "type" : "array",
             "items" : {
-              "type" : "string"
+              "$ref" : "#/components/schemas/Text"
             }
           }
         },

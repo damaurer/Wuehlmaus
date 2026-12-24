@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Sprachmodell } from './sprachmodell';
+import { wortlaut } from '../sprache/wortlaut.testhilfe';
 
 describe('Sprachmodell', () => {
   const leer = { zustand: 'NICHT_EINGESTELLT', testLaeuft: false, schritte: [] };
@@ -48,7 +49,7 @@ describe('Sprachmodell', () => {
     const erster = http.expectOne({ method: 'PUT', url: '/api/llm' });
     expect(erster.request.body.ausserhalbBestaetigt).toBe(false);
     erster.flush(
-      { detail: 'Diese Adresse liegt außerhalb deines Heimnetzes.' },
+      { text: wortlaut('Diese Adresse liegt außerhalb deines Heimnetzes.') },
       { status: 409, statusText: 'Conflict' },
     );
     await vi.waitFor(() => {
@@ -82,8 +83,12 @@ describe('Sprachmodell', () => {
       testLaeuft: false,
       getestetAm: '2026-01-02T10:00:00Z',
       schritte: [
-        { art: 'ANTWORT', ergebnis: 'GUT', text: 'Das Modell antwortet.' },
-        { art: 'TEXTLAENGE', ergebnis: 'EINGESCHRAENKT', text: 'Der Server schneidet ab.' },
+        { art: 'ANTWORT', ergebnis: 'GUT', text: wortlaut('Das Modell antwortet.') },
+        {
+          art: 'TEXTLAENGE',
+          ergebnis: 'EINGESCHRAENKT',
+          text: wortlaut('Der Server schneidet ab.'),
+        },
       ],
     });
     const [antwort, laenge] = [...seite.querySelectorAll('.liste li')];
@@ -94,7 +99,12 @@ describe('Sprachmodell', () => {
 
   it('nennt den Grund, wenn das LLM nicht erreichbar ist', async () => {
     const problem = 'Unter der Adresse ist kein LLM erreichbar.';
-    const { seite } = await starte({ ...leer, zustand: 'NICHT_BEREIT', problem, angaben });
+    const { seite } = await starte({
+      ...leer,
+      zustand: 'NICHT_BEREIT',
+      problem: wortlaut(problem),
+      angaben,
+    });
     expect(seite.querySelector('.warnung')?.textContent).toBe(problem);
   });
 

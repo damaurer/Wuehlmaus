@@ -1,12 +1,20 @@
 import { Component, inject, signal } from '@angular/core';
+import type { Schluessel } from '../../sprachen/sprachen';
 import { Aenderung, fehlertext, lies } from '../api/api';
 import type { components } from '../api/beschreibung';
 import { Anmeldung } from '../anmeldung/anmeldung';
 import { Eingabe } from '../bausteine/eingabe';
 import { Formular } from '../bausteine/formular';
 import { Knopf } from '../bausteine/knopf';
+import { type Angabe, Texte, angabe } from '../sprache/texte';
 
 type Konto = components['schemas']['Konto'];
+
+/** Erst für ein offenes Konto, dann für ein gesperrtes. */
+const ROLLEN: Record<Konto['rolle'], [Schluessel, Schluessel]> = {
+  VERWALTER: ['personen.verwalter', 'personen.verwalterGesperrt'],
+  NUTZER: ['personen.nutzer', 'personen.nutzerGesperrt'],
+};
 
 /** Konten verwalten, nur für den Verwalter. */
 @Component({
@@ -16,16 +24,18 @@ type Konto = components['schemas']['Konto'];
   styleUrl: './abschnitt.css',
 })
 export class Personen {
+  protected readonly t = inject(Texte).t;
   private readonly aenderung = inject(Aenderung);
   protected readonly ich = inject(Anmeldung).person;
+  protected readonly rollen = ROLLEN;
   protected readonly konten = lies('/api/personen');
 
   /** Welches Formular offen ist: die Id einer Person oder `neu`. */
   protected readonly offen = signal('');
-  protected readonly meldung = signal('');
+  protected readonly meldung = signal<Angabe | undefined>(undefined);
 
   protected oeffne(formular: string) {
-    this.meldung.set('');
+    this.meldung.set(undefined);
     this.offen.update((bisher) => (bisher === formular ? '' : formular));
   }
 
@@ -35,7 +45,7 @@ export class Personen {
     await this.aenderung.sende('post', '/api/personen', {
       inhalt: { name, anmeldename, passwort, rolle },
     });
-    this.fertig(`${name} kann sich jetzt anmelden und legt dabei ein eigenes Passwort fest.`);
+    this.fertig(angabe('personen.angelegt', { name }));
   };
 
   protected setzeZurueck(konto: Konto) {
@@ -44,9 +54,7 @@ export class Personen {
         pfad: { id: konto.id },
         inhalt: { passwort: werte['passwort'] },
       });
-      this.fertig(
-        `Das Passwort von ${konto.name} ist zurückgesetzt. ${konto.name} ist überall abgemeldet und sieht bei der nächsten Anmeldung, dass du es warst.`,
-      );
+      this.fertig(angabe('personen.zurueckgesetzt', { name: konto.name }));
     };
   }
 
@@ -55,17 +63,17 @@ export class Personen {
       const pfad = { id: konto.id };
       if (konto.aktiv) {
         await this.aenderung.sende('put', '/api/personen/{id}/sperre', { pfad });
-        this.fertig(`${konto.name} ist gesperrt und überall abgemeldet.`);
+        this.fertig(angabe('personen.gesperrt', { name: konto.name }));
       } else {
         await this.aenderung.sende('delete', '/api/personen/{id}/sperre', { pfad });
-        this.fertig(`${konto.name} kann sich wieder anmelden.`);
+        this.fertig(angabe('personen.entsperrt', { name: konto.name }));
       }
     } catch (fehler) {
       this.meldung.set(fehlertext(fehler));
     }
   }
 
-  private fertig(meldung: string) {
+  private fertig(meldung: Angabe) {
     this.offen.set('');
     this.meldung.set(meldung);
     this.konten.reload();

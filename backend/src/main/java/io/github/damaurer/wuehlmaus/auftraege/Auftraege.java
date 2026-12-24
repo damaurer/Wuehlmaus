@@ -1,6 +1,7 @@
 package io.github.damaurer.wuehlmaus.auftraege;
 
 import io.github.damaurer.wuehlmaus.api.NichtGefunden;
+import io.github.damaurer.wuehlmaus.api.Text;
 import java.sql.Types;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -105,14 +106,10 @@ public class Auftraege {
     }
 
     /** Sagt, dass Aufträge endgültig gescheitert sind, ohne Inhalte daraus. */
-    public Optional<String> hinweis() {
+    public Optional<Text> hinweis() {
         long anzahl = jdbc.sql("select count(*) from auftrag where zustand = 'gescheitert'")
                 .query(Long.class)
                 .single();
-        return anzahl == 0
-                ? Optional.empty()
-                : Optional.of(("Aufgaben im Hintergrund, die auch nach mehreren Versuchen gescheitert sind: %d."
-                                + " Alles andere läuft weiter. Näheres steht im Protokoll des Backends.")
-                        .formatted(anzahl));
+        return anzahl == 0 ? Optional.empty() : Optional.of(Text.von("zustand.auftraegeGescheitert", "anzahl", anzahl));
     }
 }

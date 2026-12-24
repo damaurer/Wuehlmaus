@@ -1,4 +1,4 @@
-import { Component, input } from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 
 const LINIEN = {
   assistent: 'M4 5h16v11H11l-4 4v-4H4z',
@@ -25,7 +25,7 @@ export type SymbolName = keyof typeof LINIEN;
 @Component({
   selector: 'app-symbol',
   template: `
-    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" [class.pfeil]="pfeil()">
       <path [attr.d]="linien[name()]" />
     </svg>
   `,
@@ -33,6 +33,10 @@ export type SymbolName = keyof typeof LINIEN;
     :host {
       display: inline-flex;
       flex: none;
+    }
+    /* Pfeile zeigen in Leserichtung. */
+    :host-context([dir='rtl']) .pfeil {
+      transform: scaleX(-1);
     }
     path {
       fill: none;
@@ -46,4 +50,5 @@ export type SymbolName = keyof typeof LINIEN;
 export class Symbolbild {
   readonly name = input.required<SymbolName>();
   protected readonly linien = LINIEN;
+  protected readonly pfeil = computed(() => ['zurueck', 'weiter'].includes(this.name()));
 }

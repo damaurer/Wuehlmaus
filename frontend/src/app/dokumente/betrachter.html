@@ -4,14 +4,14 @@
       <button
         type="button"
         app-knopf
-        aria-label="Vorige Seite"
+        [attr.aria-label]="t('betrachter.vorigeSeite')"
         [disabled]="seite() === 1"
         (click)="geheZu(seite() - 1)"
       >
         <app-symbol name="zurueck" />
       </button>
       <label
-        >Seite
+        >{{ seitenfeld().davor }}
         <input
           #feld
           type="number"
@@ -21,12 +21,12 @@
           [value]="seite()"
           (change)="geheZu(feld.valueAsNumber); feld.valueAsNumber = seite()"
         />
-        von {{ seiten() }}</label
+        {{ seitenfeld().danach }}</label
       >
       <button
         type="button"
         app-knopf
-        aria-label="Nächste Seite"
+        [attr.aria-label]="t('betrachter.naechsteSeite')"
         [disabled]="seite() === seiten()"
         (click)="geheZu(seite() + 1)"
       >
@@ -40,7 +40,7 @@
         <button
           type="button"
           app-knopf
-          aria-label="Kleiner"
+          [attr.aria-label]="t('betrachter.kleiner')"
           [disabled]="stufe() === 0"
           (click)="stufe.set(stufe() - 1)"
         >
@@ -49,7 +49,7 @@
         <button
           type="button"
           app-knopf
-          aria-label="Größer"
+          [attr.aria-label]="t('betrachter.groesser')"
           [disabled]="stufe() === stufen.length - 1"
           (click)="stufe.set(stufe() + 1)"
         >
@@ -63,58 +63,81 @@
       [attr.aria-pressed]="nurText()"
       (click)="nurText.set(!nurText())"
     >
-      Nur Text
+      {{ t('betrachter.nurText') }}
     </button>
   }
   <button type="button" app-knopf [disabled]="!text()?.text" (click)="kopiereSeite()">
-    Kopieren
+    {{ t('betrachter.kopieren') }}
   </button>
 </div>
 
 @if (fundstellen().length) {
   <div class="leiste fundleiste">
     <p role="status">
-      Fundstelle {{ stelle() + 1 }} von {{ fundstellen().length }}, Seite
-      {{ fundstellen()[stelle()].seite }}
+      {{
+        t('betrachter.fundstelle', {
+          stelle: stelle() + 1,
+          stellen: fundstellen().length,
+          seite: fundstellen()[stelle()].seite,
+        })
+      }}
     </p>
     @if (fundstellen().length > 1) {
       <div class="gruppe">
-        <button type="button" app-knopf aria-label="Vorige Fundstelle" (click)="springe(-1)">
+        <button
+          type="button"
+          app-knopf
+          [attr.aria-label]="t('betrachter.vorigeFundstelle')"
+          (click)="springe(-1)"
+        >
           <app-symbol name="zurueck" />
         </button>
-        <button type="button" app-knopf aria-label="Nächste Fundstelle" (click)="springe(1)">
+        <button
+          type="button"
+          app-knopf
+          [attr.aria-label]="t('betrachter.naechsteFundstelle')"
+          (click)="springe(1)"
+        >
           <app-symbol name="weiter" />
         </button>
       </div>
     }
   </div>
 }
-<p role="status" class="neben">{{ meldung() }}</p>
+<p role="status" class="neben">{{ t(meldung()) }}</p>
 
 @if (nurText()) {
   @if (textfehler()) {
-    <p role="alert">Der Text dieser Seite lässt sich gerade nicht laden.</p>
+    <p role="alert">{{ t('betrachter.textNichtGeladen') }}</p>
   } @else if (text(); as inhalt) {
     @if (inhalt.wartet) {
-      <p class="neben">Der Text dieser Seite wird noch vom Bild abgelesen.</p>
+      <p class="neben">{{ t('betrachter.textWartet') }}</p>
     } @else if (!inhalt.text) {
-      <p class="neben">Auf dieser Seite steht kein lesbarer Text.</p>
+      <p class="neben">{{ t('betrachter.ohneText') }}</p>
     } @else {
       @if (inhalt.unsicher) {
-        <p class="neben">Der Text ist von einem schlechten Bild abgelesen und enthält Fehler.</p>
+        <p class="neben">{{ t('betrachter.unsicher') }}</p>
       }
-      <div #flaeche class="nur-text">
+      <div #flaeche class="nur-text" dir="auto">
         <app-markierter-text [text]="inhalt.text" [marken]="marken()" />
       </div>
     }
   }
 } @else {
   <!-- Vergrößert lässt sich die Seite auch mit den Pfeiltasten verschieben. -->
-  <div #flaeche class="flaeche" tabindex="0" role="group" aria-label="Ansicht der Seite">
+  <div
+    #flaeche
+    class="flaeche"
+    tabindex="0"
+    role="group"
+    [attr.aria-label]="t('betrachter.ansicht')"
+  >
     @if (gescheitert() === bildadresse()) {
       <div class="fehler" role="alert">
-        <p>Diese Seite lässt sich gerade nicht zeigen.</p>
-        <button type="button" app-knopf (click)="versucheErneut()">Erneut versuchen</button>
+        <p>{{ t('betrachter.nichtZuZeigen') }}</p>
+        <button type="button" app-knopf (click)="versucheErneut()">
+          {{ t('allgemein.erneutVersuchen') }}
+        </button>
       </div>
     } @else {
       <div class="blatt" [style.width.%]="stufen[stufe()]" [style.--hoehe]="geladen().hoehe">
@@ -122,7 +145,7 @@
           #bild
           [class.wartet]="!bildDa()"
           [src]="bildadresse()"
-          [alt]="'Seite ' + seite() + ' von ' + seiten()"
+          [alt]="t('betrachter.seite', { seite: zahl(seite()), seiten: seiten() })"
           (load)="merkeBild(bild)"
           (error)="gescheitert.set(bildadresse())"
         />
@@ -144,7 +167,7 @@
             }
           </div>
         } @else {
-          <p class="laedt">Seite wird geladen …</p>
+          <p class="laedt">{{ t('betrachter.laedt') }}</p>
         }
       </div>
     }

@@ -1,7 +1,8 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { Marke } from '../dokumente/fundstelle';
 import type { Karte } from './antwortstrom';
+import { Texte } from '../sprache/texte';
 
 type Teil = { text: string; unbelegt?: boolean; quelle?: Karte };
 
@@ -51,7 +52,7 @@ export function zerlegeAntwort(
   imports: [RouterLink],
   // Ohne Umbrüche, sie würden im Text sichtbar.
   template:
-    '@for (teil of teile(); track $index) {@if (teil.quelle; as quelle) {<a [routerLink]="[\'/dokumente\', quelle.dokument.nummer]" [queryParams]="{ frage: frage() || null, seite: quelle.seite }" [title]="quelle.dokument.titel" [attr.aria-label]="\'Quelle \' + quelle.nr + \': \' + quelle.dokument.titel">{{ teil.text }}</a>} @else if (teil.unbelegt) {<mark>{{ teil.text }}<span class="nur-vorlesen"> (nicht belegt)</span></mark>} @else {<ng-container>{{ teil.text }}</ng-container>}}',
+    '@for (teil of teile(); track $index) {@if (teil.quelle; as quelle) {<a [routerLink]="[\'/dokumente\', quelle.dokument.nummer]" [queryParams]="{ frage: frage() || null, seite: quelle.seite }" [title]="quelle.dokument.titel" [attr.aria-label]="t(\'chat.quelle\', { nr: quelle.nr, titel: quelle.dokument.titel })">{{ teil.text }}</a>} @else if (teil.unbelegt) {<mark>{{ teil.text }}<span class="nur-vorlesen"> {{ t(\'chat.nichtBelegt\') }}</span></mark>} @else {<ng-container>{{ teil.text }}</ng-container>}}',
   styles: `
     :host {
       white-space: pre-wrap;
@@ -88,6 +89,7 @@ export function zerlegeAntwort(
   `,
 })
 export class Antworttext {
+  protected readonly t = inject(Texte).t;
   readonly text = input.required<string>();
   readonly karten = input<readonly Karte[]>([]);
   readonly unbelegt = input<readonly Marke[]>([]);

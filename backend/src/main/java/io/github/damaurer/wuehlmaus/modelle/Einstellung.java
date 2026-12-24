@@ -1,5 +1,6 @@
 package io.github.damaurer.wuehlmaus.modelle;
 
+import io.github.damaurer.wuehlmaus.api.Text;
 import java.net.URI;
 import java.time.Instant;
 import java.util.List;
@@ -32,7 +33,7 @@ record Einstellung(
         }
     }
 
-    record Schritt(Art art, Ergebnis ergebnis, String text) {}
+    record Schritt(Art art, Ergebnis ergebnis, Text text) {}
 
     enum Art {
         ANTWORT,

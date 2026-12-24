@@ -1,5 +1,6 @@
 package io.github.damaurer.wuehlmaus.assistent;
 
+import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Karte;
 import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Nachricht;
 import java.time.Duration;
@@ -29,7 +30,7 @@ class Antwortlauf {
     private final StringBuilder text = new StringBuilder();
     private @Nullable List<Karte> karten;
     private boolean abgebrochen;
-    private @Nullable String grund;
+    private @Nullable Text grund;
     private @Nullable Nachricht ende;
 
     Antwortlauf(UUID gespraech, UUID nachricht) {
@@ -69,7 +70,7 @@ class Antwortlauf {
     }
 
     /** @param hinweis für die Oberfläche, fehlt, wenn die Person selbst abgebrochen hat */
-    void brichAb(@Nullable String hinweis) {
+    void brichAb(@Nullable Text hinweis) {
         synchronized (this) {
             if (abgebrochen) {
                 return;
@@ -89,7 +90,7 @@ class Antwortlauf {
         return abgebrochen;
     }
 
-    synchronized @Nullable String grund() {
+    synchronized @Nullable Text grund() {
         return grund;
     }
 

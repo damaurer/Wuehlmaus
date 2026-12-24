@@ -1,45 +1,52 @@
 <article>
   <app-vorschaubild [nummer]="dokument().nummer" />
   <div class="text">
-    <h3>{{ dokument().titel }}</h3>
+    <h3>
+      <bdi>{{ dokument().titel }}</bdi>
+    </h3>
     <dl>
       @if (dokument().absender; as absender) {
         <div>
-          <dt>Absender</dt>
-          <dd>{{ absender }}</dd>
+          <dt>{{ t('dokument.absender') }}</dt>
+          <dd>
+            <bdi>{{ absender }}</bdi>
+          </dd>
         </div>
       }
       @if (dokument().datum; as datum) {
         <div>
-          <dt>Datum</dt>
+          <dt>{{ t('dokument.datum') }}</dt>
           <dd>{{ kalendertag(datum) }}</dd>
         </div>
       } @else {
         <div>
-          <dt>Aufgenommen</dt>
+          <dt>{{ t('dokument.aufgenommen') }}</dt>
           <dd>{{ tag(dokument().erstelltAm) }}</dd>
         </div>
       }
       <div>
-        <dt>Besitzer</dt>
+        <dt>{{ t('dokument.besitzer') }}</dt>
         <dd>{{ besitzer() }}</dd>
       </div>
       <div>
-        <dt>Datei</dt>
+        <dt>{{ t('dokument.datei') }}</dt>
         @if (datei(); as datei) {
           <dd>
-            @if (datei.ordner; as ordner) {
-              <a routerLink="/dokumente" [queryParams]="{ ordner, wer: 'alle' }">{{ ordner }}</a> /
-            }
-            {{ datei.name }}
+            <bdi dir="ltr">
+              @if (datei.ordner; as ordner) {
+                <a routerLink="/dokumente" [queryParams]="{ ordner, wer: 'alle' }">{{ ordner }}</a>
+                /
+              }
+              {{ datei.name }}
+            </bdi>
           </dd>
         } @else {
-          <dd>Liegt nicht mehr an ihrem Platz</dd>
+          <dd>{{ t('dokument.liegtNichtMehrAmPlatz') }}</dd>
         }
       </div>
       <div>
-        <dt>Original auf Papier</dt>
-        <dd>{{ papierort() ?? 'Ort nicht erfasst' }}</dd>
+        <dt>{{ t('dokument.originalAufPapier') }}</dt>
+        <dd>{{ papierort() ?? t('dokument.ortNichtErfasst') }}</dd>
       </div>
     </dl>
     <div class="knoepfe">
@@ -47,16 +54,16 @@
         app-knopf
         [routerLink]="['/dokumente', dokument().nummer]"
         [queryParams]="{ frage: frage() || null, seite: seite() }"
-        [attr.aria-label]="oeffnen() + ': ' + dokument().titel"
-        >{{ oeffnen() }}</a
+        [attr.aria-label]="oeffnen().vorgelesen"
+        >{{ oeffnen().text }}</a
       >
       @if (datei()) {
         <a
           app-knopf
           download
           [href]="'/api/dokumente/' + dokument().nummer + '/datei?ngsw-bypass'"
-          [attr.aria-label]="'Herunterladen: ' + dokument().titel"
-          >Herunterladen</a
+          [attr.aria-label]="t('dokument.herunterladenVon', { titel: dokument().titel })"
+          >{{ t('dokument.herunterladen') }}</a
         >
       }
     </div>

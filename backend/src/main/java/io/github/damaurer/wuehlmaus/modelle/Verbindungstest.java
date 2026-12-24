@@ -1,5 +1,6 @@
 package io.github.damaurer.wuehlmaus.modelle;
 
+import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.modelle.Einstellung.Art;
 import io.github.damaurer.wuehlmaus.modelle.Einstellung.Ergebnis;
 import io.github.damaurer.wuehlmaus.modelle.Einstellung.Schritt;
@@ -12,6 +13,7 @@ import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.Prompt;
@@ -77,34 +79,35 @@ final class Verbindungstest {
                 antwort = nachricht(frage(frage, angaben(ANTWORT_TOKEN)));
             }
             if (text(antwort).isBlank()) {
-                fertig(Art.ANTWORT, Ergebnis.FEHLT, "Der Server ist erreichbar, aber das Modell antwortet nicht.");
+                fertig(Art.ANTWORT, Ergebnis.FEHLT, Text.von("llm.test.antwortFehlt"));
                 return false;
             }
             long sekunden =
                     Math.max(1, Duration.ofNanos(System.nanoTime() - beginn).toSeconds());
-            fertig(
-                    Art.ANTWORT,
-                    Ergebnis.GUT,
-                    "Das Modell antwortet. Die erste Antwort kam nach %d %s."
-                            .formatted(sekunden, sekunden == 1 ? "Sekunde" : "Sekunden"));
+            fertig(Art.ANTWORT, Ergebnis.GUT, Text.von("llm.test.antwortGut", "sekunden", sekunden));
             return true;
         } catch (RuntimeException e) {
-            fertig(Art.ANTWORT, Ergebnis.FEHLT, Stoerung.text(e, verbindung.adresse()) + bekannteModelle(e));
+            Text text = Stoerung.text(e, verbindung.adresse());
+            Text modelle = bekannteModelle(e);
+            fertig(Art.ANTWORT, Ergebnis.FEHLT, modelle == null ? text : text.dann(modelle));
             return false;
         }
     }
 
-    private String bekannteModelle(RuntimeException fehler) {
+    private @Nullable Text bekannteModelle(RuntimeException fehler) {
         if (Stoerung.status(fehler).orElse(0) != 404) {
-            return "";
+            return null;
         }
         try {
             List<String> namen = verbindung.modelle();
             return namen.isEmpty()
-                    ? " Er hat noch kein Modell."
-                    : " Er nennt: " + namen.stream().limit(10).collect(Collectors.joining(", ")) + ".";
+                    ? Text.von("llm.test.keineModelle")
+                    : Text.von(
+                            "llm.test.modelle",
+                            "namen",
+                            namen.stream().limit(10).collect(Collectors.joining(", ")));
         } catch (RuntimeException e) {
-            return "";
+            return null;
         }
     }
 
@@ -119,9 +122,8 @@ final class Verbindungstest {
                     return werte.path("brief_datum").asString("").matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")
                             && werte.path("brief_betrag").isNumber();
                 },
-                "Antworten kommen im verlangten Format.",
-                "Antworten halten sich nicht an ein verlangtes Format. Damit kann die Wühlmaus Dokumente nicht"
-                        + " verlässlich einordnen. Versuche es mit einem anderen Modell oder einem neueren Server.");
+                Text.von("llm.test.formatGut"),
+                Text.von("llm.test.formatFehlt"));
     }
 
     private void pruefeFunktionen() {
@@ -142,13 +144,12 @@ final class Verbindungstest {
                                                 .path("nummer")
                                                 .asInt(0)
                                         == 4711),
-                "Das LLM kann Funktionen der Wühlmaus aufrufen.",
-                "Das LLM ruft keine Funktionen auf. Damit lässt sich im Chat nichts auslösen. Versuche es mit einem"
-                        + " anderen Modell. Bei llama.cpp hilft oft die Angabe --jinja.");
+                Text.von("llm.test.funktionenGut"),
+                Text.von("llm.test.funktionenFehlen"));
     }
 
     /** Kleine Modelle greifen manchmal daneben, deshalb gilt auch der zweite Versuch. */
-    private void versuche(Art art, BooleanSupplier versuch, String gut, String fehlt) {
+    private void versuche(Art art, BooleanSupplier versuch, Text gut, Text fehlt) {
         for (int i = 0; i < 2; i++) {
             try {
                 if (versuch.getAsBoolean()) {
@@ -162,7 +163,7 @@ final class Verbindungstest {
                     fertig(
                             art,
                             Ergebnis.FEHLT,
-                            "Das ließ sich nicht prüfen. " + Stoerung.text(e, verbindung.adresse()));
+                            Text.von("llm.test.nichtGeprueft").dann(Stoerung.text(e, verbindung.adresse())));
                     return;
                 }
             }
@@ -210,7 +211,7 @@ final class Verbindungstest {
         return nachricht.getText() == null ? "" : nachricht.getText();
     }
 
-    private void fertig(Art art, Ergebnis ergebnis, String text) {
+    private void fertig(Art art, Ergebnis ergebnis, Text text) {
         Schritt schritt = new Schritt(art, ergebnis, text);
         schritte.add(schritt);
         melde.accept(schritt);

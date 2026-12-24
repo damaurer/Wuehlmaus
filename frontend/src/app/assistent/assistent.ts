@@ -11,17 +11,17 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { tag } from '../anmeldung/zeitpunkt';
 import { Aenderung, fehlertext, lies } from '../api/api';
 import type { components } from '../api/beschreibung';
 import { Knopf } from '../bausteine/knopf';
 import { Seite } from '../bausteine/seite';
-import { aufzaehlung, wessen } from '../dokumente/besitzer';
+import { wessen } from '../dokumente/besitzer';
 import { Dokumentkarte } from '../dokumente/dokumentkarte';
 import { Heimnetz } from '../rahmen/heimnetz';
 import { Aktionskarte } from './aktionskarte';
 import { Antworttext } from './antworttext';
 import { type Karte, type Nachricht, verfolge } from './antwortstrom';
+import { type Angabe, Texte, angabe } from '../sprache/texte';
 
 type Gespraech = components['schemas']['Gespraech'];
 
@@ -34,6 +34,17 @@ const KARTEN_HOECHSTENS = 3;
 /** So viele Zeichen nimmt die Suche in den Dokumenten an. */
 const FRAGE_HOECHSTENS = 500;
 
+/** Auf Deutsch, denn Aufträge versteht der Assistent nur so. */
+const BEISPIELE = [
+  '„Öffne Dokument 12“',
+  '„Wie weit ist das Einlesen?“',
+  '„Wo sind die Einstellungen?“',
+  '„Benenne Dokument 12 in Mietvertrag um“',
+];
+
+/** Diesen Satz schreibt das LLM laut seiner Anweisung im Backend, wenn es keine Antwort findet. */
+const NICHTS_GEFUNDEN = 'Dazu habe ich nichts gefunden.';
+
 /** Gespräche mit dem Assistenten. Welches offen ist, steht als `gespraech` in der Adresse. */
 @Component({
   selector: 'app-assistent',
@@ -43,16 +54,20 @@ const FRAGE_HOECHSTENS = 500;
   host: { '(window:scroll)': 'merkeStelle()' },
 })
 export class Assistent {
+  protected readonly texte = inject(Texte);
+  protected readonly t = this.texte.t;
   private readonly router = inject(Router);
   private readonly aenderung = inject(Aenderung);
   private readonly heimnetz = inject(Heimnetz);
   private readonly fenster = inject(DOCUMENT).defaultView!;
   private readonly angaben = toSignal(inject(ActivatedRoute).queryParamMap, { requireSync: true });
 
-  protected readonly tag = tag;
+  protected readonly tag = this.texte.tag;
   protected readonly fehlertext = fehlertext;
   protected readonly wessen = wessen;
   protected readonly id = computed(() => this.angaben().get('gespraech') ?? undefined);
+
+  protected readonly beispiele = computed(() => this.texte.aufzaehlung(BEISPIELE, 'disjunction'));
 
   protected readonly liste = lies('/api/gespraeche');
   protected readonly quelle = lies('/api/gespraeche/{id}', () => {
@@ -94,8 +109,8 @@ export class Assistent {
   protected readonly listeOffen = signal(false);
   protected readonly loeschtNach = signal(false);
   protected readonly sendet = signal(false);
-  protected readonly fehler = signal('');
-  protected readonly meldung = signal('');
+  protected readonly fehler = signal<Angabe | undefined>(undefined);
+  protected readonly meldung = signal<Angabe | undefined>(undefined);
 
   private folgt = true;
   private gezeigt?: string;
@@ -105,15 +120,15 @@ export class Assistent {
       this.id();
       this.listeOffen.set(false);
       this.loeschtNach.set(false);
-      this.fehler.set('');
-      this.meldung.set('');
+      this.fehler.set(undefined);
+      this.meldung.set(undefined);
     });
 
     effect((beimEnde) => {
       const laufend = this.laufend();
       this.entsteht.set('');
       if (laufend) {
-        this.meldung.set('Die Wühlmaus antwortet …');
+        this.meldung.set(angabe('chat.antwortet'));
         beimEnde(
           verfolge(laufend.gespraech, laufend.nachricht, {
             karten: (karten) => this.zeige(laufend.nachricht, karten),
@@ -159,7 +174,7 @@ export class Assistent {
     }
   }
 
-  /** Dasselbe geht auch, indem man es schreibt. */
+  /** Dasselbe geht auch, indem man es schreibt. Verstanden wird es nur auf Deutsch. */
   protected sucheBeiAllen() {
     return this.sende('Suche bei allen');
   }
@@ -170,7 +185,7 @@ export class Assistent {
       return false;
     }
     this.sendet.set(true);
-    this.fehler.set('');
+    this.fehler.set(undefined);
     const id = this.id();
     try {
       const gespraech = id
@@ -230,17 +245,22 @@ export class Assistent {
     );
   }
 
+  /** Der eine feste Satz, den das LLM schreibt. Er lässt sich übersetzen. */
+  protected fandNichts({ text }: Nachricht) {
+    return text === NICHTS_GEFUNDEN;
+  }
+
   /** In wessen Dokumenten gesucht wurde. Bei den eigenen steht es nur da, wenn sich nichts fand. */
   protected gesuchtBei({ gesucht, beleglage }: Nachricht) {
     switch (gesucht?.umfang) {
       case 'ALLE':
-        return 'Gesucht in den Dokumenten aller Personen.';
+        return this.t('chat.gesuchtBei.alle');
       case 'PERSONEN':
-        return `Gesucht in den Dokumenten von ${aufzaehlung(gesucht.personen)} und den gemeinsamen.`;
+        return this.t('chat.gesuchtBei.personen', {
+          namen: this.texte.aufzaehlung(gesucht.personen),
+        });
       case 'EIGENE':
-        return beleglage === 'NICHTS_GEFUNDEN'
-          ? 'Gesucht in deinen und den gemeinsamen Dokumenten.'
-          : undefined;
+        return beleglage === 'NICHTS_GEFUNDEN' ? this.t('chat.gesuchtBei.eigene') : undefined;
       default:
         return undefined;
     }
@@ -277,9 +297,7 @@ export class Assistent {
   private zeige(nachricht: string, karten: Karte[]) {
     this.ersetze(nachricht, (bisher) => ({ ...bisher, karten }));
     if (karten.length) {
-      this.meldung.set(
-        `${karten.length === 1 ? 'Ein Dokument' : `${karten.length} Dokumente`} gefunden. Die Wühlmaus antwortet …`,
-      );
+      this.meldung.set(angabe('chat.gefundenUndAntwortet', { anzahl: karten.length }));
     }
   }
 
@@ -296,12 +314,12 @@ export class Assistent {
   private uebernimm(antwort: Nachricht) {
     this.ersetze(antwort.id, () => antwort);
     this.meldung.set(
-      antwort.zustand === 'FERTIG' ? 'Die Antwort ist da.' : 'Die Antwort ist unvollständig.',
+      angabe(antwort.zustand === 'FERTIG' ? 'chat.antwortDa' : 'chat.antwortUnvollstaendig'),
     );
   }
 
   private async versuche(arbeit: () => Promise<unknown>) {
-    this.fehler.set('');
+    this.fehler.set(undefined);
     try {
       await arbeit();
     } catch (fehler) {

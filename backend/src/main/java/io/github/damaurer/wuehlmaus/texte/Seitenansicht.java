@@ -3,6 +3,7 @@ package io.github.damaurer.wuehlmaus.texte;
 import io.github.damaurer.wuehlmaus.ablage.AblageNichtErreichbar;
 import io.github.damaurer.wuehlmaus.api.Abgelehnt;
 import io.github.damaurer.wuehlmaus.api.NichtGefunden;
+import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente;
 import io.github.damaurer.wuehlmaus.dokumente.Originale;
 import io.github.damaurer.wuehlmaus.dokumente.Originale.Original;
@@ -143,14 +144,14 @@ public class Seitenansicht {
                 .optional()
                 .orElseThrow(NichtGefunden::new);
         if (!plaetze.tryAcquire(SEKUNDEN_WARTEN, TimeUnit.SECONDS)) {
-            throw nichtZuZeigen("Die Wühlmaus hat gerade viel zu tun. Versuche es gleich noch einmal.");
+            throw nichtZuZeigen(Text.von("dokument.fehler.vielZuTun"));
         }
         try {
             return zeichne(dokument, nr, drehung);
         } catch (Leseprozesse.Abgebrochen e) {
-            throw nichtZuZeigen("Diese Seite lässt sich nicht zeigen. Lade das Original herunter.");
+            throw nichtZuZeigen(Text.von("dokument.fehler.seiteNichtZuZeigen"));
         } catch (AblageNichtErreichbar e) {
-            throw nichtZuZeigen("Der Ordner mit der Datei ist gerade nicht erreichbar.");
+            throw nichtZuZeigen(Text.von("dokument.fehler.ordnerNichtErreichbar"));
         } finally {
             plaetze.release();
         }
@@ -163,7 +164,7 @@ public class Seitenansicht {
                 arbeitskopien.hole(original, kopie);
                 byte[] jpeg = leseprozesse.zeige(kopie, original.name(), nr, drehung);
                 if (jpeg.length == 0) {
-                    throw nichtZuZeigen("Diese Seite lässt sich nicht zeigen. Lade das Original herunter.");
+                    throw nichtZuZeigen(Text.von("dokument.fehler.seiteNichtZuZeigen"));
                 }
                 return jpeg;
             } catch (NoSuchFileException e) {
@@ -172,10 +173,10 @@ public class Seitenansicht {
                 Files.deleteIfExists(kopie);
             }
         }
-        throw nichtZuZeigen("Die Datei liegt nicht mehr dort, wo sie war.");
+        throw nichtZuZeigen(Text.von("dokument.fehler.dateiVerschwunden"));
     }
 
-    private static Abgelehnt nichtZuZeigen(String text) {
-        return new Abgelehnt(HttpStatus.SERVICE_UNAVAILABLE, "Seite nicht verfügbar", text);
+    private static Abgelehnt nichtZuZeigen(Text text) {
+        return new Abgelehnt(HttpStatus.SERVICE_UNAVAILABLE, text);
     }
 }

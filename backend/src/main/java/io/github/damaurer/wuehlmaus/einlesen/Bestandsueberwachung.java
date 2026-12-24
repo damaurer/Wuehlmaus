@@ -3,6 +3,7 @@ package io.github.damaurer.wuehlmaus.einlesen;
 import io.github.damaurer.wuehlmaus.ablage.Ablagepfad;
 import io.github.damaurer.wuehlmaus.ablage.Bestandsordner;
 import io.github.damaurer.wuehlmaus.ablage.Dateiquelle;
+import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.auftraege.Auftraege;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import java.io.Closeable;
@@ -43,7 +44,7 @@ public class Bestandsueberwachung implements SmartLifecycle {
     private @Nullable Closeable beobachtung;
     private @Nullable Long letzteDurchsicht;
 
-    private volatile @Nullable String problem;
+    private volatile @Nullable Text problem;
     private volatile long pruefungSeit;
     private volatile boolean prueftGerade;
     private volatile @Nullable Thread thread;
@@ -62,10 +63,9 @@ public class Bestandsueberwachung implements SmartLifecycle {
     }
 
     /** Warum vorhandene Dokumente nicht oder nicht alle eingelesen werden. Antwortet sofort. */
-    public Optional<String> hinweis() {
+    public Optional<Text> hinweis() {
         if (prueftGerade && System.nanoTime() - pruefungSeit > GEDULD.toNanos()) {
-            return Optional.of("Der Ordner mit den vorhandenen Dokumenten antwortet nicht. Sie werden deshalb gerade"
-                    + " nicht eingelesen. Prüfe, ob das Gerät mit den Dateien eingeschaltet und im Heimnetz ist.");
+            return Optional.of(Text.von("bestand.antwortetNicht"));
         }
         if (problem != null) {
             return Optional.of(problem);
@@ -73,9 +73,7 @@ public class Bestandsueberwachung implements SmartLifecycle {
         int ordner = durchsicht.nichtLesbar();
         return ordner == 0
                 ? Optional.empty()
-                : Optional.of(("Unterordner mit vorhandenen Dokumenten, die sich nicht lesen lassen: %d. Alles andere"
-                                + " wird eingelesen. Gib der Wühlmaus Leserechte, wie es die Anleitung beschreibt.")
-                        .formatted(ordner));
+                : Optional.of(Text.von("bestand.unterordnerNichtLesbar", "anzahl", ordner));
     }
 
     @Override
@@ -122,7 +120,7 @@ public class Bestandsueberwachung implements SmartLifecycle {
         pruefungSeit = System.nanoTime();
         prueftGerade = true;
         try {
-            String neu = bestand.sucheProblem().orElse(null);
+            Text neu = bestand.sucheProblem().orElse(null);
             if (neu != null && problem == null) {
                 LOG.warn("Der Bestandsordner ist nicht zu lesen, Näheres steht unter „Einstellungen“");
             }

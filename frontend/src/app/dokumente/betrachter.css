@@ -36,9 +36,10 @@ button[aria-pressed='true'] {
 
 .fundleiste {
   justify-content: space-between;
-  padding: 4px 4px 4px 12px;
+  padding-block: 4px;
+  padding-inline: 12px 4px;
   min-height: 52px;
-  border-left: 4px solid var(--farbe-fundstelle);
+  border-inline-start: 4px solid var(--farbe-fundstelle);
   background: var(--farbe-flaeche);
 }
 
@@ -75,7 +76,9 @@ input {
   border: 1px solid var(--farbe-linie);
 }
 
+/* Eine Seite sieht in jeder Sprache gleich aus, auch die Wörter liegen von links gemessen darauf. */
 .blatt {
+  direction: ltr;
   position: relative;
   aspect-ratio: 1 / var(--hoehe);
   container-type: inline-size;

@@ -1,37 +1,39 @@
-<h2>LLM</h2>
+<h2>{{ t('llm.titel') }}</h2>
 <p class="neben">
-  Das Sprachmodell läuft auf einem Gerät deiner Wahl, zum Beispiel mit Ollama oder llama.cpp. Die
-  Wühlmaus braucht nur seine Adresse.
+  {{ t('llm.erklaerung') }}
 </p>
-<p role="status" [class.hinweis]="meldung()">{{ meldung() }}</p>
+<p role="status" [class.hinweis]="meldung()">{{ t(meldung()) }}</p>
 @if (llm.error()) {
-  <p>Die Einstellung lässt sich gerade nicht laden.</p>
+  <p>{{ t('llm.nichtGeladen') }}</p>
 }
 @if (llm.hasValue()) {
   @if (angaben(); as angaben) {
     <div>
       <p class="name">{{ angaben.modell }}</p>
       <p class="neben adresse">
-        {{ angaben.adresse }}{{ angaben.schluesselHinterlegt ? ', mit Schlüssel' : '' }}
+        {{
+          angaben.schluesselHinterlegt
+            ? t('llm.mitSchluessel', { adresse: angaben.adresse })
+            : angaben.adresse
+        }}
       </p>
       @if (angaben.ausserhalbBestaetigt) {
-        <p class="neben">Liegt außerhalb deines Heimnetzes, von dir bestätigt.</p>
+        <p class="neben">{{ t('llm.ausserhalbBestaetigt') }}</p>
       }
     </div>
   }
-  <p role="status" [class.warnung]="llm.value().zustand === 'NICHT_BEREIT'">{{ zustand() }}</p>
+  <p role="status" [class.warnung]="llm.value().zustand === 'NICHT_BEREIT'">{{ t(zustand()) }}</p>
 
   @if (llm.value().schritte.length) {
-    <ul class="liste" aria-label="Verbindungstest">
+    <ul class="liste" [attr.aria-label]="t('llm.verbindungstest')">
       @for (schritt of llm.value().schritte; track schritt.art) {
         <li>
           <p class="name">
-            {{ arten[schritt.art] }}:
-            <span [class.schlecht]="schritt.ergebnis !== 'GUT'">{{
-              ergebnisse[schritt.ergebnis]
-            }}</span>
+            @let ergebnis = ergebnisVon(schritt);
+            {{ ergebnis.davor
+            }}<span [class.schlecht]="schritt.ergebnis !== 'GUT'">{{ ergebnis.danach }}</span>
           </p>
-          <p class="neben">{{ schritt.text }}</p>
+          <p class="neben">{{ t(schritt.text) }}</p>
         </li>
       }
     </ul>
@@ -43,11 +45,11 @@
   <div class="knoepfe">
     @if (angaben()) {
       <button type="button" app-knopf [disabled]="llm.value().testLaeuft" (click)="teste()">
-        Verbindung testen
+        {{ t('llm.testen') }}
       </button>
     }
     <button type="button" app-knopf [attr.aria-expanded]="offen()" (click)="oeffne()">
-      {{ angaben() ? 'LLM ändern' : 'LLM einstellen' }}
+      {{ t(angaben() ? 'llm.aendern' : 'llm.einstellen') }}
     </button>
     @if (angaben()) {
       <button
@@ -56,54 +58,50 @@
         [attr.aria-expanded]="entfernen()"
         (click)="entfernen.set(!entfernen())"
       >
-        LLM entfernen
+        {{ t('llm.entfernen') }}
       </button>
     }
   </div>
   @if (entfernen()) {
-    <p>Ohne LLM warten alle Aufgaben, die eines brauchen. Der Schlüssel wird gelöscht.</p>
-    <button type="button" app-knopf (click)="entferne()">Ja, entfernen</button>
+    <p>{{ t('llm.entfernenFolge') }}</p>
+    <button type="button" app-knopf (click)="entferne()">{{ t('llm.entfernenJa') }}</button>
   }
   @if (offen()) {
     <form [app-formular]="speichere" (input)="adresseGeaendert($event)">
       <app-eingabe
-        titel="Adresse"
+        [titel]="t('llm.adresse')"
         feld="adresse"
         [wert]="angaben()?.adresse ?? ''"
         [technisch]="true"
         [hoechstens]="500"
-        hilfe="Zum Beispiel http://192.168.178.20:11434. Läuft das LLM auf demselben Gerät wie die Wühlmaus, dann http://host.docker.internal:11434."
+        [hilfe]="t('llm.adresseHilfe', beispiele)"
       />
       <app-eingabe
-        titel="Modellname"
+        [titel]="t('llm.modell')"
         feld="modell"
         [wert]="angaben()?.modell ?? ''"
         [technisch]="true"
         [hoechstens]="200"
-        hilfe="So, wie ihn der Server nennt."
+        [hilfe]="t('llm.modellHilfe')"
       />
       <app-eingabe
-        titel="Schlüssel (falls der Server einen verlangt)"
+        [titel]="t('llm.schluessel')"
         feld="schluessel"
         [passwort]="true"
         [pflicht]="false"
         [hoechstens]="1000"
-        [hilfe]="
-          angaben()?.schluesselHinterlegt
-            ? 'Es ist einer hinterlegt. Leer lassen, um ihn zu behalten. Bei einem anderen Server wird er gelöscht.'
-            : ''
-        "
+        [hilfe]="angaben()?.schluesselHinterlegt ? t('llm.schluesselHilfe') : ''"
       />
       @if (ausserhalb()) {
         <fieldset>
-          <legend>Außerhalb des Heimnetzes</legend>
+          <legend>{{ t('llm.ausserhalb') }}</legend>
           <label>
             <input type="checkbox" name="bestaetigt" value="ja" />
-            Ich bin einverstanden, dass Textstellen aus Dokumenten dorthin gehen
+            {{ t('llm.einverstanden') }}
           </label>
         </fieldset>
       }
-      <button type="submit" app-knopf>Speichern und testen</button>
+      <button type="submit" app-knopf>{{ t('llm.speichernUndTesten') }}</button>
     </form>
   }
 }

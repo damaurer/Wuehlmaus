@@ -2,6 +2,7 @@ package io.github.damaurer.wuehlmaus.personen;
 
 import io.github.damaurer.wuehlmaus.api.Abgelehnt;
 import io.github.damaurer.wuehlmaus.api.NichtGefunden;
+import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -11,6 +12,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
@@ -25,6 +27,8 @@ public class Konten {
 
     private static final String NUR_VERWALTER = "hasRole('VERWALTER')";
     private static final int NAME_HOECHSTENS = 100;
+    /** Kürzel wie im Browser, etwa {@code pt} oder {@code pt-BR}. Dieselbe Regel steht in der Datenbank. */
+    private static final Pattern SPRACHE = Pattern.compile("[a-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}");
 
     /** Ein Konto ohne den Passwort-Hash. */
     public record Konto(UUID id, String name, String anmeldename, Person.Rolle rolle, boolean aktiv) {}
@@ -32,14 +36,19 @@ public class Konten {
     /** Was alle im Haushalt voneinander wissen. */
     public record Mitglied(UUID id, String name) {}
 
-    /** Das eigene Konto, samt der letzten Zurücksetzung durch den Verwalter. */
+    /**
+     * Das eigene Konto, samt der letzten Zurücksetzung durch den Verwalter.
+     *
+     * @param sprache der Oberfläche, etwa {@code de}. Fehlt, solange die des Browsers gilt
+     */
     public record EigenesKonto(
             UUID id,
             String name,
             String anmeldename,
             Person.Rolle rolle,
             boolean passwortVorlaeufig,
-            @Nullable Zuruecksetzung passwortZurueckgesetzt) {}
+            @Nullable Zuruecksetzung passwortZurueckgesetzt,
+            @Nullable String sprache) {}
 
     public record Zuruecksetzung(Instant am, String von) {}
 
@@ -102,8 +111,7 @@ public class Konten {
         }
         // Erst nach dem richtigen Passwort, sonst verriete die Meldung, wer hier ein Konto hat.
         return alsDienst(() -> sitzungen.beginne(person))
-                .orElseThrow(() -> new Abgelehnt(
-                        HttpStatus.FORBIDDEN, "Konto gesperrt", "Dein Konto ist gesperrt. Frag den Verwalter."));
+                .orElseThrow(() -> new Abgelehnt(HttpStatus.FORBIDDEN, Text.von("konto.fehler.gesperrtBeimAnmelden")));
     }
 
     void meldeAb(String sitzung) {
@@ -130,9 +138,32 @@ public class Konten {
                             satz.getObject("zeit", OffsetDateTime.class).toInstant(), satz.getString("name")))
                     .optional()
                     .orElse(null);
+            String sprache = jdbc.sql("select coalesce(sprache, '') from person where id = ?")
+                    .param(ich)
+                    .query(String.class)
+                    .single();
             return new EigenesKonto(
-                    ich, person.name(), person.anmeldename(), person.rolle(), person.passwortVorlaeufig(), letzte);
+                    ich,
+                    person.name(),
+                    person.anmeldename(),
+                    person.rolle(),
+                    person.passwortVorlaeufig(),
+                    letzte,
+                    sprache.isEmpty() ? null : sprache);
         });
+    }
+
+    /**
+     * In dieser Sprache erscheint die Oberfläche auf allen Geräten der Person. Welche es gibt, weiß nur das
+     * Frontend.
+     */
+    void setzeSprache(UUID ich, @Nullable String sprache) {
+        if (sprache == null || !SPRACHE.matcher(sprache).matches()) {
+            throw new Abgelehnt(HttpStatus.BAD_REQUEST, Text.von("konto.fehler.sprache"));
+        }
+        alsDienst(() -> jdbc.sql("update person set sprache = ? where id = ?")
+                .params(sprache, ich)
+                .update());
     }
 
     /**
@@ -143,11 +174,10 @@ public class Konten {
     String aenderePasswort(UUID ich, @Nullable String bisher, @Nullable String neu) {
         Person person = alsDienst(() -> finde(ich));
         if (!passwoerter.passt(person, person.anmeldename(), bisher)) {
-            throw new Abgelehnt(HttpStatus.BAD_REQUEST, "Passwort falsch", "Das bisherige Passwort stimmt nicht.");
+            throw new Abgelehnt(HttpStatus.BAD_REQUEST, Text.von("konto.fehler.passwortFalsch"));
         }
         if (neu != null && neu.equals(bisher)) {
-            throw new Abgelehnt(
-                    HttpStatus.BAD_REQUEST, "Passwort passt nicht", "Wähle ein anderes Passwort als das bisherige.");
+            throw new Abgelehnt(HttpStatus.BAD_REQUEST, Text.von("konto.fehler.gleichesPasswort"));
         }
         String hash = passwoerter.verschluessele(neu);
         return alsDienst(() -> {
@@ -158,10 +188,7 @@ public class Konten {
                              where id = ? and passwort_hash = ?
                             """).params(hash, ich, person.passwortHash()).update();
             if (geaendert == 0) {
-                throw new Abgelehnt(
-                        HttpStatus.CONFLICT,
-                        "Passwort nicht geändert",
-                        "Melde dich neu an und versuche es noch einmal.");
+                throw new Abgelehnt(HttpStatus.CONFLICT, Text.von("konto.fehler.neuAnmelden"));
             }
             sitzungen.beendeAlle(ich);
             protokolliere(ich, "passwort_geaendert", ich);
@@ -193,7 +220,7 @@ public class Konten {
             @Nullable String passwort,
             Person.@Nullable Rolle rolle) {
         if (rolle == null) {
-            throw new Abgelehnt(HttpStatus.BAD_REQUEST, "Rolle fehlt", "Wähle eine Rolle.");
+            throw new Abgelehnt(HttpStatus.BAD_REQUEST, Text.von("konto.fehler.rolleFehlt"));
         }
         Person person = neu(name, anmeldename, passwort, rolle, true);
         try {
@@ -203,10 +230,7 @@ public class Konten {
                 return id;
             });
         } catch (DuplicateKeyException e) {
-            throw new Abgelehnt(
-                    HttpStatus.CONFLICT,
-                    "Anmeldename vergeben",
-                    "Diesen Anmeldenamen gibt es schon. Wähle einen anderen.");
+            throw new Abgelehnt(HttpStatus.CONFLICT, Text.von("konto.fehler.anmeldenameVergeben"));
         }
     }
 
@@ -218,7 +242,7 @@ public class Konten {
             sperreAenderungen();
             // Zwei Verwalter, die sich gleichzeitig gegenseitig sperren, ließen sonst keinen übrig.
             if (!finde(ich).aktiv()) {
-                throw new Abgelehnt(HttpStatus.FORBIDDEN, "Konto gesperrt", "Dein Konto ist gesperrt.");
+                throw new Abgelehnt(HttpStatus.FORBIDDEN, Text.von("konto.fehler.gesperrt"));
             }
             setzeAktiv(ich, finde(id), false);
             sitzungen.beendeAlle(id);
@@ -258,8 +282,9 @@ public class Konten {
             @Nullable String passwort,
             Person.Rolle rolle,
             boolean vorlaeufig) {
-        String gueltigerName = gueltig(name, "Der Name");
-        String gueltigerAnmeldename = gueltig(anmeldename, "Der Anmeldename");
+        String gueltigerName = gueltig(name, Text.von("konto.fehler.nameLaenge", "hoechstens", NAME_HOECHSTENS));
+        String gueltigerAnmeldename =
+                gueltig(anmeldename, Text.von("konto.fehler.anmeldenameLaenge", "hoechstens", NAME_HOECHSTENS));
         return new Person(
                 null,
                 gueltigerAnmeldename,
@@ -270,13 +295,10 @@ public class Konten {
                 vorlaeufig);
     }
 
-    private static String gueltig(@Nullable String text, String feld) {
+    private static String gueltig(@Nullable String text, Text sonst) {
         String ergebnis = text == null ? "" : text.strip();
         if (ergebnis.isEmpty() || ergebnis.length() > NAME_HOECHSTENS) {
-            throw new Abgelehnt(
-                    HttpStatus.BAD_REQUEST,
-                    "Angabe passt nicht",
-                    feld + " braucht 1 bis " + NAME_HOECHSTENS + " Zeichen.");
+            throw new Abgelehnt(HttpStatus.BAD_REQUEST, sonst);
         }
         return ergebnis;
     }
@@ -311,16 +333,15 @@ public class Konten {
 
     private static void nichtSichSelbst(UUID ich, UUID id) {
         if (ich.equals(id)) {
-            throw new Abgelehnt(HttpStatus.CONFLICT, "Eigenes Konto", "Das geht nicht mit deinem eigenen Konto.");
+            throw new Abgelehnt(HttpStatus.CONFLICT, Text.von("konto.fehler.eigenesKonto"));
         }
     }
 
     private static Abgelehnt schonEingerichtet() {
-        return new Abgelehnt(HttpStatus.CONFLICT, "Schon eingerichtet", "Es gibt schon ein Konto. Melde dich an.");
+        return new Abgelehnt(HttpStatus.CONFLICT, Text.von("konto.fehler.schonEingerichtet"));
     }
 
     private static Abgelehnt anmeldungFalsch() {
-        return new Abgelehnt(
-                HttpStatus.BAD_REQUEST, "Anmeldung fehlgeschlagen", "Anmeldename oder Passwort stimmt nicht.");
+        return new Abgelehnt(HttpStatus.BAD_REQUEST, Text.von("konto.fehler.anmeldungFalsch"));
     }
 }

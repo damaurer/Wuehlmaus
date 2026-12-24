@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.damaurer.wuehlmaus.Datenbankcontainer;
+import io.github.damaurer.wuehlmaus.api.Deutsch;
 import io.github.damaurer.wuehlmaus.api.NichtGefunden;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import java.io.IOException;
@@ -144,9 +145,10 @@ class ZugaengeTest {
         Zugaenge ohne = starte();
 
         assertThat(ohne.hinweis())
-                .hasValueSatisfying(text ->
-                        assertThat(text).startsWith("Der Hauptschlüssel fehlt.").contains("aus deiner Sicherung"));
-        assertThat(ausgabe).contains("Der Hauptschlüssel fehlt.");
+                .hasValueSatisfying(text -> assertThat(Deutsch.von(text))
+                        .startsWith("Der Hauptschlüssel fehlt.")
+                        .contains("aus deiner Sicherung"));
+        assertThat(ausgabe).contains("zugang.hauptschluesselFehlt");
         assertThatThrownBy(() -> lies(ohne, id)).isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(() -> speichere(ohne, "neu")).isInstanceOf(IllegalStateException.class);
 
@@ -161,7 +163,8 @@ class ZugaengeTest {
 
         Zugaenge falscher = starte();
         assertThat(falscher.hinweis())
-                .hasValueSatisfying(text -> assertThat(text).contains("nicht zum Hauptschlüssel passen: 1"));
+                .hasValueSatisfying(
+                        text -> assertThat(Deutsch.von(text)).contains("nicht zum Hauptschlüssel passen: 1"));
 
         ersetze(falscher, id, "neu");
         assertThat(falscher.hinweis()).isEmpty();
@@ -173,16 +176,17 @@ class ZugaengeTest {
         for (String zeile : List.of("1:zuKurz", ersterSchluessel, neuerSchluessel())) {
             Files.write(datei, List.of(ersterSchluessel, zeile));
             assertThat(starte().hinweis())
-                    .hasValueSatisfying(text ->
-                            assertThat(text).contains("Zeile 2 ungültig").doesNotContain(zeile));
+                    .hasValueSatisfying(text -> assertThat(Deutsch.von(text))
+                            .contains("Zeile 2 ungültig")
+                            .doesNotContain(zeile));
         }
         Files.writeString(datei, "\n");
         assertThat(starte().hinweis())
-                .hasValueSatisfying(text -> assertThat(text).contains("ist leer"));
+                .hasValueSatisfying(text -> assertThat(Deutsch.von(text)).contains("ist leer"));
         Files.delete(datei);
         Files.createDirectory(datei);
         assertThat(starte().hinweis())
-                .hasValueSatisfying(text -> assertThat(text).contains("lässt sich nicht lesen"));
+                .hasValueSatisfying(text -> assertThat(Deutsch.von(text)).contains("lässt sich nicht lesen"));
     }
 
     @Test

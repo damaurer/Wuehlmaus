@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import io.github.damaurer.wuehlmaus.api.Deutsch;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -40,7 +41,7 @@ class WuehlmausAnwendungTest {
     void startetOhneHauptschluesselUndSagtWasFehlt() throws Exception {
         mockMvc.perform(get("/api/zustand").with(angemeldet()))
                 .andExpect(jsonPath("$.bereit").value(true))
-                .andExpect(jsonPath("$.hinweise[0]").value(startsWith("Der Hauptschlüssel fehlt.")));
+                .andExpect(jsonPath("$.hinweise[0]").value(Deutsch.lautet(startsWith("Der Hauptschlüssel fehlt."))));
     }
 
     @Test

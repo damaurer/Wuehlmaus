@@ -1,5 +1,6 @@
 package io.github.damaurer.wuehlmaus.ablage;
 
+import io.github.damaurer.wuehlmaus.api.Text;
 import java.io.IOException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
@@ -18,8 +19,6 @@ import org.springframework.stereotype.Component;
 @Component
 public class Bestandsordner {
 
-    private static final String FOLGE = " Vorhandene Dokumente werden deshalb gerade nicht eingelesen. ";
-
     private final @Nullable Leser leser;
 
     /** @param ordner leer, wenn es keinen Bestand gibt */
@@ -35,19 +34,14 @@ public class Bestandsordner {
     }
 
     /** Warum sich der Ordner nicht lesen lässt und was dagegen hilft. Kann bei einer Freigabe lange dauern. */
-    public Optional<String> sucheProblem() {
+    public Optional<Text> sucheProblem() {
         if (leser == null) {
             return Optional.empty();
         }
         try {
-            return leser.istLeer()
-                    ? Optional.of("Der Ordner mit den vorhandenen Dokumenten ist leer oder nicht eingehängt." + FOLGE
-                            + "Prüfe den Pfad in der .env und ob die Freigabe eingehängt ist, und starte das Backend"
-                            + " neu.")
-                    : Optional.empty();
+            return leser.istLeer() ? Optional.of(Text.von("bestand.leer")) : Optional.empty();
         } catch (IOException e) {
-            return Optional.of("Die Wühlmaus darf den Ordner mit den vorhandenen Dokumenten nicht lesen, oder er fehlt."
-                    + FOLGE + "Prüfe den Pfad in der .env und gib ihr Leserechte, wie es die Anleitung beschreibt.");
+            return Optional.of(Text.von("bestand.nichtLesbar"));
         }
     }
 

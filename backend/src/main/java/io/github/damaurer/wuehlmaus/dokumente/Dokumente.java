@@ -2,6 +2,7 @@ package io.github.damaurer.wuehlmaus.dokumente;
 
 import io.github.damaurer.wuehlmaus.api.Abgelehnt;
 import io.github.damaurer.wuehlmaus.api.NichtGefunden;
+import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.dokumente.Zuordnungen.Grund;
 import java.sql.ResultSet;
@@ -298,10 +299,11 @@ public class Dokumente {
         String kategorieName = bereinige(kategorie);
         if (kategorieName.length() > KATEGORIE_HOECHSTENS) {
             throw new Abgelehnt(
-                    HttpStatus.BAD_REQUEST, "Kategorie ungültig", "Die Kategorie darf höchstens 60 Zeichen haben.");
+                    HttpStatus.BAD_REQUEST,
+                    Text.von("dokument.fehler.kategorieZuLang", "hoechstens", KATEGORIE_HOECHSTENS));
         }
         if (!kategorieName.isEmpty() && !neueKategorie && !kategorien.gibtEs(kategorieName)) {
-            throw new Abgelehnt(HttpStatus.CONFLICT, "Neue Kategorie", rueckfrage(kategorien.aehnliche(kategorieName)));
+            throw new Abgelehnt(HttpStatus.CONFLICT, rueckfrage(kategorien.aehnliche(kategorieName)));
         }
         Zugriff.alsDienst(() -> transaktion.execute(status -> {
             UUID kategorieId = kategorieName.isEmpty() ? null : kategorien.findeOderLegeAn(kategorieName);
@@ -343,8 +345,7 @@ public class Dokumente {
                 .optional()
                 .orElseThrow(NichtGefunden::new);
         if (!jetzt.equals(bisher)) {
-            throw new Abgelehnt(
-                    HttpStatus.CONFLICT, "Titel geändert", "Jemand hat den Titel inzwischen geändert. Er bleibt so.");
+            throw new Abgelehnt(HttpStatus.CONFLICT, Text.von("dokument.fehler.titelInzwischenGeaendert"));
         }
         jdbc.sql("""
                         with neu as (
@@ -390,16 +391,19 @@ public class Dokumente {
     }
 
     /** Auch wenn es sie gibt und die Person das nur nicht wissen darf. */
-    private static String rueckfrage(List<String> aehnliche) {
-        String vorschlag = aehnliche.isEmpty() ? "" : " Meinst du „" + String.join("“ oder „", aehnliche) + "“?";
-        return "Diese Kategorie gibt es noch nicht." + vorschlag + " Wähle eine vorhandene oder lege sie neu an.";
+    private static Text rueckfrage(List<String> aehnliche) {
+        return aehnliche.stream()
+                .map(name -> Text.von("dokument.fehler.kategorieName", "name", name))
+                .reduce((eine, andere) -> Text.von("dokument.fehler.kategorieOder", "eine", eine, "andere", andere))
+                .map(vorschlag -> Text.von("dokument.fehler.kategorieNeuMitVorschlag", "vorschlag", vorschlag))
+                .orElse(Text.von("dokument.fehler.kategorieNeu"));
     }
 
     static String pruefeTitel(@Nullable String eingabe) {
         String titel = bereinige(eingabe);
         if (titel.isEmpty() || titel.length() > TITEL_HOECHSTENS) {
             throw new Abgelehnt(
-                    HttpStatus.BAD_REQUEST, "Titel ungültig", "Gib einen Titel mit höchstens 200 Zeichen an.");
+                    HttpStatus.BAD_REQUEST, Text.von("dokument.fehler.titelLaenge", "hoechstens", TITEL_HOECHSTENS));
         }
         return titel;
     }
