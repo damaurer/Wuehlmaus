@@ -5,6 +5,7 @@ import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.assistent.Chatfunktion.Aendern;
 import io.github.damaurer.wuehlmaus.assistent.Chatfunktion.Lesen;
 import io.github.damaurer.wuehlmaus.assistent.Chatfunktion.Springen;
+import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Faktantwort;
 import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Nachricht;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Dokument;
 import java.util.ArrayList;
@@ -71,11 +72,12 @@ class Funktionskatalog {
      * Ändert nichts. Eine Änderung steht nur als Plan im Ergebnis.
      *
      * @param vorige die letzte Antwort im Gespräch, fehlt am Anfang
+     * @param genannte siehe {@link Auftrag}
      * @return {@code null}, wenn die Nachricht eine Frage an die Dokumente ist
      */
     @Nullable
-    Ergebnis nimmAn(UUID ich, String nachricht, @Nullable Nachricht vorige) {
-        Auftrag auftrag = Auftrag.aus(ich, nachricht, vorige);
+    Ergebnis nimmAn(UUID ich, String nachricht, @Nullable Nachricht vorige, List<Faktantwort> genannte) {
+        Auftrag auftrag = Auftrag.aus(ich, nachricht, vorige, genannte);
         Map<Chatfunktion, Ergebnis> treffer = new LinkedHashMap<>();
         for (Chatfunktion funktion : funktionen) {
             Ergebnis ergebnis = frage(funktion, auftrag);

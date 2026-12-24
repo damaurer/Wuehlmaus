@@ -127,6 +127,18 @@ class RechteTest {
                                     .content("{\"wert\": \"Zaunk\"}")
                                     .with(csrf()))),
                     Map.entry(
+                            "GET /api/dokumente/{nummer}/fakten/{id}/gleiche",
+                            List.of(geheim ->
+                                    get("/api/dokumente/" + geheim.nummer() + "/fakten/" + geheim.id() + "/gleiche"))),
+                    Map.entry(
+                            "PUT /api/dokumente/{nummer}/fakten/{id}/inhaber",
+                            // Ein Tier gehört niemandem. Das erfährt aber nur die Besitzerin.
+                            List.of(geheim -> put("/api/dokumente/" + geheim.nummer() + "/fakten/" + geheim.id()
+                                            + "/inhaber")
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"wem\": \"NIEMAND\"}")
+                                    .with(csrf()))),
+                    Map.entry(
                             "GET /api/suche/{nummer}",
                             List.of(geheim -> get("/api/suche/" + geheim.nummer() + "?frage=" + INHALT))),
                     Map.entry(
@@ -306,6 +318,7 @@ class RechteTest {
                         "fakt",
                         "fakt_geltung",
                         "faktpruefung",
+                        "faktinhaber",
                         "nachricht_fakt");
         for (String tabelle : tabellen) {
             String abfrage = "select count(*) from " + tabelle + " t where t::text like any (array[?, ?])";
@@ -398,6 +411,9 @@ class RechteTest {
                 insert into faktpruefung (dokument_id, art, gelesen, wert, vergleichswert)
                 values (?, 'sonstiges', 'ZAUNK', 'Zaunk', 'ZAUNK')
                 """, dokument);
+        daten.aendere(
+                "insert into faktinhaber (dokument_id, art, gelesen, wem) values (?, 'sonstiges', 'ZAUNK', 'besitzer')",
+                dokument);
         UUID quelle = daten.neu("insert into quelle (art, name) values ('ordner', 'Test') returning id");
         daten.aendere("""
                 insert into datei (dokument_id, quelle_id, pfad, sha256, groesse, mime)

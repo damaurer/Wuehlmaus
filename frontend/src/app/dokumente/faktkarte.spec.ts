@@ -16,6 +16,7 @@ const fakt: Fakt = {
   fremd: false,
   personen: ['Erika Muster'],
   gemeinsam: false,
+  zugeordnet: false,
   giltAb: '2025-05-06',
   seite: 2,
   anfang: 14,
@@ -103,14 +104,14 @@ describe('Faktkarte', () => {
     gezeigt.set({ ...fakt, pruefung: 'MENSCH' });
     await karte.zeichne();
     expect(karte.element.textContent).toContain('Geprüft');
-    expect(karte.knoepfe()).toEqual(['Berichtigen']);
+    expect(karte.knoepfe()).toEqual(['Berichtigen', 'Gehört jemand anderem']);
     karte.element.remove();
   });
 
   it('nennt beim Berichtigen den Grund, wenn etwas nicht geht', async () => {
     const karte = await zeige({ art: 'IBAN', wert: 'DE89 3704 0044 0532 0130 01' });
     // Mit falscher Prüfziffer kann der Wert nicht stimmen.
-    expect(karte.knoepfe()).toEqual(['Berichtigen', 'Kopieren']);
+    expect(karte.knoepfe()).toEqual(['Berichtigen', 'Gehört jemand anderem', 'Kopieren']);
     karte.druecke('Berichtigen');
     await karte.zeichne();
     const feld = karte.element.querySelector('input')!;
@@ -135,10 +136,59 @@ describe('Faktkarte', () => {
     expect(veraltet).toHaveBeenCalledOnce();
   });
 
+  it('ordnet eine Nummer anderen Personen zu, anderswo nur auf Wunsch', async () => {
+    const karte = await zeige({ pruefung: 'TEXT', vomBild: false }, false);
+    expect(karte.knoepfe()).toEqual(['Gehört jemand anderem']);
+    karte.druecke('Gehört jemand anderem');
+    await karte.zeichne();
+    http.expectOne('/api/personen/namen').flush([
+      { id: 'p1', name: 'Erika Muster' },
+      { id: 'p2', name: 'Max Muster' },
+    ]);
+    http
+      .expectOne('/api/dokumente/7/fakten/k1/gleiche')
+      .flush({ anzahl: 5, titel: ['Bescheid 2024', 'Bescheid 2023', 'Bescheid 2022'] });
+    await karte.zeichne();
+    await karte.zeichne();
+    const feld = (name: string) =>
+      [...karte.element.querySelectorAll('label')]
+        .find((l) => l.textContent?.includes(name))!
+        .querySelector('input')!;
+    expect(karte.element.textContent).toContain('Auch in 5 weiteren Dokumenten');
+    expect(karte.element.textContent).toContain('Bescheid 2022 und 2 weitere');
+    expect(karte.element.textContent).not.toContain('Wie von selbst erkannt');
+    expect(feld('5 weiteren').checked).toBe(false);
+
+    feld('Erika').click();
+    await karte.zeichne();
+    feld('Niemandem').click();
+    await karte.zeichne();
+    // Beides zusammen geht nicht.
+    expect(feld('Erika').checked).toBe(false);
+    feld('Max').click();
+    await karte.zeichne();
+    feld('Erika').click();
+    await karte.zeichne();
+    expect(feld('Niemandem').checked).toBe(false);
+    karte.druecke('Speichern');
+    const anfrage = http.expectOne('/api/dokumente/7/fakten/k1/inhaber');
+    expect(anfrage.request.body).toEqual({ wem: 'PERSONEN', personen: ['p2', 'p1'] });
+    anfrage.flush(null);
+    await karte.zeichne();
+    expect(karte.element.querySelector('form')).toBeNull();
+    expect(karte.element.textContent).toContain('Zugeordnet.');
+    expect(veraltet).toHaveBeenCalledOnce();
+  });
+
+  it('nur Nummern gehören jemandem', async () => {
+    const karte = await zeige({ art: 'BETRAG', wert: '10 EUR', pruefung: 'TEXT', vomBild: false });
+    expect(karte.knoepfe()).toEqual(['Kopieren']);
+  });
+
   it('bietet bei sicherem Text nichts zum Prüfen an', async () => {
     const karte = await zeige({ pruefung: 'TEXT', vomBild: false, fremd: true, personen: [] });
     http.expectNone('/api/dokumente/7/seiten/2');
-    expect(karte.knoepfe()).toEqual(['Kopieren']);
+    expect(karte.knoepfe()).toEqual(['Zuordnen', 'Kopieren']);
     expect(karte.element.textContent).toContain('Gehört jemand anderem');
   });
 });

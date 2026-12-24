@@ -5,6 +5,7 @@ import static java.util.stream.Collectors.toList;
 import static java.util.stream.Collectors.toMap;
 
 import io.github.damaurer.wuehlmaus.api.NichtGefunden;
+import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Dokument;
 import java.sql.ResultSet;
@@ -19,6 +20,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -49,6 +51,7 @@ public class Faktenauskunft {
      * @param vomBild die Texterkennung hat ihn abgelesen
      * @param fremd gehört dem Absender oder sonst jemandem. Fehlt, wenn es nicht feststeht
      * @param personen Namen, wen es betrifft
+     * @param zugeordnet jemand hat selbst gesagt, wem sie gehört
      * @param giltAb fehlt, wenn auch das Datum des Dokuments nicht feststeht
      * @param anfang Stelle im Text der Seite, bis {@code ende}
      */
@@ -63,11 +66,18 @@ public class Faktenauskunft {
             @Nullable Boolean fremd,
             List<String> personen,
             boolean gemeinsam,
+            boolean zugeordnet,
             @Nullable LocalDate giltAb,
             @Nullable LocalDate gueltigBis,
             int seite,
             int anfang,
-            int ende) {}
+            int ende) {
+
+        /** Wie das Dokument oder sonst die Art sie nennt. */
+        Text was() {
+            return bezeichnung == null ? art.text() : Text.von("allgemein.wortlaut", "text", bezeichnung);
+        }
+    }
 
     /**
      * Woran sich ein Fakt auch dann wiederfinden lässt, wenn das Dokument neu gelesen ist.
@@ -76,7 +86,21 @@ public class Faktenauskunft {
      */
     public record Kennung(UUID dokument, Faktart art, String gelesen) {}
 
-    public record Fund(Kennung kennung, Dokument dokument, Faktangabe angabe) {}
+    /** @param personen Ids, wen es betrifft */
+    public record Fund(Kennung kennung, Dokument dokument, Faktangabe angabe, List<UUID> personen) {
+
+        /**
+         * Ob die Angabe zu einer Frage nach diesen Personen gehört.
+         *
+         * @param gefragt leer für alle
+         */
+        public boolean betrifft(Set<UUID> gefragt) {
+            return angabe.gemeinsam()
+                    || (gefragt.isEmpty()
+                            ? !personen.isEmpty()
+                            : personen.stream().anyMatch(gefragt::contains));
+        }
+    }
 
     /**
      * @param bezeichnung nur für {@link Faktart#NUMMER}, zum Beispiel {@code kundennummer}
@@ -108,6 +132,13 @@ public class Faktenauskunft {
                    array(select p.name from person p where p.id = any (g.personen) order by lower(p.name)) as namen
               from fakt_geltung g join dokument d on d.id = g.dokument_id
               join seite s on s.dokument_id = g.dokument_id and s.nr = g.seite
+            """;
+
+    /** „Kunden-Nr.“ und „Kundennummer“ sind dasselbe. */
+    private static final String MIT_BEZEICHNUNG = """
+             and (cast(:bezeichnung as text) is null
+               or regexp_replace(regexp_replace(lower(g.bezeichnung), '[^[:alpha:]]', '', 'g'), 'nr$', 'nummer')
+                  = :bezeichnung)
             """;
 
     private static final Comparator<@Nullable LocalDate> NEUESTE_ZUERST =
@@ -143,7 +174,7 @@ public class Faktenauskunft {
     }
 
     /** Fehlt etwas davon inzwischen, fehlt es auch im Ergebnis. */
-    public Map<Kennung, Faktangabe> finde(UUID ich, Collection<Kennung> kennungen) {
+    public Map<Kennung, Fund> finde(UUID ich, Collection<Kennung> kennungen) {
         if (kennungen.isEmpty()) {
             return Map.of();
         }
@@ -159,8 +190,62 @@ public class Faktenauskunft {
                 .query(Faktenauskunft::lies)
                 .list();
         return sichtbare(ich, zeilen).stream()
-                .collect(toMap(
-                        fund -> fund.zeile().kennung(), fund -> fund.zeile().angabe(), (erste, w) -> erste));
+                .collect(toMap(fund -> fund.zeile().kennung(), Sichtbar::fund, (erste, w) -> erste));
+    }
+
+    /** Nummern in diesen Dokumenten, von denen jemand selbst gesagt hat, wem sie gehören. */
+    public List<Fund> zugeordnete(UUID ich, Collection<UUID> dokumente) {
+        if (dokumente.isEmpty()) {
+            return List.of();
+        }
+        List<Zeile> zeilen = jdbc.sql(
+                        ABFRAGE + " where g.dokument_id = any (:dokumente) and g.zugeordnet order by g.id")
+                .param("dokumente", dokumente.toArray(UUID[]::new))
+                .query(Faktenauskunft::lies)
+                .list();
+        return sichtbare(ich, zeilen).stream().map(Sichtbar::fund).toList();
+    }
+
+    /**
+     * Nummern, die zu dieser Frage passen würden, hätte nicht jemand gesagt, dass sie anderen gehören. Neueste
+     * zuerst. Ein LLM könnte sie im Dokument trotzdem für die gesuchten halten.
+     */
+    public List<Fund> umgehaengte(UUID ich, Gesucht gesucht) {
+        List<Zeile> zeilen = jdbc.sql(
+                        ABFRAGE + """
+                         where g.art = :art and g.zugeordnet and not g.gemeinsam
+                           and case when cardinality(cast(:personen as uuid[])) = 0 then cardinality(g.personen) = 0
+                             else not g.personen && cast(:personen as uuid[])
+                               and (d.gemeinsam or g.person_id = any (cast(:personen as uuid[])) or exists (
+                                 select from dokument_besitzer b
+                                  where b.dokument_id = d.id and b.person_id = any (cast(:personen as uuid[]))))
+                           end
+                        """ + MIT_BEZEICHNUNG + " order by g.gilt_ab desc nulls last, d.nummer desc, g.id")
+                .param("art", gesucht.art().gespeichert())
+                .param("bezeichnung", gesucht.bezeichnung())
+                .param("personen", gesucht.personen().toArray(UUID[]::new))
+                .query(Faktenauskunft::lies)
+                .list();
+        return sichtbare(ich, zeilen).stream().map(Sichtbar::fund).toList();
+    }
+
+    /** Dieselbe Nummer in anderen Dokumenten, soweit sie dort bei denselben Personen steht. */
+    List<Fund> gleiche(UUID ich, Fund fund) {
+        List<Zeile> zeilen = jdbc.sql(ABFRAGE + """
+                         where g.art = :art and g.vergleichswert = :wert and g.dokument_id <> :dokument
+                           and g.fremd is not distinct from cast(:fremd as boolean)
+                           and g.gemeinsam = :gemeinsam and g.personen = cast(:personen as uuid[])
+                         order by d.nummer desc, g.id
+                        """)
+                .param("art", fund.kennung().art().gespeichert())
+                .param("wert", Werte.zeichen(fund.angabe().wert()))
+                .param("dokument", fund.kennung().dokument())
+                .param("fremd", fund.angabe().fremd())
+                .param("gemeinsam", fund.angabe().gemeinsam())
+                .param("personen", fund.personen().toArray(UUID[]::new))
+                .query(Faktenauskunft::lies)
+                .list();
+        return sichtbare(ich, zeilen).stream().map(Sichtbar::fund).toList();
     }
 
     /**
@@ -182,9 +267,8 @@ public class Faktenauskunft {
                                       g.gilt_ab > :heute as kuenftig
                                  from fakt_geltung g join dokument d on d.id = g.dokument_id
                                 where g.art = :art and g.fremd is false
-                                  and (cast(:bezeichnung as text) is null
-                                    or regexp_replace(regexp_replace(lower(g.bezeichnung), '[^[:alpha:]]', '', 'g'), 'nr$', 'nummer')
-                                       = :bezeichnung)) infrage
+                        """ + MIT_BEZEICHNUNG + """
+                             ) infrage
                             where :auchGemeinsame and gemeinsam or case when cardinality(cast(:personen as uuid[])) = 0
                               then cardinality(personen) > 0 else personen && cast(:personen as uuid[]) end
                             order by vergleichswert, personen, gemeinsam, absender_id, offen, kuenftig,
@@ -213,7 +297,12 @@ public class Faktenauskunft {
         return new Auskunft(aktuelle.values().stream().map(Wert::fund).toList(), weitere);
     }
 
-    private record Sichtbar(Zeile zeile, Dokument dokument) {}
+    private record Sichtbar(Zeile zeile, Dokument dokument) {
+
+        Fund fund() {
+            return new Fund(zeile.kennung(), dokument, zeile.angabe(), zeile.personen());
+        }
+    }
 
     /** Der Zeilenschutz lässt nichts anderes durch. Er soll aber nur das zweite Netz sein. */
     private List<Sichtbar> sichtbare(UUID ich, List<Zeile> zeilen) {
@@ -285,7 +374,7 @@ public class Faktenauskunft {
                             vergleichswert,
                             new Wert(
                                     vergleichswert,
-                                    new Fund(bestes.zeile().kennung(), bestes.dokument(), angabe),
+                                    bestes.fund(),
                                     !(angabe.art().mitPruefziffer() && angabe.pruefung() == Pruefstand.OFFEN),
                                     !kuenftig(letztes, heute) && (bis == null || !bis.isBefore(heute)),
                                     letztes.zeile().angabe().giltAb()));
@@ -300,24 +389,22 @@ public class Faktenauskunft {
 
     /** @return {@code null}, wenn es die Angabe nicht mehr gibt */
     public @Nullable Fund fund(UUID ich, Faktangabe angabe) {
-        List<Zeile> zeilen = jdbc.sql(ABFRAGE + " where g.id = ?")
-                .param(angabe.id())
-                .query(Faktenauskunft::lies)
-                .list();
-        return sichtbare(ich, zeilen).stream()
-                .map(z -> new Fund(z.zeile().kennung(), z.dokument(), z.zeile().angabe()))
-                .findFirst()
-                .orElse(null);
+        return fund(ich, angabe.id()).orElse(null);
     }
 
     /** Wirft {@link NichtGefunden}, auch wenn das Dokument inzwischen neu gelesen ist und der Fakt deshalb fehlt. */
-    Kennung kennung(UUID ich, long nummer, UUID fakt) {
-        return jdbc.sql(ABFRAGE + " where g.dokument_id = ? and g.id = ?")
-                .params(dokumente.finde(ich, nummer).id(), fakt)
-                .query(Faktenauskunft::lies)
-                .optional()
-                .map(Zeile::kennung)
+    Fund finde(UUID ich, long nummer, UUID fakt) {
+        return fund(ich, fakt)
+                .filter(fund -> fund.dokument().nummer() == nummer)
                 .orElseThrow(NichtGefunden::new);
+    }
+
+    private Optional<Fund> fund(UUID ich, UUID fakt) {
+        List<Zeile> zeilen = jdbc.sql(ABFRAGE + " where g.id = ?")
+                .param(fakt)
+                .query(Faktenauskunft::lies)
+                .list();
+        return sichtbare(ich, zeilen).stream().map(Sichtbar::fund).findFirst();
     }
 
     private static Zeile lies(ResultSet satz, int nr) throws SQLException {
@@ -337,6 +424,7 @@ public class Faktenauskunft {
                         satz.getObject("fremd", Boolean.class),
                         List.of((String[]) satz.getArray("namen").getArray()),
                         satz.getBoolean("gemeinsam"),
+                        satz.getBoolean("zugeordnet"),
                         satz.getObject("gilt_ab", LocalDate.class),
                         satz.getObject("gueltig_bis", LocalDate.class),
                         satz.getInt("seite"),

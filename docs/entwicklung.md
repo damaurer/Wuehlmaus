@@ -231,7 +231,7 @@ Bereich/Besitzer/Kategorie/Jahr/Datum Absender - Titel
 | `styles.css` | Farben, Schrift und Maße als Variablen. Ansichten nennen keine eigenen Farben |
 | `app/bausteine/` | Wiederverwendbare Teile: `app-seite` (Überschrift und Inhalt), `app-knopf`, `app-symbol`, `app-formular` und `app-eingabe` |
 | `app/anmeldung/` | Wer angemeldet ist, und alles, was vor dem Menü steht |
-| `app/dokumente/` | Suche, Trefferliste, die Karte eines gefundenen Dokuments (`app-dokumentkarte`), die eines ausgelesenen Werts (`app-faktkarte`) mit seinem Ausschnitt aus dem Bild, Betrachter, die Seite eines Dokuments und der Stand des Einlesens |
+| `app/dokumente/` | Suche, Trefferliste, die Karte eines gefundenen Dokuments (`app-dokumentkarte`), die eines ausgelesenen Werts (`app-faktkarte`) mit seinem Ausschnitt aus dem Bild und der Auswahl, wem eine Nummer gehört (`app-inhaberwahl`), Betrachter, die Seite eines Dokuments und der Stand des Einlesens |
 | `app/eingang/` | Offene [Vorschläge](#vorschläge) und ihr Zähler im Menü. Das Formular für einen anderen Ordner (`app-ordnerwahl`) liegt bei den Dokumenten |
 | `app/assistent/` | Gespräche, Eingabefeld, die Antwort, während sie entsteht, und die Bestätigungskarte (`app-aktionskarte`) |
 | `sprachen/`, `app/sprache/` | [Texte und Sprachen](#texte-und-sprachen) |
@@ -572,6 +572,9 @@ Steht der ganze Text eines Dokuments fest, sucht das Modul `fakten` darin nach A
 - **Bösartiger Text:** Zeilen, die sich an eine KI wenden, bekommt das LLM nicht zu sehen, und die Muster überspringen sie. Alles andere, was ein Dokument behauptet, kann als Fakt entstehen, aber immer mit seiner Fundstelle.
 - **Nachschlagen:** `Faktenauskunft` liest im Namen einer Person. `schlageNach` nennt je Person den neuesten Wert, der heute gilt, bei Kundennummern und Ähnlichem je Absender. Es zählt `gilt_ab`: Ein alter, erst heute eingelesener Brief verdrängt keinen neueren Wert. Ein unbekanntes Datum steht hinten, eine falsche Prüfziffer kommt nur infrage, wenn es sonst nichts gibt. Fremde und ungeklärte Nummern nennt sie nie.
 - **Bestätigen und berichtigen:** `Angabenpruefung` speichert in `faktpruefung`, was ein Mensch im Dokument nachgesehen hat. `fakt_geltung` liefert dann seinen Wert mit der Prüfung `mensch`. Der Eintrag hängt am Dokument und am abgelesenen Wert statt am Fakt und gilt deshalb auch nach neuem Lesen. Prüfziffer und Form müssen stimmen. Das darf jeder, der das Dokument sieht. Im Protokoll steht `angabe_geprueft`, aber nicht der Wert.
+- **Wem sie wirklich gehört:** `Umhaengen` speichert in `faktinhaber`, was ein Mensch dazu gesagt hat: eine oder mehrere Personen, die Besitzer des Dokuments oder niemand mit Konto. Das geht nur bei Nummern, auch bei ungeklärten und fremden, und hängt wie die Prüfung am abgelesenen Wert. `fakt_geltung` lässt es vorgehen und setzt `zugeordnet`. Die Ziffern gelten damit nicht als geprüft, und wer nur die Ziffern prüft, ordnet nichts zu.
+- **Nur dieses Dokument:** Steht dieselbe Nummer in anderen Dokumenten bei denselben Personen, bietet die Oberfläche an, sie dort mit umzuhängen (`auchGleiche`), im Chat geht das mit „überall“. Gezählt und geändert wird nur, was die Person sieht. Sichtbar wird durch das Umhängen kein Dokument. Im Protokoll steht `nummer_zugeordnet` ohne die Nummer.
+- **Kinder und andere ohne Konto** lassen sich nicht auswählen. Ihre Nummern gehören „niemandem von uns“.
 - **Messen:** `WUEHLMAUS_TEST_LLM='http://localhost:11434 gemma4:e4b' ./mvnw test -Dtest=FaktengueteLauf` liest alle Testdokumente aus. Der Bericht liegt danach unter `backend/target/testsatz/<Modell>/fakten.md`. Mit `WUEHLMAUS_TEST_TEXT=dateien` liest der Lauf statt des fehlerfreien Textes die PDF-Dateien, Scans und Fotos, dafür muss Tesseract installiert sein. `WUEHLMAUS_TEST_DOKUMENTE=mietvertrag,hoffest-2025` nimmt nur diese. Die Bewertung steht in [messungen/fakten.md](messungen/fakten.md).
 
 ## Hintergrundarbeit
@@ -644,7 +647,7 @@ Aus dem Chat ändert sich nur etwas über eine Bestätigungskarte. `Aktionen` sp
 - **Genau diese Karte:** Die Oberfläche schickt den `pruefwert` der Karte mit, einen Hash über alles Gespeicherte. Passt er nicht, wird nichts ausgeführt.
 - **Rechte:** Fremde Karten gibt es nicht. Darf die Person eines der Dokumente nicht mehr sehen, gibt es auch ihre Karte nicht mehr. Beim Ausführen prüft die Aktion die Rechte noch einmal selbst.
 - **Protokoll:** `aktion_ausgefuehrt`, `aktion_abgelehnt` und `aktion_zurueckgenommen` mit der Id der Karte als `vorgang_id`, dazu der Eintrag der Änderung selbst.
-- **Neue Aktion:** eine Bean vom Typ `Aktionsart` in dem Modul, dem die Änderung gehört, Beispiel `Titelaenderung`. Ihre Angaben enthalten auch den Stand davor. Weicht er beim Ausführen oder Zurücknehmen ab, lehnt sie ab. Die Vorschau nennt alles, was sich ändert.
+- **Neue Aktion:** eine Bean vom Typ `Aktionsart` in dem Modul, dem die Änderung gehört, Beispiel `Titelaenderung`. Ihre Angaben enthalten auch den Stand davor. Weicht er beim Ausführen oder Zurücknehmen ab, lehnt sie ab. Die Vorschau nennt alles, was sich ändert, jeden Wert als `Text`.
 - **Nur auf einen Auftrag:** Eine Karte hängt immer an einer Antwort der App selbst. Hat die App für die Antwort in Dokumenten gesucht, lehnt auch die Datenbank die Karte ab.
 
 ### Funktionen im Chat
@@ -654,7 +657,7 @@ So gut wie alles, was die App kann, soll auch per Nachricht gehen. Der `Funktion
 | Art | Darf | Beispiele |
 | --- | --- | --- |
 | `Lesen` | Text und Dokumente zeigen | `DokumentZeigen`, `EinlesestandZeigen`, `NeuesZeigen` |
-| `Aendern` | nur eine [Bestätigungskarte](#änderungen-aus-dem-chat) vorbereiten | `Umbenennen`, `VerschiebenImChat`, `ZuruecklegenImChat`, `AngabePruefen` |
+| `Aendern` | nur eine [Bestätigungskarte](#änderungen-aus-dem-chat) vorbereiten | `Umbenennen`, `VerschiebenImChat`, `ZuruecklegenImChat`, `AngabePruefen`, `NummerUmhaengen` |
 | `Springen` | nur an eine Stelle der App führen (`Sprungziel`) | `EinstellungenOeffnen` |
 
 - **Nur als Sprung** gibt es alles Heikle: Zugangsdaten, Konten und Gruppen, Wechsel der Ablage, Sicherung zurückspielen. Endgültiges Löschen gibt es im Chat gar nicht.
@@ -664,6 +667,7 @@ So gut wie alles, was die App kann, soll auch per Nachricht gehen. Der `Funktion
 - **Rückfragen:** Fehlt eine Angabe, fragt die Funktion nach. Passen mehrere Funktionen, fragt der Katalog. Will jemand etwas, das im Chat nicht geht, sagt der Katalog das, sonst behauptet das LLM vielleicht, es sei erledigt.
 - **Rechte:** Funktionen laufen in `Zugriff.alsPerson` und mit der Anmeldung der Person, `@PreAuthorize` gilt also auch hier. Zu Stellen, an denen nur der Verwalter etwas ändern darf, führt die App andere nicht.
 - **Dokumente nennen** Nachrichten mit Nummer, Titel oder „es“ für das aus der vorigen Antwort (`Dokumentbezug`).
+- **Nummern nennen** sie mit „die IBAN“ oder „die“. Gemeint ist die zuletzt genannte (`Auftrag.genannte`), auch wenn die App danach nur nachgefragt oder eine Karte gezeigt hat.
 - **Sprungziele** stehen mit Adresse und Beschriftung in `Sprungziel`. Ein Abschnitt darin ist die `id` eines Elements der Ansicht, dessen Überschrift danach den Fokus bekommt.
 - **Nur auf Deutsch:** Aufträge versteht der Chat bisher nur auf Deutsch, `beispiele()` bleiben deshalb in jeder Sprache so stehen. Die Antwort der App erscheint in der Sprache der Person.
 - **Ohne LLM:** All das geht auch, wenn keines eingestellt ist (`nachricht.auftrag`). Das LLM erfährt auch später nichts von einem Auftrag, sonst behauptet es irgendwann selbst, etwas vorbereitet zu haben.
@@ -697,6 +701,8 @@ So gut wie alles, was die App kann, soll auch per Nachricht gehen. Der `Funktion
 - **Wessen Nummer** gemeint ist, sagt die [`Fragedeutung`](#nach-wem-gefragt-ist). Findet sich nichts Passendes, geht es mit Suche und LLM weiter.
 - **Ältere Werte** stehen unter „Weitere Angaben“ oder kommen auf „Und die älteren?“.
 - **Gespeichert** ist in `nachricht_fakt` nur, welche Fakten es waren. Wert und Prüfung kommen bei jedem Ansehen frisch aus der Datenbank, eine Berichtigung zeigt sich also auch in alten Gesprächen. Darf die Person ein Dokument nicht mehr sehen, verschwindet die Antwort. Das LLM erfährt die Werte nicht.
+- **Umgehängt:** Gehört die einzige passende Nummer laut einem Menschen jemand anderem, sagt die App, dass sie keine kennt. Suche und LLM kämen sonst wieder auf dieselbe.
+- **Frühere Antworten** zeigen an der Karte, dass die Nummer nicht mehr zur Frage gehört (`andererPerson`). Steht sie im Text des LLM, bleibt der Text, und darunter steht, wem sie gehört (`umgehaengte`). Eine solche Antwort bekommt das LLM später nicht mehr mit.
 - **Neue Wendung:** ein Beispiel in `FaktfrageTest`, ganze Gespräche in `SofortantwortTest`.
 
 ### Antworten aus Dokumenten
@@ -765,7 +771,7 @@ Für Docker gibt es zwei Skripte. Sie prüfen die Images, die `docker compose bu
 | Skript | Prüft |
 | --- | --- |
 | `deploy/pruefung/image-inhalt.sh` | In den Images liegen nur die fertige Anwendung und Pakete der Distribution, kein Quelltext, kein README, kein Wiki |
-| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel, ohne Dateiablage oder mit einem ausgeschalteten LLM läuft die Anwendung mit einem Hinweis weiter, das Backend erreicht das eigene Gerät und sonst nur eingestellte Ziele, das eingebaute Modell wird einmal geladen und hat keinen Weg ins Internet, jeder Abschnitt hat Volltext und Vektor, die Suche findet ein Dokument nach seiner Bedeutung, vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, und bleiben unverändert, Dateien im Eingang werden von selbst zu Dokumenten und lassen sich zurücklegen, im Browser lassen sie sich suchen, öffnen und herunterladen, eine beschädigte Datei steht nur beim Stand des Einlesens und lässt sich ergänzen, im Chat erscheint eine Antwort Wort für Wort und übersteht das Neuladen, Dokumente sind von selbst eingeordnet, Vorschläge lassen sich im Eingang bestätigen und ändern, ein Dokument lässt sich im Chat umbenennen und wieder zurück, der Chat zeigt ein Dokument und den Stand des Einlesens und führt in die Einstellungen, eine Steuernummer von einem Scan steht auch ohne LLM sofort da und lässt sich berichtigen, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
+| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel, ohne Dateiablage oder mit einem ausgeschalteten LLM läuft die Anwendung mit einem Hinweis weiter, das Backend erreicht das eigene Gerät und sonst nur eingestellte Ziele, das eingebaute Modell wird einmal geladen und hat keinen Weg ins Internet, jeder Abschnitt hat Volltext und Vektor, die Suche findet ein Dokument nach seiner Bedeutung, vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, und bleiben unverändert, Dateien im Eingang werden von selbst zu Dokumenten und lassen sich zurücklegen, im Browser lassen sie sich suchen, öffnen und herunterladen, eine beschädigte Datei steht nur beim Stand des Einlesens und lässt sich ergänzen, im Chat erscheint eine Antwort Wort für Wort und übersteht das Neuladen, Dokumente sind von selbst eingeordnet, Vorschläge lassen sich im Eingang bestätigen und ändern, ein Dokument lässt sich im Chat umbenennen und wieder zurück, der Chat zeigt ein Dokument und den Stand des Einlesens und führt in die Einstellungen, eine Steuernummer von einem Scan steht auch ohne LLM sofort da und lässt sich berichtigen und umhängen, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
 
 `betrieb.sh` startet ein eigenes Compose-Projekt auf Port 18080 und räumt es wieder ab. Eine laufende Installation bleibt unberührt. Es braucht Node.js, `npm ci` in `frontend/` und einmal `npx playwright install chromium`.
 

@@ -75,6 +75,9 @@ class VerschiebenImChat implements Chatfunktion.Aendern {
 
     @Override
     public @Nullable Vorbereitung bereiteVor(Auftrag auftrag) {
+        if (NummerUmhaengen.meint(auftrag)) {
+            return null; // „Die IBAN gehört Max“ meint nicht das Dokument.
+        }
         String rest = rest(EINDEUTIG, auftrag.text());
         boolean eindeutig = rest != null && FUGE.matcher(rest).find();
         if (!eindeutig) {

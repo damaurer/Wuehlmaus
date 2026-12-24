@@ -38,6 +38,7 @@ describe('Assistent', () => {
     unbelegt: [],
     auftrag: false,
     fakten: [],
+    umgehaengte: [],
   };
   const offen = {
     id: 'a1',
@@ -49,6 +50,7 @@ describe('Assistent', () => {
     unbelegt: [],
     auftrag: false,
     fakten: [],
+    umgehaengte: [],
   };
   const gespraech = { id: 'g1', titel: 'Hallo', nachrichten: [frage, offen] };
   let http: HttpTestingController;
@@ -271,7 +273,13 @@ describe('Assistent', () => {
       id: 'k1',
       vorschau: {
         titel: wortlaut('Titel ändern'),
-        aenderungen: [{ was: wortlaut('Titel'), vorher: 'Scan 004', nachher: 'Mietvertrag' }],
+        aenderungen: [
+          {
+            was: wortlaut('Titel'),
+            vorher: wortlaut('Scan 004'),
+            nachher: wortlaut('Mietvertrag'),
+          },
+        ],
         hinweis: wortlaut('Danach sieht es auch Max.'),
       },
       dokumente: 1,
@@ -483,19 +491,59 @@ describe('Assistent', () => {
             },
           ],
           fakten: [
-            { angabe, weiterer: false },
-            { angabe: { ...angabe, id: 'k2', wert: '198/215/00001' }, weiterer: true },
+            { angabe, weiterer: false, andererPerson: true },
+            {
+              angabe: { ...angabe, id: 'k2', wert: '198/215/00001' },
+              weiterer: true,
+              andererPerson: false,
+            },
           ],
         },
       ],
     });
     expect(text('.gross .wert')).toEqual(['198/215/08154']);
     expect(text('details .wert')).toEqual(['198/215/00001']);
+    expect(text('.gross .hinweis')[0]).toContain('gehört inzwischen nicht mehr zu deiner Frage');
     expect(text('summary')).toEqual(['Weitere Angaben (1)']);
     expect(text('app-dokumentkarte h3')).toEqual(['Bescheid']);
     expect(seite().textContent).toContain('Das ist die neueste Angabe.');
     expect(seite().querySelector('a.neben')?.getAttribute('href')).toBe(
       '/dokumente?frage=Wie%20lautet%20meine%20Steuernummer%3F',
     );
+  });
+
+  it('sagt bei einer Antwort des LLM dazu, wem die Nummer darin gehört', async () => {
+    const nummer = {
+      id: 'k1',
+      dokument: 7,
+      art: 'IBAN',
+      wert: 'DE89 3704 0044 0532 0130 00',
+      pruefung: 'PRUEFZIFFER',
+      vomBild: false,
+      fremd: true,
+      personen: [] as string[],
+      gemeinsam: false,
+      zugeordnet: true,
+      seite: 1,
+      anfang: 0,
+      ende: 27,
+    };
+    await oeffne('/assistent?gespraech=g1');
+    await beantworte('GET', '/api/gespraeche/g1', {
+      ...gespraech,
+      nachrichten: [
+        frage,
+        {
+          ...offen,
+          zustand: 'FERTIG',
+          text: 'Deine IBAN ist DE89 3704 0044 0532 0130 00.',
+          umgehaengte: [nummer, { ...nummer, id: 'k2', fremd: false, personen: ['Max', 'Erika'] }],
+        },
+      ],
+    });
+    expect(text('.hinweis')).toEqual([
+      expect.stringContaining('gehört niemandem von euch'),
+      expect.stringContaining('gehört Max und Erika'),
+    ]);
   });
 });

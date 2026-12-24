@@ -361,6 +361,79 @@
         "tags" : [ "fakten-controller" ]
       }
     },
+    "/api/dokumente/{nummer}/fakten/{id}/gleiche" : {
+      "get" : {
+        "operationId" : "gleiche",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GleicheNummer"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "fakten-controller" ]
+      }
+    },
+    "/api/dokumente/{nummer}/fakten/{id}/inhaber" : {
+      "put" : {
+        "operationId" : "haengeUm",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Inhaberwahl"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "fakten-controller" ]
+      }
+    },
     "/api/dokumente/{nummer}/fakten/{id}/pruefung" : {
       "put" : {
         "operationId" : "pruefe",
@@ -1270,10 +1343,10 @@
         "type" : "object",
         "properties" : {
           "nachher" : {
-            "type" : "string"
+            "$ref" : "#/components/schemas/Text"
           },
           "vorher" : {
-            "type" : "string"
+            "$ref" : "#/components/schemas/Text"
           },
           "was" : {
             "$ref" : "#/components/schemas/Text"
@@ -1763,13 +1836,19 @@
           },
           "wert" : {
             "type" : "string"
+          },
+          "zugeordnet" : {
+            "type" : "boolean"
           }
         },
-        "required" : [ "anfang", "art", "dokument", "ende", "gemeinsam", "id", "personen", "pruefung", "seite", "vomBild", "wert" ]
+        "required" : [ "anfang", "art", "dokument", "ende", "gemeinsam", "id", "personen", "pruefung", "seite", "vomBild", "wert", "zugeordnet" ]
       },
       "Faktantwort" : {
         "type" : "object",
         "properties" : {
+          "andererPerson" : {
+            "type" : "boolean"
+          },
           "angabe" : {
             "$ref" : "#/components/schemas/Faktangabe"
           },
@@ -1777,7 +1856,7 @@
             "type" : "boolean"
           }
         },
-        "required" : [ "angabe", "weiterer" ]
+        "required" : [ "andererPerson", "angabe", "weiterer" ]
       },
       "Frage" : {
         "type" : "object",
@@ -1920,6 +1999,22 @@
         },
         "required" : [ "personen", "text", "umfang" ]
       },
+      "GleicheNummer" : {
+        "type" : "object",
+        "properties" : {
+          "anzahl" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "titel" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [ "anzahl", "titel" ]
+      },
       "Grund" : {
         "type" : "object",
         "properties" : {
@@ -1932,6 +2027,25 @@
           }
         },
         "required" : [ "art" ]
+      },
+      "Inhaberwahl" : {
+        "type" : "object",
+        "properties" : {
+          "auchGleiche" : {
+            "type" : "boolean"
+          },
+          "personen" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          "wem" : {
+            "type" : "string",
+            "enum" : [ "PERSONEN", "BESITZER", "NIEMAND", "AUTOMATISCH" ]
+          }
+        }
       },
       "Inhalt" : {
         "type" : "object",
@@ -2079,6 +2193,12 @@
           "text" : {
             "type" : "string"
           },
+          "umgehaengte" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Faktangabe"
+            }
+          },
           "unbelegt" : {
             "type" : "array",
             "items" : {
@@ -2090,7 +2210,7 @@
             "enum" : [ "LAEUFT", "FERTIG", "ABGEBROCHEN", "GESCHEITERT" ]
           }
         },
-        "required" : [ "auftrag", "erstelltAm", "fakten", "id", "karten", "rolle", "text", "unbelegt", "zustand" ]
+        "required" : [ "auftrag", "erstelltAm", "fakten", "id", "karten", "rolle", "text", "umgehaengte", "unbelegt", "zustand" ]
       },
       "NeuesKonto" : {
         "type" : "object",

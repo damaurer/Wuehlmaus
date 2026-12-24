@@ -18,6 +18,7 @@ import { Knopf } from '../bausteine/knopf';
 import { Zwischenablage } from '../bausteine/zwischenablage';
 import { type Angabe, Texte } from '../sprache/texte';
 import { Ausschnitt } from './ausschnitt';
+import { Inhaberwahl } from './inhaberwahl';
 
 export type Fakt = components['schemas']['Faktangabe'];
 
@@ -32,13 +33,16 @@ const ARTEN: Record<Fakt['art'], Schluessel> = {
   SONSTIGES: 'fakt.art.sonstiges',
 };
 
+/** Alles andere gehört niemandem. */
+const NUMMERN: readonly Fakt['art'][] = ['IBAN', 'STEUER_ID', 'STEUERNUMMER', 'NUMMER'];
+
 /**
  * Ein aus einem Dokument ausgelesener Wert. Was von einem Bild abgelesen und noch ungeprüft ist, lässt sich
- * hier bestätigen oder berichtigen.
+ * hier bestätigen oder berichtigen, und bei einer Nummer, wem sie gehört.
  */
 @Component({
   selector: 'app-faktkarte',
-  imports: [Ausschnitt, Eingabe, Formular, Knopf, RouterLink],
+  imports: [Ausschnitt, Eingabe, Formular, Inhaberwahl, Knopf, RouterLink],
   templateUrl: './faktkarte.html',
   styleUrl: './faktkarte.css',
   host: { '[class.gross]': 'gross()' },
@@ -52,6 +56,8 @@ export class Faktkarte {
   readonly fakt = input.required<Fakt>();
   /** Als Antwort auf eine Frage, mit dem Ausschnitt aus dem Bild. */
   readonly gross = input(false);
+  /** Gehört nicht mehr zu denen, nach denen gefragt war. */
+  readonly andererPerson = input(false);
   /** Jemand hat den Wert geprüft, oder es gibt ihn so nicht mehr. */
   readonly veraltet = output<void>();
   /** Auch wenn die Adresse schon dieselbe ist und sich deshalb sonst nichts täte. */
@@ -67,8 +73,16 @@ export class Faktkarte {
       ? this.t('dokument.alleGemeinsam')
       : fremd
         ? this.t('fakt.fremd')
-        : personen.join(', ');
+        : this.istNummer() && fremd === undefined
+          ? this.t('fakt.wem.ungeklaert')
+          : personen.join(', ');
   });
+  protected readonly istNummer = computed(() => NUMMERN.includes(this.fakt().art));
+  /** Steht sie bei jemandem, ist das vielleicht der Falsche. */
+  protected readonly hatInhaber = computed(
+    () => this.fakt().gemeinsam || this.fakt().personen.length > 0,
+  );
+  protected readonly haengtUm = signal(false);
   protected readonly ungeprueft = computed(() => this.fakt().pruefung === 'OFFEN');
   /** Mit einer richtigen Prüfziffer wäre der Wert nicht mehr offen. So lässt er sich nur berichtigen. */
   protected readonly pruefzifferFalsch = computed(
@@ -116,6 +130,15 @@ export class Faktkarte {
       inhalt: { wert },
     });
     this.berichtigt.set(false);
+    this.melde(meldung);
+  }
+
+  protected umgehaengt() {
+    this.haengtUm.set(false);
+    this.melde('fakt.umgehaengt');
+  }
+
+  private melde(meldung: Schluessel) {
     this.meldung.set(meldung);
     // Der Knopf, der gerade den Fokus hatte, verschwindet gleich.
     this.stand().nativeElement.focus();
