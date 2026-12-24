@@ -31,6 +31,9 @@ class EinstellungenOeffnen implements Springen {
 
     private static final String EINRICHTUNG = "(?:(?:die|den|der) )?(?:einrichtung|einrichtungsassistent(?:en)?)";
 
+    private static final String SICHERUNG =
+            "(?:(?:die|der|das|eine?|meine?|unsere) )?(?:sicherung(?:en)?|backups?|datensicherung)";
+
     private static final String REGELN = "(?:(?:die|deine|meine) )?(?:gelernten? )?regeln";
 
     private static final String VERLAUF = "(?:(?:den|der|meinen) )?(?:(?:ganzen|gesamten) )?verlauf";
@@ -116,6 +119,19 @@ class EinstellungenOeffnen implements Springen {
                     true),
             new Weg(
                     Auftrag.muster(
+                            ANFANG + "(?:öffne|starte|zeige?|erstelle?|mach(?:e)?)(?: mir)?(?: bitte| jetzt)* "
+                                    + SICHERUNG,
+                            ANFANG + "(?:stelle?|richte?) (?:bitte )?" + SICHERUNG + " ein",
+                            ANFANG + SICHERUNG
+                                    + " (?:öffnen|starten|erstellen|machen|einrichten|einstellen|zeigen|anzeigen)",
+                            "wann war die letzte (?:sicherung|datensicherung)",
+                            "wann war das letzte backup",
+                            "wo (?:ist|sind|finde ich) " + SICHERUNG),
+                    Text.von("chat.weg.sicherung"),
+                    Sprungziel.SICHERUNG,
+                    true),
+            new Weg(
+                    Auftrag.muster(
                             "einstellungen",
                             ANFANG + "(?:öffne|zeige?)(?: mir)?(?: bitte)? (?:die |deine )?einstellungen(?: an)?",
                             ANFANG + "(?:die )?einstellungen (?:öffnen|zeigen|anzeigen|ändern)",
@@ -152,7 +168,10 @@ class EinstellungenOeffnen implements Springen {
                 "Mach das rückgängig",
                 "Kannst du die letzte Änderung rückgängig machen?",
                 "Öffne die Einrichtung",
-                "Setze die Einrichtung fort");
+                "Setze die Einrichtung fort",
+                "Mach jetzt eine Sicherung",
+                "Wann war die letzte Sicherung?",
+                "Wo kann ich die Sicherung einrichten?");
     }
 
     @Override

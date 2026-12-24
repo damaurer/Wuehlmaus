@@ -147,7 +147,7 @@ class ZugaengeTest {
         assertThat(ohne.hinweis())
                 .hasValueSatisfying(text -> assertThat(Deutsch.von(text))
                         .startsWith("Der Hauptschlüssel fehlt.")
-                        .contains("aus deiner Sicherung"));
+                        .contains("aus deiner Kopie"));
         assertThat(ausgabe).contains("zugang.hauptschluesselFehlt");
         // Ein neuer Schlüssel machte die gespeicherten Zugangsdaten endgültig unlesbar.
         assertThat(ohne.abhilfe()).isEqualTo(Zugaenge.Abhilfe.VON_HAND);

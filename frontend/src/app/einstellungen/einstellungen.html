@@ -6,6 +6,7 @@
     <app-offene-punkte #offen id="einrichtung" />
     <app-personen id="personen" (geaendert)="offen.aktualisiere()" />
     <app-sprachmodell id="llm" (geaendert)="ziele.aktualisiere(); offen.aktualisiere()" />
+    <app-sicherung id="sicherung" (geaendert)="offen.aktualisiere(); zustand.reload()" />
     <app-ziele #ziele />
   }
 

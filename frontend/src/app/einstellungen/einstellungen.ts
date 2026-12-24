@@ -8,13 +8,14 @@ import { OffenePunkte } from '../einrichtung/offene-punkte';
 import { Installation } from '../rahmen/installation';
 import { MeinKonto } from './mein-konto';
 import { Personen } from './personen';
+import { Sicherung } from './sicherung';
 import { Sprachmodell } from './sprachmodell';
 import { Ziele } from './ziele';
 import { Texte } from '../sprache/texte';
 
 @Component({
   selector: 'app-einstellungen',
-  imports: [Knopf, MeinKonto, OffenePunkte, Personen, Seite, Sprachmodell, Ziele],
+  imports: [Knopf, MeinKonto, OffenePunkte, Personen, Seite, Sicherung, Sprachmodell, Ziele],
   templateUrl: './einstellungen.html',
   styleUrl: './einstellungen.css',
 })

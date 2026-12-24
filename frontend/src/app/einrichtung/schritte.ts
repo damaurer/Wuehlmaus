@@ -12,4 +12,5 @@ export const SCHRITTNAMEN: Record<Art, Schluessel> = {
   GERAET: 'einrichtung.geraet',
   LLM: 'einrichtung.llm',
   PERSONEN: 'einrichtung.personen',
+  SICHERUNG: 'einrichtung.sicherung',
 };

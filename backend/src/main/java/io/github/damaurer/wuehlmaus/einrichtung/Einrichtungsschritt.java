@@ -14,7 +14,8 @@ public interface Einrichtungsschritt {
     enum Art {
         GERAET,
         LLM,
-        PERSONEN
+        PERSONEN,
+        SICHERUNG
     }
 
     Art art();

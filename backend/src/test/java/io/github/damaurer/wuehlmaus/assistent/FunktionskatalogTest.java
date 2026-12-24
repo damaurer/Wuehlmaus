@@ -145,6 +145,7 @@ class FunktionskatalogTest {
             Ändere den API-Schlüssel,         LLM
             Öffne die Einrichtung,            EINRICHTUNG
             Was muss noch eingerichtet werden?, EINRICHTUNG
+            Mach bitte ein Backup,            SICHERUNG
             """)
     void woNurDerVerwalterEtwasDarfFuehrtDerWegNurIhnHin(String nachricht, Sprungziel ziel) {
         Ergebnis alsNutzerin = nimmAn(katalog, nachricht);

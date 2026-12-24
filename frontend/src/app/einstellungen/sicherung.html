@@ -1,0 +1,55 @@
+<h2>{{ t('sicherung.titel') }}</h2>
+<p class="neben">{{ t('sicherung.erklaerung') }}</p>
+<p class="neben">{{ t('sicherung.ohneBestand') }}</p>
+<p>{{ t('sicherung.schluessel') }}</p>
+<p role="status" [class.hinweis]="meldung()">{{ t(meldung()) }}</p>
+@if (geladen.error()) {
+  <p>{{ t('sicherung.nichtGeladen') }}</p>
+}
+@if (geladen.hasValue()) {
+  @let stand = geladen.value();
+  @if (stand.ordner) {
+    <p class="name">{{ t('sicherung.ordner', { ordner: stand.ordner }) }}</p>
+  }
+  @if (stand.warnung) {
+    <p class="warnung" role="status">{{ t(stand.warnung) }}</p>
+  }
+  <!-- Scheitert sie am Ziel, sagt es schon die Warnung. -->
+  @if (!stand.warnung || !t(stand.warnung).includes(t(stand.text))) {
+    <p role="status" [class.warnung]="gestoert()">{{ t(stand.text) }}</p>
+  }
+  @if (stand.selberDatentraeger) {
+    <p class="warnung">{{ t('sicherung.selberDatentraeger') }}</p>
+  }
+  @if (stand.zeile) {
+    <p>
+      {{ t(stand.zustand === 'KEINES' ? 'sicherung.zeile' : 'geraetepruefung.zeilePruefen') }}
+    </p>
+    <code dir="ltr">{{ stand.zeile }}</code>
+  }
+  @if (stand.befehle.length) {
+    <p>
+      {{
+        t(stand.zustand === 'KEINES' ? 'geraetepruefung.befehle' : 'geraetepruefung.nurBefehle', {
+          anzahl: stand.befehle.length,
+        })
+      }}
+    </p>
+    @for (befehl of stand.befehle; track befehl) {
+      <code dir="ltr">{{ befehl }}</code>
+    }
+  }
+  @if (stand.zustand === 'BEREIT' || stand.letzte) {
+    <p role="status">{{ stand.laeuft ? t('sicherung.laeuft') : letzte() }}</p>
+    <p class="neben">{{ t('sicherung.aufbewahrung') }}</p>
+  }
+  @if (stand.einrichtbar) {
+    <button type="button" app-knopf art="haupt" [disabled]="beschaeftigt()" (click)="richteEin()">
+      {{ t('sicherung.hierhin') }}
+    </button>
+  } @else if (stand.zustand === 'BEREIT') {
+    <button type="button" app-knopf [disabled]="beschaeftigt() || stand.laeuft" (click)="sichere()">
+      {{ t('sicherung.jetzt') }}
+    </button>
+  }
+}

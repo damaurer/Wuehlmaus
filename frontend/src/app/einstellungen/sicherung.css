@@ -1,0 +1,17 @@
+.warnung {
+  padding: 10px 12px;
+  color: var(--farbe-warnung);
+  background: var(--farbe-warnung-flaeche);
+  border-radius: var(--rundung);
+}
+
+code {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  background: var(--farbe-flaeche);
+  border: 1px solid var(--farbe-linie);
+  border-radius: var(--rundung);
+  overflow-wrap: anywhere;
+  user-select: all;
+}

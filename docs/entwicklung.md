@@ -4,11 +4,11 @@ So baust, startest und prüfst du die Wühlmaus auf deinem Rechner.
 
 ## Aufbau
 
-| Verzeichnis | Inhalt |
-| --- | --- |
-| `backend/` | Spring Boot 4.2, Java 25, Maven |
-| `frontend/` | Angular 22 |
-| `deploy/` | Docker Compose für den Betrieb |
+| Verzeichnis | Inhalt                          |
+| ----------- | ------------------------------- |
+| `backend/`  | Spring Boot 4.2, Java 25, Maven |
+| `frontend/` | Angular 22                      |
+| `deploy/`   | Docker Compose für den Betrieb  |
 
 ## Voraussetzungen
 
@@ -78,7 +78,8 @@ Nach dem ersten Konto geht es Schritt für Schritt weiter:
 1. **Gerät:** Prüft Dateiablage, vorhandene Dokumente, Hauptschlüssel und HTTPS. Fehlt etwas, stehen dort die Zeile für die `.env` und die Befehle. Die Seite prüft von selbst immer wieder, auch nach einem Neustart der Container.
 2. **LLM:** Dieselben Angaben wie unter [LLM anbinden](#llm-anbinden).
 3. **Personen:** Konten für den Haushalt.
-4. **Abschluss:** Was eingerichtet und was noch offen ist.
+4. **Sicherung:** Wohin die Wühlmaus sichert, siehe [Sicherung](#sicherung-einrichten).
+5. **Abschluss:** Was eingerichtet und was noch offen ist.
 
 Jeder Schritt lässt sich überspringen. „Später weitermachen“ führt sofort in die App. Beim nächsten Öffnen geht es beim nächsten offenen Schritt weiter, bis du am Ende auf „Wühlmaus benutzen“ klickst. Was offen blieb, steht danach unter „Einstellungen“ im Abschnitt „Einrichtung“. Von dort lässt sie sich jederzeit wieder öffnen. Nur Verwalter sehen sie.
 
@@ -97,12 +98,12 @@ An der Datei `.wuehlmaus-ablage` erkennt die Wühlmaus ihre Ablage wieder. Fehlt
 
 In der Dateiablage legt die Wühlmaus den Ordner `Eingang` an. Was darin landet, zum Beispiel vom Scanner, holt sie nach etwa einer halben Minute heraus, liest es und legt es richtig benannt ins Archiv:
 
-| Ordner | Inhalt |
-| --- | --- |
-| `Eingang` | Hier hinein mit neuen Dateien, auch in Unterordnern. Die Unterordner bleiben stehen |
-| `Intern` | Dateien, die noch gelesen und eingeordnet werden, und solche ohne lesbaren Text |
-| `Archiv`, `Beschränkt` | Fertig eingeordnete Dateien, siehe [Ordner und Dateinamen](#ordner-und-dateinamen) |
-| `Duplikate` | Dateien, deren Inhalt es schon gab. Die Wühlmaus löscht sie nicht, du darfst es |
+| Ordner                 | Inhalt                                                                              |
+| ---------------------- | ----------------------------------------------------------------------------------- |
+| `Eingang`              | Hier hinein mit neuen Dateien, auch in Unterordnern. Die Unterordner bleiben stehen |
+| `Intern`               | Dateien, die noch gelesen und eingeordnet werden, und solche ohne lesbaren Text     |
+| `Archiv`, `Beschränkt` | Fertig eingeordnete Dateien, siehe [Ordner und Dateinamen](#ordner-und-dateinamen)  |
+| `Duplikate`            | Dateien, deren Inhalt es schon gab. Die Wühlmaus löscht sie nicht, du darfst es     |
 
 - **Freigabe für andere Geräte:** Damit ein Scanner oder PC dort hineinschreiben kann, muss `WUEHLMAUS_ABLAGE` ein eigener Ordner sein. Gib nur den Unterordner `Eingang` frei.
 - **Rechte:** Das Backend muss die Dateien lesen und aus ihrem Ordner entfernen dürfen. Unter Linux heißt das Schreibrecht der Kennung 10001 auch auf Unterordner, die ein anderes Programm anlegt. Ordner, die sich nicht lesen lassen, zählt ein Hinweis unter „Einstellungen“.
@@ -159,44 +160,61 @@ docker compose exec backend java -jar wuehlmaus.jar zugang-wiederherstellen
 
 Eine Sperre des Kontos ist damit aufgehoben, und es ist auf allen Geräten abgemeldet. Dokumente, Einstellungen und andere Konten ändern sich nicht. Bei der Anmeldung steht, wann das Passwort am Gerät zurückgesetzt wurde. Bietet dein NAS ein Terminal für einzelne Container an, genügt dort im Container `backend` der Teil ab `java`.
 
+### Sicherung einrichten
+
+Jede Nacht um 3:30 Uhr sichert die Wühlmaus Datenbank und Dateiablage verschlüsselt in einen zweiten Ordner. Nimm dafür ein anderes Gerät, zum Beispiel eine zweite NAS oder eine USB-Festplatte:
+
+1. Hänge die Freigabe oder Festplatte am Gerät ein und lege darin einen Ordner an. Unter Linux muss ihn die Kennung 10001 beschreiben dürfen, wie bei der [Dateiablage](#dateiablage-wählen).
+2. Trage ihn als `WUEHLMAUS_SICHERUNG` in die `.env` ein, zum Beispiel `/mnt/sicherung/wuehlmaus`, und führe `docker compose up --detach --wait` aus.
+3. Bestätige ihn unter „Einstellungen“ im Abschnitt „Sicherung“ mit „Hierhin sichern“. Die erste Sicherung beginnt sofort.
+4. Hebe eine Kopie des Hauptschlüssels getrennt auf, siehe [Hauptschlüssel aufbewahren](#hauptschlüssel-aufbewahren). **Ohne ihn lässt sich keine Sicherung lesen.** Er ist absichtlich nicht dabei.
+
+- **Nicht dabei** sind die Dokumente aus dem Ordner `WUEHLMAUS_BESTAND`, den die Wühlmaus nur liest, und Dateien, die jemand von Hand ins Archiv gelegt hat. Sichere den Bestand selbst.
+- **Aufgehoben** wird die jeweils neueste Sicherung der letzten 7 Tage, 4 Wochen und 12 Monate. Unveränderte Dateien liegen nur einmal da. Was du in der Wühlmaus löschst, bleibt also bis zu 12 Monate in älteren Sicherungen.
+- **Warnung:** Unter „Einstellungen“ steht, wenn keine Sicherung eingerichtet ist, die letzte gescheitert ist oder die letzte gelungene mehr als 3 Tage zurückliegt. Verwalter erfahren die letzten beiden Fälle auch beim Öffnen der App. Scheitert eine, versucht es die Wühlmaus bis zu fünfmal im Abstand von einer Stunde erneut.
+- **Freigabe nicht eingehängt:** Am Ziel liegt die Datei `.wuehlmaus-sicherung`. Fehlt sie, sichert die Wühlmaus nicht, sonst landete die Sicherung unbemerkt auf demselben Gerät. Hänge die Freigabe ein und starte das Backend mit `docker compose restart backend` neu.
+- **Mehrere Festplatten im Wechsel** gehen: Bestätige jede einmal.
+- **Zurückspielen** auf ein neues Gerät geht noch nicht mit einem Befehl. Das folgt mit [Issue 49](https://github.com/damaurer/Wuehlmaus/issues/49).
+
 ### Hauptschlüssel aufbewahren
 
-Passwörter und Schlüssel für fremde Dienste (LLM, Postfächer, Speicher) stehen verschlüsselt in der Datenbank. Lesen lassen sie sich nur zusammen mit der Datei `deploy/schluessel/hauptschluessel`. Einen anderen Ordner legt `WUEHLMAUS_SCHLUESSEL` in der `.env` fest.
+Passwörter und Schlüssel für fremde Dienste (LLM, Postfächer, Speicher) stehen verschlüsselt in der Datenbank. Auch die [Sicherungen](#sicherung-einrichten) sind verschlüsselt. Lesen lässt sich beides nur zusammen mit der Datei `deploy/schluessel/hauptschluessel`. Einen anderen Ordner legt `WUEHLMAUS_SCHLUESSEL` in der `.env` fest.
 
 - **Kopie anlegen:** Hebe den Inhalt der Datei gleich nach dem Anlegen im Passwortmanager oder ausgedruckt auf.
-- **Getrennt von der Datenbank:** Lege die Kopie nicht zu den Sicherungen der Datenbank. Wer beides hat, kann die Zugangsdaten lesen.
-- **Fehlt die Datei,** startet die Wühlmaus trotzdem und zeigt unter „Einstellungen“ und im Protokoll des Backends einen Hinweis. Zugangsdaten lassen sich dann weder speichern noch verwenden. Spiele die Kopie zurück und starte das Backend mit `docker compose restart backend` neu.
-- **Ist auch die Kopie weg,** legst du einen neuen Schlüssel an und gibst alle Zugangsdaten neu ein. Dokumente sind nicht betroffen.
+- **Getrennt von den Sicherungen:** Lege die Kopie nicht zu ihnen. Wer beides hat, kann alles lesen.
+- **Fehlt die Datei,** startet die Wühlmaus trotzdem und zeigt unter „Einstellungen“ und im Protokoll des Backends einen Hinweis. Zugangsdaten lassen sich dann weder speichern noch verwenden, und es entsteht keine Sicherung. Spiele die Kopie zurück und starte das Backend mit `docker compose restart backend` neu.
+- **Ist auch die Kopie weg,** legst du einen neuen Schlüssel an und gibst alle Zugangsdaten neu ein. Die Dokumente in der Ablage sind nicht betroffen, frühere Sicherungen aber nicht mehr lesbar.
 
 So wechselst du den Schlüssel, ohne Zugangsdaten neu einzugeben:
 
 1. Hänge eine Zeile mit der nächsten Nummer an, die bisherige bleibt stehen: `echo "2:$(openssl rand -base64 32)" | sudo tee -a schluessel/hauptschluessel >/dev/null`
 2. Starte das Backend neu. Es verschlüsselt alles mit der höchsten Nummer und meldet die Anzahl im Protokoll.
-3. Entferne die alte Zeile aus der Datei und erneuere deine Kopie. Ältere Sicherungen der Datenbank brauchen weiterhin den alten Schlüssel, hebe ihn so lange auf wie sie.
+3. Entferne die alte Zeile aus der Datei und erneuere deine Kopie. Ältere Sicherungen brauchen weiterhin den alten Schlüssel, hebe ihn so lange auf wie sie, also bis zu 12 Monate. Die nächste Sicherung schreibt einmal alles neu und braucht dafür vorübergehend den doppelten Platz.
 
 ## Module im Backend
 
 Jedes Paket direkt unter `io.github.damaurer.wuehlmaus` ist ein Modul. Wofür es da ist, steht in seiner `package-info.java`.
 
-| Modul | Inhalt |
-| --- | --- |
-| `personen` | Konten, Anmeldung und Sitzungen. Hier steht auch, welche Adressen ohne Anmeldung gehen |
-| `dokumente` | Dokumente, Kategorien, Ordner und Dateinamen, das Verschieben der Dateien, wer was sehen darf und der [Verlauf](#verlauf) |
-| `zugaenge` | Verschlüsselte Zugangsdaten für fremde Dienste, erlaubte Ziele und der Weg nach außen |
-| `modelle` | Eingestelltes LLM samt Verbindungstest und das eingebaute Modell, später auch das Ersatzmodell |
-| `auftraege` | Warteschlange für Hintergrundarbeit und tägliche Aufgaben |
-| `ablage` | Wo die Dateien liegen: auflisten, lesen, schreiben, verschieben |
-| `einlesen` | Dateien in Quellen finden und zu Dokumenten machen |
-| `texte` | Text je Seite und Vorschaubild aus den Dateien gewinnen, Seiten als Bild zeigen |
-| `suche` | Suchindex, also Text in Abschnitten mit Volltext und Vektor, und die Suche darin |
-| `einordnung` | Bestimmt mit dem LLM Art, Absender, Datum, Titel und Ordner jedes Dokuments |
-| `fakten` | Liest Nummern, Beträge und Fristen aus den Dokumenten, jeweils mit Fundstelle, und sagt, welcher Wert heute gilt |
-| `aktionen` | Bestätigungskarten: Änderungen aus dem Chat vorbereiten, ausführen und zurücknehmen |
-| `neuigkeiten` | Was eine Person beim Öffnen der App erfährt und was davon sie schon kennt |
-| `assistent` | Gespräche mit dem Assistenten und die Antworten des LLM |
-| `einrichtung` | Schritte nach dem ersten Konto und was davon offen ist |
-| `betrieb` | Zustand der Anwendung, Prüfung des Geräts und Protokolldateien |
-| `datenbank`, `api` | Grundlage für alle anderen |
+| Modul              | Inhalt                                                                                                                    |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| `personen`         | Konten, Anmeldung und Sitzungen. Hier steht auch, welche Adressen ohne Anmeldung gehen                                    |
+| `dokumente`        | Dokumente, Kategorien, Ordner und Dateinamen, das Verschieben der Dateien, wer was sehen darf und der [Verlauf](#verlauf) |
+| `zugaenge`         | Verschlüsselte Zugangsdaten für fremde Dienste, erlaubte Ziele und der Weg nach außen                                     |
+| `modelle`          | Eingestelltes LLM samt Verbindungstest und das eingebaute Modell, später auch das Ersatzmodell                            |
+| `auftraege`        | Warteschlange für Hintergrundarbeit und tägliche Aufgaben                                                                 |
+| `ablage`           | Wo die Dateien liegen: auflisten, lesen, schreiben, verschieben                                                           |
+| `einlesen`         | Dateien in Quellen finden und zu Dokumenten machen                                                                        |
+| `texte`            | Text je Seite und Vorschaubild aus den Dateien gewinnen, Seiten als Bild zeigen                                           |
+| `suche`            | Suchindex, also Text in Abschnitten mit Volltext und Vektor, und die Suche darin                                          |
+| `einordnung`       | Bestimmt mit dem LLM Art, Absender, Datum, Titel und Ordner jedes Dokuments                                               |
+| `fakten`           | Liest Nummern, Beträge und Fristen aus den Dokumenten, jeweils mit Fundstelle, und sagt, welcher Wert heute gilt          |
+| `aktionen`         | Bestätigungskarten: Änderungen aus dem Chat vorbereiten, ausführen und zurücknehmen                                       |
+| `neuigkeiten`      | Was eine Person beim Öffnen der App erfährt und was davon sie schon kennt                                                 |
+| `assistent`        | Gespräche mit dem Assistenten und die Antworten des LLM                                                                   |
+| `einrichtung`      | Schritte nach dem ersten Konto und was davon offen ist                                                                    |
+| `sicherung`        | Tägliche verschlüsselte [Sicherung](#sicherung) von Datenbank und Dateiablage                                             |
+| `betrieb`          | Zustand der Anwendung, Prüfung des Geräts und Protokolldateien                                                            |
+| `datenbank`, `api` | Grundlage für alle anderen                                                                                                |
 
 - **Von außen nutzbar** ist nur, was öffentlich direkt im Paket des Moduls liegt. Unterpakete sind sein Inneres. `ModulgrenzenTest` lässt den Build scheitern, wenn ein Modul in das Innere eines anderen greift oder zwei Module im Kreis voneinander abhängen.
 - **Eine Funktion, ein Ort:** Was ein Klick, der Chat und ein Hintergrundauftrag auslösen können, steht in einer Klasse des Moduls. Controller rufen sie nur auf.
@@ -252,12 +270,12 @@ Archiv/Erika/Steuern/2024/2025-08-14 Finanzamt Musterhausen - Einkommensteuerbes
 Bereich/Besitzer/Kategorie/Jahr/Datum Absender - Titel
 ```
 
-| Teil | Regel |
-| --- | --- |
-| Bereich | `Beschränkt`, wenn nicht alle das Dokument sehen dürfen, sonst `Archiv`. Er steht nicht in der Tabelle `ordner`, sondern folgt aus `dokument.beschraenkt`. Ändert sich die Beschränkung, muss die Datei umziehen (`Archivierung.veranlasse`), der Ordner in der App bleibt |
-| Besitzer | die eine Person, der es gehört, sonst `Gemeinsam`. Der Ordner behält seinen Namen, auch wenn die Person später anders heißt |
-| Kategorie | eine aus der Tabelle `kategorie`. 15 sind vorgegeben, `umfasst` sagt, was dazugehört |
-| Jahr | bei Steuern das Jahr, das sie betreffen, sonst das des Datums im Dokument, `Ohne Jahr`, wenn es keines gibt |
+| Teil      | Regel                                                                                                                                                                                                                                                                      |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bereich   | `Beschränkt`, wenn nicht alle das Dokument sehen dürfen, sonst `Archiv`. Er steht nicht in der Tabelle `ordner`, sondern folgt aus `dokument.beschraenkt`. Ändert sich die Beschränkung, muss die Datei umziehen (`Archivierung.veranlasse`), der Ordner in der App bleibt |
+| Besitzer  | die eine Person, der es gehört, sonst `Gemeinsam`. Der Ordner behält seinen Namen, auch wenn die Person später anders heißt                                                                                                                                                |
+| Kategorie | eine aus der Tabelle `kategorie`. 15 sind vorgegeben, `umfasst` sagt, was dazugehört                                                                                                                                                                                       |
+| Jahr      | bei Steuern das Jahr, das sie betreffen, sonst das des Datums im Dokument, `Ohne Jahr`, wenn es keines gibt                                                                                                                                                                |
 
 - **Ordner:** `Ordnerschema.ordner` findet den passenden und legt an, was fehlt. `Ordnerschema.verzeichnis` nennt den Ort in der Ablage.
 - **Neue Kategorien** legt die Wühlmaus nie von selbst an, denn jede wäre ein neuer Ordner neben den anderen. Wer von Hand eine neue einträgt, muss sie bestätigen und bekommt ähnliche genannt (`Kategorien.aehnliche`). Passt keine, bleibt `Sonstiges`.
@@ -268,18 +286,18 @@ Bereich/Besitzer/Kategorie/Jahr/Datum Absender - Titel
 
 ## Oberfläche
 
-| Ort in `frontend/src/` | Inhalt |
-| --- | --- |
-| `styles.css` | Farben, Schrift und Maße als Variablen. Ansichten nennen keine eigenen Farben |
-| `app/bausteine/` | Wiederverwendbare Teile: `app-seite` (Überschrift und Inhalt), `app-knopf`, `app-symbol`, `app-formular` und `app-eingabe` |
-| `app/anmeldung/` | Wer angemeldet ist, und alles, was vor dem Menü steht |
-| `app/einrichtung/` | Die [Einrichtung](#einrichtung) nach dem ersten Konto, die Prüfung des Geräts und die offenen Punkte in den Einstellungen |
-| `app/dokumente/` | Suche, Trefferliste, die Karte eines gefundenen Dokuments (`app-dokumentkarte`), die eines ausgelesenen Werts (`app-faktkarte`) mit seinem Ausschnitt aus dem Bild und der Auswahl, wem eine Nummer gehört (`app-inhaberwahl`), Betrachter, die Seite eines Dokuments, der [Verlauf](#verlauf) (`app-verlaufsliste`) und der Stand des Einlesens |
-| `app/eingang/` | Offene [Vorschläge](#vorschläge), ihr Zähler im Menü und die [gelernten Regeln](#gelernte-regeln). Das Formular für einen anderen Ordner (`app-ordnerwahl`) liegt bei den Dokumenten |
-| `app/neuigkeiten/` | Die Zeilen über jeder Ansicht mit dem, was [seit dem letzten Besuch](#neuigkeiten) dazukam |
-| `app/assistent/` | Gespräche, Eingabefeld, die Antwort, während sie entsteht, und die Bestätigungskarte (`app-aktionskarte`) |
-| `sprachen/`, `app/sprache/` | [Texte und Sprachen](#texte-und-sprachen) |
-| `app/rahmen/` | Menü, Hinweis ohne Heimnetz, Installation als App, neue Version |
+| Ort in `frontend/src/`      | Inhalt                                                                                                                                                                                                                                                                                                                                           |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `styles.css`                | Farben, Schrift und Maße als Variablen. Ansichten nennen keine eigenen Farben                                                                                                                                                                                                                                                                    |
+| `app/bausteine/`            | Wiederverwendbare Teile: `app-seite` (Überschrift und Inhalt), `app-knopf`, `app-symbol`, `app-formular` und `app-eingabe`                                                                                                                                                                                                                       |
+| `app/anmeldung/`            | Wer angemeldet ist, und alles, was vor dem Menü steht                                                                                                                                                                                                                                                                                            |
+| `app/einrichtung/`          | Die [Einrichtung](#einrichtung) nach dem ersten Konto, die Prüfung des Geräts und die offenen Punkte in den Einstellungen                                                                                                                                                                                                                        |
+| `app/dokumente/`            | Suche, Trefferliste, die Karte eines gefundenen Dokuments (`app-dokumentkarte`), die eines ausgelesenen Werts (`app-faktkarte`) mit seinem Ausschnitt aus dem Bild und der Auswahl, wem eine Nummer gehört (`app-inhaberwahl`), Betrachter, die Seite eines Dokuments, der [Verlauf](#verlauf) (`app-verlaufsliste`) und der Stand des Einlesens |
+| `app/eingang/`              | Offene [Vorschläge](#vorschläge), ihr Zähler im Menü und die [gelernten Regeln](#gelernte-regeln). Das Formular für einen anderen Ordner (`app-ordnerwahl`) liegt bei den Dokumenten                                                                                                                                                             |
+| `app/neuigkeiten/`          | Die Zeilen über jeder Ansicht mit dem, was [seit dem letzten Besuch](#neuigkeiten) dazukam                                                                                                                                                                                                                                                       |
+| `app/assistent/`            | Gespräche, Eingabefeld, die Antwort, während sie entsteht, und die Bestätigungskarte (`app-aktionskarte`)                                                                                                                                                                                                                                        |
+| `sprachen/`, `app/sprache/` | [Texte und Sprachen](#texte-und-sprachen)                                                                                                                                                                                                                                                                                                        |
+| `app/rahmen/`               | Menü, Hinweis ohne Heimnetz, Installation als App, neue Version                                                                                                                                                                                                                                                                                  |
 
 - **Neuer Bereich:** `app/rahmen/bereiche.ts` nennt alle Bereiche des Menüs. Fehlt `laden`, ist der Bereich noch leer und bleibt ausgeblendet. Mit `laden` erscheint er in Menü und Leiste und bekommt seine Adresse, `unterseiten` ergänzt weitere.
 - **Bausteine:** Was Tastatur und Vorleseprogramm betrifft, kommt aus `@angular/aria` und `@angular/cdk`, zum Beispiel das Menü oben rechts am Handy. Jede Ansicht beginnt mit `app-seite`, denn nach einem Wechsel springt der Fokus auf deren Überschrift. Ändert sich nur der Teil hinter dem Fragezeichen, bleibt er, wo er ist.
@@ -344,11 +362,11 @@ Die Struktur entsteht aus den Migrationen in `backend/src/main/resources/db/migr
 
 Die Anwendung meldet sich mit einer von zwei Rollen an. Welche gilt, legt `Zugriff` fest:
 
-| Aufruf | Rolle | Sieht |
-| --- | --- | --- |
+| Aufruf                     | Rolle       | Sieht                                                  |
+| -------------------------- | ----------- | ------------------------------------------------------ |
 | `Zugriff.alsPerson(id, …)` | `wm_person` | Nur, was die Regeln der Tabelle dieser Person erlauben |
-| `Zugriff.alsDienst(…)` | `wm_dienst` | Alles, für Hintergrundarbeit und die Anmeldung |
-| ohne Angabe | `wm_person` | Keine geschützten Zeilen |
+| `Zugriff.alsDienst(…)`     | `wm_dienst` | Alles, für Hintergrundarbeit und die Anmeldung         |
+| ohne Angabe                | `wm_person` | Keine geschützten Zeilen                               |
 
 - `Zugriff` steht außen, die Transaktion innen. Ein Wechsel innerhalb einer Transaktion wird abgelehnt.
 - Der Zugriff gilt nur im selben Thread. Neue Threads beginnen ohne Person.
@@ -408,6 +426,23 @@ Bricht das ab, sagt `geplant`, wo die Datei liegen kann: am alten Ort, am neuen 
 - **Duplikate:** Gibt es den Inhalt schon, kommt die Datei nach `Duplikate` (`datei.duplikat`) und gehört zum selben Dokument. Sind alle anderen verschwunden, rückt sie bei der nächsten Einordnung ins Archiv nach.
 - **Vermutlich dasselbe:** `Aehnliche` nennt beim Dokument andere mit gleichem Datum, ähnlichem Text und gleichen Zahlen, etwa den Scan zu einem PDF. Das ist nur ein Hinweis, zusammengeführt wird nie etwas. Auf das Datum kommt es an: Gehaltsabrechnungen aus zwei Monaten gleichen sich sonst fast ganz.
 
+## Sicherung
+
+Der Auftrag `sicherung_erstellen` ruft `Sicherungslauf` auf. Am Ziel liegt je Schlüssel ein Ordner:
+
+| Datei                        | Inhalt                                                                                          |
+| ---------------------------- | ----------------------------------------------------------------------------------------------- |
+| `dateien/…`                  | Jeder Inhalt einmal, unter einem Namen, der sich nur mit dem Schlüssel aus der Prüfsumme ergibt |
+| `staende/<Zeit>.datenbank`   | Ausgabe von `pg_dump --format=custom`                                                           |
+| `staende/<Zeit>.verzeichnis` | Welcher Pfad welchen Inhalt hat. Entsteht zuletzt, ohne diese Datei zählt die Sicherung nicht   |
+
+- **Datenbank und Dateien passen zusammen:** `pg_dump` und die Liste der Dateien sehen denselben Snapshot. Die Dateien folgen danach und dürfen inzwischen umgezogen sein, gesucht wird der Inhalt mit der Prüfsumme aus der Datenbank. Deshalb darf nichts Dateien in der Ablage ersetzen oder löschen, solange eine Sicherung sie noch braucht. Fehlt ein Inhalt trotzdem, nennt ihn das Verzeichnis unter `fehlende`, und es erscheint eine Warnung.
+- **Verschlüsselung:** `Chiffre`, AES-256-GCM in Stücken von 64 KB. Der Schlüssel entsteht mit HKDF aus der neuesten Zeile des Hauptschlüssels (`Zugaenge.ableitung`). Abgeschnittene, vertauschte oder veränderte Dateien fallen beim Lesen auf. `Sicherungslauf.SCHLUESSELZWECK` und das Format ändern sich nicht mehr, sonst sind vorhandene Sicherungen verloren. Ein neues Format bekommt eine neue `FASSUNG`.
+- **Neue Tabellen** sind von selbst dabei, denn gesichert wird die ganze Datenbank. Dateien, die nicht in der Tabelle `datei` stehen, sind es nicht, außer im `Eingang`.
+- **`pg_dump` im Image des Backends** darf nicht älter sein als die Datenbank. Wer die Hauptversion in `deploy/datenbank` anhebt, hebt sie auch in `backend/Dockerfile` an. In den Tests und bei `spring-boot:test-run` läuft das Programm aus dem Container der Datenbank.
+- **Zurückspielen:** `SicherungTest` entschlüsselt eine Sicherung und spielt sie mit `pg_restore` in eine leere Datenbank ein.
+- **Beim Entwickeln:** `WUEHLMAUS_SICHERUNG_ORDNER=/pfad ./mvnw spring-boot:test-run`
+
 ## Einlesen
 
 Aus dem Bestandsordner werden Dokumente in zwei Arten von Aufträgen:
@@ -431,11 +466,11 @@ Aus dem Bestandsordner werden Dokumente in zwei Arten von Aufträgen:
 
 Nach jeder Aufnahme stellt das Modul `texte` den Auftrag `text_gewinnen` ein, wenn der Inhalt des Dokuments noch nicht gelesen ist. PDF-Dateien liest es mit PDFBox, alles andere mit Apache Tika. Das Format bestimmt der Inhalt, die Endung hilft nur im Zweifel.
 
-| Tabelle | Inhalt |
-| --- | --- |
+| Tabelle     | Inhalt                                                              |
+| ----------- | ------------------------------------------------------------------- |
 | `textstand` | Ergebnis des letzten Lesens und die Prüfsumme des gelesenen Inhalts |
-| `seite` | Text je Seite und wie er gewonnen wurde |
-| `vorschau` | Erste Seite als JPEG, bei PDF und Bildern |
+| `seite`     | Text je Seite und wie er gewonnen wurde                             |
+| `vorschau`  | Erste Seite als JPEG, bei PDF und Bildern                           |
 
 - **Unlesbar ist ein Ergebnis, kein Fehler:** Dateien mit Passwort, beschädigte, zu große und solche ohne Text stehen mit ihrem Grund in `textstand.ergebnis`. Der Auftrag gilt als fertig. `gescheitert` heißt dagegen, dass sich die Datei nicht holen ließ.
 - **`unvollstaendig`** heißt: Es gibt Text, aber eine Grenze war erreicht, oder ein Anhang ließ sich nicht lesen.
@@ -456,12 +491,12 @@ Hat ein Dokument Seiten, die nur ein Bild sind, folgt der Auftrag `text_erkennen
 3. `Tesseract` bestimmt, wo oben ist, und liest die Wörter. Es steckt hinter der Schnittstelle `Texterkennung` und lässt sich dort austauschen.
 4. `Seitenerkennung` macht daraus Text. Ist die Güte schlecht, probiert sie auch die anderen Drehungen.
 
-| Spalte in `seite` | Inhalt |
-| --- | --- |
-| `guete` | Wie sicher der Text stimmt, von 0 bis 100. Leer, wenn nichts auf der Seite ist |
-| `unsicher` | Die Güte liegt unter 88. Dann ist oft mehr als jedes zwanzigste Wort falsch |
-| `drehung` | So viel Grad im Uhrzeigersinn ist die Seite zu drehen, damit die Schrift aufrecht steht |
-| `woerter` | Je Wort eine Liste: Anfang und Ende in `text`, dann links, oben, rechts, unten, dann seine Güte |
+| Spalte in `seite` | Inhalt                                                                                          |
+| ----------------- | ----------------------------------------------------------------------------------------------- |
+| `guete`           | Wie sicher der Text stimmt, von 0 bis 100. Leer, wenn nichts auf der Seite ist                  |
+| `unsicher`        | Die Güte liegt unter 88. Dann ist oft mehr als jedes zwanzigste Wort falsch                     |
+| `drehung`         | So viel Grad im Uhrzeigersinn ist die Seite zu drehen, damit die Schrift aufrecht steht         |
+| `woerter`         | Je Wort eine Liste: Anfang und Ende in `text`, dann links, oben, rechts, unten, dann seine Güte |
 
 - **`woerter` gibt es auch bei PDF mit Text,** dort ist die Güte immer 100.
 - **Lage der Wörter:** in Zehntausendsteln der Breite und Höhe der Seite, nachdem sie um `drehung` gedreht ist. Bei Fotos gilt sie nach der Drehung aus EXIF, die ein Browser von selbst anwendet.
@@ -475,12 +510,12 @@ Hat ein Dokument Seiten, die nur ein Bild sind, folgt der Auftrag `text_erkennen
 
 `Einlesestand` im Modul `einlesen` zählt, was gelesen ist, wartet oder gescheitert ist, und nennt zu allem Gescheiterten den Grund. Beides kommt aus der Datenbankfunktion `einlesestand` (`V15__einlesestand.sql`). Dort steht jedes Dokument in genau einem Zustand, dazu jede Datei, die noch kein Dokument ist.
 
-| Zustand | Heißt |
-| --- | --- |
-| `gelesen` | Der jetzige Inhalt ist gelesen und enthält Text |
-| `wartend` | Noch aufzunehmen, zu lesen oder vom Bild abzulesen |
+| Zustand       | Heißt                                                                                                   |
+| ------------- | ------------------------------------------------------------------------------------------------------- |
+| `gelesen`     | Der jetzige Inhalt ist gelesen und enthält Text                                                         |
+| `wartend`     | Noch aufzunehmen, zu lesen oder vom Bild abzulesen                                                      |
 | `gescheitert` | Kein Text, oder ein Auftrag dazu ist nach allen Versuchen gescheitert, oder die Datei verschwand vorher |
-| `von_hand` | Wie `gescheitert`, aber jemand hat Titel und Kategorie angegeben |
+| `von_hand`    | Wie `gescheitert`, aber jemand hat Titel und Kategorie angegeben                                        |
 
 - **Unlesbare stehen nur dort:** `dokument.unlesbar` heißt, dass das Lesen gar keinen Text ergab. Solche Dokumente fehlen in der Liste der Dokumente, bis `Dokumente.ergaenze` Titel und Kategorie bekommt. Über ihre Nummer sind sie immer zu öffnen.
 - **Rechte:** Die Funktion umgeht den Zeilenschutz, weil Personen weder `fund` noch `auftrag` lesen dürfen, und prüft selbst. Dateien ohne Dokument sieht nur der Verwalter, der das Dokument bekäme.
@@ -493,13 +528,13 @@ Hat ein Dokument Seiten, die nur ein Bild sind, folgt der Auftrag `text_erkennen
 
 Der Browser bekommt nie die Datei selbst zu sehen, sondern Seiten als JPEG, die der eigene Prozess zeichnet (`Seitenansicht`). So sehen PDF, Scans, HEIC und TIFF überall gleich aus, und nichts aus einer fremden Datei läuft im Browser.
 
-| Adresse unter `/api/dokumente/{nummer}` | Antwort |
-| --- | --- |
-| `/inhalt` | Ergebnis des Lesens, Zahl der Seiten und ob es Bilder davon gibt |
-| `/vorschau` | Erste Seite in klein |
-| `/seiten/{nr}` | Text und Lage der Wörter |
-| `/seiten/{nr}/bild` | Die Seite als JPEG, aufrecht gedreht. Es werden höchstens zwei gleichzeitig gezeichnet, weitere warten bis zu einer Minute, dann kommt 503 |
-| `/datei` | Das Original, immer als Download |
+| Adresse unter `/api/dokumente/{nummer}` | Antwort                                                                                                                                    |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/inhalt`                               | Ergebnis des Lesens, Zahl der Seiten und ob es Bilder davon gibt                                                                           |
+| `/vorschau`                             | Erste Seite in klein                                                                                                                       |
+| `/seiten/{nr}`                          | Text und Lage der Wörter                                                                                                                   |
+| `/seiten/{nr}/bild`                     | Die Seite als JPEG, aufrecht gedreht. Es werden höchstens zwei gleichzeitig gezeichnet, weitere warten bis zu einer Minute, dann kommt 503 |
+| `/datei`                                | Das Original, immer als Download                                                                                                           |
 
 - **Text auf dem Bild:** Der Betrachter legt jedes Wort unsichtbar an seine Lage aus `seite.woerter`. So lässt sich Text auswählen, kopieren und markieren, auch auf Scans.
 - **An einer Stelle öffnen:** `/dokumente/7?frage=…` springt zur besten Fundstelle, `/dokumente/7?seite=2&stelle=120-134` zu diesen Zeichen im Text der Seite.
@@ -522,10 +557,10 @@ Hat ein Dokument neuen Text, meldet das Modul `texte` das Ereignis `TextGelesen`
 
 `Suche.suche` findet Dokumente zu einer Frage oder zu Stichwörtern, von außen über `GET /api/suche`. Dahinter stehen zwei Funktionen in der Datenbank (`V13__suche.sql`):
 
-| Funktion | Findet | Stark bei |
-| --- | --- | --- |
-| `suche_wortlaut` | Abschnitte mit möglichst vielen Wörtern der Frage, in jeder Beugung | Nummern, Namen |
-| `suche_bedeutung` | Abschnitte, deren Vektor dem der Frage ähnlich ist | Umschreibungen |
+| Funktion          | Findet                                                              | Stark bei      |
+| ----------------- | ------------------------------------------------------------------- | -------------- |
+| `suche_wortlaut`  | Abschnitte mit möglichst vielen Wörtern der Frage, in jeder Beugung | Nummern, Namen |
+| `suche_bedeutung` | Abschnitte, deren Vektor dem der Frage ähnlich ist                  | Umschreibungen |
 
 - **Rangfolge:** Punkte eines Abschnitts sind die Ähnlichkeit (1 heißt gleich) plus 0,3 mal der Anteil der Wörter, die darin stehen. Ein Dokument zählt so viel wie sein bester Abschnitt. Es kommen höchstens 20 Dokumente mit je drei Stellen.
 - **Treffer gibt es fast immer,** denn irgendein Vektor ist immer der ähnlichste. Ob die Antwort darin steht, sagt die Suche nicht.
@@ -547,12 +582,12 @@ Sobald ein Dokument gelesen ist, stellt das Modul `einordnung` den Auftrag `doku
 3. **`Pruefung`** übernimmt nur, was die Regeln zulassen, und macht daraus einen `Vorschlag`.
 4. **`Zuordnungen.ordneZu`** im Modul `dokumente` speichert ihn und findet den Ordner nach dem [Schema](#ordner-und-dateinamen). Danach zieht die Datei um, siehe [Dateien verschieben](#dateien-verschieben).
 
-| Angabe | Regel |
-| --- | --- |
-| Besitzer | Nur eine Person, die im Text steht. Richtet er sich an mehrere zusammen („Jonas und Mira Beispiel“), gehört das Dokument allen. Steht niemand mit Konto darin, ebenso |
-| Kategorie | Nur eine vorhandene, sonst `Sonstiges` |
-| Datum | Muss im Text stehen, nicht weiter als 31 Tage in der Zukunft. Steht nur sein Jahr da, gilt es als unsicher |
-| Absender, Titel | Mindestens die Hälfte der Wörter muss im Text stehen, Zahlen im Titel alle. Sonst bleibt der Absender leer und der Titel der alte |
+| Angabe          | Regel                                                                                                                                                                 |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Besitzer        | Nur eine Person, die im Text steht. Richtet er sich an mehrere zusammen („Jonas und Mira Beispiel“), gehört das Dokument allen. Steht niemand mit Konto darin, ebenso |
+| Kategorie       | Nur eine vorhandene, sonst `Sonstiges`                                                                                                                                |
+| Datum           | Muss im Text stehen, nicht weiter als 31 Tage in der Zukunft. Steht nur sein Jahr da, gilt es als unsicher                                                            |
+| Absender, Titel | Mindestens die Hälfte der Wörter muss im Text stehen, Zahlen im Titel alle. Sonst bleibt der Absender leer und der Titel der alte                                     |
 
 - **Immer ein Ziel:** Auch unsichere Dokumente werden eingeordnet. `zuordnung` hält `unsicher`, die Gründe (`Grundart`) und `teilweise_gelesen` fest, `zuordnung_alternative` die anderen möglichen Orte. Danach ist die Einordnung eine Woche lang ein [Vorschlag](#vorschläge).
 - **Im Zweifel beschränkt:** Kommt auch eine Alternative infrage und ist nur ihr Ordner beschränkt, gewinnt sie.
@@ -568,13 +603,13 @@ Sobald ein Dokument gelesen ist, stellt das Modul `einordnung` den Auftrag `doku
 
 Eine Einordnung wirkt sofort und bleibt sieben Tage ein Vorschlag (`Zuordnungen.FRIST`). Bis dahin steht sie im Bereich „Eingang“, niemand muss etwas tun. Eine Entscheidung gilt für alle, die Frist läuft je Dokument (`zuordnung.frist_bis`).
 
-| `zuordnung.zustand` | Bedeutung |
-| --- | --- |
-| `vorgeschlagen` | Die Wühlmaus hat den Ordner gewählt, die Frist läuft |
-| `bestaetigt` | Jemand hat zugestimmt (`Vorschlaege.bestaetige`) |
-| `geaendert` | Jemand hat einen anderen Ordner gewählt (`Verschieben`) |
-| `automatisch` | Die Frist ist vorbei, niemand hat etwas geändert |
-| `ersetzt` | Danach kam eine andere. Diese bleiben, damit sich das Verschieben zurücknehmen lässt |
+| `zuordnung.zustand` | Bedeutung                                                                            |
+| ------------------- | ------------------------------------------------------------------------------------ |
+| `vorgeschlagen`     | Die Wühlmaus hat den Ordner gewählt, die Frist läuft                                 |
+| `bestaetigt`        | Jemand hat zugestimmt (`Vorschlaege.bestaetige`)                                     |
+| `geaendert`         | Jemand hat einen anderen Ordner gewählt (`Verschieben`)                              |
+| `automatisch`       | Die Frist ist vorbei, niemand hat etwas geändert                                     |
+| `ersetzt`           | Danach kam eine andere. Diese bleiben, damit sich das Verschieben zurücknehmen lässt |
 
 - **Ablauf:** Jede Abfrage behandelt einen Vorschlag mit abgelaufener Frist als `automatisch`. Der tägliche Auftrag `vorschlaege_annehmen` trägt das nur nach und schreibt es ins Protokoll. Die Zeit kommt aus der Bean `Clock`, `VorschlaegeTest` stellt sie vor.
 - **Verschieben geht immer,** auch nach der Frist und bevor es einen Vorschlag gibt. Jeder darf es, der das Dokument sieht. Gewählt werden Besitzer, vorhandene Kategorie und Jahr, was fehlt, bleibt. In einer anderen Kategorie ergibt sich das Jahr aus dem Datum.
@@ -583,12 +618,12 @@ Eine Einordnung wirkt sofort und bleibt sieben Tage ein Vorschlag (`Zuordnungen.
 - **Gleichzeitig:** Jede Entscheidung nennt die Id der Einordnung, die die Person vor sich hat. Gilt inzwischen eine andere, kommt 412 und nichts ändert sich. Bei mehreren Dokumenten gilt alles oder nichts.
 - **Rückgängig** gehen Verschieben und Bestätigen im [Verlauf](#verlauf), das Verschieben auch auf der Karte im Chat. Der frühere Stand kommt als Kopie zurück, samt laufender Frist.
 
-| Adresse unter `/api` | Zweck |
-| --- | --- |
-| `GET /vorschlaege` | Offene Vorschläge, erst unsichere, dann die mit der kürzesten Frist |
-| `GET /vorschlaege/anzahl` | Zähler im Menü, nur zu den eigenen Dokumenten |
-| `POST /vorschlaege/bestaetigung` | Einen oder mehrere bestätigen |
-| `POST /dokumente/verschiebung` | Ein oder mehrere Dokumente in einen anderen Ordner legen |
+| Adresse unter `/api`             | Zweck                                                               |
+| -------------------------------- | ------------------------------------------------------------------- |
+| `GET /vorschlaege`               | Offene Vorschläge, erst unsichere, dann die mit der kürzesten Frist |
+| `GET /vorschlaege/anzahl`        | Zähler im Menü, nur zu den eigenen Dokumenten                       |
+| `POST /vorschlaege/bestaetigung` | Einen oder mehrere bestätigen                                       |
+| `POST /dokumente/verschiebung`   | Ein oder mehrere Dokumente in einen anderen Ordner legen            |
 
 ## Verlauf
 
@@ -603,10 +638,10 @@ Was mit einem Dokument geschieht, steht im Protokoll und erscheint unter „Doku
 - **Vor V34** fehlte im Protokoll der Stand davor. Diese Einträge stehen im Verlauf, nur Umzüge der Datei gehen noch zurück.
 - **Nicht im Verlauf** stehen Konten, das LLM und Regeln, weil sie kein Dokument betreffen.
 
-| Adresse unter `/api` | Zweck |
-| --- | --- |
-| `GET /verlauf` | Das Neueste zuerst, je 50 Einträge. Ohne Angabe zu den eigenen Dokumenten, sonst mit `besitzer`, `alle` oder `dokument`, auf Wunsch `nurPersonen`. Mit `vor` geht es bei älteren weiter |
-| `POST /dokumente/{nummer}/verlauf/{eintrag}/ruecknahme` | Rückgängig machen |
+| Adresse unter `/api`                                    | Zweck                                                                                                                                                                                   |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /verlauf`                                          | Das Neueste zuerst, je 50 Einträge. Ohne Angabe zu den eigenen Dokumenten, sonst mit `besitzer`, `alle` oder `dokument`, auf Wunsch `nurPersonen`. Mit `vor` geht es bei älteren weiter |
+| `POST /dokumente/{nummer}/verlauf/{eintrag}/ruecknahme` | Rückgängig machen                                                                                                                                                                       |
 
 ## Gelernte Regeln
 
@@ -622,20 +657,20 @@ Legt jemand ein Dokument in einen anderen Ordner, entsteht daraus eine Regel, zu
 - **Besitzer:** Einer Person gibt eine Regel nur, was sie nennt oder was niemanden aus dem Haushalt nennt.
 - **Beschränktes:** Aus beschränkten Dokumenten lernt die Wühlmaus nichts, auch nicht, wenn sie es erst später werden. Eine Regel sieht nur, wer Absender, Art und Kategorie aus Dokumenten kennt. Im Zweifel gewinnt weiterhin der beschränkte Ordner, auch gegen eine Regel.
 
-| Adresse unter `/api` | Zweck |
-| --- | --- |
-| `GET /regeln` | Alle Regeln und ob sie wirken |
-| `PUT /regeln/{id}` | Kategorie oder Besitzer festlegen, auf Wunsch für alle Arten |
-| `PUT /regeln/{id}/aktiv` | Ab- und einschalten |
+| Adresse unter `/api`     | Zweck                                                        |
+| ------------------------ | ------------------------------------------------------------ |
+| `GET /regeln`            | Alle Regeln und ob sie wirken                                |
+| `PUT /regeln/{id}`       | Kategorie oder Besitzer festlegen, auf Wunsch für alle Arten |
+| `PUT /regeln/{id}/aktiv` | Ab- und einschalten                                          |
 
 ## Neuigkeiten
 
 Wer die App öffnet oder zu ihr zurückkehrt, sieht oben je Bereich höchstens eine Zeile, zum Beispiel „5 neue Dokumente seit deinem letzten Besuch, 1 davon unsicher.“ Antippen führt zur Liste. Mitteilungen über das Internet gibt es nicht.
 
-| Quelle | Zählt | Führt zu |
-| --- | --- | --- |
-| `NeueDokumente` | eigene und gemeinsame Dokumente, die dazukamen | `/dokumente?neuSeit=…` |
-| `EndendeVorschlaege` | offene [Vorschläge](#vorschläge), die in höchstens zwei Tagen als angenommen gelten | `/eingang` |
+| Quelle               | Zählt                                                                               | Führt zu               |
+| -------------------- | ----------------------------------------------------------------------------------- | ---------------------- |
+| `NeueDokumente`      | eigene und gemeinsame Dokumente, die dazukamen                                      | `/dokumente?neuSeit=…` |
+| `EndendeVorschlaege` | offene [Vorschläge](#vorschläge), die in höchstens zwei Tagen als angenommen gelten | `/eingang`             |
 
 - **Neuer Bereich:** eine Bean vom Typ `Neuigkeitenquelle` in dem Modul, dem die Daten gehören. Sie liefert Satz, Adresse und Zeitpunkt, mehr ist nicht nötig. Sie zählt nur, was die Person sehen darf, und nennt keine Titel.
 - **Gesehen:** Antippen oder Schließen merkt sich in `neuigkeit_gesehen` je Person und Art, bis wohin sie alles kennt. Den Zeitpunkt nennt die Zeile selbst (`bis`). Was zwischen Anzeige und Antippen dazukam, erscheint deshalb noch. Anzeigen allein ändert nichts, denn wer die App nur kurz öffnet, hat vielleicht nicht hingesehen. Ohne Eintrag gilt `person.angelegt_am`.
@@ -643,10 +678,10 @@ Wer die App öffnet oder zu ihr zurückkehrt, sieht oben je Bereich höchstens e
 - **Rechte** gelten beim Lesen: Darf die Person ein Dokument nicht mehr sehen oder betrifft es sie nicht mehr, zählt es nicht mit.
 - **Dieselbe Bedingung:** `NeueDokumente` und `Dokumente.liste` mit `neuSeit` müssen dasselbe auswählen, sonst stimmt die Zahl nicht mit der Liste überein.
 
-| Adresse unter `/api` | Zweck |
-| --- | --- |
-| `GET /neuigkeiten` | Alle Zeilen für diese Person |
-| `POST /neuigkeiten/gesehen` | Merkt sich, was sie kennt |
+| Adresse unter `/api`        | Zweck                        |
+| --------------------------- | ---------------------------- |
+| `GET /neuigkeiten`          | Alle Zeilen für diese Person |
+| `POST /neuigkeiten/gesehen` | Merkt sich, was sie kennt    |
 
 ## Fakten
 
@@ -656,14 +691,14 @@ Steht der ganze Text eines Dokuments fest, sucht das Modul `fakten` darin nach A
 2. **`Auslesen`** (Auftrag `fakten_auslesen`) legt den Text dem LLM vor, bis zu 4.000 Zeichen je Auftrag und höchstens 25 Teile. Es nennt weitere Nummern, Beträge und Fristen und schreibt ab, wem die gefundenen Nummern gehören.
 3. **`Pruefung`** übernimmt davon nur, was wörtlich im Text steht. `Fakten` vergleicht das beim Speichern noch einmal mit der Seite.
 
-| Spalte in `fakt` | Inhalt |
-| --- | --- |
-| `seite`, `anfang`, `ende` | Fundstelle: Dort steht in `seite.text` genau `wert` |
-| `vergleichswert` | Unabhängig von der Schreibweise: Beträge als `1234.50`, Tage als `2025-02-13`, sonst nur Buchstaben und Ziffern |
-| `pruefung` | `pruefziffer`: Sie stimmt. `text`: Der Wert stand als Text in der Datei. `offen`: von einem Bild abgelesen, oder die Prüfziffer ist falsch |
-| `fremd` | Die Nummer gehört dem Absender oder sonst jemandem. Leer heißt, dass es nicht feststeht |
-| `person_id` | Nur, wenn der Fakt eine bestimmte Person betrifft. Sonst gilt er für die Besitzer des Dokuments |
-| `gueltig_ab`, `gueltig_bis` | Nur, wenn das Dokument sie zum Wert nennt |
+| Spalte in `fakt`            | Inhalt                                                                                                                                     |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `seite`, `anfang`, `ende`   | Fundstelle: Dort steht in `seite.text` genau `wert`                                                                                        |
+| `vergleichswert`            | Unabhängig von der Schreibweise: Beträge als `1234.50`, Tage als `2025-02-13`, sonst nur Buchstaben und Ziffern                            |
+| `pruefung`                  | `pruefziffer`: Sie stimmt. `text`: Der Wert stand als Text in der Datei. `offen`: von einem Bild abgelesen, oder die Prüfziffer ist falsch |
+| `fremd`                     | Die Nummer gehört dem Absender oder sonst jemandem. Leer heißt, dass es nicht feststeht                                                    |
+| `person_id`                 | Nur, wenn der Fakt eine bestimmte Person betrifft. Sonst gilt er für die Besitzer des Dokuments                                            |
+| `gueltig_ab`, `gueltig_bis` | Nur, wenn das Dokument sie zum Wert nennt                                                                                                  |
 
 - **Lesen über `fakt_geltung`:** Diese Sicht ergänzt, wen ein Fakt betrifft (`personen`, `gemeinsam`) und ab wann er gilt (`gilt_ab`). Sagt der Fakt selbst nichts dazu, zählen Besitzer und Datum des Dokuments, auch nach einer Berichtigung. Ist das Datum unbekannt, bleibt `gilt_ab` leer. Der Tag des Einlesens steht dort nie.
 - **Verlauf:** Jedes Dokument behält seine Fakten. Was heute gilt, ergibt sich aus `gilt_ab`, ältere Werte bleiben stehen.
@@ -714,12 +749,12 @@ Das LLM benutzt nur, wer sich von der Klasse `Llm` im Modul `modelle` mit `model
 
 `Gespraeche` legt zu jeder Frage gleich zwei Zeilen in `nachricht` an: die Frage und die noch leere Antwort. Danach schreibt das LLM in einem eigenen Thread (`Antworten`), auch wenn niemand mehr zusieht. Gespeichert wird die Antwort, wenn sie zu Ende ist.
 
-| `zustand` | Heißt |
-| --- | --- |
-| `laeuft` | Die Antwort entsteht. Arbeitet niemand mehr daran, etwa nach einem Absturz, gilt sie als abgebrochen |
-| `fertig` | Das LLM hat sie von sich aus beendet |
-| `abgebrochen` | Die Person oder das Ende des Backends kam dazwischen. Was schon da war, bleibt stehen |
-| `gescheitert` | Kein LLM, keine oder nur eine halbe Antwort. Der Grund steht in `hinweis` |
+| `zustand`     | Heißt                                                                                                |
+| ------------- | ---------------------------------------------------------------------------------------------------- |
+| `laeuft`      | Die Antwort entsteht. Arbeitet niemand mehr daran, etwa nach einem Absturz, gilt sie als abgebrochen |
+| `fertig`      | Das LLM hat sie von sich aus beendet                                                                 |
+| `abgebrochen` | Die Person oder das Ende des Backends kam dazwischen. Was schon da war, bleibt stehen                |
+| `gescheitert` | Kein LLM, keine oder nur eine halbe Antwort. Der Grund steht in `hinweis`                            |
 
 `GET /api/gespraeche/{id}/antworten/{nachricht}` liefert eine Antwort als Server-Sent Events, immer von Anfang an:
 
@@ -740,11 +775,11 @@ Das LLM benutzt nur, wer sich von der Klasse `Llm` im Modul `modelle` mit `model
 
 Aus dem Chat ändert sich nur etwas über eine Bestätigungskarte. `Aktionen` speichert die geplante Änderung in der Tabelle `aktion` und zeigt sie bei der Antwort. Erst wenn die Person „Ausführen“ tippt, geschieht genau das Gespeicherte:
 
-| Zustand | Heißt |
-| --- | --- |
-| `OFFEN` | Es ist noch nichts geschehen. Nach einer Stunde ist die Karte `ABGELAUFEN` |
-| `AUSGEFUEHRT` | Lässt sich zurücknehmen, solange sich seitdem nichts daran geändert hat |
-| `ABGELEHNT`, `ZURUECKGENOMMEN` | Hier geht nichts mehr |
+| Zustand                        | Heißt                                                                      |
+| ------------------------------ | -------------------------------------------------------------------------- |
+| `OFFEN`                        | Es ist noch nichts geschehen. Nach einer Stunde ist die Karte `ABGELAUFEN` |
+| `AUSGEFUEHRT`                  | Lässt sich zurücknehmen, solange sich seitdem nichts daran geändert hat    |
+| `ABGELEHNT`, `ZURUECKGENOMMEN` | Hier geht nichts mehr                                                      |
 
 - **Nur einmal:** Zustand, Änderung und Protokoll stehen in einer Transaktion. Wer gleichzeitig noch einmal tippt, wartet und wird dann abgelehnt.
 - **Genau diese Karte:** Die Oberfläche schickt den `pruefwert` der Karte mit, einen Hash über alles Gespeicherte. Passt er nicht, wird nichts ausgeführt.
@@ -757,11 +792,11 @@ Aus dem Chat ändert sich nur etwas über eine Bestätigungskarte. `Aktionen` sp
 
 So gut wie alles, was die App kann, soll auch per Nachricht gehen. Der `Funktionskatalog` prüft jede Nachricht, bevor die App in Dokumenten sucht. Passt eine `Chatfunktion`, antwortet die App selbst, sonst wird daraus eine Frage an die Dokumente:
 
-| Art | Darf | Beispiele |
-| --- | --- | --- |
-| `Lesen` | Text und Dokumente zeigen | `DokumentZeigen`, `EinlesestandZeigen`, `NeuesZeigen` |
-| `Aendern` | nur eine [Bestätigungskarte](#änderungen-aus-dem-chat) vorbereiten | `Umbenennen`, `VerschiebenImChat`, `ZuruecklegenImChat`, `AngabePruefen`, `NummerUmhaengen` |
-| `Springen` | nur an eine Stelle der App führen (`Sprungziel`) | `EinstellungenOeffnen` |
+| Art        | Darf                                                               | Beispiele                                                                                   |
+| ---------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| `Lesen`    | Text und Dokumente zeigen                                          | `DokumentZeigen`, `EinlesestandZeigen`, `NeuesZeigen`                                       |
+| `Aendern`  | nur eine [Bestätigungskarte](#änderungen-aus-dem-chat) vorbereiten | `Umbenennen`, `VerschiebenImChat`, `ZuruecklegenImChat`, `AngabePruefen`, `NummerUmhaengen` |
+| `Springen` | nur an eine Stelle der App führen (`Sprungziel`)                   | `EinstellungenOeffnen`                                                                      |
 
 - **Nur als Sprung** gibt es alles Heikle: Zugangsdaten, Konten und Gruppen, Wechsel der Ablage, Sicherung zurückspielen. Endgültiges Löschen gibt es im Chat gar nicht.
 - **Neue Funktion:** eine Bean im Modul `assistent`, die `Lesen`, `Aendern` oder `Springen` umsetzt. Mehr ist nicht nötig. Was sie sagt, ist ein `Text`. `FunktionskatalogTest` prüft von selbst, dass ihre `beispiele()` genau sie meinen und dass sie keine Frage des Testsatzes für sich hält. Was sie tut, steht wie sonst im Modul, dem es gehört.
@@ -779,12 +814,12 @@ So gut wie alles, was die App kann, soll auch per Nachricht gehen. Der `Funktion
 
 `Fragedeutung` liest aus jeder Nachricht, wessen Dokumente gemeint sind, um welche Jahre es geht und ob sie an die vorige anknüpft. Das sind feste Regeln und kein LLM, denn davon hängt ab, wessen Nummer in der Antwort steht:
 
-| Nachricht | Gesucht wird bei |
-| --- | --- |
-| „meine Steuernummer“, „die Miete“ | der Person, die fragt |
-| „Annas Steuernummer“, „die Steuernummer von Anna“ | Anna |
-| „Annas und mein Gehalt“, „Wann habe ich Anna Geld überwiesen?“ | beiden |
-| „von allen“, „Suche bei allen“ | allen |
+| Nachricht                                                      | Gesucht wird bei      |
+| -------------------------------------------------------------- | --------------------- |
+| „meine Steuernummer“, „die Miete“                              | der Person, die fragt |
+| „Annas Steuernummer“, „die Steuernummer von Anna“              | Anna                  |
+| „Annas und mein Gehalt“, „Wann habe ich Anna Geld überwiesen?“ | beiden                |
+| „von allen“, „Suche bei allen“                                 | allen                 |
 
 - **Gemeinsame Dokumente** sind immer dabei.
 - **Harter Filter:** Das LLM bekommt von anderen Personen nichts. Mit Jahr, Absender und Kategorie ist es anders, sie ändern nur die Reihenfolge.
@@ -825,12 +860,12 @@ So gut wie alles, was die App kann, soll auch per Nachricht gehen. Der `Funktion
 
 Texterkennung, Einordnung, Suche und Antworten messen sich alle am selben Satz in `backend/src/test/resources/testsatz`:
 
-| Teil | Inhalt |
-| --- | --- |
-| `dokumente/` | 100 Dokumente der erfundenen Familie Beispiel, je eine Textdatei. Oben stehen die erwarteten Angaben, unter `---` der Inhalt |
-| `fragen.yaml` | 50 Fragen mit Antwort und Fundstelle, davon 6 ohne Antwort in den Dokumenten und 4 zu Dokumenten mit eingebauten Anweisungen an das LLM |
-| `gespraeche.yaml` | Gespräche, in denen Jonas und Mira nach sich und einander fragen, samt Nachfragen |
-| `schriften/` | Liberation, unter der SIL Open Font License |
+| Teil              | Inhalt                                                                                                                                  |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `dokumente/`      | 100 Dokumente der erfundenen Familie Beispiel, je eine Textdatei. Oben stehen die erwarteten Angaben, unter `---` der Inhalt            |
+| `fragen.yaml`     | 50 Fragen mit Antwort und Fundstelle, davon 6 ohne Antwort in den Dokumenten und 4 zu Dokumenten mit eingebauten Anweisungen an das LLM |
+| `gespraeche.yaml` | Gespräche, in denen Jonas und Mira nach sich und einander fragen, samt Nachfragen                                                       |
+| `schriften/`      | Liberation, unter der SIL Open Font License                                                                                             |
 
 Im Repository stehen nur Texte. `Testsatz.schreibe` macht daraus die Dateien, jedes Mal gleich: 40 PDF mit Text, 20 saubere und 20 schlechte Scans und 20 Handyfotos. Manche Scans liegen falsch herum, manche Fotos sind nur per EXIF gedreht. Zum Ansehen schreibt dieser Befehl alle nach `backend/target/testsatz/dateien`:
 
@@ -856,10 +891,10 @@ WUEHLMAUS_TEST_LLM='http://localhost:11434 qwen3:0.6b' ./mvnw test -Dtest=Testsa
 
 Diese Befehle laufen auch bei jedem Pull Request. Schlägt einer fehl, wird der Pull Request rot.
 
-| Teil | Bauen und Tests | Format prüfen | Format herstellen |
-| --- | --- | --- | --- |
-| `backend/` | `./mvnw verify` | in `verify` enthalten | `./mvnw spotless:apply` |
-| `frontend/` | `npm run test:einmal` und `npm run build` | `npm run format:pruefen` | `npm run format` |
+| Teil        | Bauen und Tests                           | Format prüfen            | Format herstellen       |
+| ----------- | ----------------------------------------- | ------------------------ | ----------------------- |
+| `backend/`  | `./mvnw verify`                           | in `verify` enthalten    | `./mvnw spotless:apply` |
+| `frontend/` | `npm run test:einmal` und `npm run build` | `npm run format:pruefen` | `npm run format`        |
 
 Den Testsatz der Dateiablage gegen eine echte Netzwerkfreigabe startet `deploy/pruefung/netzwerkfreigabe.sh`. Es braucht Linux mit `cifs-utils`, Docker und `sudo`. Ohne das Skript wird dieser Test übersprungen.
 
@@ -871,11 +906,11 @@ WUEHLMAUS_TEST_LLM='http://localhost:11434 qwen3:0.6b' ./mvnw test -Dtest=Echter
 
 Für Docker gibt es drei Skripte. Sie prüfen die Images, die `docker compose build` in `deploy/` gebaut hat:
 
-| Skript | Prüft |
-| --- | --- |
-| `deploy/pruefung/image-inhalt.sh` | In den Images liegen nur die fertige Anwendung und Pakete der Distribution, kein Quelltext, kein README, kein Wiki |
-| `deploy/pruefung/sicherheit.sh` | Bekannte Lücken in Images und Bausteinen, Geheimnisse im Verlauf, siehe [Sicherheitslücken](#sicherheitslücken) |
-| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, eine leere Installation lässt sich im Browser einrichten, auch nach Abbruch und Neustart, das erste Konto entsteht nur mit dem Code vom Gerät, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel, ohne Dateiablage oder mit einem ausgeschalteten LLM läuft die Anwendung mit einem Hinweis weiter, das Backend erreicht das eigene Gerät und sonst nur eingestellte Ziele, das eingebaute Modell wird einmal geladen und hat keinen Weg ins Internet, jeder Abschnitt hat Volltext und Vektor, die Suche findet ein Dokument nach seiner Bedeutung, vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, und bleiben unverändert, Dateien im Eingang werden von selbst zu Dokumenten und lassen sich zurücklegen, im Browser lassen sie sich suchen, öffnen und herunterladen, eine beschädigte Datei steht nur beim Stand des Einlesens und lässt sich ergänzen, im Chat erscheint eine Antwort Wort für Wort und übersteht das Neuladen, Dokumente sind von selbst eingeordnet, Vorschläge lassen sich im Eingang bestätigen und ändern, daraus entstehen Regeln, wer ein Dokument bekommt, erfährt das beim Öffnen der App genau einmal, ein Dokument lässt sich im Chat umbenennen und wieder zurück, der Chat zeigt ein Dokument und den Stand des Einlesens und führt in die Einstellungen, eine Steuernummer von einem Scan steht auch ohne LLM sofort da und lässt sich berichtigen und umhängen, ein Neustart verliert keine Daten, ein ausgesperrter Verwalter kommt mit dem Befehl am Gerät wieder hinein, das Protokoll enthält keine Inhalte |
+| Skript                            | Prüft                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `deploy/pruefung/image-inhalt.sh` | In den Images liegen nur die fertige Anwendung und Pakete der Distribution, kein Quelltext, kein README, kein Wiki                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `deploy/pruefung/sicherheit.sh`   | Bekannte Lücken in Images und Bausteinen, Geheimnisse im Verlauf, siehe [Sicherheitslücken](#sicherheitslücken)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `deploy/pruefung/betrieb.sh`      | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, eine leere Installation lässt sich im Browser einrichten, auch nach Abbruch und Neustart, das erste Konto entsteht nur mit dem Code vom Gerät, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel, ohne Dateiablage oder mit einem ausgeschalteten LLM läuft die Anwendung mit einem Hinweis weiter, das Backend erreicht das eigene Gerät und sonst nur eingestellte Ziele, das eingebaute Modell wird einmal geladen und hat keinen Weg ins Internet, jeder Abschnitt hat Volltext und Vektor, die Suche findet ein Dokument nach seiner Bedeutung, vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, und bleiben unverändert, die Sicherung ist ohne Schlüssel nicht lesbar, ein volles oder fehlendes Ziel führt zur Warnung, Dateien im Eingang werden von selbst zu Dokumenten und lassen sich zurücklegen, im Browser lassen sie sich suchen, öffnen und herunterladen, eine beschädigte Datei steht nur beim Stand des Einlesens und lässt sich ergänzen, im Chat erscheint eine Antwort Wort für Wort und übersteht das Neuladen, Dokumente sind von selbst eingeordnet, Vorschläge lassen sich im Eingang bestätigen und ändern, daraus entstehen Regeln, wer ein Dokument bekommt, erfährt das beim Öffnen der App genau einmal, ein Dokument lässt sich im Chat umbenennen und wieder zurück, der Chat zeigt ein Dokument und den Stand des Einlesens und führt in die Einstellungen, eine Steuernummer von einem Scan steht auch ohne LLM sofort da und lässt sich berichtigen und umhängen, ein Neustart verliert keine Daten, ein ausgesperrter Verwalter kommt mit dem Befehl am Gerät wieder hinein, das Protokoll enthält keine Inhalte |
 
 `betrieb.sh` startet ein eigenes Compose-Projekt auf Port 18080 und räumt es wieder ab. Eine laufende Installation bleibt unberührt. Es braucht Node.js, `npm ci` in `frontend/` und einmal `npx playwright install chromium`.
 
@@ -887,12 +922,12 @@ Für Docker gibt es drei Skripte. Sie prüfen die Images, die `docker compose bu
 
 Jeder Pull Request und jeder Stand von `develop` und `main` wird geprüft (`.github/workflows/sicherheit.yml`), beide Zweige außerdem jeden Tag, weil neue Lücken auch ohne Änderung am Code bekannt werden. Den täglichen Lauf startet GitHub nur, wenn die Datei in `main` liegt, und schaltet ihn ab, wenn sich im Repository 60 Tage lang nichts tut.
 
-| Prüfung | Werkzeug | Lässt den Bau scheitern |
-| --- | --- | --- |
-| Alle Images aus `deploy/compose.yaml`, darin auch die Bibliotheken des Backends | Trivy | hohe und kritische Lücken, für die es eine Korrektur gibt |
-| Bausteine des Frontends samt Werkzeugen zum Bauen | Trivy | ebenso |
-| Geheimnisse in allen Commits des Zweigs | Gitleaks | jeder Fund |
-| Eigener Code | CodeQL | Funde ab Schwere 7,0, außer in Tests |
+| Prüfung                                                                         | Werkzeug | Lässt den Bau scheitern                                   |
+| ------------------------------------------------------------------------------- | -------- | --------------------------------------------------------- |
+| Alle Images aus `deploy/compose.yaml`, darin auch die Bibliotheken des Backends | Trivy    | hohe und kritische Lücken, für die es eine Korrektur gibt |
+| Bausteine des Frontends samt Werkzeugen zum Bauen                               | Trivy    | ebenso                                                    |
+| Geheimnisse in allen Commits des Zweigs                                         | Gitleaks | jeder Fund                                                |
+| Eigener Code                                                                    | CodeQL   | Funde ab Schwere 7,0, außer in Tests                      |
 
 Alles andere steht nur in der Ausgabe. Gefunden wird nur, was öffentlich bekannt ist. Nicht geprüft werden Bibliotheken, die nur die Tests oder das Bauen des Backends brauchen, und die Images, in denen gebaut wird. Beides wird nicht ausgeliefert.
 

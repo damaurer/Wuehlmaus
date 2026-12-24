@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import javax.crypto.AEADBadTagException;
+import javax.crypto.SecretKey;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.SmartInitializingSingleton;
@@ -136,6 +137,16 @@ public class Zugaenge implements SmartInitializingSingleton {
     public void loesche(UUID id) {
         jdbc.sql("delete from zugang where id = ?").param(id).update();
         unlesbar.remove(id);
+    }
+
+    /**
+     * Ein Schlüssel für etwas anderes als Zugangsdaten, etwa die Sicherung. Er entsteht aus der neuesten Version des
+     * Hauptschlüssels und ist für denselben Zweck immer gleich.
+     *
+     * @return leer, wenn der Hauptschlüssel fehlt oder unbrauchbar ist
+     */
+    public Optional<SecretKey> ableitung(String zweck) {
+        return Optional.ofNullable(schluessel).map(aktuell -> aktuell.ableitung(zweck));
     }
 
     private Hauptschluessel schluessel() {
