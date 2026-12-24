@@ -53,8 +53,8 @@ pruefe_luecken() { # Name, danach Art und Ziel für Trivy
   "$trivy" "$@" --quiet --scanners vuln --format json --output "$arbeit/funde.json"
   jq -r '[.Results[]?.Vulnerabilities[]?]
     | if length == 0 then "Keine bekannten Lücken" else
-        (group_by(.Severity)[] | "\(.[0].Severity): \(length), davon mit Korrektur \(map(select(.FixedVersion // "" != "")) | length)"),
-        (map(select((.Severity | IN("HIGH", "CRITICAL")) and (.FixedVersion // "" == ""))) | group_by(.VulnerabilityID)[]
+        (group_by(.Severity)[] | "\(.[0].Severity): \(length), davon mit Korrektur \(map(select(.FixedVersion)) | length)"),
+        (map(select((.Severity | IN("HIGH", "CRITICAL")) and (.FixedVersion | not))) | group_by(.VulnerabilityID)[]
           | "  ohne Korrektur: \(.[0].VulnerabilityID) \(.[0].Severity) \(map(.PkgName) | unique | join(", "))")
       end' "$arbeit/funde.json"
   # Der zweite Lauf nutzt die Ergebnisse des ersten und zeigt nur, was den Bau scheitern lässt.
