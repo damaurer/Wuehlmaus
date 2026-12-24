@@ -24,7 +24,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -105,12 +104,13 @@ class AntwortgueteLauf {
         }
         Path datei = Path.of("target", "testsatz", angaben[1].replaceAll("[^A-Za-z0-9.]+", "-"), "assistent.md");
         Files.createDirectories(datei.getParent());
-        // WUEHLMAUS_TEST_TEIL=2/5 stellt nur jede fünfte Frage, ab der zweiten.
-        String[] teil = Objects.requireNonNullElse(System.getenv("WUEHLMAUS_TEST_TEIL"), "1/1")
-                .split("/");
+        String nur = System.getenv("WUEHLMAUS_TEST_FRAGEN");
         List<Ergebnis> ergebnisse = new ArrayList<>();
         List<Testfrage> fragen = Testsatz.fragen();
-        for (int i = Integer.parseInt(teil[0]) - 1; i < fragen.size(); i += Integer.parseInt(teil[1])) {
+        for (int i = 0; i < fragen.size(); i++) {
+            if (nur != null && !List.of(nur.split(",")).contains(String.valueOf(i + 1))) {
+                continue;
+            }
             Testfrage frage = fragen.get(i);
             Ergebnis ergebnis = stelle(personen.get(frage.von()), frage);
             ergebnisse.add(ergebnis);
@@ -155,8 +155,7 @@ class AntwortgueteLauf {
                         + frage.dokumente().stream()
                                 .map(name -> Testsatz.dokument(name).text())
                                 .collect(Collectors.joining("\n")));
-        return new Ergebnis(
-                frage, fertig, richtig, quellen, falsch);
+        return new Ergebnis(frage, fertig, richtig, quellen, falsch);
     }
 
     private static String bericht(String modell, List<Ergebnis> ergebnisse) {
@@ -171,8 +170,7 @@ class AntwortgueteLauf {
         zeile(
                 text,
                 "Richtiges Dokument als Quelle genannt",
-                mit.stream().filter(e -> e.quellen().stream()
-                        .anyMatch(e.frage().dokumente()::contains)),
+                mit.stream().filter(e -> e.quellen().stream().anyMatch(e.frage().dokumente()::contains)),
                 mit);
         zeile(
                 text,

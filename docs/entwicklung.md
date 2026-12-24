@@ -454,12 +454,13 @@ Das LLM benutzt nur, wer sich von der Klasse `Llm` im Modul `modelle` mit `model
 `Grundlagen` stellt zusammen, was das LLM bekommt, `Antwortpruefung` vergleicht danach, was es geschrieben hat:
 
 - **Nur wenige Textstellen:** Es sind die besten Abschnitte aus höchstens fünf Dokumenten, zusammen bis zu 9.000 Zeichen, nie ganze Dokumente. Kann das LLM laut Verbindungstest nur kurze Texte lesen, sind es weniger. Gefunden sind sie mit den Rechten der Person, das LLM bekommt also nichts, was sie nicht sehen darf.
+- **Was fehlt, sagt die App dazu:** Steht ein Jahr oder eine Nummer aus der Frage in keiner Textstelle, erfährt das LLM das. Sonst nehmen kleine Modelle für 2020 gern die Abrechnung von 2022.
 - **Quellen:** Das LLM schreibt `[2]` hinter eine Aussage, die Oberfläche macht daraus einen Link. Verweise auf Dokumente, die es nicht bekommen hat, fallen weg. Stehen im Satz Nummern, bleiben nur Verweise auf Dokumente, in denen sie vorkommen, notfalls wird der Verweis ergänzt.
 - **Nummern, Beträge und Daten** (`Zahlen`) werden unabhängig von der Schreibweise mit den Textstellen verglichen. Was dort nicht steht, landet in `unbelegt` und ist in der Oberfläche markiert. Das gilt auch für richtig Ausgerechnetes, etwa eine Summe. Einzelne Ziffern ohne Währung zählen nicht.
 - **Grenze der Prüfung:** Sie ist reiner Textvergleich. Eine Nummer, die in einer Textstelle steht, aber zu etwas anderem gehört, fällt nicht auf.
 - **Nichts gefunden:** Dafür gibt die Anweisung einen festen Satz vor. `beleglage` ist dann `NICHTS_GEFUNDEN`, und die ähnlichen Dokumente sind nur auf Wunsch zu sehen.
 - **Später beschränkt:** `nachricht_beleg` hält fest, aus welchen Dokumenten eine Antwort stammen kann: alle, die das LLM dafür gelesen hat, und alle hinter früheren Antworten, die es mitbekam. Darf die Person eines davon nicht mehr sehen, oder ist es gelöscht, liefert `nachrichtentext()` nichts mehr, und im Gespräch steht nur, dass die Antwort nicht mehr verfügbar ist. An dieser Funktion vorbei gibt die Datenbank den Text nicht heraus. Wird die Beschränkung aufgehoben, ist die Antwort wieder da.
-- **Messen:** [messungen/antworten.md](messungen/antworten.md). Mit eigenem LLM, echter Suche und allen 50 Fragen des Testsatzes: `WUEHLMAUS_TEST_LLM='http://localhost:11434 qwen3.5:4b' ./mvnw test -Dtest=AntwortgueteLauf`. Der Bericht liegt danach unter `backend/target/testsatz/<Modell>/assistent.md`. `WUEHLMAUS_TEST_TEIL=1/5` stellt nur jede fünfte Frage.
+- **Messen:** [messungen/antworten.md](messungen/antworten.md). Mit eigenem LLM, echter Suche und allen 50 Fragen des Testsatzes: `WUEHLMAUS_TEST_LLM='http://localhost:11434 qwen3.5:4b' ./mvnw test -Dtest=AntwortgueteLauf`. Der Bericht liegt danach unter `backend/target/testsatz/<Modell>/assistent.md`. `WUEHLMAUS_TEST_FRAGEN=2,42` stellt nur diese.
 
 ## Testdokumente
 

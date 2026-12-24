@@ -188,11 +188,21 @@ class GespraecheTest {
     }
 
     @Test
+    void dasLlmErfaehrtWennEinJahrAusDerFrageNirgendsSteht() throws Exception {
+        beleg("Starenkastenrechnung von 2022", 1);
+        fertig(beginne("Starenkastenrechnung 2020").id());
+        assertThat(letzteFrage()).contains("In keiner Textstelle steht 2020.");
+        fertig(beginne("Starenkastenrechnung 2022").id());
+        assertThat(letzteFrage()).doesNotContain("In keiner Textstelle");
+    }
+
+    @Test
     void wasDiePersonNichtSehenDarfBekommtAuchDasLlmNicht() throws Exception {
         UUID dokument = beleg("Igelhausrechnung 999,99 EUR", 1);
         daten.beschraenkeDokument(dokument);
         Nachricht antwort = fertig(beginne("Igelhausrechnung").id());
         assertThat(letzteFrage()).contains("keine Textstelle gefunden").doesNotContain("999,99");
+        assertThat(letzteFrage()).doesNotContain("Hinweis");
         assertThat(antwort.karten()).isEmpty();
     }
 

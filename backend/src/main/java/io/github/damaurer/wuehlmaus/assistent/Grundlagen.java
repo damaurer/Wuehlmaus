@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.messages.AssistantMessage;
@@ -157,10 +158,20 @@ class Grundlagen {
                 .single();
         String stellen = vorlage.leer()
                 ? "Zu dieser Nachricht hat die Suche keine Textstelle gefunden."
-                : "Textstellen aus den Dokumenten:\n\n" + vorlage.alles();
+                : "Textstellen aus den Dokumenten:\n\n" + vorlage.alles() + fehlendes(frage, vorlage);
         ergebnis.add(new UserMessage("Heute ist der %s. Es schreibt %s.\n\n%s\n\nNachricht von %2$s: %4$s"
                 .formatted(heute(), name, stellen, frage)));
         return ergebnis;
+    }
+
+    /** Kleine Modelle nehmen sonst für 2020 gern die Abrechnung von 2022. */
+    private static String fehlendes(String frage, Vorlage vorlage) {
+        String fehlt = new Zahlen(vorlage.alles())
+                .fehlende(frage).stream()
+                        .map(marke -> frage.substring(marke.anfang(), marke.ende()))
+                        .distinct()
+                        .collect(Collectors.joining(", "));
+        return fehlt.isEmpty() ? "" : "\n\nHinweis der App: In keiner Textstelle steht " + fehlt + ".";
     }
 
     /** Zahlen, die in einer früheren Antwort nicht belegt waren, sind es auch jetzt nicht. */
