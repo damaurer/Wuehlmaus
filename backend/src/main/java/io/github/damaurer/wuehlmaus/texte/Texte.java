@@ -179,7 +179,9 @@ class Texte {
                 zeilen.size() + 1,
                 seite.text(),
                 klein(seite.gewinnung()),
-                seite.gewinnung() == Gewinnung.TEXTEBENE ? json(seite.woerter()) : null
+                seite.gewinnung() == Gewinnung.TEXTEBENE || seite.gewinnung() == Gewinnung.TEXTEBENE_SCAN
+                        ? json(seite.woerter())
+                        : null
             });
         }
         schuebe.batchUpdate(

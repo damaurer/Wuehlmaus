@@ -59,6 +59,11 @@ public final class LlmAttrappe implements AutoCloseable {
     /** Womit sie zuletzt danach gefragt wurde. */
     public volatile JsonNode letzteEinordnung;
 
+    /** Was sie auf die Frage nach Fakten in einem Dokument antwortet. */
+    public volatile String fakten = "{\"angaben\": []}";
+    /** Womit sie danach gefragt wurde. */
+    public final List<JsonNode> faktenAnfragen = new CopyOnWriteArrayList<>();
+
     /** Die Teile einer fortlaufenden Antwort. */
     public volatile List<String> teile = List.of("Bereit.");
     /** So viele Teile darf eine fortlaufende Antwort noch schicken, vor weiteren wartet sie. */
@@ -252,6 +257,10 @@ public final class LlmAttrappe implements AutoCloseable {
         if (anfrage.path("response_format").toString().contains("kategorie")) {
             letzteEinordnung = anfrage;
             return einordnung;
+        }
+        if (anfrage.path("response_format").toString().contains("bezeichnung")) {
+            faktenAnfragen.add(anfrage);
+            return fakten;
         }
         if (anfrage.has("response_format") && kenntFormat) {
             return "{\"brief_datum\": \"2025-11-03\", \"brief_betrag\": 487.36}";

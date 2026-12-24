@@ -25,6 +25,7 @@ import org.apache.pdfbox.pdmodel.font.PDFont;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts.FontName;
 import org.apache.pdfbox.pdmodel.graphics.image.LosslessFactory;
+import org.apache.pdfbox.pdmodel.graphics.state.RenderingMode;
 import org.apache.pdfbox.pdmodel.interactive.form.PDAcroForm;
 import org.apache.pdfbox.pdmodel.interactive.form.PDTextField;
 import org.apache.pdfbox.util.Matrix;
@@ -242,6 +243,27 @@ class DateileserTest {
                         Seite.BILD,
                         new Seite("", Gewinnung.TEXTEBENE),
                         Seite.BILD);
+    }
+
+    /** Scanner und Apps legen den erkannten Text unsichtbar über das Bild. Er kann falsch sein. */
+    @Test
+    void erkenntTextDenEinScannerAbgelesenHat() throws IOException {
+        String text = "Sehr geehrte Damen und Herren, wir bestaetigen den Eingang Ihrer Rechnung. ".repeat(4);
+        Lesung lesung = pdf(pdf -> {
+            PDPage seite = seite(pdf);
+            zeichneScan(pdf, seite);
+            try (var inhalt = new PDPageContentStream(pdf, seite, PDPageContentStream.AppendMode.APPEND, true, true)) {
+                inhalt.beginText();
+                inhalt.setRenderingMode(RenderingMode.NEITHER);
+                inhalt.setFont(SCHRIFT, 4);
+                inhalt.newLineAtOffset(10, 700);
+                inhalt.showText(text);
+                inhalt.endText();
+            }
+        });
+        assertThat(lesung.seiten()).extracting(Seite::gewinnung).containsExactly(Gewinnung.TEXTEBENE_SCAN);
+        assertThat(lesung.seiten().getFirst().text()).isEqualTo(text.strip());
+        assertThat(lesung.seiten().getFirst().woerter()).isNotEmpty();
     }
 
     /** So sieht es aus, wenn ein Programm die Schrift mit falscher Zuordnung speichert. */

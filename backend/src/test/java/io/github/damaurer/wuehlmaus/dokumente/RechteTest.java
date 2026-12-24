@@ -251,7 +251,16 @@ class RechteTest {
                              select from pg_attribute a
                               where a.attrelid = c.oid and a.attname in ('dokument_id', 'ordner_id', 'dokumente')))
                         """).query(String.class).list());
-        assertThat(tabellen).contains("dokument", "ordner", "datei", "herkunft", "dokument_sichtbar", "aktion");
+        assertThat(tabellen)
+                .contains(
+                        "dokument",
+                        "ordner",
+                        "datei",
+                        "herkunft",
+                        "dokument_sichtbar",
+                        "aktion",
+                        "fakt",
+                        "fakt_geltung");
         for (String tabelle : tabellen) {
             String abfrage = "select count(*) from " + tabelle + " t where t::text like any (array[?, ?])";
             Object[] gesucht = {"%" + geheim.id() + "%", "%" + ordner + "%"};
@@ -328,6 +337,10 @@ class RechteTest {
         daten.aendere(
                 "insert into seite (dokument_id, nr, text, gewinnung) values (?, 1, ?, 'struktur')", dokument, INHALT);
         daten.aendere("insert into abschnitt (dokument_id, seite, nr, text) values (?, 1, 1, ?)", dokument, INHALT);
+        daten.aendere("""
+                insert into fakt (dokument_id, seite, anfang, ende, art, bezeichnung, wert, vergleichswert, pruefung)
+                values (?, 1, 0, 5, 'sonstiges', 'Tier', 'Zaunk', 'ZAUNK', 'text')
+                """, dokument);
         UUID quelle = daten.neu("insert into quelle (art, name) values ('ordner', 'Test') returning id");
         daten.aendere("""
                 insert into datei (dokument_id, quelle_id, pfad, sha256, groesse, mime)

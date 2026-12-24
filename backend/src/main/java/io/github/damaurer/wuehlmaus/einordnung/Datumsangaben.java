@@ -10,7 +10,7 @@ import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
 
 /** Welche Tage in einem Text stehen, egal in welcher Schreibweise. */
-final class Datumsangaben {
+public final class Datumsangaben {
 
     private static final List<String> MONATE =
             List.of("jan", "feb", "mär", "apr", "mai", "jun", "jul", "aug", "sep", "okt", "nov", "dez");
@@ -23,7 +23,7 @@ final class Datumsangaben {
 
     private Datumsangaben() {}
 
-    static Set<LocalDate> in(String text) {
+    public static Set<LocalDate> in(String text) {
         String klein = text.toLowerCase(Locale.GERMAN);
         Set<LocalDate> tage = new HashSet<>();
         ZIFFERN.matcher(klein).results().forEach(t -> ergaenze(tage, zahl(t, 3), zahl(t, 2), zahl(t, 1)));

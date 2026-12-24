@@ -22,6 +22,7 @@ import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.font.PDFont;
 import org.apache.pdfbox.pdmodel.graphics.image.PDImage;
+import org.apache.pdfbox.pdmodel.graphics.state.RenderingMode;
 import org.apache.pdfbox.pdmodel.interactive.form.PDAcroForm;
 import org.apache.pdfbox.rendering.ImageType;
 import org.apache.pdfbox.rendering.PDFRenderer;
@@ -90,7 +91,8 @@ final class PdfLeser {
             brauchbar = false;
         }
         if (brauchbar) {
-            sammler.nimm(text, Gewinnung.TEXTEBENE, leser.woerter);
+            Gewinnung gewinnung = leser.unsichtbar * 2 > leser.zeichen ? Gewinnung.TEXTEBENE_SCAN : Gewinnung.TEXTEBENE;
+            sammler.nimm(text, gewinnung, leser.woerter);
         } else {
             sammler.nimm("", null);
         }
@@ -126,6 +128,8 @@ final class PdfLeser {
         private final List<Rohwort> woerter = new ArrayList<>();
         private int zeichen;
         private int unlesbar;
+        /** Programme zur Texterkennung legen ihren Text so über das Bild der Seite. */
+        private int unsichtbar;
 
         Seitenleser(PDPage seite) {
             groesse = seite.getCropBox();
@@ -201,6 +205,9 @@ final class PdfLeser {
         @Override
         protected void showGlyph(Matrix lage, PDFont schrift, int code, Vector vorschub) throws IOException {
             zeichen++;
+            if (getGraphicsState().getTextState().getRenderingMode() == RenderingMode.NEITHER) {
+                unsichtbar++;
+            }
             String buchstabe = schrift.toUnicode(code);
             if (buchstabe == null || buchstabe.codePoints().anyMatch(Seitenleser::ohneBedeutung)) {
                 unlesbar++;
