@@ -109,6 +109,11 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
       await page.locator('main li').filter({ hasText: 'Bescheid.pdf' }).locator('h2 a').click();
       await expect(page.locator('.wort').first()).toBeInViewport();
       await istBenutzbar(page, code, richtung);
+      const zugriff = page.locator('app-beschraenkung-abschnitt');
+      await zugriff.locator('button').click();
+      await zugriff.locator('input[type=radio]').last().check();
+      await expect(zugriff.locator('.vorschau p').first()).toBeVisible();
+      await istBenutzbar(page, code, richtung);
       await page.goto('/dokumente?wer=alle&frage=Laubbläser');
       await page
         .locator('main li')
@@ -127,6 +132,12 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
 
       await page.goto('/dokumente/verlauf?wer=alle');
       await expect(page.locator('app-verlaufsliste li').first()).toBeVisible();
+      await istBenutzbar(page, code, richtung);
+
+      await page.goto('/dokumente/ordner');
+      await page.locator('main li button').first().click();
+      await page.locator('main li input[type=radio]').last().check();
+      await expect(page.locator('main li .vorschau p').first()).toBeVisible();
       await istBenutzbar(page, code, richtung);
 
       await page.goto('/eingang/regeln');

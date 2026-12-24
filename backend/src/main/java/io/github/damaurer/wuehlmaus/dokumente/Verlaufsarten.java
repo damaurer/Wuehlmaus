@@ -1,6 +1,7 @@
 package io.github.damaurer.wuehlmaus.dokumente;
 
 import io.github.damaurer.wuehlmaus.api.Text;
+import io.github.damaurer.wuehlmaus.dokumente.Beschraenkungen.Sichtregel;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
@@ -23,6 +24,7 @@ class Verlaufsarten {
     static final String BESTAETIGT = "einordnung_bestaetigt";
     static final String VERSCHOBEN = "dokument_verschoben";
     static final String DATEI = "datei_verschoben";
+    static final String BESCHRAENKT = "beschraenkung_geaendert";
 
     private static final String TITEL = "titel";
     private static final String ORDNER = "ordner";
@@ -386,6 +388,65 @@ class Verlaufsarten {
         @Override
         public void nimmZurueck(UUID ich, Eintrag<Ortsstand> eintrag, boolean sichtBestaetigt) {
             verschieben.stelleHer(ich, eintrag.dokument(), eintrag.vorher().stand(), eintrag.id(), sichtBestaetigt);
+        }
+    }
+
+    /** Nur am Dokument selbst. Was für einen Ordner gilt, betrifft kein einzelnes. */
+    @Component
+    static class Beschraenkt implements Verlaufsart<Sichtregel> {
+
+        private final Beschraenkungen beschraenkungen;
+
+        Beschraenkt(Beschraenkungen beschraenkungen) {
+            this.beschraenkungen = beschraenkungen;
+        }
+
+        @Override
+        public String art() {
+            return BESCHRAENKT;
+        }
+
+        @Override
+        public Class<Sichtregel> stand() {
+            return Sichtregel.class;
+        }
+
+        @Override
+        public Text text(Eintrag<Sichtregel> eintrag) {
+            return eintrag.nachher().beschraenkt()
+                    ? Text.von("verlauf.beschraenkt", "namen", beschraenkungen.beschreibe(eintrag.nachher()))
+                    : Text.von("verlauf.nichtBeschraenkt");
+        }
+
+        @Override
+        public String gegenstand(Eintrag<Sichtregel> eintrag) {
+            return "beschraenkung";
+        }
+
+        @Override
+        public boolean ruecknehmbar() {
+            return true;
+        }
+
+        @Override
+        public @Nullable Hindernis hindernis(UUID ich, Eintrag<Sichtregel> eintrag) {
+            if (!beschraenkungen.giltNoch(eintrag.dokument(), eintrag.nachher())) {
+                return Hindernis.inzwischenAnders();
+            }
+            return beschraenkungen.gibtEsNoch(Objects.requireNonNull(eintrag.vorher()))
+                    ? null
+                    : new Hindernis(Text.von("beschraenkung.fehler.gruppeWeg"));
+        }
+
+        @Override
+        public void nimmZurueck(UUID ich, Eintrag<Sichtregel> eintrag, boolean sichtBestaetigt) {
+            beschraenkungen.stelleHer(
+                    ich,
+                    eintrag.dokument(),
+                    eintrag.nachher(),
+                    Objects.requireNonNull(eintrag.vorher()),
+                    eintrag.id(),
+                    sichtBestaetigt);
         }
     }
 

@@ -196,6 +196,9 @@
             (veraltet)="ladeNeu()"
           />
         </section>
+        <section>
+          <app-beschraenkung-abschnitt [nummer]="nummer()!" (veraltet)="ladeNeu()" />
+        </section>
         @if (einzelheiten.value().bewegungen.length) {
           <app-umzuege
             [nummer]="nummer()!"

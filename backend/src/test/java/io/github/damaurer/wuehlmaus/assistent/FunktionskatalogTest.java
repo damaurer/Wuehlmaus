@@ -112,7 +112,7 @@ class FunktionskatalogTest {
                 "Bitte lösche Dokument 12 endgültig!",
                 "Kannst du bitte die alte Rechnung löschen?",
                 "Ändere den Absender von Dokument 12",
-                "Beschränke den Arbeitsvertrag auf mich",
+                "Sperre den Arbeitsvertrag für Max",
                 "Lege einen Ordner Urlaub an",
                 "Spiele die Sicherung von gestern zurück",
                 "Schicke die Rechnung an die Versicherung",

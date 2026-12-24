@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Gruppen verwalten. Dass das nur der Verwalter darf, prüft {@link Gruppen}. */
+/** Gruppen verwalten. Was davon nur der Verwalter darf, prüft {@link Gruppen}. */
 @RestController
 @RequestMapping("/gruppen")
 class GruppenController {
@@ -37,6 +37,12 @@ class GruppenController {
     @GetMapping
     List<Gruppe> alle() {
         return gruppen.alle();
+    }
+
+    /** Für alle, die festlegen, wer etwas sehen darf. */
+    @GetMapping("/namen")
+    List<Gruppe> zurWahl() {
+        return gruppen.zurWahl();
     }
 
     @PostMapping

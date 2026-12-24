@@ -283,6 +283,98 @@
         "tags" : [ "dokumente-controller" ]
       }
     },
+    "/api/dokumente/{nummer}/beschraenkung" : {
+      "get" : {
+        "operationId" : "sichtbarkeit",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Sichtbarkeit"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "beschraenkungen-controller" ]
+      },
+      "put" : {
+        "operationId" : "beschraenke",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Beschraenkungswunsch"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "beschraenkungen-controller" ]
+      }
+    },
+    "/api/dokumente/{nummer}/beschraenkung/vorschau" : {
+      "post" : {
+        "operationId" : "zeigeVorschau",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Beschraenkungswunsch"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Sichtvorschau"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "beschraenkungen-controller" ]
+      }
+    },
     "/api/dokumente/{nummer}/bewegungen/{bewegung}/ruecknahme" : {
       "post" : {
         "operationId" : "legeZurueck",
@@ -1025,6 +1117,27 @@
         "tags" : [ "gruppen-controller" ]
       }
     },
+    "/api/gruppen/namen" : {
+      "get" : {
+        "operationId" : "zurWahl",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Gruppe"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gruppen-controller" ]
+      }
+    },
     "/api/gruppen/{id}" : {
       "delete" : {
         "operationId" : "loesche",
@@ -1236,6 +1349,94 @@
           }
         },
         "tags" : [ "neuigkeiten-controller" ]
+      }
+    },
+    "/api/ordner" : {
+      "get" : {
+        "operationId" : "ordner",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Ordnerzeile"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "beschraenkungen-controller" ]
+      }
+    },
+    "/api/ordner/{id}/beschraenkung" : {
+      "put" : {
+        "operationId" : "beschraenkeOrdner",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Beschraenkungswunsch"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "beschraenkungen-controller" ]
+      }
+    },
+    "/api/ordner/{id}/beschraenkung/vorschau" : {
+      "post" : {
+        "operationId" : "zeigeVorschauZumOrdner",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Beschraenkungswunsch"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Sichtvorschau"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "beschraenkungen-controller" ]
       }
     },
     "/api/personen" : {
@@ -1958,6 +2159,21 @@
           }
         },
         "required" : [ "befehle", "ergebnis", "punkt", "text" ]
+      },
+      "Beschraenkungswunsch" : {
+        "type" : "object",
+        "properties" : {
+          "nachher" : {
+            "$ref" : "#/components/schemas/Sichtregel"
+          },
+          "sichtBestaetigt" : {
+            "type" : "boolean"
+          },
+          "vorher" : {
+            "$ref" : "#/components/schemas/Sichtregel"
+          }
+        },
+        "required" : [ "nachher", "vorher" ]
       },
       "Bestaetigung" : {
         "type" : "object",
@@ -2877,6 +3093,61 @@
         },
         "required" : [ "adresse", "art", "bis", "text" ]
       },
+      "Ordnerebene" : {
+        "type" : "object",
+        "properties" : {
+          "ordner" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "pfad" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "regel" : {
+            "$ref" : "#/components/schemas/Sichtregel"
+          }
+        },
+        "required" : [ "ordner", "pfad", "regel" ]
+      },
+      "Ordnerzeile" : {
+        "type" : "object",
+        "properties" : {
+          "alle" : {
+            "type" : "boolean"
+          },
+          "besitzer" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "dokumente" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "pfad" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "regel" : {
+            "$ref" : "#/components/schemas/Sichtregel"
+          },
+          "sehen" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [ "alle", "dokumente", "id", "pfad", "regel", "sehen" ]
+      },
       "Passwortwechsel" : {
         "type" : "object",
         "properties" : {
@@ -3018,6 +3289,90 @@
           }
         },
         "required" : [ "befehle", "dateien", "einrichtbar", "laeuft", "selberDatentraeger", "text", "zustand" ]
+      },
+      "Sichtbarkeit" : {
+        "type" : "object",
+        "properties" : {
+          "alle" : {
+            "type" : "boolean"
+          },
+          "imEingang" : {
+            "type" : "boolean"
+          },
+          "ordner" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Ordnerebene"
+            }
+          },
+          "regel" : {
+            "$ref" : "#/components/schemas/Sichtregel"
+          },
+          "sehen" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [ "alle", "imEingang", "ordner", "regel", "sehen" ]
+      },
+      "Sichtregel" : {
+        "type" : "object",
+        "properties" : {
+          "beschraenkt" : {
+            "type" : "boolean"
+          },
+          "gruppen" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          "personen" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          }
+        },
+        "required" : [ "beschraenkt", "gruppen", "personen" ]
+      },
+      "Sichtvorschau" : {
+        "type" : "object",
+        "properties" : {
+          "alle" : {
+            "type" : "boolean"
+          },
+          "dokumente" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "hinweis" : {
+            "$ref" : "#/components/schemas/Text"
+          },
+          "neu" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "nichtMehr" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "sehen" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [ "alle", "dokumente", "neu", "nichtMehr", "sehen" ]
       },
       "Sprachwahl" : {
         "type" : "object",
