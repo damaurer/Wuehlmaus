@@ -169,6 +169,20 @@ class RechteTest {
                             List.of(
                                     geheim -> get("/api/vorschlaege?alle=true"),
                                     geheim -> get("/api/vorschlaege?besitzer=" + geheim.besitzerin()))),
+                    // Die Regel hat die Id des Dokuments und nennt seinen Absender.
+                    Map.entry("GET /api/regeln", List.of(geheim -> get("/api/regeln"))),
+                    Map.entry(
+                            "PUT /api/regeln/{id}",
+                            List.of(geheim -> put("/api/regeln/" + geheim.id())
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"kategorie\": \"Bank\"}")
+                                    .with(csrf()))),
+                    Map.entry(
+                            "PUT /api/regeln/{id}/aktiv",
+                            List.of(geheim -> put("/api/regeln/" + geheim.id() + "/aktiv")
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"aktiv\": false}")
+                                    .with(csrf()))),
                     Map.entry("GET /api/neuigkeiten", List.of(geheim -> get("/api/neuigkeiten"))),
                     Map.entry("GET /api/vorschlaege/anzahl", List.of(geheim -> get("/api/vorschlaege/anzahl"))),
                     // Die Einordnung gibt es nicht. Dass es eine andere gibt, erfährt nur die Besitzerin.
@@ -324,6 +338,9 @@ class RechteTest {
                         "faktinhaber",
                         "nachricht_fakt");
         for (String tabelle : tabellen) {
+            if (tabelle.equals("vorbild")) {
+                continue; // enthält nur, was alle sehen dürfen, siehe RegelnTest
+            }
             String abfrage = "select count(*) from " + tabelle + " t where t::text like any (array[?, ?])";
             Object[] gesucht = {"%" + geheim.id() + "%", "%" + ordner + "%"};
             assertThat(Zugriff.alsPerson(besitzerin, () -> anzahl(abfrage, gesucht)))
@@ -446,6 +463,14 @@ class RechteTest {
                 insert into zuordnung_alternative select id, 1, ?, ? from neu
                 """, daten.ordner(null), dokument, besitzerin, kategorie);
         daten.aendere("""
+                insert into einordnungsregel (id, absender_id, dokumenttyp_id, wirkung, kategorie_id, von_hand)
+                values (?, ?, ?, 'kategorie', (select id from kategorie where name = 'Energie'), true)
+                """, dokument, absender, art);
+        daten.aendere("""
+                insert into einordnungsregel (absender_id, dokumenttyp_id, wirkung, person_id, dokument_id)
+                values (?, ?, 'besitz', ?, ?)
+                """, absender, art, besitzerin, dokument);
+        daten.aendere("""
                 insert into auftrag (art, vorrang, braucht_llm, zustand, versuche, fruehestens_am, beendet_am, angaben)
                 values ('text_gewinnen', 100, false, 'gescheitert', 5, now(), now(),
                         jsonb_build_object('dokument', ?::uuid))
@@ -465,6 +490,7 @@ class RechteTest {
                 String inhalt = antwort.getContentAsString(StandardCharsets.UTF_8)
                         .replace("/api/dokumente/" + geheim.nummer(), "/api/dokumente/…")
                         .replace("/api/suche/" + geheim.nummer(), "/api/suche/…")
+                        .replace("/api/regeln/" + geheim.id(), "/api/regeln/…")
                         .replace("/gescheitert/" + geheim.id(), "/gescheitert/…")
                         .replace("/bewegungen/" + geheim.id(), "/bewegungen/…");
                 ergebnis.put(adresse.getKey() + " " + i, antwort.getStatus() + " " + inhalt);

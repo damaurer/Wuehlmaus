@@ -1,0 +1,117 @@
+<app-seite [titel]="t('regel.titel')">
+  <a aktionen app-knopf routerLink="/eingang">{{ t('regel.zumEingang') }}</a>
+
+  <p>{{ t('regel.erklaerung') }}</p>
+
+  <div #meldung class="meldung" tabindex="-1">
+    <p role="status">
+      @if (ergebnis(); as text) {
+        <strong>{{ t(text) }}</strong>
+      }
+      @if (regeln.hasValue()) {
+        {{
+          regeln.value().length
+            ? t('regel.anzahl', { anzahl: regeln.value().length })
+            : t('regel.keine')
+        }}
+      } @else if (regeln.isLoading()) {
+        {{ t('suche.wirdGeladen') }}
+      }
+    </p>
+    <div role="alert">
+      @if (fehler() ?? (regeln.error() ? fehlertext(regeln.error()) : undefined); as text) {
+        <p class="hinweis">{{ t(text) }}</p>
+      }
+    </div>
+  </div>
+
+  @if (regeln.hasValue() && regeln.value().length) {
+    <ul [attr.aria-label]="t('regel.liste')">
+      @for (regel of regeln.value(); track regel.id) {
+        @let satz = t(aussage(regel));
+        @let aus = regel.zustand === 'ABGESCHALTET';
+        <li>
+          <h2>
+            <bdi>{{ regel.absender }}</bdi>
+          </h2>
+          <p class="neben">
+            <bdi>{{ regel.art ?? t('regel.alleDokumente') }}</bdi>
+          </p>
+          <p class="aussage" [class.aus]="aus">{{ satz }}</p>
+          <p class="neben">
+            @if (aus) {
+              {{ t('regel.abgeschaltet') }}
+            } @else if (regel.vonHand) {
+              {{ t('regel.vonHand') }}
+            } @else if (regel.gelerntAus; as nummer) {
+              <a [routerLink]="['/dokumente', nummer]">{{ t('regel.gelerntAus', { nummer }) }}</a>
+            }
+          </p>
+          @if (regel.zustand === 'UNEINIG') {
+            <p class="hinweis">{{ t('regel.uneinig') }}</p>
+          }
+          <div class="knoepfe">
+            <button
+              type="button"
+              app-knopf
+              [attr.aria-label]="t('regel.aendernVon', { absender: regel.absender, regel: satz })"
+              [attr.aria-expanded]="offen() === regel.id"
+              (click)="oeffne(regel.id)"
+            >
+              {{ t('regel.aendern') }}
+            </button>
+            <button
+              type="button"
+              app-knopf
+              [attr.aria-label]="
+                t(aus ? 'regel.einschaltenVon' : 'regel.abschaltenVon', {
+                  absender: regel.absender,
+                  regel: satz,
+                })
+              "
+              [attr.aria-disabled]="laeuft()"
+              (click)="schalte(regel)"
+            >
+              {{ t(aus ? 'regel.einschalten' : 'regel.abschalten') }}
+            </button>
+          </div>
+          @if (offen() === regel.id) {
+            <form [app-formular]="speichere(regel)">
+              <div class="feld">
+                @if (regel.wirkung === 'KATEGORIE') {
+                  <label for="regel-wert">{{ t('dokument.kategorie') }}</label>
+                  <select id="regel-wert" name="kategorie">
+                    @for (name of kategorien.hasValue() ? kategorien.value() : []; track name) {
+                      <option [value]="name" [selected]="name === regel.kategorie">
+                        {{ name }}
+                      </option>
+                    }
+                  </select>
+                } @else {
+                  <label for="regel-wert">{{ t('dokument.besitzer') }}</label>
+                  <select id="regel-wert" name="besitzer">
+                    <option [value]="gemeinsam" [selected]="!regel.besitzerId">
+                      {{ t('einordnung.gemeinsam') }}
+                    </option>
+                    @for (person of personen.hasValue() ? personen.value() : []; track person.id) {
+                      <option [value]="person.id" [selected]="person.id === regel.besitzerId">
+                        {{ person.name }}
+                      </option>
+                    }
+                  </select>
+                }
+              </div>
+              @if (regel.art) {
+                <label class="kreuz">
+                  <input type="checkbox" name="alleArten" />
+                  <span>{{ t('regel.fuerAlleArten') }}</span>
+                </label>
+              }
+              <button type="submit" app-knopf>{{ t('regel.speichern') }}</button>
+            </form>
+          }
+        </li>
+      }
+    </ul>
+  }
+</app-seite>

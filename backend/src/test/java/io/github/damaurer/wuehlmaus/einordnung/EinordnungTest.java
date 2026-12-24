@@ -15,7 +15,10 @@ import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Einzelheiten;
 import io.github.damaurer.wuehlmaus.dokumente.Einordnungen.Alternative;
 import io.github.damaurer.wuehlmaus.dokumente.Einordnungen.Zustand;
 import io.github.damaurer.wuehlmaus.dokumente.Kategorien;
+import io.github.damaurer.wuehlmaus.dokumente.Regeln;
 import io.github.damaurer.wuehlmaus.dokumente.Testdokumente;
+import io.github.damaurer.wuehlmaus.dokumente.Verschieben;
+import io.github.damaurer.wuehlmaus.dokumente.Vorschlaege.Auswahl;
 import io.github.damaurer.wuehlmaus.dokumente.Zuordnungen.Grund;
 import io.github.damaurer.wuehlmaus.dokumente.Zuordnungen.Grundart;
 import io.github.damaurer.wuehlmaus.modelle.Llm;
@@ -86,6 +89,12 @@ class EinordnungTest {
 
     @Autowired
     private Kategorien kategorien;
+
+    @Autowired
+    private Verschieben verschieben;
+
+    @Autowired
+    private Regeln regeln;
 
     @Autowired
     private JdbcClient jdbc;
@@ -283,6 +292,55 @@ class EinordnungTest {
         UUID geheim = lies(text);
         ordneEin(geheim);
         assertThat(einzelheiten(geheim).kategorie()).isEqualTo("Bank");
+    }
+
+    @Test
+    void nachEinerKorrekturLandetDasNaechsteRichtigBisDieRegelAusIst() throws Exception {
+        String firma = "Stadtwerke " + buchstaben();
+        antworte("Gemeinsam", "Wohnen", "keine", firma + " GmbH");
+        UUID erstes = lies("Abschlag vom 3.8.2025, " + firma + " GmbH");
+        ordneEin(erstes);
+        warteBis(() -> einwert("select count(*) from abschnitt where dokument_id = ? and vektor is not null", erstes)
+                .equals("1"));
+        assertThat(einzelheiten(erstes).kategorie()).isEqualTo("Wohnen");
+        Zugriff.alsPerson(erika, () -> {
+            UUID einordnung = einzelheiten(erstes).einordnung().id();
+            verschieben.verschiebe(
+                    erika,
+                    List.of(new Auswahl(daten.nummer(erstes), einordnung)),
+                    new Verschieben.Ziel(null, kategorien.finde("Energie").orElseThrow(), null),
+                    true);
+            return true;
+        });
+
+        // Ein anderer Text, also hilft nur die Regel. Die Rechtsform fehlt diesmal.
+        antworte("Gemeinsam", "Wohnen", "keine", firma);
+        UUID zweites = lege("Neue Preise ab 3.8.2025, " + firma);
+        ordneEin(zweites);
+        assertThat(einzelheiten(zweites).ordner()).containsExactly("Gemeinsam", "Energie", "2025");
+        assertThat(einzelheiten(zweites).einordnung().zustand()).isEqualTo(Zustand.VORGESCHLAGEN);
+        assertThat(einzelheiten(zweites).einordnung().gruende()).contains(new Grund(Grundart.REGEL, null));
+        assertThat(einzelheiten(zweites).einordnung().alternativen())
+                .containsExactly(new Alternative(null, null, "Wohnen"));
+
+        UUID regel = Zugriff.alsPerson(
+                erika,
+                () -> regeln.alle().stream()
+                        .filter(eine -> eine.absender().startsWith(firma))
+                        .findFirst()
+                        .orElseThrow()
+                        .id());
+        Zugriff.alsPerson(erika, () -> {
+            regeln.schalte(erika, regel, false);
+            return true;
+        });
+        // Auch derselbe Text wie beim korrigierten Dokument führt nicht mehr dorthin.
+        for (String text :
+                List.of("Letzte Preise vom 3.8.2025, " + firma, "Abschlag vom 3.8.2025, " + firma + " GmbH")) {
+            UUID danach = lege(text);
+            ordneEin(danach);
+            assertThat(einzelheiten(danach).kategorie()).as(text).isEqualTo("Wohnen");
+        }
     }
 
     @Test

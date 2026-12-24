@@ -1,4 +1,6 @@
 <app-seite [titel]="t('bereich.eingang')">
+  <a aktionen app-knopf routerLink="/eingang/regeln">{{ t('eingang.regeln') }}</a>
+
   <p>{{ t('eingang.erklaerung') }}</p>
 
   <app-personenwahl [wer]="wer()" (gewaehlt)="waehlePerson($event)" />

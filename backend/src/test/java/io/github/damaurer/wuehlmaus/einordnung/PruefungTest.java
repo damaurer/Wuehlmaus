@@ -3,6 +3,8 @@ package io.github.damaurer.wuehlmaus.einordnung;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.damaurer.wuehlmaus.dokumente.Kategorien.Kategorie;
+import io.github.damaurer.wuehlmaus.dokumente.Regeln.Besitzer;
+import io.github.damaurer.wuehlmaus.dokumente.Regeln.Vorgabe;
 import io.github.damaurer.wuehlmaus.dokumente.Zuordnungen.Grund;
 import io.github.damaurer.wuehlmaus.dokumente.Zuordnungen.Grundart;
 import io.github.damaurer.wuehlmaus.dokumente.Zuordnungen.Vorschlag;
@@ -58,7 +60,7 @@ class PruefungTest {
     }
 
     private static Vorschlag pruefe(String text, Angaben angaben, Aehnliches... aehnliche) {
-        return zu(text).vorschlag(angaben, List.of(aehnliche));
+        return zu(text).vorschlag(angaben, List.of(aehnliche), Vorgabe.KEINE);
     }
 
     private static List<Grundart> gruende(Vorschlag vorschlag) {
@@ -203,6 +205,31 @@ class PruefungTest {
         assertThat(pruefe(BESCHEID, gemeinsam, new Aehnliches(MIRA.id(), STEUERN, 0.95))
                         .ziel())
                 .isEqualTo(new Ziel(null, WOHNEN));
+    }
+
+    @Test
+    void eineRegelZaehltMehrAlsDasLlmUndAehnliche() {
+        Vorschlag vorschlag = zu(BESCHEID)
+                .vorschlag(
+                        ANTWORT,
+                        List.of(new Aehnliches(JONAS.id(), SONSTIGES, 0.95)),
+                        new Vorgabe(WOHNEN, new Besitzer(null)));
+        assertThat(vorschlag.ziel()).isEqualTo(new Ziel(null, WOHNEN));
+        assertThat(vorschlag.alternativen()).startsWith(new Ziel(JONAS.id(), SONSTIGES));
+        assertThat(gruende(vorschlag)).contains(Grundart.REGEL).doesNotContain(Grundart.AEHNLICHE);
+        assertThat(vorschlag.unsicher()).isFalse();
+    }
+
+    @Test
+    void auchEineRegelGibtNiemandemWasNurAndereNennt() {
+        Vorgabe mira = new Vorgabe(null, new Besitzer(MIRA.id()));
+        Vorschlag anJonas = zu(BESCHEID).vorschlag(ANTWORT, List.of(), mira);
+        assertThat(anJonas.ziel()).isEqualTo(new Ziel(JONAS.id(), STEUERN));
+        assertThat(gruende(anJonas)).doesNotContain(Grundart.REGEL);
+
+        Vorschlag anNiemanden = zu("Beitrag vom 3.8.2025").vorschlag(mitBesitzer("Gemeinsam"), List.of(), mira);
+        assertThat(anNiemanden.ziel()).isEqualTo(new Ziel(MIRA.id(), WOHNEN));
+        assertThat(gruende(anNiemanden)).contains(Grundart.REGEL);
     }
 
     private static Angaben mitBesitzer(String besitzer) {

@@ -26,7 +26,7 @@ const EINORDNUNG = JSON.stringify({
 /**
  * Ein LLM, das alle 25 Millisekunden ein Wort schreibt. Auf „ausführlich“ antwortet es lang, auf „Quelle“ mit
  * einem Verweis und einem erfundenen Betrag, auf „Luftschiff“ findet es nichts. Dokumente ordnet es alle gleich
- * ein, samt einem Absender, den es nicht gibt. Alle Nummern darin gehören der angemeldeten Person.
+ * ein, samt einem Absender, den es nur bei „Gartenhaus …“ gibt. Alle Nummern darin gehören der angemeldeten Person.
  */
 let llm: Server;
 let zuletztGefragt = '';
@@ -57,7 +57,10 @@ test.beforeAll(async () => {
         const schema = JSON.stringify(response_format) ?? '';
         const nummern = [...schema.matchAll(/"((?:Name zu|Kontoinhaber von) [^"\\]+)":/g)];
         const content = schema.includes('kategorie')
-          ? EINORDNUNG
+          ? EINORDNUNG.replace(
+              'Hamsterbank',
+              /Gartenhaus \w+/.exec(messages.at(-1).content)?.[0] ?? 'Hamsterbank',
+            )
           : schema.includes('angaben')
             ? JSON.stringify({
                 nummern: Object.fromEntries(nummern.map(([, feld]) => [feld, 'Prüfung'])),

@@ -1151,6 +1151,87 @@
         "tags" : [ "personen-controller" ]
       }
     },
+    "/api/regeln" : {
+      "get" : {
+        "operationId" : "alle_1",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Einordnungsregel"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "regeln-controller" ]
+      }
+    },
+    "/api/regeln/{id}" : {
+      "put" : {
+        "operationId" : "aendere",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Regelaenderung"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "regeln-controller" ]
+      }
+    },
+    "/api/regeln/{id}/aktiv" : {
+      "put" : {
+        "operationId" : "schalte",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Regelschalter"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "regeln-controller" ]
+      }
+    },
     "/api/suche" : {
       "get" : {
         "operationId" : "suche",
@@ -1740,6 +1821,47 @@
         },
         "required" : [ "alternativen", "gruende", "id", "teilweiseGelesen", "unsicher", "zustand" ]
       },
+      "Einordnungsregel" : {
+        "type" : "object",
+        "properties" : {
+          "absender" : {
+            "type" : "string"
+          },
+          "art" : {
+            "type" : "string"
+          },
+          "besitzer" : {
+            "type" : "string"
+          },
+          "besitzerId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "gelerntAus" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "kategorie" : {
+            "type" : "string"
+          },
+          "vonHand" : {
+            "type" : "boolean"
+          },
+          "wirkung" : {
+            "type" : "string",
+            "enum" : [ "KATEGORIE", "BESITZ" ]
+          },
+          "zustand" : {
+            "type" : "string",
+            "enum" : [ "WIRKT", "UNEINIG", "ABGESCHALTET" ]
+          }
+        },
+        "required" : [ "absender", "id", "vonHand", "wirkung", "zustand" ]
+      },
       "Einzelheiten" : {
         "type" : "object",
         "properties" : {
@@ -2086,7 +2208,7 @@
         "properties" : {
           "art" : {
             "type" : "string",
-            "enum" : [ "TEXTSTELLE", "NENNT_PERSON", "AN_MEHRERE", "AEHNLICHE", "LIEBER_BESCHRAENKT", "LLM_UNSICHER", "OHNE_LLM", "PERSON_FEHLT", "DATUM_UNKLAR", "JAHR_UNKLAR", "ANWEISUNG" ]
+            "enum" : [ "TEXTSTELLE", "NENNT_PERSON", "AN_MEHRERE", "AEHNLICHE", "REGEL", "LIEBER_BESCHRAENKT", "LLM_UNSICHER", "OHNE_LLM", "PERSON_FEHLT", "DATUM_UNKLAR", "JAHR_UNKLAR", "ANWEISUNG" ]
           },
           "text" : {
             "type" : "string"
@@ -2383,6 +2505,33 @@
           }
         },
         "required" : [ "bisher", "neu" ]
+      },
+      "Regelaenderung" : {
+        "type" : "object",
+        "properties" : {
+          "alleArten" : {
+            "type" : "boolean"
+          },
+          "besitzer" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "gemeinsam" : {
+            "type" : "boolean"
+          },
+          "kategorie" : {
+            "type" : "string"
+          }
+        }
+      },
+      "Regelschalter" : {
+        "type" : "object",
+        "properties" : {
+          "aktiv" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "aktiv" ]
       },
       "Schritt" : {
         "type" : "object",

@@ -50,6 +50,39 @@ test('ein Vorschlag lässt sich ändern und auch danach noch einmal', async ({ p
   await expect(page.getByText('Verschoben von Prüfung:')).toHaveCount(2);
 });
 
+test('aus einer Änderung ist eine Regel entstanden, sie lässt sich ändern und abschalten', async ({
+  page,
+}, { project }) => {
+  // Gelernt aus dem Dokument, das der Test davor verschoben hat.
+  const absender = `Gartenhaus ${project.name}`;
+  await page.getByRole('link', { name: 'Gelernte Regeln' }).click();
+  await expect(page.getByRole('heading', { name: 'Gelernte Regeln', level: 1 })).toBeVisible();
+  const regel = page.getByRole('listitem').filter({ hasText: absender });
+  await expect(regel).toContainText('Kategorie: Energie');
+  await expect(regel).toContainText('Gelernt aus Dokument');
+  await passtInDieBreite(page);
+
+  await regel.getByRole('button', { name: /^Ändern/ }).click();
+  await expect(regel.getByRole('combobox', { name: 'Kategorie' })).toHaveValue('Energie');
+  await regel.getByRole('combobox', { name: 'Kategorie' }).selectOption('Einkauf');
+  await passtInDieBreite(page);
+  await regel.getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.getByText(`Die Regel zu ${absender} ist geändert.`)).toBeVisible();
+  await expect(regel).toContainText('Kategorie: Einkauf');
+  await expect(regel).toContainText('Von Hand festgelegt');
+
+  await regel.getByRole('button', { name: /^Abschalten/ }).click();
+  await expect(regel).toContainText('Abgeschaltet');
+  await regel.getByRole('button', { name: /^Einschalten/ }).click();
+  await expect(regel).toContainText('Von Hand festgelegt');
+
+  await page.goto('/assistent');
+  await page.getByRole('textbox').fill('Was hast du gelernt?');
+  await page.getByRole('button', { name: 'Senden' }).click();
+  await page.getByRole('link', { name: 'Gelernte Regeln öffnen' }).last().click();
+  await expect(regel).toContainText('Kategorie: Einkauf');
+});
+
 test('mehrere Vorschläge lassen sich auf einmal bestätigen, und der Chat nennt den Rest', async ({
   page,
 }) => {
