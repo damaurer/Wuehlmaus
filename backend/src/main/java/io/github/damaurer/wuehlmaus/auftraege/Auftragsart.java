@@ -33,9 +33,21 @@ public interface Auftragsart {
      */
     Abschluss fuehreAus(Auftrag auftrag) throws Exception;
 
-    /** Solche Aufträge warten, bis ein LLM bereit ist. */
+    /**
+     * Solche Aufträge warten, bis ein LLM bereit ist, und laufen einer nach dem anderen in einer eigenen
+     * Spur. Sie machen immer Platz, siehe {@link #machtPlatz()}.
+     */
     default boolean brauchtLlm() {
         return false;
+    }
+
+    /**
+     * Für Arbeit, die viel rechnet: Solange jemand im Chat auf eine Antwort wartet, beginnt sie nicht, und
+     * laufende wird unterbrochen. Sie kommt danach von vorn an die Reihe, ohne dass es als Versuch zählt.
+     * Wer beim Unterbrechen schon etwas hat, gibt dafür einen {@link Abschluss} zurück, er gilt noch.
+     */
+    default boolean machtPlatz() {
+        return brauchtLlm();
     }
 
     /** Danach wird die Arbeit unterbrochen, und der Versuch gilt als gescheitert. */

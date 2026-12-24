@@ -32,7 +32,7 @@ class Funde {
     /** Was der Verwalter oder jemand im Chat auslöst, soll nicht hinter tausend Dateien warten. */
     private static final int VORRANG = 2 * NeuerAuftrag.NORMALER_VORRANG;
 
-    record Fund(UUID id, UUID quelleId, Eintrag.Datei datei) {}
+    record Fund(UUID id, UUID quelleId, boolean altbestand, Eintrag.Datei datei) {}
 
     private final JdbcClient jdbc;
     private final Auftraege auftraege;
@@ -56,17 +56,19 @@ class Funde {
     /** Merkt sich, was davon neu oder geändert ist. */
     void merke(UUID quelle, List<Eintrag.Datei> dateien) {
         transaktion.executeWithoutResult(status -> {
+            boolean altbestand = !aufnahme.erfasst(quelle);
             Set<Ablagepfad> unveraendert = aufnahme.unveraenderte(quelle, dateien);
             for (Eintrag.Datei datei : dateien) {
                 if (!unveraendert.contains(datei.pfad())) {
                     jdbc.sql("""
-                                    insert into fund (quelle_id, pfad, groesse, geaendert_am) values (?, ?, ?, ?)
+                                    insert into fund (quelle_id, pfad, groesse, geaendert_am, altbestand)
+                                    values (?, ?, ?, ?, ?)
                                     on conflict (quelle_id, pfad) do nothing returning id
                                     """)
-                            .params(quelle, datei.pfad().wert(), datei.groesse(), zeit(datei))
+                            .params(quelle, datei.pfad().wert(), datei.groesse(), zeit(datei), altbestand)
                             .query(UUID.class)
                             .optional()
-                            .ifPresent(this::stelleEin);
+                            .ifPresent(id -> stelleEin(id, altbestand));
                 }
             }
         });
@@ -78,6 +80,7 @@ class Funde {
                 .query((satz, zeile) -> new Fund(
                         id,
                         satz.getObject("quelle_id", UUID.class),
+                        satz.getBoolean("altbestand"),
                         new Eintrag.Datei(
                                 new Ablagepfad(satz.getString("pfad")),
                                 satz.getLong("groesse"),
@@ -91,17 +94,18 @@ class Funde {
         jdbc.sql("update fund set groesse = ?, geaendert_am = ? where id = ?")
                 .params(stand.groesse(), zeit(stand), fund.id())
                 .update();
-        stelleEin(fund.id());
+        stelleEin(fund.id(), fund.altbestand());
     }
 
     void loesche(Fund fund) {
         jdbc.sql("delete from fund where id = ?").param(fund.id()).update();
     }
 
-    private void stelleEin(UUID fund) {
+    private void stelleEin(UUID fund, boolean altbestand) {
         auftraege.stelleEin(NeuerAuftrag.fuer(Dateiaufnahme.NAME)
                 .mitAngaben(Map.of(Dateiaufnahme.FUND, fund.toString()))
                 .mitVorrang(VORRANG)
+                .fuerAltbestand(altbestand)
                 .fruehestensAm(Instant.now().plus(ruhe)));
     }
 

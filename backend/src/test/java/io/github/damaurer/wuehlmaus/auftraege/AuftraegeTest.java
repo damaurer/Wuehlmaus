@@ -12,7 +12,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -41,7 +43,8 @@ class AuftraegeTest {
     private static volatile Arbeit arbeit;
     private static volatile boolean llmBereit;
 
-    private record Probe(String name, boolean brauchtLlm, Duration hoechstdauer) implements Auftragsart {
+    private record Probe(String name, boolean brauchtLlm, boolean machtPlatz, Duration hoechstdauer)
+            implements Auftragsart {
 
         @Override
         public Abschluss fuehreAus(Auftrag auftrag) throws Exception {
@@ -54,17 +57,22 @@ class AuftraegeTest {
 
         @Bean
         Auftragsart probe() {
-            return new Probe("probe", false, Duration.ofMinutes(1));
+            return new Probe("probe", false, false, Duration.ofMinutes(1));
         }
 
         @Bean
         Auftragsart mitLlm() {
-            return new Probe("mit_llm", true, Duration.ofMinutes(1));
+            return new Probe("mit_llm", true, true, Duration.ofMinutes(1));
         }
 
         @Bean
         Auftragsart kurz() {
-            return new Probe("kurz", false, Duration.ofMillis(100));
+            return new Probe("kurz", false, false, Duration.ofMillis(100));
+        }
+
+        @Bean
+        Auftragsart rechnet() {
+            return new Probe("rechnet", false, true, Duration.ofMinutes(1));
         }
 
         @Bean
@@ -82,6 +90,9 @@ class AuftraegeTest {
 
     @Autowired
     private Arbeiter arbeiter;
+
+    @Autowired
+    private Chatvorrang vorrang;
 
     @Autowired
     private JdbcClient jdbc;
@@ -159,7 +170,8 @@ class AuftraegeTest {
         assertThat(List.of(uebernimm(), uebernimm(), uebernimm()))
                 .extracting(uebernommen -> kennzeichen(uebernommen.auftrag().id()))
                 .containsExactly("eilig", "normal", "danach");
-        assertThat(Zugriff.alsDienst(() -> warteschlange.uebernimm(true))).isEmpty();
+        assertThat(Zugriff.alsDienst(() -> warteschlange.uebernimm(false, Set.of())))
+                .isEmpty();
     }
 
     @Test
@@ -173,6 +185,115 @@ class AuftraegeTest {
 
         llmBereit = true;
         warteBis(() -> anzahl("fertig") == 2);
+    }
+
+    @Test
+    void auftraegeFuerDasLlmLaufenEinzelnUndNebenDenAnderen() throws InterruptedException {
+        llmBereit = true;
+        CountDownLatch weiter = new CountDownLatch(1);
+        AtomicInteger mitLlm = new AtomicInteger();
+        arbeit = auftrag -> {
+            if (auftrag.art().equals("mit_llm")) {
+                mitLlm.incrementAndGet();
+                weiter.await();
+            }
+            return Abschluss.NICHTS;
+        };
+        for (int i = 0; i < 4; i++) {
+            stelleEin(NeuerAuftrag.fuer("mit_llm").mitVorrang(1));
+        }
+        stelleEin(NeuerAuftrag.fuer("probe"));
+        arbeiter.start();
+
+        warteBis(() -> anzahl("fertig") == 1 && mitLlm.get() == 1);
+        Thread.sleep(200);
+        assertThat(mitLlm).hasValue(1);
+
+        weiter.countDown();
+        warteBis(() -> anzahl("fertig") == 5);
+    }
+
+    @Test
+    void waehrendEinerFrageRuhtNurWasPlatzMachtUndWirdDanachNachgeholt() throws InterruptedException {
+        llmBereit = true;
+        CountDownLatch begonnen = new CountDownLatch(2);
+        AtomicInteger unterbrochen = new AtomicInteger();
+        List<Integer> versuche = new CopyOnWriteArrayList<>();
+        arbeit = auftrag -> {
+            versuche.add(auftrag.versuch());
+            begonnen.countDown();
+            try {
+                Thread.sleep(Duration.ofMinutes(1));
+            } catch (InterruptedException e) {
+                unterbrochen.incrementAndGet();
+                throw new IllegalStateException("So verpacken es manche Bibliotheken", e);
+            }
+            return Abschluss.NICHTS;
+        };
+        stelleEin(NeuerAuftrag.fuer("rechnet").mitVorrang(1));
+        stelleEin(NeuerAuftrag.fuer("mit_llm").mitVorrang(1));
+        arbeiter.start();
+        assertThat(begonnen.await(10, TimeUnit.SECONDS)).isTrue();
+
+        vorrang.beginne();
+        try {
+            warteBis(() -> unterbrochen.get() == 2 && anzahl("bereit") == 2);
+            arbeit = auftrag -> {
+                versuche.add(auftrag.versuch());
+                return () -> hinterlasse(spur);
+            };
+            stelleEin(NeuerAuftrag.fuer("probe"));
+            warteBis(() -> anzahl("fertig") == 1);
+            Thread.sleep(200);
+            assertThat(anzahl("bereit")).isEqualTo(2);
+        } finally {
+            vorrang.beende();
+        }
+
+        warteBis(() -> anzahl("fertig") == 3);
+        assertThat(spuren()).isEqualTo(3);
+        assertThat(versuche).as("Platz machen zählt nicht als Versuch").containsOnly(1);
+        assertThat(hatFehler()).isFalse();
+    }
+
+    @Test
+    void ruhtBisDieLetzteFrageBeantwortetIst() throws InterruptedException {
+        vorrang.beginne();
+        vorrang.beginne();
+        stelleEin(NeuerAuftrag.fuer("rechnet"));
+        arbeiter.start();
+        vorrang.beende();
+        Thread.sleep(200);
+        assertThat(anzahl("bereit")).isEqualTo(1);
+
+        vorrang.beende();
+        warteBis(() -> anzahl("fertig") == 1);
+    }
+
+    @Test
+    void wasBeimUnterbrechenSchonFertigIstBleibt() throws InterruptedException {
+        CountDownLatch begonnen = new CountDownLatch(1);
+        AtomicInteger laeufe = new AtomicInteger();
+        arbeit = auftrag -> {
+            laeufe.incrementAndGet();
+            begonnen.countDown();
+            while (!Thread.currentThread().isInterrupted()) {
+                Thread.onSpinWait();
+            }
+            return () -> hinterlasse(spur);
+        };
+        stelleEin(NeuerAuftrag.fuer("rechnet"));
+        arbeiter.start();
+        assertThat(begonnen.await(10, TimeUnit.SECONDS)).isTrue();
+
+        vorrang.beginne();
+        try {
+            warteBis(() -> anzahl("fertig") == 1);
+        } finally {
+            vorrang.beende();
+        }
+        assertThat(spuren()).isEqualTo(1);
+        assertThat(laeufe).hasValue(1);
     }
 
     @Test
@@ -313,7 +434,8 @@ class AuftraegeTest {
             lasseSperrenAblaufen();
         }
 
-        assertThat(Zugriff.alsDienst(() -> warteschlange.uebernimm(true))).isEmpty();
+        assertThat(Zugriff.alsDienst(() -> warteschlange.uebernimm(false, Set.of())))
+                .isEmpty();
         assertThat(Zugriff.alsDienst(warteschlange::beendeAbgebrochene)).isEqualTo(1);
         assertThat(hinweis()).contains("gescheitert sind: 1.");
     }
@@ -364,7 +486,7 @@ class AuftraegeTest {
     }
 
     private Uebernommen uebernimm() {
-        return Zugriff.alsDienst(() -> warteschlange.uebernimm(true)).orElseThrow();
+        return Zugriff.alsDienst(() -> warteschlange.uebernimm(false, Set.of())).orElseThrow();
     }
 
     private boolean schliesseAb(Uebernommen uebernommen) {
@@ -384,11 +506,11 @@ class AuftraegeTest {
 
     /** Ohne die Tagesaufgaben, die der Arbeiter von selbst einstellt. */
     private long anzahl(String zustand) {
-        return Zugriff.alsDienst(
-                () -> jdbc.sql("select count(*) from auftrag where zustand = ? and art in ('probe', 'mit_llm', 'kurz')")
-                        .param(zustand)
-                        .query(Long.class)
-                        .single());
+        return Zugriff.alsDienst(() -> jdbc.sql(
+                        "select count(*) from auftrag where zustand = ? and art in ('probe', 'mit_llm', 'kurz', 'rechnet')")
+                .param(zustand)
+                .query(Long.class)
+                .single());
     }
 
     private boolean hatFehler() {

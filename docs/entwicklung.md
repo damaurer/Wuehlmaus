@@ -80,7 +80,7 @@ An der Datei `.wuehlmaus-ablage` erkennt die Wühlmaus ihre Ablage wieder. Fehlt
 - **Doppelte Dateien** ergeben ein einziges Dokument, auch wenn sie anders heißen.
 - **Übergangen** werden leere und versteckte Dateien, Verknüpfungen, Papierkörbe und Hilfsdateien von Systemen, halbe Downloads und Sperrdateien von Office.
 - **Text lesen kann sie** aus PDF, Word, Excel, PowerPoint, LibreOffice, RTF, E-Mail-Dateien (`.eml`, `.msg`), HTML und reinem Text. Mit Passwort geschützte und beschädigte Dateien nimmt sie auf, aber ohne Text. Sie stehen unter „Dokumente“ beim [Stand des Einlesens](#stand-des-einlesens).
-- **Scans und Fotos** liest sie mit Texterkennung, auch schief oder verkehrt herum: PDF, JPEG, PNG, TIFF, WebP und HEIC (iPhone). Das dauert einige Sekunden je Seite, bei vielen Dokumenten also Stunden. Gedrucktes erkennt sie, Handschrift nicht.
+- **Scans und Fotos** liest sie mit Texterkennung, auch schief oder verkehrt herum: PDF, JPEG, PNG, TIFF, WebP und HEIC (iPhone). Das dauert einige Sekunden je Seite, bei vielen Dokumenten also Stunden. Neue Dokumente und Fragen im Chat gehen vor. Gedrucktes erkennt sie, Handschrift nicht.
 - **Freigabe:** Hänge sie ein, bevor die Container starten. Ist der Ordner leer, zeigt die Wühlmaus unter „Einstellungen“ einen Hinweis.
 
 ### LLM anbinden
@@ -279,6 +279,7 @@ Aus dem Bestandsordner werden Dokumente in zwei Arten von Aufträgen:
 
 - **Anlass:** `Bestandsueberwachung` stellt alle fünf Minuten eine vollständige Durchsicht ein und nach Meldungen des Dateisystems eine für den betroffenen Ordner.
 - **Nachts um 2 Uhr** folgt ein Abgleich in beide Richtungen: Dateien, die fehlen, bekommen `vermisst_seit`, ihr Dokument bleibt. Gescheiterte Aufnahmen beginnen von vorn.
+- **Altbestand** ist, was die Durchsicht findet, bis sie den Ordner zum ersten Mal ganz gesehen hat (`quelle.erfasst_am`). Was danach dazukommt oder sich ändert, ist neu und wird in jedem Schritt zuerst bearbeitet. `dokument.altbestand` hält das fest.
 - **Nach einem Abbruch** beginnt die Durchsicht von vorn. Was schon in `fund` oder `datei` steht, übergeht sie.
 - **Speicher:** Die Durchsicht hält höchstens 500 Dateien gleichzeitig. Neue Schritte dürfen nie alle Dateien in eine Liste laden.
 - **Dokumente anlegen** geht nur mit `Dokumentaufnahme.nimmAuf`. Alle Dateien eines Dokuments haben dieselbe Prüfsumme. Ändert sich eine Datei, bekommt ihr Dokument den neuen Inhalt. Liegt der bisherige noch woanders, entsteht ein eigenes Dokument.
@@ -368,7 +369,7 @@ Der Browser bekommt nie die Datei selbst zu sehen, sondern Seiten als JPEG, die 
 Hat ein Dokument neuen Text, meldet das Modul `texte` das Ereignis `TextGelesen`. Das Modul `suche` macht daraus Zeilen der Tabelle `abschnitt`:
 
 1. **`abschnitte_bilden`** teilt jede Seite in Abschnitte (`Zerlegung`): höchstens 1.200 Zeichen, bis zu 200 davon auch im nächsten. Ein Abschnitt ist ein unverändertes Stück aus `seite.text` und reicht nie über eine Seite hinaus. Der Volltext entsteht dabei von selbst.
-2. **`suchindex_ergaenzen`** berechnet die Vektoren mit dem eingebauten Modell, einen nach dem anderen, zuerst den Anfang aller Dokumente. Nach 3 Minuten kommt andere Arbeit an die Reihe.
+2. **`suchindex_ergaenzen`** berechnet die Vektoren mit dem eingebauten Modell, einen nach dem anderen, neue Dokumente vor dem Altbestand und jeweils zuerst den Anfang aller Dokumente. Nach 3 Minuten kommt andere Arbeit an die Reihe.
 
 - **Was fehlt, steht in der Tabelle:** Ist `vektor_modell` leer oder ein anderer Name als der des laufenden Modells, ist der Vektor noch zu berechnen. `Modellwaechter` sieht alle 30 Sekunden nach. Deshalb scheitert nichts, solange das Modell nicht bereit ist.
 - **Neu gelesene Seiten** verlieren ihre Abschnitte von selbst, dafür sorgt der Fremdschlüssel auf `seite`.
@@ -409,7 +410,9 @@ auftraege.stelleEin(NeuerAuftrag.fuer("datei_pruefen")
 - **Kurz und wiederholbar:** Nach einem Absturz beginnt der Auftrag von vorn, spätestens eine Minute nachdem das Backend wieder läuft. `fuehreAus` muss das vertragen. Genau einmal wirksam ist nur der `Abschluss`, den es zurückgibt: Er läuft in derselben Transaktion, die den Auftrag als fertig vermerkt. Ergebnisse und Folgeaufträge gehören dorthin.
 - **Fehler:** Wirft `fuehreAus` eine Ausnahme, folgen vier weitere Versuche nach 1, 4, 16 und 64 Minuten. Danach gilt der Auftrag als gescheitert, und unter „Einstellungen“ erscheint ein Hinweis. `Auftraege.versucheErneut` gibt ihm wieder alle Versuche. Andere Aufträge laufen währenddessen weiter.
 - **Höchstdauer:** Nach 10 Minuten wird der Thread unterbrochen, `hoechstdauer` ändert das je Art. Arbeit, die darauf nicht reagiert, belegt ihren Platz weiter und gehört in einen eigenen Prozess.
-- **LLM:** Arten mit `brauchtLlm` warten, bis `LlmBereitschaft` ein bereites LLM meldet, siehe unten. Ist keines eingestellt, warten sie immer.
+- **LLM:** Arten mit `brauchtLlm` warten, bis `LlmBereitschaft` ein bereites LLM meldet, siehe unten. Ist keines eingestellt, warten sie immer. Sie laufen in einer eigenen Spur, einer nach dem anderen und neben den übrigen Aufträgen.
+- **Fragen im Chat gehen vor:** Von der Frage bis zum Ende der Antwort und während des Verbindungstests (`Chatvorrang`) ruhen alle Arten mit `machtPlatz`: was das LLM braucht, Text gewinnen und erkennen und die Vektoren. Laufende Arbeit wird sofort unterbrochen und beginnt danach von vorn, ohne dass es als Versuch zählt. Wer viel rechnet, setzt `machtPlatz`, reagiert auf die Unterbrechung und gibt zurück, was schon fertig ist, so wie `Scanlesung`. Gemessen ist das in [messungen/vorrang.md](messungen/vorrang.md).
+- **Reihenfolge:** Kleinere Zahlen in `vorrang` kommen zuerst. 100 ist die Vorgabe und gilt auch für alles, worauf jemand wartet. Neue Dokumente folgen mit 200 bis 500 je nach Schritt, der Altbestand mit 1.200 bis 1.500. Dafür sorgt `fuerAltbestand`. Laufende Arbeit am Altbestand macht für neue Dokumente nicht Platz, nach höchstens etwa 3 Minuten kommen sie an die Reihe.
 - **Täglich:** Eine Art mit `taeglichUm` stellt sich selbst ein. War die Anwendung zu der Uhrzeit aus, holt sie den letzten Termin nach dem Start nach. Uhrzeiten gelten in der Zeitzone aus `wuehlmaus.zeitzone`.
 - **Kennzeichen:** `nurEinmal` wirkt auch, wenn der frühere Auftrag schon beendet ist. Fertige Aufträge werden nach 30 Tagen entfernt, danach ist das Kennzeichen wieder frei.
 - **Inhalte:** In `angaben` stehen am besten nur Kennungen. `letzter_fehler` kann Inhalte enthalten und wird nicht ungeprüft angezeigt.

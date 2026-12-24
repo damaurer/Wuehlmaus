@@ -17,7 +17,7 @@ class Abschnitte {
 
     private static final int SEITEN_JE_SCHRITT = 50;
 
-    record Abschnitt(UUID id, String text) {}
+    record Abschnitt(UUID id, String text, boolean altbestand) {}
 
     private record Seite(int nr, String text) {}
 
@@ -38,10 +38,11 @@ class Abschnitte {
     @Transactional
     public OptionalInt bilde(UUID dokument, int nach) {
         // Dieselbe Sperre wie beim Speichern des Textes. Sonst könnte er sich gerade ändern.
-        jdbc.sql("select from dokument where id = ? for no key update")
+        boolean altbestand = jdbc.sql("select altbestand from dokument where id = ? for no key update")
                 .param(dokument)
-                .query((satz, zeile) -> true)
-                .optional();
+                .query(Boolean.class)
+                .optional()
+                .orElse(false);
         List<Seite> seiten = jdbc.sql("""
                         select nr, text from seite s
                          where dokument_id = ? and nr > ? and text <> '' and not exists (
@@ -55,27 +56,28 @@ class Abschnitte {
         for (Seite seite : seiten) {
             int nr = 1;
             for (String text : Zerlegung.zerlege(seite.text())) {
-                zeilen.add(new Object[] {dokument, seite.nr(), nr++, text});
+                zeilen.add(new Object[] {dokument, seite.nr(), nr++, text, altbestand});
             }
         }
-        schuebe.batchUpdate("insert into abschnitt (dokument_id, seite, nr, text) values (?, ?, ?, ?)", zeilen);
+        schuebe.batchUpdate(
+                "insert into abschnitt (dokument_id, seite, nr, text, altbestand) values (?, ?, ?, ?, ?)", zeilen);
         return seiten.isEmpty()
                 ? OptionalInt.empty()
                 : OptionalInt.of(seiten.getLast().nr());
     }
 
-    /** Abschnitte ohne Vektor dieses Modells. Neue kommen vor solchen, die nur einen früheren haben. */
+    /** Abschnitte ohne Vektor dieses Modells. Solche ganz ohne kommen zuerst, davon neue Dokumente vor dem Altbestand. */
     List<Abschnitt> ohneVektor(String modell, int hoechstens) {
         // Drei Bereiche statt "is distinct from", damit der Index hilft.
         return jdbc.sql("""
-                        (select id, text from abschnitt where vektor_modell is null
-                          order by vektor_modell, seite, nr limit :anzahl)
+                        (select id, text, altbestand from abschnitt where vektor_modell is null
+                          order by vektor_modell, altbestand, seite, nr limit :anzahl)
                         union all
-                        (select id, text from abschnitt where vektor_modell < :modell
-                          order by vektor_modell, seite, nr limit :anzahl)
+                        (select id, text, altbestand from abschnitt where vektor_modell < :modell
+                          order by vektor_modell, altbestand, seite, nr limit :anzahl)
                         union all
-                        (select id, text from abschnitt where vektor_modell > :modell
-                          order by vektor_modell, seite, nr limit :anzahl)
+                        (select id, text, altbestand from abschnitt where vektor_modell > :modell
+                          order by vektor_modell, altbestand, seite, nr limit :anzahl)
                         limit :anzahl
                         """)
                 .param("modell", modell)

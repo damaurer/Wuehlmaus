@@ -39,7 +39,8 @@ class ScanlesungTest {
     private final Auftraege auftraege = mock();
     private final Arbeitskopien arbeitskopien = mock();
     private final Originale originale = mock();
-    private final Scanlesung scanlesung = new Scanlesung(originale, arbeitskopien, leseprozesse, texte, auftraege);
+    private final Scanlesung scanlesung =
+            new Scanlesung(originale, arbeitskopien, leseprozesse, texte, mock(), auftraege);
 
     @BeforeEach
     void legeDreiSeitenBereit() throws Exception {
@@ -69,7 +70,25 @@ class ScanlesungTest {
         fuehreAus(1);
 
         verify(texte).speichereErkannte(DOKUMENT, INHALT, Map.of(2, TEXT));
-        verify(auftraege).stelleEin(Scanlesung.fuer(DOKUMENT));
+        verify(auftraege).stelleEin(Scanlesung.fuer(DOKUMENT, false));
+    }
+
+    @Test
+    void fragtJemandEtwasBleibenDieFertigenSeiten() throws Exception {
+        seite(5).thenThrow(new InterruptedException());
+
+        fuehreAus(1);
+
+        verify(texte).speichereErkannte(DOKUMENT, INHALT, Map.of(2, TEXT, 3, TEXT));
+        verify(auftraege).stelleEin(Scanlesung.fuer(DOKUMENT, false));
+    }
+
+    @Test
+    void ohneFertigeSeiteMachtEsNurPlatz() throws Exception {
+        seite(2).thenThrow(new InterruptedException());
+
+        assertThatThrownBy(() -> fuehreAus(1)).isInstanceOf(InterruptedException.class);
+        assertThat(scanlesung.machtPlatz()).isTrue();
     }
 
     @Test

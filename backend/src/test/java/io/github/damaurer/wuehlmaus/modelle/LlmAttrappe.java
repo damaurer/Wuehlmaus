@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
@@ -45,6 +46,13 @@ public final class LlmAttrappe implements AutoCloseable {
     public volatile int fehlerBeimAntworten;
     /** Schickt jeden Aufruf mit 307 an diese Adresse weiter. */
     volatile URI weiterleitung;
+
+    /** So viele Antworten in einem Stück hält sie zurück, wie ein LLM, das noch rechnet. */
+    public final AtomicInteger bleibtHaengen = new AtomicInteger();
+    /** Beendet das Schweigen. Erst beim Schreiben merkt der Server, ob das Backend noch da ist. */
+    public final CountDownLatch haengendeSchreiben = new CountDownLatch(1);
+    /** So viele davon hat das Backend getrennt. */
+    public final AtomicInteger haengendeGetrennt = new AtomicInteger();
 
     /** Die Teile einer fortlaufenden Antwort. */
     public volatile List<String> teile = List.of("Bereit.");
@@ -132,6 +140,10 @@ public final class LlmAttrappe implements AutoCloseable {
             antworteFortlaufend(aufruf, anfrage);
             return;
         }
+        if (bleibtHaengen.getAndUpdate(n -> Math.max(0, n - 1)) > 0) {
+            haenge(aufruf);
+            return;
+        }
         String text = anfrage.path("messages").path(0).path("content").asString();
         int token = text.length() / 4;
         if (token > kontext) {
@@ -174,6 +186,27 @@ public final class LlmAttrappe implements AutoCloseable {
             antwort.put("usage", Map.of("prompt_tokens", token, "completion_tokens", 1, "total_tokens", token + 1));
         }
         sende(aufruf, 200, antwort);
+    }
+
+    private void haenge(HttpExchange aufruf) throws IOException {
+        try {
+            haengendeSchreiben.await();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return;
+        }
+        aufruf.getResponseHeaders().add("Content-Type", "application/json");
+        try {
+            aufruf.sendResponseHeaders(200, 0);
+            while (true) {
+                schicke(aufruf, " ");
+                Thread.sleep(20);
+            }
+        } catch (IOException e) {
+            haengendeGetrennt.incrementAndGet();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private void antworteFortlaufend(HttpExchange aufruf, JsonNode anfrage) throws IOException {

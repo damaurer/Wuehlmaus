@@ -204,9 +204,9 @@ public class Gespraeche {
                 .findFirst()
                 .orElse(null);
         Nachricht antwort = ergebnis.nachrichten().getLast();
-        Thread.ofVirtual()
-                .name("antwort")
-                .start(() -> Zugriff.alsPerson(ich, () -> {
+        Thread.ofVirtual().name("antwort").start(() -> {
+            try {
+                Zugriff.alsPerson(ich, () -> {
                     Grundlage grundlage = grundlagen.ermittle(ich, antwort.id(), frage, frueher, vorige);
                     lauf[0].zeige(grundlage.karten());
                     antworten.antworte(
@@ -214,7 +214,12 @@ public class Gespraeche {
                             grundlage.nachrichten(),
                             (inhalt, zustand, hinweis) -> speichere(antwort, inhalt, zustand, hinweis, grundlage));
                     return null;
-                }));
+                });
+            } finally {
+                // Auch nach einem unerwarteten Fehler, sonst ruhte die Hintergrundarbeit bis zum Neustart.
+                antworten.vergiss(lauf[0]);
+            }
+        });
         return ergebnis;
     }
 

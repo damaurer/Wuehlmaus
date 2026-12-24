@@ -88,6 +88,9 @@ public class EingebautesModell {
         } catch (RuntimeException e) {
             LOG.debug("Das eingebaute Modell antwortet nicht", e);
         }
+        if (neu == null && Thread.currentThread().isInterrupted()) {
+            return false; // Sagt nichts über das Modell. Es bleibt bei dem, was bekannt ist.
+        }
         if (neu == null && (name != null || !geprueft)) {
             LOG.warn("Das eingebaute Modell ist nicht bereit");
         } else if (neu != null && !neu.equals(name)) {

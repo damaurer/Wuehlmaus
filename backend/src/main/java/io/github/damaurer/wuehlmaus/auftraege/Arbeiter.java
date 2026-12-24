@@ -20,9 +20,12 @@ import org.springframework.stereotype.Component;
 /**
  * Führt Aufträge aus, solange die Anwendung läuft.
  *
- * <p>Mehrere Threads holen sich je einen Auftrag nach dem anderen. Ein weiterer, der Takt, verlängert
- * die Sperren, unterbricht zu lange Arbeit und stellt Tagesaufgaben ein. Startet als Letztes und endet
- * als Erstes, damit alles andere noch da ist.
+ * <p>Mehrere Threads holen sich je einen Auftrag nach dem anderen, einer davon nur solche für das LLM:
+ * Es rechnet ohnehin eines nach dem anderen, und lange Antworten halten so nichts anderes auf. Ein
+ * weiterer Thread, der Takt, verlängert die Sperren, unterbricht zu lange Arbeit und stellt Tagesaufgaben
+ * ein. Startet als Letztes und endet als Erstes, damit alles andere noch da ist.
+ *
+ * <p>Fragt jemand etwas im Chat, unterbricht das sofort alle Arbeit, die dafür Platz macht.
  */
 @Component
 class Arbeiter implements SmartLifecycle {
@@ -37,6 +40,7 @@ class Arbeiter implements SmartLifecycle {
     private final Auftragsarten arten;
     private final Tagesplan tagesplan;
     private final ObjectProvider<LlmBereitschaft> llm;
+    private final Chatvorrang vorrang;
     private final int gleichzeitig;
     private final Duration nachfrage;
     private final Duration takt;
@@ -51,6 +55,7 @@ class Arbeiter implements SmartLifecycle {
             Auftragsarten arten,
             Tagesplan tagesplan,
             ObjectProvider<LlmBereitschaft> llm,
+            Chatvorrang vorrang,
             @Value("${wuehlmaus.auftraege.gleichzeitig}") int gleichzeitig,
             @Value("${wuehlmaus.auftraege.nachfrage}") Duration nachfrage,
             @Value("${wuehlmaus.auftraege.sperrdauer}") Duration sperrdauer) {
@@ -58,9 +63,11 @@ class Arbeiter implements SmartLifecycle {
         this.arten = arten;
         this.tagesplan = tagesplan;
         this.llm = llm;
+        this.vorrang = vorrang;
         this.gleichzeitig = gleichzeitig;
         this.nachfrage = nachfrage;
         this.takt = sperrdauer.dividedBy(4);
+        vorrang.beiBeginn(() -> laeufe.forEach(Lauf::machePlatz));
     }
 
     @Override
@@ -71,8 +78,11 @@ class Arbeiter implements SmartLifecycle {
         laeuft = true;
         threads.add(Thread.ofPlatform().name("auftraege-takt").start(() -> wiederhole(this::takt)));
         for (int i = 1; i <= gleichzeitig; i++) {
-            threads.add(Thread.ofPlatform().name("auftraege-" + i).start(() -> wiederhole(this::arbeite)));
+            threads.add(Thread.ofPlatform().name("auftraege-" + i).start(() -> wiederhole(() -> arbeite(false))));
         }
+        // Nur in einem virtuellen Thread trennt eine Unterbrechung sofort die Verbindung zum LLM. Sonst
+        // wartete er auf die ganze Antwort, und das LLM schriebe sie zu Ende.
+        threads.add(Thread.ofVirtual().name("auftraege-llm").start(() -> wiederhole(() -> arbeite(true))));
     }
 
     @Override
@@ -136,9 +146,12 @@ class Arbeiter implements SmartLifecycle {
         return takt;
     }
 
-    private Duration arbeite() {
-        LlmBereitschaft bereitschaft = llm.getIfAvailable();
-        Optional<Uebernommen> naechster = warteschlange.uebernimm(bereitschaft != null && bereitschaft.bereit());
+    private Duration arbeite(boolean mitLlm) {
+        if (mitLlm && (vorrang.gilt() || !llmBereit())) {
+            return nachfrage;
+        }
+        Optional<Uebernommen> naechster =
+                warteschlange.uebernimm(mitLlm, vorrang.gilt() ? arten.machenPlatz() : Set.of());
         if (naechster.isEmpty()) {
             return nachfrage;
         }
@@ -146,16 +159,26 @@ class Arbeiter implements SmartLifecycle {
         return Duration.ZERO;
     }
 
+    private boolean llmBereit() {
+        LlmBereitschaft bereitschaft = llm.getIfAvailable();
+        return bereitschaft != null && bereitschaft.bereit();
+    }
+
     private void fuehreAus(Uebernommen arbeit) {
         Lauf lauf = null;
         try {
             Auftragsart art = arten.zu(arbeit.auftrag().art());
-            lauf = new Lauf(arbeit, art.hoechstdauer());
+            lauf = new Lauf(arbeit, art.hoechstdauer(), art.machtPlatz());
             laeufe.add(lauf);
+            if (vorrang.gilt()) {
+                // Die Frage kam nach dem Übernehmen, und womöglich, bevor der Lauf in der Liste stand.
+                lauf.machePlatz();
+            }
             Abschluss abschluss = art.fuehreAus(arbeit.auftrag());
             if (lauf.beende()) {
                 throw new TimeoutException("Höchstdauer überschritten");
             }
+            Thread.interrupted(); // Kam die Unterbrechung erst nach getaner Arbeit, gilt das Ergebnis trotzdem.
             boolean fertig = warteschlange.schliesseAb(
                     arbeit, abschluss, art.taeglichUm().isPresent());
             if (!fertig) {
@@ -167,7 +190,7 @@ class Arbeiter implements SmartLifecycle {
         } catch (Throwable fehler) {
             boolean ueberfaellig = lauf != null && lauf.beende();
             Thread.interrupted(); // Sonst gibt der Verbindungspool keine Verbindung mehr heraus.
-            if (!laeuft && !ueberfaellig) {
+            if (!ueberfaellig && (!laeuft || (lauf != null && lauf.hatPlatzGemacht()))) {
                 warteschlange.gibZurueck(arbeit);
                 return;
             }
@@ -196,12 +219,27 @@ class Arbeiter implements SmartLifecycle {
         private final Thread thread = Thread.currentThread();
         private final long beginn = System.nanoTime();
         private final Duration hoechstdauer;
+        private final boolean machtPlatz;
         private boolean beendet;
         private boolean ueberfaellig;
+        private boolean hatPlatzGemacht;
 
-        Lauf(Uebernommen arbeit, Duration hoechstdauer) {
+        Lauf(Uebernommen arbeit, Duration hoechstdauer, boolean machtPlatz) {
             this.arbeit = arbeit;
             this.hoechstdauer = hoechstdauer;
+            this.machtPlatz = machtPlatz;
+        }
+
+        /** Unterbricht einmal. Arbeit, die darauf nicht reagiert, läuft weiter bis zur Höchstdauer. */
+        synchronized void machePlatz() {
+            if (machtPlatz && !beendet && !ueberfaellig && !hatPlatzGemacht) {
+                hatPlatzGemacht = true;
+                thread.interrupt();
+            }
+        }
+
+        synchronized boolean hatPlatzGemacht() {
+            return hatPlatzGemacht;
         }
 
         /** Die Sperre überfälliger Arbeit wird nicht verlängert, auch wenn sie nicht aufhört. */
@@ -213,7 +251,7 @@ class Arbeiter implements SmartLifecycle {
             return ueberfaellig;
         }
 
-        /** Danach kommt keine Unterbrechung wegen der Höchstdauer mehr. */
+        /** Danach kommt keine Unterbrechung mehr, außer beim Beenden der Anwendung. */
         synchronized boolean beende() {
             beendet = true;
             return ueberfaellig;

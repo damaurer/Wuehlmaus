@@ -49,6 +49,9 @@ class SuchindexTest {
     private JdbcClient jdbc;
 
     @Autowired
+    private Abschnitte abschnitte;
+
+    @Autowired
     private EingebautesModell eingebautesModell;
 
     @Autowired
@@ -177,6 +180,26 @@ class SuchindexTest {
     }
 
     @Test
+    void neueDokumenteKommenVorDemAltbestand() throws Exception {
+        MODELL.laedtNoch = true;
+        warteBis(() -> assertThat(eingebautesModell.hinweis()).isPresent());
+        UUID alt = daten.dokument(null, null);
+        Zugriff.alsDienst(() -> jdbc.sql("update dokument set altbestand = true where id = ?")
+                .param(alt)
+                .update());
+        schreibe(alt, List.of("alt, Seite 1", "alt, Seite 2"));
+        warteBis(() -> assertThat(abschnitte(alt)).hasSize(2));
+
+        UUID neu = lies(List.of("neu, Seite 1", "neu, Seite 2"));
+        warteBis(() -> assertThat(abschnitte(neu)).hasSize(2));
+
+        assertThat(Zugriff.alsDienst(() -> abschnitte.ohneVektor("probe-1", 4)))
+                .extracting(Abschnitte.Abschnitt::text)
+                .containsExactly("neu, Seite 1", "neu, Seite 2", "alt, Seite 1", "alt, Seite 2");
+        assertThat(vorrang(neu)).isLessThan(vorrang(alt));
+    }
+
+    @Test
     void einTextDenDasModellAblehntHaeltDieUebrigenNichtAuf() throws Exception {
         UUID dokument = lies(List.of("unverdaulich", "danach"));
 
@@ -208,7 +231,7 @@ class SuchindexTest {
             jdbc.sql("set local enable_bitmapscan = off").update();
             return String.join("\n", jdbc.sql("""
                             explain select id, text from abschnitt where vektor_modell is null
-                             order by vektor_modell, seite, nr limit 20
+                             order by vektor_modell, altbestand, seite, nr limit 20
                             """).query(String.class).list());
         }));
 
@@ -246,6 +269,14 @@ class SuchindexTest {
         return Zugriff.alsDienst(() -> jdbc.sql("select id from abschnitt where dokument_id = ? and seite = ?")
                 .params(dokument, seite)
                 .query(UUID.class)
+                .single());
+    }
+
+    private int vorrang(UUID dokument) {
+        return Zugriff.alsDienst(() -> jdbc.sql(
+                        "select vorrang from auftrag where art = 'abschnitte_bilden' and angaben ->> 'dokument' = ?")
+                .param(dokument.toString())
+                .query(Integer.class)
                 .single());
     }
 

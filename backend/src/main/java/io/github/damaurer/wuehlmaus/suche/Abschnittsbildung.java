@@ -4,6 +4,7 @@ import io.github.damaurer.wuehlmaus.auftraege.Auftraege;
 import io.github.damaurer.wuehlmaus.auftraege.Auftrag;
 import io.github.damaurer.wuehlmaus.auftraege.Auftragsart;
 import io.github.damaurer.wuehlmaus.auftraege.NeuerAuftrag;
+import io.github.damaurer.wuehlmaus.dokumente.Dokumentaufnahme;
 import io.github.damaurer.wuehlmaus.texte.TextGelesen;
 import java.util.Map;
 import java.util.OptionalInt;
@@ -23,11 +24,13 @@ class Abschnittsbildung implements Auftragsart {
 
     private final Abschnitte abschnitte;
     private final Suchindex suchindex;
+    private final Dokumentaufnahme aufnahme;
     private final Auftraege auftraege;
 
-    Abschnittsbildung(Abschnitte abschnitte, Suchindex suchindex, Auftraege auftraege) {
+    Abschnittsbildung(Abschnitte abschnitte, Suchindex suchindex, Dokumentaufnahme aufnahme, Auftraege auftraege) {
         this.abschnitte = abschnitte;
         this.suchindex = suchindex;
+        this.aufnahme = aufnahme;
         this.auftraege = auftraege;
     }
 
@@ -35,7 +38,8 @@ class Abschnittsbildung implements Auftragsart {
     void beiNeuemText(TextGelesen ereignis) {
         auftraege.stelleEin(NeuerAuftrag.fuer(NAME)
                 .mitAngaben(Map.of(DOKUMENT, ereignis.dokument().toString()))
-                .mitVorrang(VORRANG));
+                .mitVorrang(VORRANG)
+                .fuerAltbestand(aufnahme.altbestand(ereignis.dokument())));
     }
 
     @Override

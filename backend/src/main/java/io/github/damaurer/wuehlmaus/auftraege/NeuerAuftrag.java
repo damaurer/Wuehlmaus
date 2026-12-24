@@ -22,6 +22,9 @@ public record NeuerAuftrag(
 
     public static final int NORMALER_VORRANG = 100;
 
+    /** Größer als jeder Vorrang für neue Dokumente. */
+    private static final int ABSTAND_ALTBESTAND = 1000;
+
     public static NeuerAuftrag fuer(String art) {
         return new NeuerAuftrag(art, Map.of(), NORMALER_VORRANG, null, null);
     }
@@ -32,6 +35,11 @@ public record NeuerAuftrag(
 
     public NeuerAuftrag mitVorrang(int neu) {
         return new NeuerAuftrag(art, angaben, neu, fruehestens, einmalig);
+    }
+
+    /** Aus dem Altbestand kommt alles erst an die Reihe, wenn für neue Dokumente nichts zu tun ist. */
+    public NeuerAuftrag fuerAltbestand(boolean altbestand) {
+        return altbestand ? mitVorrang(vorrang + ABSTAND_ALTBESTAND) : this;
     }
 
     public NeuerAuftrag fruehestensAm(Instant neu) {
