@@ -4,8 +4,16 @@ import io.github.damaurer.wuehlmaus.api.Text;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
-/** @param titel was geschieht, etwa „Titel ändern“ */
-public record Vorschau(Text titel, List<Aenderung> aenderungen) {
+/**
+ * @param titel was geschieht, etwa „Titel ändern“
+ * @param hinweis worauf die Person vorher achten soll, fehlt meistens
+ */
+public record Vorschau(
+        Text titel, List<Aenderung> aenderungen, @Nullable Text hinweis) {
+
+    public Vorschau(Text titel, List<Aenderung> aenderungen) {
+        this(titel, aenderungen, null);
+    }
 
     /**
      * @param was etwa „Titel“

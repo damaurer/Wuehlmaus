@@ -18,3 +18,11 @@ export function besitzerVon({ gemeinsam, besitzer }: Dokument, { t }: Texte) {
     ? t('dokument.alleGemeinsam')
     : besitzer.join(', ') || t('dokument.nochNichtZugeordnet');
 }
+
+/** Von wem und von wann es ist. Steht das nicht fest, zählt, wann es in die Wühlmaus kam. */
+export function kurzbeschreibung({ absender, datum, erstelltAm }: Dokument, texte: Texte) {
+  const zeit = datum
+    ? texte.kalendertag(datum)
+    : texte.t('dokument.aufgenommenAm', { tag: texte.tag(erstelltAm) });
+  return absender ? texte.t('suche.kurz', { absender, zeit }) : zeit;
+}

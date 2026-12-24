@@ -1,0 +1,39 @@
+:host {
+  display: block;
+  width: 100%;
+}
+
+.alternativen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
+.alternativen p {
+  flex-basis: 100%;
+}
+
+.feld {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+}
+
+p,
+label {
+  font-weight: 500;
+}
+
+select {
+  width: 100%;
+  min-height: var(--bedienhoehe);
+  padding: 0 10px;
+  color: inherit;
+  background: var(--farbe-grund);
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--rundung);
+  font: inherit;
+}

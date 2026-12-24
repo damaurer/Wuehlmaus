@@ -1,6 +1,7 @@
 import { Component, inject, input } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { Symbolbild } from '../bausteine/symbol';
+import { OffeneVorschlaege } from '../eingang/offene-vorschlaege';
 import { Texte } from '../sprache/texte';
 import type { Bereich } from './bereiche';
 
@@ -17,9 +18,15 @@ import type { Bereich } from './bereiche';
               [routerLink]="['/', bereich.adresse]"
               routerLinkActive="gewaehlt"
               ariaCurrentWhenActive="page"
+              [attr.aria-label]="
+                zaehler(bereich) ? t('eingang.imMenue', { anzahl: zaehler(bereich) }) : null
+              "
             >
               <app-symbol [name]="bereich.adresse" />
               <span>{{ t(bereich.name) }}</span>
+              @if (zaehler(bereich); as anzahl) {
+                <span class="zaehler">{{ anzahl > 99 ? '99+' : anzahl }}</span>
+              }
             </a>
           </li>
         }
@@ -31,6 +38,11 @@ import type { Bereich } from './bereiche';
 })
 export class Navigation {
   protected readonly t = inject(Texte).t;
+  private readonly offene = inject(OffeneVorschlaege);
   readonly bereiche = input.required<readonly Bereich[]>();
   readonly form = input.required<'liste' | 'leiste'>();
+
+  protected zaehler({ adresse }: Bereich) {
+    return adresse === 'eingang' ? this.offene.anzahl() : 0;
+  }
 }

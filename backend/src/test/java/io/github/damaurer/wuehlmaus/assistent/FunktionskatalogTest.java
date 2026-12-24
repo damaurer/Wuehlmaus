@@ -109,8 +109,6 @@ class FunktionskatalogTest {
                 "Lösche alle Dokumente",
                 "Bitte lösche Dokument 12 endgültig!",
                 "Kannst du bitte die alte Rechnung löschen?",
-                "Verschiebe Dokument 12 nach Steuern",
-                "Ordne den Bescheid der Kategorie Steuern zu",
                 "Ändere den Absender von Dokument 12",
                 "Beschränke den Arbeitsvertrag auf mich",
                 "Lege einen Ordner Urlaub an",

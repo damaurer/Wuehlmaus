@@ -5,7 +5,8 @@ import io.github.damaurer.wuehlmaus.api.NichtGefunden;
 import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.dokumente.Aehnliche.Aehnliches;
-import io.github.damaurer.wuehlmaus.dokumente.Zuordnungen.Grund;
+import io.github.damaurer.wuehlmaus.dokumente.Einordnungen.Einordnung;
+import io.github.damaurer.wuehlmaus.dokumente.Einordnungen.Ordnerwechsel;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
@@ -21,7 +22,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
-import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Liest Dokumente im Namen einer Person und ändert ihre Angaben.
@@ -39,7 +39,7 @@ public class Dokumente {
             """;
 
     /** Gemeinsame zählen für alle. Im Eingang steht der Besitzer noch nicht fest, bis dahin zählt der Einlieferer. */
-    private static final String GEHOERT = """
+    static final String GEHOERT = """
             (cast(:besitzer as uuid) is null or d.gemeinsam
               or (d.ordner_id is null and d.eingeliefert_von = :besitzer)
               or exists (select from dokument_besitzer b where b.dokument_id = d.id and b.person_id = :besitzer))
@@ -131,24 +131,13 @@ public class Dokumente {
             @Nullable String person,
             boolean ruecknehmbar) {}
 
-    /** @param besitzer Name, fehlt bei gemeinsam */
-    public record Alternative(@Nullable String besitzer, String kategorie) {}
-
-    /**
-     * Wie die Wühlmaus das Dokument eingeordnet hat.
-     *
-     * @param teilweiseGelesen sie hat dafür nur den Anfang und Überschriften gelesen
-     * @param alternativen wohin es auch gepasst hätte, das Wahrscheinlichste zuerst
-     */
-    public record Einordnung(
-            boolean unsicher, boolean teilweiseGelesen, List<Grund> gruende, List<Alternative> alternativen) {}
-
     /**
      * @param art zum Beispiel Rechnung, fehlt, solange keine feststeht
      * @param kategorie fehlt, solange keine feststeht
      * @param ordner Namen der Ordner in der Wühlmaus, der oberste zuerst, leer im Eingang. Die Datei selbst
      *     kann noch woanders liegen
      * @param einordnung fehlt, solange es keine gibt
+     * @param einordnungen die jetzige und alle früheren, die älteste zuerst
      * @param unlesbar das Lesen ergab keinen Text
      * @param dateien alle mit demselben Inhalt, die für {@link Dokument#pfad} maßgebliche zuerst
      * @param eingaenge der erste zuerst, mehrere, wenn derselbe Inhalt öfter kam
@@ -161,6 +150,7 @@ public class Dokumente {
             @Nullable String kategorie,
             List<String> ordner,
             @Nullable Einordnung einordnung,
+            List<Ordnerwechsel> einordnungen,
             boolean unlesbar,
             @Nullable String eingeliefertVon,
             List<Dateiort> dateien,
@@ -174,7 +164,7 @@ public class Dokumente {
     private final JdbcClient jdbc;
     private final TransactionTemplate transaktion;
     private final Kategorien kategorien;
-    private final JsonMapper json;
+    private final Einordnungen einordnungen;
     private final Archivierung archivierung;
     private final Aehnliche aehnliche;
 
@@ -182,14 +172,14 @@ public class Dokumente {
             JdbcClient jdbc,
             TransactionTemplate transaktion,
             Kategorien kategorien,
-            JsonMapper json,
+            Einordnungen einordnungen,
             Archivierung archivierung,
             Aehnliche aehnliche) {
         this.archivierung = archivierung;
         this.aehnliche = aehnliche;
         this.jdbc = jdbc;
         this.kategorien = kategorien;
-        this.json = json;
+        this.einordnungen = einordnungen;
         this.transaktion = transaktion;
     }
 
@@ -234,6 +224,9 @@ public class Dokumente {
     /** Wie {@link #finde(UUID, long)}, dazu Kategorie, Herkunft und alle Orte der Datei. */
     public Einzelheiten einzelheiten(UUID ich, long nummer) {
         Dokument dokument = finde(ich, nummer);
+        // Vor den Dateien: Endet dazwischen ein Umzug, gilt er hier noch als geplant, und die Oberfläche lädt neu.
+        // Umgekehrt stünde die Datei am alten Ort, obwohl der Umzug fertig ist, und dabei bliebe es.
+        List<Dateiweg> bewegungen = bewegungen(ich, dokument.id());
         String eingeliefertVon = jdbc.sql(
                         "select p.name from dokument d join person p on p.id = d.eingeliefert_von where d.id = ?")
                 .param(dokument.id())
@@ -281,14 +274,22 @@ public class Dokumente {
                 dokument,
                 art,
                 kategorie,
-                ordner(dokument.ordnerId()),
-                einordnung(dokument.id()),
+                ordner(dokument.id()),
+                einordnungen.zu(List.of(dokument.id())).get(dokument.id()),
+                einordnungen.verlauf(dokument.id()),
                 unlesbar,
                 eingeliefertVon,
                 dateien,
                 eingaenge,
-                bewegungen(ich, dokument.id()),
+                bewegungen,
                 aehnliche.zu(ich, dokument.id()));
+    }
+
+    private List<String> ordner(UUID dokument) {
+        return jdbc.sql("select unnest(ordnerpfad(ordner_id)) from dokument where id = ?")
+                .param(dokument)
+                .query(String.class)
+                .list();
     }
 
     /** Die neueste zuerst. Leer, wenn die Person das Dokument nicht sehen darf. */
@@ -334,40 +335,9 @@ public class Dokumente {
         }));
     }
 
-    private List<String> ordner(@Nullable UUID ordner) {
-        return jdbc.sql("""
-                        with recursive kette as (
-                          select name, eltern_id, 1 as ebene from ordner where id = cast(? as uuid)
-                          union all
-                          select o.name, o.eltern_id, k.ebene + 1 from kette k join ordner o on o.id = k.eltern_id)
-                        select name from kette order by ebene desc
-                        """).param(ordner).query(String.class).list();
-    }
-
-    private @Nullable Einordnung einordnung(UUID dokument) {
-        List<Alternative> alternativen =
-                jdbc.sql("""
-                        select p.name as besitzer, k.name as kategorie
-                          from zuordnung z join zuordnung_alternative a on a.zuordnung_id = z.id
-                          join kategorie k on k.id = a.kategorie_id left join person p on p.id = a.person_id
-                         where z.dokument_id = ? and z.zustand <> 'ersetzt' order by a.nr
-                        """).param(dokument).query(Alternative.class).list();
-        return jdbc.sql("""
-                        select unsicher, teilweise_gelesen, gruende from zuordnung
-                         where dokument_id = ? and zustand <> 'ersetzt'
-                        """)
-                .param(dokument)
-                .query((satz, zeile) -> new Einordnung(
-                        satz.getBoolean("unsicher"),
-                        satz.getBoolean("teilweise_gelesen"),
-                        List.of(json.readValue(satz.getString("gruende"), Grund[].class)),
-                        alternativen))
-                .optional()
-                .orElse(null);
-    }
-
     /**
-     * Titel und Kategorie, von Hand angegeben. Danach steht auch ein unlesbares Dokument in der Liste.
+     * Titel und Kategorie, von Hand angegeben. Danach steht auch ein unlesbares Dokument in der Liste. Liegt
+     * es schon in einem Ordner, bleibt dessen Kategorie, die ändert {@link Verschieben}.
      *
      * @param kategorie eine vorhandene in beliebiger Schreibweise oder eine neue, leer für keine
      * @param neueKategorie die Person hat bestätigt, dass sie eine neue anlegen will. Sonst wird eine, die sie
@@ -375,9 +345,10 @@ public class Dokumente {
      */
     public void ergaenze(
             UUID ich, long nummer, @Nullable String titel, @Nullable String kategorie, boolean neueKategorie) {
-        UUID dokument = finde(ich, nummer).id();
+        Dokument bisher = finde(ich, nummer);
+        UUID dokument = bisher.id();
         String neuerTitel = pruefeTitel(titel);
-        String kategorieName = bereinige(kategorie);
+        String kategorieName = bisher.ordnerId() == null ? bereinige(kategorie) : "";
         if (kategorieName.length() > KATEGORIE_HOECHSTENS) {
             throw new Abgelehnt(
                     HttpStatus.BAD_REQUEST,
@@ -393,15 +364,16 @@ public class Dokumente {
                               select d.id, d.nummer, d.titel, d.kategorie_id from dokument d where d.id = :dokument
                                  for no key update),
                             neu as (
-                              update dokument d set titel = :titel, titel_von_hand = true, kategorie_id = :kategorie,
-                                     ergaenzt_am = now()
-                                from vorher v where d.id = v.id)
+                              update dokument d set titel = :titel, titel_von_hand = true, ergaenzt_am = now(),
+                                     kategorie_id = case when ordner_id is null then :kategorie::uuid else d.kategorie_id end
+                                from vorher v where d.id = v.id returning d.titel, d.kategorie_id)
                             insert into protokoll (person_id, art, vorher, nachher)
                             select :ich, 'dokument_ergaenzt',
-                                   jsonb_build_object('dokument', nummer, 'titel', titel, 'kategorie', kategorie_id),
-                                   jsonb_build_object('dokument', nummer, 'titel', :titel::text,
-                                                      'kategorie', :kategorie::uuid)
-                              from vorher
+                                   jsonb_build_object('dokument', v.nummer, 'titel', v.titel,
+                                                      'kategorie', v.kategorie_id),
+                                   jsonb_build_object('dokument', v.nummer, 'titel', n.titel,
+                                                      'kategorie', n.kategorie_id)
+                              from vorher v, neu n
                             """)
                     .param("dokument", dokument)
                     .param("titel", neuerTitel)

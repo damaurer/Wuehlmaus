@@ -173,42 +173,33 @@
               [attr.aria-expanded]="bearbeitet()"
               (click)="bearbeitet.set(!bearbeitet())"
             >
-              {{ t('dokument.titelUndKategorie') }}
+              {{
+                t(
+                  einzelheiten.value().ordner.length
+                    ? 'dokument.titelAendern'
+                    : 'dokument.titelUndKategorie'
+                )
+              }}
             </button>
             @if (bearbeitet()) {
               <app-angaben-formular
                 [nummer]="nummer()!"
                 [titel]="einzelheiten.value().dokument.titel"
                 [kategorie]="einzelheiten.value().kategorie ?? ''"
+                [mitKategorie]="!einzelheiten.value().ordner.length"
                 (gespeichert)="gespeichert()"
               />
             }
           }
         </section>
-        @if (einzelheiten.value().einordnung; as einordnung) {
-          <section>
-            <h2>{{ t('einordnung.titel') }}</h2>
-            <p class="pfad">
-              <bdi>{{ ordnerpfad(einzelheiten.value().ordner, t) }}</bdi>
-            </p>
-            @if (einordnung.unsicher) {
-              <p class="hinweis">{{ t('einordnung.unsicher') }}</p>
-            }
-            <ul>
-              @for (grund of einordnung.gruende; track $index) {
-                <li>{{ t(begruende(grund)) }}</li>
-              }
-              @if (einordnung.teilweiseGelesen) {
-                <li>
-                  {{ t('einordnung.teilweiseGelesen') }}
-                </li>
-              }
-              @if (einordnung.alternativen.length) {
-                <li>{{ t('einordnung.auchMoeglich', { alternativen: alternativen() }) }}</li>
-              }
-            </ul>
-          </section>
-        }
+        <section>
+          <app-einordnung-abschnitt
+            [nummer]="nummer()!"
+            [ordner]="einzelheiten.value().ordner"
+            [einordnung]="einzelheiten.value().einordnung"
+            (veraltet)="einzelheiten.reload()"
+          />
+        </section>
         @if (einzelheiten.value().bewegungen.length) {
           <app-umzuege
             [nummer]="nummer()!"

@@ -18,7 +18,7 @@ a {
   text-decoration: none;
 }
 
-a span {
+a span:not(.zaehler) {
   min-width: 0;
   max-width: 100%;
   overflow-wrap: anywhere;
@@ -48,6 +48,7 @@ a:hover {
 }
 
 :host(.leiste) a {
+  position: relative;
   flex-direction: column;
   justify-content: center;
   gap: 2px;
@@ -64,4 +65,29 @@ a:hover {
 
 :host(.leiste) a:focus-visible {
   outline-offset: -3px;
+}
+
+.zaehler {
+  flex: none;
+  min-width: 22px;
+  margin-inline-start: auto;
+  padding: 0 6px;
+  color: var(--farbe-grund);
+  background: var(--farbe-haupt);
+  border-radius: 11px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 22px;
+  text-align: center;
+}
+
+/* Am Symbol, daneben ist kein Platz. */
+:host(.leiste) .zaehler {
+  position: absolute;
+  top: 2px;
+  inset-inline-start: calc(50% + 4px);
+  min-width: 18px;
+  padding: 0 5px;
+  font-size: 0.6875rem;
+  line-height: 18px;
 }

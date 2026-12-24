@@ -1,19 +1,17 @@
 import { Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Anmeldung } from '../anmeldung/anmeldung';
-
 import { fehlertext, lies } from '../api/api';
 import { Knopf } from '../bausteine/knopf';
 import { Seite } from '../bausteine/seite';
-import type { Dokument } from './besitzer';
+import { type Dokument, kurzbeschreibung } from './besitzer';
 import { beobachteEinlesestand } from './einlesestand';
 import { MarkierterText, auszug } from './fundstelle';
+import { ALLE, Personenwahl, vorfilter } from './personenwahl';
 import { Vorschaubild } from './vorschaubild';
 import { type Angabe, Texte, angabe } from '../sprache/texte';
 
 const JE_TEIL = 50;
-const ALLE = 'alle';
 
 /**
  * Dokumente suchen und durchblättern. Was gewählt ist, steht in der Adresse, damit „Zurück“ dorthin
@@ -22,7 +20,7 @@ const ALLE = 'alle';
  */
 @Component({
   selector: 'app-dokumente',
-  imports: [Knopf, MarkierterText, RouterLink, Seite, Vorschaubild],
+  imports: [Knopf, MarkierterText, Personenwahl, RouterLink, Seite, Vorschaubild],
   templateUrl: './dokumente.html',
   styleUrl: './dokumente.css',
 })
@@ -31,7 +29,6 @@ export class Dokumente {
   protected readonly t = this.texte.t;
   protected readonly teile = this.texte.teile;
   private readonly router = inject(Router);
-  private readonly ich = inject(Anmeldung).person;
   private readonly angaben = toSignal(inject(ActivatedRoute).queryParamMap, { requireSync: true });
 
   protected readonly fehlertext = fehlertext;
@@ -58,24 +55,15 @@ export class Dokumente {
       .join(' ');
   });
 
-  private readonly vorfilter = computed(() =>
-    this.wer() === ALLE ? { alle: true } : { besitzer: this.wer() },
-  );
-
-  private readonly personen = lies('/api/personen/namen');
-  protected readonly andere = computed(() =>
-    this.personen.hasValue() ? this.personen.value().filter((p) => p.id !== this.ich()?.id) : [],
-  );
-
   protected readonly liste = lies('/api/dokumente', () =>
     this.frage()
       ? undefined
       : {
-          suche: { ...this.vorfilter(), verzeichnis: this.ordner(), seite: this.teil() - 1 },
+          suche: { ...vorfilter(this.wer()), verzeichnis: this.ordner(), seite: this.teil() - 1 },
         },
   );
   protected readonly suche = lies('/api/suche', () =>
-    this.frage() ? { suche: { ...this.vorfilter(), frage: this.frage() } } : undefined,
+    this.frage() ? { suche: { ...vorfilter(this.wer()), frage: this.frage() } } : undefined,
   );
   protected readonly quelle = computed(() => (this.frage() ? this.suche : this.liste));
   protected readonly bereit = computed(() =>
@@ -126,12 +114,8 @@ export class Dokumente {
     return anzahl ? angabe('suche.anzahl', { anzahl }) : angabe('suche.nochKeine');
   });
 
-  /** Von wem und von wann es ist. Steht das nicht fest, zählt, wann es in die Wühlmaus kam. */
-  protected kurz({ absender, datum, erstelltAm }: Dokument) {
-    const zeit = datum
-      ? this.texte.kalendertag(datum)
-      : this.t('dokument.aufgenommenAm', { tag: this.texte.tag(erstelltAm) });
-    return absender ? this.t('suche.kurz', { absender, zeit }) : zeit;
+  protected kurz(dokument: Dokument) {
+    return kurzbeschreibung(dokument, this.texte);
   }
 
   protected sucheNach(ereignis: Event, frage: string) {

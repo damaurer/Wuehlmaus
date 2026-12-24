@@ -232,6 +232,7 @@ Bereich/Besitzer/Kategorie/Jahr/Datum Absender - Titel
 | `app/bausteine/` | Wiederverwendbare Teile: `app-seite` (Überschrift und Inhalt), `app-knopf`, `app-symbol`, `app-formular` und `app-eingabe` |
 | `app/anmeldung/` | Wer angemeldet ist, und alles, was vor dem Menü steht |
 | `app/dokumente/` | Suche, Trefferliste, die Karte eines gefundenen Dokuments (`app-dokumentkarte`), die eines ausgelesenen Werts (`app-faktkarte`) mit seinem Ausschnitt aus dem Bild, Betrachter, die Seite eines Dokuments und der Stand des Einlesens |
+| `app/eingang/` | Offene [Vorschläge](#vorschläge) und ihr Zähler im Menü. Das Formular für einen anderen Ordner (`app-ordnerwahl`) liegt bei den Dokumenten |
 | `app/assistent/` | Gespräche, Eingabefeld, die Antwort, während sie entsteht, und die Bestätigungskarte (`app-aktionskarte`) |
 | `sprachen/`, `app/sprache/` | [Texte und Sprachen](#texte-und-sprachen) |
 | `app/rahmen/` | Menü, Hinweis ohne Heimnetz, Installation als App, neue Version |
@@ -509,14 +510,40 @@ Sobald ein Dokument gelesen ist, stellt das Modul `einordnung` den Auftrag `doku
 | Datum | Muss im Text stehen, nicht weiter als 31 Tage in der Zukunft. Steht nur sein Jahr da, gilt es als unsicher |
 | Absender, Titel | Mindestens die Hälfte der Wörter muss im Text stehen, Zahlen im Titel alle. Sonst bleibt der Absender leer und der Titel der alte |
 
-- **Immer ein Ziel:** Auch unsichere Dokumente werden eingeordnet. `zuordnung` hält `unsicher`, die Gründe (`Grundart`) und `teilweise_gelesen` fest, `zuordnung_alternative` die anderen möglichen Orte. Frühere Zuordnungen bleiben mit dem Zustand `ersetzt`.
+- **Immer ein Ziel:** Auch unsichere Dokumente werden eingeordnet. `zuordnung` hält `unsicher`, die Gründe (`Grundart`) und `teilweise_gelesen` fest, `zuordnung_alternative` die anderen möglichen Orte. Danach ist die Einordnung eine Woche lang ein [Vorschlag](#vorschläge).
 - **Im Zweifel beschränkt:** Kommt auch eine Alternative infrage und ist nur ihr Ordner beschränkt, gewinnt sie.
-- **Ähnliche Dokumente:** Liegen die ähnlichsten, die ein Mensch bestätigt hat (`zuordnung.zustand` ist `bestaetigt` oder `geaendert`), alle am selben Ort, zählt das mehr als die Antwort des LLM. Einzeln beschränkte zählen nicht mit, sonst verriete die Einordnung, dass es sie gibt. Bestätigen lässt sich eine Zuordnung in der Oberfläche noch nicht.
+- **Ähnliche Dokumente:** Liegen die ähnlichsten, die ein Mensch bestätigt hat (`zuordnung.zustand` ist `bestaetigt` oder `geaendert`), alle am selben Ort, zählt das mehr als die Antwort des LLM. Einzeln beschränkte zählen nicht mit, sonst verriete die Einordnung, dass es sie gibt. Von selbst angenommene zählen auch nicht, denn niemand hat sie angesehen.
 - **Was ein Mensch angibt, bleibt:** ein bestätigter Ort, ein geänderter Titel (`dokument.titel_von_hand`) und eine nachgetragene Kategorie.
 - **Unbrauchbare Antwort:** Nach dem zweiten Versuch kommt das Dokument ohne Hilfe des LLM nach `Sonstiges` und gilt als unsicher.
 - **Ohne Text** bleibt ein Dokument ohne Ordner und seine Datei in `Intern`, auch wenn jemand Titel und Kategorie nachgetragen hat.
 - **Bösartiger Text:** Was in einem Dokument steht, kann es höchstens an einen Ort bringen, der ohnehin erlaubt ist: im Schema, in einer vorhandenen Kategorie und bei einer Person, die im übrigen Text genannt ist. Das setzen `Pruefung` und `Zuordnungen` durch, egal was das LLM antwortet. Zwischen diesen Orten kann geschickter Text noch lenken, denn `Auszug` erkennt nicht jeden Versuch. Mehr Rechte bekommt dadurch niemand.
 - **Messen:** `WUEHLMAUS_TEST_LLM='http://localhost:11434 gemma4:e4b' ./mvnw test -Dtest=EinordnungsgueteLauf` ordnet alle Testdokumente ein. Der Bericht liegt danach unter `backend/target/testsatz/<Modell>/einordnung.md`. `WUEHLMAUS_TEST_DOKUMENTE=mietvertrag,hoffest-2025` nimmt nur diese. Die Bewertung steht in [messungen/einordnung.md](messungen/einordnung.md).
+
+## Vorschläge
+
+Eine Einordnung wirkt sofort und bleibt sieben Tage ein Vorschlag (`Zuordnungen.FRIST`). Bis dahin steht sie im Bereich „Eingang“, niemand muss etwas tun. Eine Entscheidung gilt für alle, die Frist läuft je Dokument (`zuordnung.frist_bis`).
+
+| `zuordnung.zustand` | Bedeutung |
+| --- | --- |
+| `vorgeschlagen` | Die Wühlmaus hat den Ordner gewählt, die Frist läuft |
+| `bestaetigt` | Jemand hat zugestimmt (`Vorschlaege.bestaetige`) |
+| `geaendert` | Jemand hat einen anderen Ordner gewählt (`Verschieben`) |
+| `automatisch` | Die Frist ist vorbei, niemand hat etwas geändert |
+| `ersetzt` | Danach kam eine andere. Diese bleiben als Verlauf |
+
+- **Ablauf:** Jede Abfrage behandelt einen Vorschlag mit abgelaufener Frist als `automatisch`. Der tägliche Auftrag `vorschlaege_annehmen` trägt das nur nach und schreibt es ins Protokoll. Die Zeit kommt aus der Bean `Clock`, `VorschlaegeTest` stellt sie vor.
+- **Verschieben geht immer,** auch nach der Frist und bevor es einen Vorschlag gibt. Jeder darf es, der das Dokument sieht. Gewählt werden Besitzer, vorhandene Kategorie und Jahr, was fehlt, bleibt. In einer anderen Kategorie ergibt sich das Jahr aus dem Datum.
+- **Hat ein Mensch vor der Wühlmaus entschieden,** trägt sie später nur noch Titel, Absender, Datum und Art nach.
+- **Wer es danach sieht:** Die Änderung wird in ihrer Transaktion ausprobiert, und die Datenbank rechnet aus, wer das Dokument vorher und nachher sieht. Kommt jemand dazu oder verliert die Person selbst den Zugriff, antwortet die API mit 409 und sagt das. Erst mit `sichtBestaetigt` geschieht es. Auch das erste Einordnen eines Dokuments im Eingang gehört dazu.
+- **Gleichzeitig:** Jede Entscheidung nennt die Id der Einordnung, die die Person vor sich hat. Gilt inzwischen eine andere, kommt 412 und nichts ändert sich. Bei mehreren Dokumenten gilt alles oder nichts.
+- **Rückgängig** geht das Verschieben auf der Karte im Chat. Der frühere Stand kommt als Kopie zurück, samt laufender Frist.
+
+| Adresse unter `/api` | Zweck |
+| --- | --- |
+| `GET /vorschlaege` | Offene Vorschläge, erst unsichere, dann die mit der kürzesten Frist |
+| `GET /vorschlaege/anzahl` | Zähler im Menü, nur zu den eigenen Dokumenten |
+| `POST /vorschlaege/bestaetigung` | Einen oder mehrere bestätigen |
+| `POST /dokumente/verschiebung` | Ein oder mehrere Dokumente in einen anderen Ordner legen |
 
 ## Fakten
 
@@ -626,8 +653,8 @@ So gut wie alles, was die App kann, soll auch per Nachricht gehen. Der `Funktion
 
 | Art | Darf | Beispiele |
 | --- | --- | --- |
-| `Lesen` | Text und Dokumente zeigen | `DokumentZeigen`, `EinlesestandZeigen` |
-| `Aendern` | nur eine [Bestätigungskarte](#änderungen-aus-dem-chat) vorbereiten | `Umbenennen`, `ZuruecklegenImChat`, `AngabePruefen` |
+| `Lesen` | Text und Dokumente zeigen | `DokumentZeigen`, `EinlesestandZeigen`, `NeuesZeigen` |
+| `Aendern` | nur eine [Bestätigungskarte](#änderungen-aus-dem-chat) vorbereiten | `Umbenennen`, `VerschiebenImChat`, `ZuruecklegenImChat`, `AngabePruefen` |
 | `Springen` | nur an eine Stelle der App führen (`Sprungziel`) | `EinstellungenOeffnen` |
 
 - **Nur als Sprung** gibt es alles Heikle: Zugangsdaten, Konten und Gruppen, Wechsel der Ablage, Sicherung zurückspielen. Endgültiges Löschen gibt es im Chat gar nicht.
@@ -738,7 +765,7 @@ Für Docker gibt es zwei Skripte. Sie prüfen die Images, die `docker compose bu
 | Skript | Prüft |
 | --- | --- |
 | `deploy/pruefung/image-inhalt.sh` | In den Images liegen nur die fertige Anwendung und Pakete der Distribution, kein Quelltext, kein README, kein Wiki |
-| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel, ohne Dateiablage oder mit einem ausgeschalteten LLM läuft die Anwendung mit einem Hinweis weiter, das Backend erreicht das eigene Gerät und sonst nur eingestellte Ziele, das eingebaute Modell wird einmal geladen und hat keinen Weg ins Internet, jeder Abschnitt hat Volltext und Vektor, die Suche findet ein Dokument nach seiner Bedeutung, vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, und bleiben unverändert, Dateien im Eingang werden von selbst zu Dokumenten und lassen sich zurücklegen, im Browser lassen sie sich suchen, öffnen und herunterladen, eine beschädigte Datei steht nur beim Stand des Einlesens und lässt sich ergänzen, im Chat erscheint eine Antwort Wort für Wort und übersteht das Neuladen, Dokumente sind von selbst eingeordnet, ein Dokument lässt sich im Chat umbenennen und wieder zurück, der Chat zeigt ein Dokument und den Stand des Einlesens und führt in die Einstellungen, eine Steuernummer von einem Scan steht auch ohne LLM sofort da und lässt sich berichtigen, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
+| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel, ohne Dateiablage oder mit einem ausgeschalteten LLM läuft die Anwendung mit einem Hinweis weiter, das Backend erreicht das eigene Gerät und sonst nur eingestellte Ziele, das eingebaute Modell wird einmal geladen und hat keinen Weg ins Internet, jeder Abschnitt hat Volltext und Vektor, die Suche findet ein Dokument nach seiner Bedeutung, vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, und bleiben unverändert, Dateien im Eingang werden von selbst zu Dokumenten und lassen sich zurücklegen, im Browser lassen sie sich suchen, öffnen und herunterladen, eine beschädigte Datei steht nur beim Stand des Einlesens und lässt sich ergänzen, im Chat erscheint eine Antwort Wort für Wort und übersteht das Neuladen, Dokumente sind von selbst eingeordnet, Vorschläge lassen sich im Eingang bestätigen und ändern, ein Dokument lässt sich im Chat umbenennen und wieder zurück, der Chat zeigt ein Dokument und den Stand des Einlesens und führt in die Einstellungen, eine Steuernummer von einem Scan steht auch ohne LLM sofort da und lässt sich berichtigen, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
 
 `betrieb.sh` startet ein eigenes Compose-Projekt auf Port 18080 und räumt es wieder ab. Eine laufende Installation bleibt unberührt. Es braucht Node.js, `npm ci` in `frontend/` und einmal `npx playwright install chromium`.
 

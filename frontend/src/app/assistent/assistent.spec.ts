@@ -272,6 +272,7 @@ describe('Assistent', () => {
       vorschau: {
         titel: wortlaut('Titel ändern'),
         aenderungen: [{ was: wortlaut('Titel'), vorher: 'Scan 004', nachher: 'Mietvertrag' }],
+        hinweis: wortlaut('Danach sieht es auch Max.'),
       },
       dokumente: 1,
       zustand: 'OFFEN',
@@ -312,6 +313,7 @@ describe('Assistent', () => {
       expect(text('app-aktionskarte dt')).toEqual(['Titel bisher', 'Titel neu']);
       expect(text('app-aktionskarte dd')).toEqual(['Scan 004', 'Mietvertrag']);
       expect(text('app-aktionskarte')[0]).toContain('Betrifft ein Dokument.');
+      expect(text('app-aktionskarte .hinweis')).toEqual(['Danach sieht es auch Max.']);
       expect(text('li > a.neben')).toEqual([]);
 
       knopf('Ausführen')!.click();
@@ -320,6 +322,7 @@ describe('Assistent', () => {
         pruefwert: 'p1',
       });
       expect(text('.stand')).toEqual(['Ausgeführt.']);
+      expect(text('app-aktionskarte .hinweis')).toEqual([]);
       expect(document.activeElement?.classList).toContain('stand');
       expect(knopf('Ausführen')).toBeUndefined();
       await beantworte('GET', '/api/gespraeche/g1', mitAktion('AUSGEFUEHRT'));

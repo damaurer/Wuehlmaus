@@ -1,6 +1,7 @@
 package io.github.damaurer.wuehlmaus.dokumente;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -44,11 +45,15 @@ public class Kategorien {
     }
 
     /** Groß- und Kleinschreibung ist egal. */
-    public boolean gibtEs(String name) {
-        return jdbc.sql("select exists (select from kategorie where lower(name) = lower(?))")
+    public Optional<UUID> finde(String name) {
+        return jdbc.sql("select id from kategorie where lower(name) = lower(?)")
                 .param(name)
-                .query(Boolean.class)
-                .single();
+                .query(UUID.class)
+                .optional();
+    }
+
+    public boolean gibtEs(String name) {
+        return finde(name).isPresent();
     }
 
     /**

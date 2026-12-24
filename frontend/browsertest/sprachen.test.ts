@@ -116,6 +116,12 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
       await expect(page.locator('app-umzuege li').first()).toBeVisible();
       await istBenutzbar(page, code, richtung);
 
+      await page.goto('/eingang?wer=alle');
+      await page.locator('main li input').first().check();
+      await page.locator('main li button').nth(1).click();
+      await expect(page.locator('app-ordnerwahl select').first()).toBeVisible();
+      await istBenutzbar(page, code, richtung);
+
       // Hier steht, was die Texterkennung an Nummern gefunden hat, erst noch ohne Person.
       await page.goto('/dokumente?wer=alle&frage=Einkommensteuer');
       await page

@@ -122,6 +122,8 @@ describe('Dokumente', () => {
 
   const einzelheiten = {
     dokument,
+    ordner: [] as string[],
+    einordnungen: [],
     dateien: [{ pfad: dokument.pfad, eigene: false, duplikat: false, groesse: 26_400 }],
     eingaenge: [{ quelle: 'BESTAND', am: '2026-01-02T10:00:00Z' }],
     bewegungen: [],
@@ -195,6 +197,9 @@ describe('Dokumente', () => {
       kategorie: 'Steuern',
       ordner: ['Erika', 'Steuern', '2024'],
       einordnung: {
+        id: 'e7',
+        zustand: 'VORGESCHLAGEN',
+        fristBis: '2026-01-09T10:00:00Z',
         unsicher: true,
         teilweiseGelesen: true,
         gruende: [
@@ -214,15 +219,69 @@ describe('Dokumente', () => {
       'Steuern',
       'Ordner mit vorhandenen Dokumenten',
     ]);
-    const abschnitt = [...seite().querySelectorAll('section')]
-      .find((e) => e.querySelector('h2')?.textContent === 'Einordnung')!
-      .textContent.replace(/\s+/g, ' ');
+    const [abschnitt] = text('app-einordnung-abschnitt');
     expect(abschnitt).toContain('Erika / Steuern / 2024');
     expect(abschnitt).toContain('nicht sicher');
     expect(abschnitt).toContain('Im Dokument steht: „Bescheid für 2024“');
     expect(abschnitt).toContain('Aus dem Haushalt nennt es nur Erika.');
     expect(abschnitt).toContain('Nur teilweise gelesen');
     expect(abschnitt).toContain('Auch möglich: Erika / Bank, Gemeinsam / Wohnen');
+    expect(abschnitt).toContain('gilt ab 9. Januar 2026 als angenommen');
+  });
+
+  it('lassen sich auf ihrer Seite bestätigen und zeigen, wer was entschieden hat', async () => {
+    await oeffne('/dokumente/7');
+    const einordnung = {
+      id: 'e7',
+      zustand: 'VORGESCHLAGEN',
+      fristBis: '2026-01-09T10:00:00Z',
+      unsicher: true,
+      teilweiseGelesen: false,
+      gruende: [],
+      alternativen: [],
+    };
+    const wechsel = {
+      am: '2026-01-02T10:00:00Z',
+      ordner: ['Erika', 'Bank', '2025'],
+      vonHand: false,
+      zurueck: false,
+    };
+    const ordner = ['Erika', 'Bank', '2025'];
+    await beantworte('/api/dokumente/7', { ...einzelheiten, ordner, einordnung });
+    knopf('Passt so').click();
+    const anfrage = await beantworte('/api/vorschlaege/bestaetigung', null);
+    expect(anfrage.request.body).toEqual({ dokumente: [{ nummer: 7, einordnung: 'e7' }] });
+    await beantworte('/api/dokumente/7', {
+      ...einzelheiten,
+      ordner,
+      einordnung: { ...einordnung, zustand: 'BESTAETIGT', entschiedenVon: 'Max' },
+      einordnungen: [
+        wechsel,
+        { ...wechsel, am: '2026-01-03T10:00:00Z', vonHand: true, person: 'Erika' },
+        { ...wechsel, am: '2026-01-04T10:00:00Z', zurueck: true },
+        { ...wechsel, am: '2026-01-05T10:00:00Z', entschiedenAm: '2026-01-12T10:00:00Z' },
+        {
+          ...wechsel,
+          am: '2026-01-13T10:00:00Z',
+          entschiedenAm: '2026-01-14T10:00:00Z',
+          person: 'Max',
+        },
+      ],
+    });
+    expect(text('app-einordnung-abschnitt [role=status]')).toEqual(['Bestätigt von Max']);
+    expect(text('app-einordnung-abschnitt .hinweis')).toEqual([]);
+    expect(knopf('Passt so')).toBeUndefined();
+    expect(knopf('Anderen Ordner wählen')).toBeDefined();
+    expect(text('section > ol > li p:first-child')).toEqual([
+      'Aufgenommen',
+      'Von selbst eingeordnet: Erika / Bank / 2025',
+      'Verschoben von Erika: Erika / Bank / 2025',
+      'Verschieben rückgängig gemacht: Erika / Bank / 2025',
+      'Von selbst eingeordnet: Erika / Bank / 2025',
+      'Vorschlag angenommen, die sieben Tage sind vorbei',
+      'Von selbst eingeordnet: Erika / Bank / 2025',
+      'Einordnung bestätigt von Max',
+    ]);
   });
 
   it('nennen Duplikate und was vermutlich dasselbe ist', async () => {

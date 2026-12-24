@@ -16,6 +16,9 @@
       </div>
     }
   </dl>
+  @if (aktion().vorschau.hinweis && zustand() === 'OFFEN') {
+    <p class="hinweis">{{ t(aktion().vorschau.hinweis) }}</p>
+  }
   <p class="neben">
     {{ t('aktion.betrifft', { anzahl: aktion().dokumente }) }}
   </p>

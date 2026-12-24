@@ -12,6 +12,7 @@ import {
 import { Aenderung, fehlertext } from '../api/api';
 import type { components } from '../api/beschreibung';
 import { Knopf } from '../bausteine/knopf';
+import { OffeneVorschlaege } from '../eingang/offene-vorschlaege';
 import { type Angabe, Texte } from '../sprache/texte';
 
 type Aktion = components['schemas']['Aktionskarte'];
@@ -30,6 +31,7 @@ export class Aktionskarte {
   private readonly texte = inject(Texte);
   protected readonly t = this.texte.t;
   private readonly aenderung = inject(Aenderung);
+  private readonly offene = inject(OffeneVorschlaege);
 
   readonly aktion = input.required<Aktion>();
   /** Etwas ist geschehen oder nicht mehr möglich. Was auf der Seite steht, kann veraltet sein. */
@@ -83,6 +85,7 @@ export class Aktionskarte {
     } finally {
       this.laeuft.set(false);
       this.veraltet.emit();
+      this.offene.ladeNeu();
     }
   }
 }

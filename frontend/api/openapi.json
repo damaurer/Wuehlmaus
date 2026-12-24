@@ -148,7 +148,7 @@
     },
     "/api/dokumente" : {
       "get" : {
-        "operationId" : "liste_1",
+        "operationId" : "liste_2",
         "parameters" : [ {
           "in" : "query",
           "name" : "alle",
@@ -195,6 +195,27 @@
           }
         },
         "tags" : [ "dokumente-controller" ]
+      }
+    },
+    "/api/dokumente/verschiebung" : {
+      "post" : {
+        "operationId" : "verschiebe",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Verschiebung"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "vorschlaege-controller" ]
       }
     },
     "/api/dokumente/{nummer}" : {
@@ -312,7 +333,7 @@
     },
     "/api/dokumente/{nummer}/fakten" : {
       "get" : {
-        "operationId" : "liste_2",
+        "operationId" : "liste_3",
         "parameters" : [ {
           "in" : "path",
           "name" : "nummer",
@@ -1107,6 +1128,89 @@
         "tags" : [ "suche-controller" ]
       }
     },
+    "/api/vorschlaege" : {
+      "get" : {
+        "operationId" : "liste_1",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "alle",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "in" : "query",
+          "name" : "besitzer",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "seite",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Vorschlagsliste"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "vorschlaege-controller" ]
+      }
+    },
+    "/api/vorschlaege/anzahl" : {
+      "get" : {
+        "operationId" : "anzahl",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Anzahl"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "vorschlaege-controller" ]
+      }
+    },
+    "/api/vorschlaege/bestaetigung" : {
+      "post" : {
+        "operationId" : "bestaetige",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Vorschlagsbestaetigung"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "vorschlaege-controller" ]
+      }
+    },
     "/api/ziele/ausserhalb" : {
       "get" : {
         "operationId" : "ausserhalb",
@@ -1211,6 +1315,10 @@
           "besitzer" : {
             "type" : "string"
           },
+          "besitzerId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
           "kategorie" : {
             "type" : "string"
           }
@@ -1259,6 +1367,20 @@
         },
         "required" : [ "eingerichtet" ]
       },
+      "Anzahl" : {
+        "type" : "object",
+        "properties" : {
+          "offen" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "unsicher" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "offen", "unsicher" ]
+      },
       "Aussenziel" : {
         "type" : "object",
         "properties" : {
@@ -1273,6 +1395,20 @@
           }
         },
         "required" : [ "adresse", "inhalt", "zweck" ]
+      },
+      "Auswahl" : {
+        "type" : "object",
+        "properties" : {
+          "einordnung" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "nummer" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "nummer" ]
       },
       "Bestaetigung" : {
         "type" : "object",
@@ -1448,20 +1584,35 @@
               "$ref" : "#/components/schemas/Alternative"
             }
           },
+          "entschiedenVon" : {
+            "type" : "string"
+          },
+          "fristBis" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
           "gruende" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/Grund"
             }
           },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
           "teilweiseGelesen" : {
             "type" : "boolean"
           },
           "unsicher" : {
             "type" : "boolean"
+          },
+          "zustand" : {
+            "type" : "string",
+            "enum" : [ "VORGESCHLAGEN", "BESTAETIGT", "GEAENDERT", "AUTOMATISCH", "ERSETZT" ]
           }
         },
-        "required" : [ "alternativen", "gruende", "teilweiseGelesen", "unsicher" ]
+        "required" : [ "alternativen", "gruende", "id", "teilweiseGelesen", "unsicher", "zustand" ]
       },
       "Einzelheiten" : {
         "type" : "object",
@@ -1496,6 +1647,12 @@
           "einordnung" : {
             "$ref" : "#/components/schemas/Einordnung"
           },
+          "einordnungen" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Ordnerwechsel"
+            }
+          },
           "kategorie" : {
             "type" : "string"
           },
@@ -1515,7 +1672,7 @@
             }
           }
         },
-        "required" : [ "bewegungen", "dateien", "dokument", "eingaenge", "ordner", "unlesbar", "vermutlichDasselbe" ]
+        "required" : [ "bewegungen", "dateien", "dokument", "eingaenge", "einordnungen", "ordner", "unlesbar", "vermutlichDasselbe" ]
       },
       "Ergaenzung" : {
         "type" : "object",
@@ -1981,6 +2138,35 @@
         },
         "required" : [ "passwort" ]
       },
+      "Ordnerwechsel" : {
+        "type" : "object",
+        "properties" : {
+          "am" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "entschiedenAm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "ordner" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "person" : {
+            "type" : "string"
+          },
+          "vonHand" : {
+            "type" : "boolean"
+          },
+          "zurueck" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "am", "ordner", "vonHand", "zurueck" ]
+      },
       "Passwortwechsel" : {
         "type" : "object",
         "properties" : {
@@ -2176,6 +2362,35 @@
         },
         "required" : [ "schritte", "testLaeuft", "zustand" ]
       },
+      "Verschiebung" : {
+        "type" : "object",
+        "properties" : {
+          "besitzer" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "dokumente" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Auswahl"
+            }
+          },
+          "gemeinsam" : {
+            "type" : "boolean"
+          },
+          "jahr" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "kategorie" : {
+            "type" : "string"
+          },
+          "sichtBestaetigt" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "dokumente" ]
+      },
       "Vorschau" : {
         "type" : "object",
         "properties" : {
@@ -2185,11 +2400,59 @@
               "$ref" : "#/components/schemas/Aenderung"
             }
           },
+          "hinweis" : {
+            "$ref" : "#/components/schemas/Text"
+          },
           "titel" : {
             "$ref" : "#/components/schemas/Text"
           }
         },
         "required" : [ "aenderungen", "titel" ]
+      },
+      "Vorschlag" : {
+        "type" : "object",
+        "properties" : {
+          "dokument" : {
+            "$ref" : "#/components/schemas/Dokument"
+          },
+          "einordnung" : {
+            "$ref" : "#/components/schemas/Einordnung"
+          },
+          "ordner" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [ "dokument", "einordnung", "ordner" ]
+      },
+      "Vorschlagsbestaetigung" : {
+        "type" : "object",
+        "properties" : {
+          "dokumente" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Auswahl"
+            }
+          }
+        },
+        "required" : [ "dokumente" ]
+      },
+      "Vorschlagsliste" : {
+        "type" : "object",
+        "properties" : {
+          "anzahl" : {
+            "$ref" : "#/components/schemas/Anzahl"
+          },
+          "vorschlaege" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Vorschlag"
+            }
+          }
+        },
+        "required" : [ "anzahl", "vorschlaege" ]
       },
       "Zuruecksetzung" : {
         "type" : "object",
