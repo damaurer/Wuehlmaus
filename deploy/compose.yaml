@@ -56,6 +56,7 @@ services:
       WUEHLMAUS_AUF_DEM_GERAET_SICHERUNG: ${WUEHLMAUS_SICHERUNG:-}
       # Leer, solange WUEHLMAUS_SICHERUNG fehlt, wie beim Bestand
       WUEHLMAUS_SICHERUNG_ORDNER: ${WUEHLMAUS_SICHERUNG:+/opt/wuehlmaus/sicherung}
+      WUEHLMAUS_ZUGRIFF_STAND: /opt/wuehlmaus/zugriff/stand
       WUEHLMAUS_AUSGANG_PROXY: ausgang:1080
       WUEHLMAUS_AUSGANG_ZIELE: /opt/wuehlmaus/ziele/ziele
       WUEHLMAUS_EINGEBAUTES_MODELL_ADRESSE: http://modell:8080/v1
@@ -69,6 +70,7 @@ services:
       # Ziel der täglichen Sicherung, am besten auf einem anderen Gerät
       - ${WUEHLMAUS_SICHERUNG:-sicherung}:/opt/wuehlmaus/sicherung
       - ziele:/opt/wuehlmaus/ziele
+      - zugriff:/opt/wuehlmaus/zugriff:ro
     tmpfs:
       - /tmp
     networks:
@@ -200,6 +202,11 @@ services:
     build: ../frontend
     ports:
       - '${WUEHLMAUS_PORT:-8080}:8080'
+    environment:
+      WUEHLMAUS_NETZE: ${WUEHLMAUS_NETZE:-}
+      WUEHLMAUS_NAMEN: ${WUEHLMAUS_NAMEN:-}
+    volumes:
+      - zugriff:/opt/wuehlmaus/zugriff
     tmpfs:
       - /tmp
     networks:
@@ -215,6 +222,22 @@ services:
       retries: 10
       start_period: 30s
 
+  # Geräte im Heimnetz haben oft öffentliche IPv6-Adressen, deren Anfang der Anbieter immer wieder ändert. Dieser
+  # Container sieht nach, welchen das Gerät gerade hat, und sagt es dem Frontend. Er hat selbst kein Netz.
+  heimnetz-ipv6:
+    <<: *absicherung
+    image: wuehlmaus-frontend
+    pull_policy: never
+    init: true
+    entrypoint: [/opt/wuehlmaus/heimnetz-ipv6.sh]
+    volumes:
+      # Der ganze Ordner, weil es die Datei if_inet6 darin ohne IPv6 nicht gibt
+      - /proc/1/net:/opt/wuehlmaus/geraet:ro
+      - zugriff:/opt/wuehlmaus/zugriff
+    network_mode: none
+    healthcheck:
+      disable: true
+
 networks:
   intern: &abgeschottet
     internal: true
@@ -224,6 +247,8 @@ networks:
   ausgang: *abgeschottet
   modell: *abgeschottet
   heimnetz:
+    # Ohne IPv6 im Netz sähe das Frontend bei Zugriffen darüber nur eine Adresse von Docker.
+    enable_ipv6: ${WUEHLMAUS_IPV6:-true}
     driver_opts:
       # Geräte im Heimnetz erreichen das Frontend, es selbst bekommt von außen keine Antwort.
       com.docker.network.bridge.enable_ip_masquerade: 'false'
@@ -235,4 +260,5 @@ volumes:
   bestand: # bleibt immer leer
   sicherung: # bleibt leer, solange WUEHLMAUS_SICHERUNG einen Ordner nennt
   ziele:
+  zugriff: # woher Zugriffe erlaubt sind und wie viele abgelehnt wurden
   modelle: # lädt sich neu, braucht keine Sicherung

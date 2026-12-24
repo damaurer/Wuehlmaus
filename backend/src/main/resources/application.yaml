@@ -67,6 +67,9 @@ wuehlmaus:
   ausgang:
     proxy: ''
     ziele: ''
+  # Wen nginx nicht zur App lässt, schreibt das Frontend in diese Datei. Leer: Es läuft keines davor.
+  zugriff:
+    stand: ''
   llm:
     # So oft wird geprüft, ob das eingestellte LLM erreichbar ist.
     nachsehen: 30s

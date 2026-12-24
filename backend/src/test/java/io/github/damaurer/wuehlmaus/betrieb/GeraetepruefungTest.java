@@ -9,11 +9,17 @@ import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.betrieb.Geraetepruefung.Befund;
 import io.github.damaurer.wuehlmaus.betrieb.Geraetepruefung.Ergebnis;
 import io.github.damaurer.wuehlmaus.betrieb.Geraetepruefung.Punkt;
+import io.github.damaurer.wuehlmaus.betrieb.Zugriffssperre.Abgelehnt;
+import io.github.damaurer.wuehlmaus.betrieb.Zugriffssperre.Grund;
+import io.github.damaurer.wuehlmaus.betrieb.Zugriffssperre.Stand;
 import io.github.damaurer.wuehlmaus.einlesen.Bestandsueberwachung;
 import io.github.damaurer.wuehlmaus.zugaenge.Zugaenge;
 import io.github.damaurer.wuehlmaus.zugaenge.Zugaenge.Abhilfe;
+import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -24,12 +30,14 @@ class GeraetepruefungTest {
     private final Dateiablage ablage = mock();
     private final Bestandsueberwachung bestand = mock();
     private final Zugaenge zugaenge = mock();
+    private final Zugriffssperre sperre = mock();
 
     @BeforeEach
     void allesInOrdnung() {
         when(ablage.hinweis()).thenReturn(Optional.empty());
         when(bestand.hinweis()).thenReturn(Optional.empty());
         when(zugaenge.hinweis()).thenReturn(Optional.empty());
+        when(sperre.stand()).thenReturn(Optional.empty());
     }
 
     @Test
@@ -105,8 +113,32 @@ class GeraetepruefungTest {
                 .isEmpty();
     }
 
+    @Test
+    void sagtWerHineinkommtUndWasDaranNichtStimmt() {
+        assertThat(zugriff(null)).returns(Ergebnis.FREIWILLIG, Befund::ergebnis);
+        assertThat(zugriff(new Stand(Map.of(), false, List.of())))
+                .returns(Ergebnis.GUT, Befund::ergebnis)
+                .returns(Text.von("geraetepruefung.zugriff"), Befund::text);
+        Abgelehnt abgelehnt = new Abgelehnt(3, Instant.EPOCH);
+        assertThat(zugriff(new Stand(Map.of(Grund.VERDECKT, abgelehnt, Grund.NAME, abgelehnt), false, List.of()))
+                        .text()
+                        .toString())
+                .contains("zugriffVerdeckt", "zugriffName");
+        assertThat(zugriff(new Stand(Map.of(), true, List.of())))
+                .returns(Ergebnis.FREIWILLIG, Befund::ergebnis)
+                .returns(Text.von("geraetepruefung.zugriffDocker"), Befund::text);
+        assertThat(zugriff(new Stand(Map.of(), true, List.of("192.168.0/16", "*"))))
+                .returns(Ergebnis.FEHLT, Befund::ergebnis)
+                .returns(Text.von("geraetepruefung.zugriffUngueltig", "angaben", "192.168.0/16, *"), Befund::text);
+    }
+
+    private Befund zugriff(@Nullable Stand stand) {
+        when(sperre.stand()).thenReturn(Optional.ofNullable(stand));
+        return befund(pruefung("", "", ""), Punkt.ZUGRIFF);
+    }
+
     private Geraetepruefung pruefung(String ablageOrdner, String bestandOrdner, String schluesselOrdner) {
-        return new Geraetepruefung(ablage, bestand, zugaenge, ablageOrdner, bestandOrdner, schluesselOrdner);
+        return new Geraetepruefung(ablage, bestand, zugaenge, sperre, ablageOrdner, bestandOrdner, schluesselOrdner);
     }
 
     private static Befund befund(Geraetepruefung pruefung, Punkt punkt) {

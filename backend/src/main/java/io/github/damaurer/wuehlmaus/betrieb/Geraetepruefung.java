@@ -8,6 +8,9 @@ import static io.github.damaurer.wuehlmaus.einrichtung.Geraetebefehle.inAnfuehru
 
 import io.github.damaurer.wuehlmaus.ablage.Dateiablage;
 import io.github.damaurer.wuehlmaus.api.Text;
+import io.github.damaurer.wuehlmaus.betrieb.Zugriffssperre.Abgelehnt;
+import io.github.damaurer.wuehlmaus.betrieb.Zugriffssperre.Grund;
+import io.github.damaurer.wuehlmaus.betrieb.Zugriffssperre.Stand;
 import io.github.damaurer.wuehlmaus.einlesen.Bestandsueberwachung;
 import io.github.damaurer.wuehlmaus.einrichtung.Einrichtungsschritt;
 import io.github.damaurer.wuehlmaus.einrichtung.Geraetebefehle;
@@ -30,6 +33,7 @@ class Geraetepruefung implements Einrichtungsschritt {
         ABLAGE,
         BESTAND,
         HAUPTSCHLUESSEL,
+        ZUGRIFF,
         VERSCHLUESSELUNG
     }
 
@@ -57,6 +61,7 @@ class Geraetepruefung implements Einrichtungsschritt {
     private final Dateiablage dateiablage;
     private final Bestandsueberwachung bestand;
     private final Zugaenge zugaenge;
+    private final Zugriffssperre sperre;
     private final String ablageOrdner;
     private final String bestandOrdner;
     private final String schluesselOrdner;
@@ -66,12 +71,14 @@ class Geraetepruefung implements Einrichtungsschritt {
             Dateiablage dateiablage,
             Bestandsueberwachung bestand,
             Zugaenge zugaenge,
+            Zugriffssperre sperre,
             @Value("${wuehlmaus.auf-dem-geraet.ablage}") String ablageOrdner,
             @Value("${wuehlmaus.auf-dem-geraet.bestand}") String bestandOrdner,
             @Value("${wuehlmaus.auf-dem-geraet.schluessel}") String schluesselOrdner) {
         this.dateiablage = dateiablage;
         this.bestand = bestand;
         this.zugaenge = zugaenge;
+        this.sperre = sperre;
         this.ablageOrdner = Geraetebefehle.nurOrdner(ablageOrdner);
         this.bestandOrdner = bestandOrdner;
         this.schluesselOrdner = schluesselOrdner;
@@ -94,7 +101,7 @@ class Geraetepruefung implements Einrichtungsschritt {
     }
 
     private List<Befund> pruefe(boolean verschluesselt) {
-        return List.of(ablage(), bestand(), hauptschluessel(), verschluesselung(verschluesselt));
+        return List.of(ablage(), bestand(), hauptschluessel(), zugriff(), verschluesselung(verschluesselt));
     }
 
     private Befund ablage() {
@@ -168,15 +175,38 @@ class Geraetepruefung implements Einrichtungsschritt {
         return new Befund(Punkt.HAUPTSCHLUESSEL, Ergebnis.FEHLT, problem.get(), null, befehle);
     }
 
+    private Befund zugriff() {
+        Stand stand = sperre.stand().orElse(null);
+        if (stand == null) {
+            return freiwillig(Punkt.ZUGRIFF, Text.von("geraetepruefung.zugriffUnbekannt"));
+        }
+        if (!stand.ungueltig().isEmpty()) {
+            Text text = Text.von("geraetepruefung.zugriffUngueltig", "angaben", String.join(", ", stand.ungueltig()));
+            return new Befund(Punkt.ZUGRIFF, Ergebnis.FEHLT, text, null, List.of(STARTE));
+        }
+        if (stand.dockerErlaubt()) {
+            return freiwillig(Punkt.ZUGRIFF, Text.von("geraetepruefung.zugriffDocker"));
+        }
+        Text text = Text.von("geraetepruefung.zugriff");
+        Abgelehnt verdeckt = stand.abgelehnt().get(Grund.VERDECKT);
+        if (verdeckt != null) {
+            text = text.dann(Text.von("geraetepruefung.zugriffVerdeckt", "anzahl", verdeckt.anzahl()));
+        }
+        Abgelehnt name = stand.abgelehnt().get(Grund.NAME);
+        if (name != null) {
+            text = text.dann(Text.von("geraetepruefung.zugriffName", "anzahl", name.anzahl()));
+        }
+        return gut(Punkt.ZUGRIFF, text);
+    }
+
     private static Befund verschluesselung(boolean verschluesselt) {
         return verschluesselt
                 ? gut(Punkt.VERSCHLUESSELUNG, Text.von("geraetepruefung.verschluesselt"))
-                : new Befund(
-                        Punkt.VERSCHLUESSELUNG,
-                        Ergebnis.FREIWILLIG,
-                        Text.von("geraetepruefung.unverschluesselt"),
-                        null,
-                        List.of());
+                : freiwillig(Punkt.VERSCHLUESSELUNG, Text.von("geraetepruefung.unverschluesselt"));
+    }
+
+    private static Befund freiwillig(Punkt punkt, Text text) {
+        return new Befund(punkt, Ergebnis.FREIWILLIG, text, null, List.of());
     }
 
     private static Befund gut(Punkt punkt, Text text) {

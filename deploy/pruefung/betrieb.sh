@@ -9,6 +9,7 @@ export WUEHLMAUS_PORT=${PRUEF_PORT:-18080}
 WUEHLMAUS_SCHLUESSEL=$(mktemp -d)
 export WUEHLMAUS_SCHLUESSEL
 export WUEHLMAUS_ABLAGE=ablage # das Volume, auch wenn die .env einen echten Ordner nennt
+export WUEHLMAUS_NETZE=docker WUEHLMAUS_NAMEN= # Hier geht alles über localhost. Wer sonst hineinkommt, prüft zugriff.sh.
 export WUEHLMAUS_SICHERUNG= # noch keine, auch wenn die .env eine nennt
 eigene_ablage=$(mktemp -d)
 sicherung=$(mktemp -d)
@@ -60,6 +61,7 @@ curl -fsS "$adresse/api/zustand" | grep -q '"bereit":true' || fehler 'Der Zustan
 if curl -sS "$adresse/actuator/health" | grep -q '"status"'; then
   fehler 'nginx leitet mehr als /api an das Backend weiter.'
 fi
+compose exec -T backend grep -qx 'docker ja' /opt/wuehlmaus/zugriff/stand || fehler 'Das Backend erfährt nicht, wer hineindarf.'
 echo 'Startseite und Zustand des Backends sind erreichbar.'
 
 code_vom_geraet() { compose exec -T backend java -jar wuehlmaus.jar einrichtungscode | awk '/^Einrichtungscode:/ { print $NF }'; }
@@ -293,7 +295,7 @@ if grep -E 'geheim-(eins|zwei|drei|vier|fuenf)' <<<"$protokoll"; then fehler 'Im
 if grep -qF -e "$code" -e "$frueher" <<<"$protokoll"; then fehler 'Der Einrichtungscode steht im Protokoll.'; fi
 echo 'Fehlerantworten sind einheitlich, das Protokoll enthält keine Inhalte.'
 
-for dienst in datenbank backend ausgang modell modell-laden frontend; do
+for dienst in datenbank backend ausgang modell modell-laden heimnetz-ipv6 frontend; do
   container=$(compose ps --quiet "$dienst")
   ports=$(docker port "$container")
   netze=$(docker inspect --format '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}} {{end}}' "$container")
@@ -307,6 +309,7 @@ for dienst in datenbank backend ausgang modell modell-laden frontend; do
       ausgang) erlaubt='wuehlmaus-pruefung_ausgang wuehlmaus-pruefung_aussen ' ;;
       modell) erlaubt='wuehlmaus-pruefung_modell ' ;;
       modell-laden) erlaubt='wuehlmaus-pruefung_aussen ' ;;
+      heimnetz-ipv6) erlaubt='none ' ;;
     esac
     [ "$netze" = "$erlaubt" ] || fehler "$dienst hängt in anderen Netzen: $netze"
   fi

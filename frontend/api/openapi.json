@@ -1860,7 +1860,7 @@
           },
           "punkt" : {
             "type" : "string",
-            "enum" : [ "ABLAGE", "BESTAND", "HAUPTSCHLUESSEL", "VERSCHLUESSELUNG" ]
+            "enum" : [ "ABLAGE", "BESTAND", "HAUPTSCHLUESSEL", "ZUGRIFF", "VERSCHLUESSELUNG" ]
           },
           "text" : {
             "$ref" : "#/components/schemas/Text"

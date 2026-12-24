@@ -8,16 +8,18 @@ import io.github.damaurer.wuehlmaus.einlesen.Bestandsueberwachung;
 import io.github.damaurer.wuehlmaus.einlesen.Eingangsueberwachung;
 import io.github.damaurer.wuehlmaus.modelle.EingebautesModell;
 import io.github.damaurer.wuehlmaus.modelle.Llm;
+import io.github.damaurer.wuehlmaus.personen.Angemeldet;
+import io.github.damaurer.wuehlmaus.personen.Person;
 import io.github.damaurer.wuehlmaus.sicherung.Sicherungen;
 import io.github.damaurer.wuehlmaus.zugaenge.Ausgang;
 import io.github.damaurer.wuehlmaus.zugaenge.Zugaenge;
-import java.security.Principal;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.springframework.boot.health.actuate.endpoint.HealthEndpoint;
 import org.springframework.boot.health.contributor.Status;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -41,6 +43,7 @@ class ZustandController {
     private final EingebautesModell eingebautesModell;
     private final Auftraege auftraege;
     private final Sicherungen sicherungen;
+    private final Zugriffssperre sperre;
 
     ZustandController(
             HealthEndpoint gesundheit,
@@ -52,7 +55,8 @@ class ZustandController {
             Llm llm,
             EingebautesModell eingebautesModell,
             Auftraege auftraege,
-            Sicherungen sicherungen) {
+            Sicherungen sicherungen,
+            Zugriffssperre sperre) {
         this.gesundheit = gesundheit;
         this.zugaenge = zugaenge;
         this.dateiablage = dateiablage;
@@ -63,10 +67,11 @@ class ZustandController {
         this.eingebautesModell = eingebautesModell;
         this.auftraege = auftraege;
         this.sicherungen = sicherungen;
+        this.sperre = sperre;
     }
 
     @GetMapping("/zustand")
-    Zustand zustand(@Nullable Principal person) {
+    Zustand zustand(@AuthenticationPrincipal @Nullable Angemeldet person) {
         boolean bereit = Status.UP.equals(gesundheit.health().getStatus());
         if (person == null) {
             return new Zustand(bereit, List.of());
@@ -74,9 +79,11 @@ class ZustandController {
         // Ohne Datenbank ist nichts bereit, dann ließe sich auch nicht nach Aufträgen und Sicherungen fragen.
         Optional<Text> gescheitert = bereit ? Zugriff.alsDienst(auftraege::hinweis) : Optional.empty();
         Optional<Text> sicherung = bereit ? Zugriff.alsDienst(sicherungen::hinweis) : Optional.empty();
+        Optional<Text> vonAussen = person.rolle() == Person.Rolle.VERWALTER ? sperre.hinweis() : Optional.empty();
         return new Zustand(
                 bereit,
                 Stream.of(
+                                vonAussen,
                                 zugaenge.hinweis(),
                                 dateiablage.hinweis(),
                                 bestand.hinweis(),
