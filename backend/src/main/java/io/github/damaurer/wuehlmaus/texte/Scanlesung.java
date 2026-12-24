@@ -4,6 +4,7 @@ import io.github.damaurer.wuehlmaus.auftraege.Auftraege;
 import io.github.damaurer.wuehlmaus.auftraege.Auftrag;
 import io.github.damaurer.wuehlmaus.auftraege.Auftragsart;
 import io.github.damaurer.wuehlmaus.auftraege.NeuerAuftrag;
+import io.github.damaurer.wuehlmaus.dokumente.Dokumentaufnahme;
 import io.github.damaurer.wuehlmaus.dokumente.Originale;
 import io.github.damaurer.wuehlmaus.dokumente.Originale.Original;
 import java.io.IOException;
@@ -37,6 +38,7 @@ class Scanlesung implements Auftragsart {
     private final Arbeitskopien arbeitskopien;
     private final Leseprozesse leseprozesse;
     private final Texte texte;
+    private final Dokumentaufnahme aufnahme;
     private final Auftraege auftraege;
 
     Scanlesung(
@@ -44,23 +46,31 @@ class Scanlesung implements Auftragsart {
             Arbeitskopien arbeitskopien,
             Leseprozesse leseprozesse,
             Texte texte,
+            Dokumentaufnahme aufnahme,
             Auftraege auftraege) {
         this.originale = originale;
         this.arbeitskopien = arbeitskopien;
         this.leseprozesse = leseprozesse;
         this.texte = texte;
+        this.aufnahme = aufnahme;
         this.auftraege = auftraege;
     }
 
-    static NeuerAuftrag fuer(UUID dokument) {
+    static NeuerAuftrag fuer(UUID dokument, boolean altbestand) {
         return NeuerAuftrag.fuer(NAME)
                 .mitAngaben(Map.of(Textgewinnung.DOKUMENT, dokument.toString()))
-                .mitVorrang(VORRANG);
+                .mitVorrang(VORRANG)
+                .fuerAltbestand(altbestand);
     }
 
     @Override
     public String name() {
         return NAME;
+    }
+
+    @Override
+    public boolean machtPlatz() {
+        return true;
     }
 
     @Override
@@ -76,12 +86,13 @@ class Scanlesung implements Auftragsart {
             throw new IOException("Tesseract oder sein deutsches Sprachpaket fehlt");
         }
         List<Original> dateien = originale.zu(dokument);
-        return arbeitskopien.mit(dateien, fuer(dokument), (kopie, name) -> {
+        NeuerAuftrag rest = fuer(dokument, aufnahme.altbestand(dokument));
+        return arbeitskopien.mit(dateien, rest, (kopie, name) -> {
             Map<Integer, Erkennung> erkannt = erkenne(kopie, name, offen, auftrag.versuch() > 1);
             return () -> {
                 texte.speichereErkannte(dokument, dateien.getFirst().pruefsumme(), erkannt);
                 if (erkannt.size() < offen.size()) {
-                    auftraege.stelleEin(fuer(dokument));
+                    auftraege.stelleEin(rest);
                 }
             };
         });
@@ -106,6 +117,12 @@ class Scanlesung implements Auftragsart {
                     throw e;
                 }
                 erkannt.put(nr, Erkennung.UNLESBAR);
+            } catch (InterruptedException e) {
+                // Meist fragt gerade jemand etwas im Chat. Fertige Seiten sollen nicht noch einmal rechnen.
+                if (erkannt.isEmpty()) {
+                    throw e;
+                }
+                break;
             }
         }
         return erkannt;

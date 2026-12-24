@@ -104,7 +104,7 @@ public final class Suchtestsatz implements AutoCloseable {
                         .update();
             }
             abschnitte.bilde(id, 0);
-            jdbc.sql("select id, text from abschnitt where dokument_id = ?")
+            jdbc.sql("select id, text, altbestand from abschnitt where dokument_id = ?")
                     .param(id)
                     .query(Abschnitte.Abschnitt.class)
                     .list()

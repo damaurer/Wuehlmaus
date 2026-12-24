@@ -2,6 +2,7 @@ package io.github.damaurer.wuehlmaus.assistent;
 
 import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Nachricht;
 import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Zustand;
+import io.github.damaurer.wuehlmaus.auftraege.Chatvorrang;
 import io.github.damaurer.wuehlmaus.modelle.Llm;
 import io.github.damaurer.wuehlmaus.modelle.LlmNichtBereit;
 import java.time.Duration;
@@ -64,11 +65,13 @@ class Antworten implements SmartLifecycle {
     }
 
     private final Llm llm;
+    private final Chatvorrang vorrang;
     private final Map<UUID, Antwortlauf> laeufe = new ConcurrentHashMap<>();
     private volatile boolean laeuft;
 
-    Antworten(Llm llm) {
+    Antworten(Llm llm, Chatvorrang vorrang) {
         this.llm = llm;
+        this.vorrang = vorrang;
     }
 
     Optional<Antwortlauf> zu(UUID nachricht) {
@@ -79,15 +82,22 @@ class Antworten implements SmartLifecycle {
         return laeufe.containsKey(nachricht);
     }
 
-    /** Noch vor dem Ende der Transaktion aufrufen, die die Nachricht anlegt. Sonst gilt sie kurz als abgebrochen. */
+    /**
+     * Noch vor dem Ende der Transaktion aufrufen, die die Nachricht anlegt. Sonst gilt sie kurz als
+     * abgebrochen. Bis zu {@link #vergiss} macht Hintergrundarbeit Platz.
+     */
     Antwortlauf melde(UUID gespraech, UUID nachricht) {
         Antwortlauf lauf = new Antwortlauf(gespraech, nachricht);
         laeufe.put(nachricht, lauf);
+        vorrang.beginne();
         return lauf;
     }
 
+    /** Darf mehrmals kommen. */
     void vergiss(Antwortlauf lauf) {
-        laeufe.remove(lauf.nachricht());
+        if (laeufe.remove(lauf.nachricht()) != null) {
+            vorrang.beende();
+        }
     }
 
     void brichAbIn(UUID gespraech) {

@@ -80,8 +80,14 @@ class Dateiaufnahme implements Auftragsart {
             if (!danach.equals(stand)) {
                 return () -> funde.warteWeiter(fund, danach);
             }
-            NeueDatei neu =
-                    new NeueDatei(fund.quelleId(), stand, summe, mime(pfad), Dateiname.titel(pfad), verwalter.get());
+            NeueDatei neu = new NeueDatei(
+                    fund.quelleId(),
+                    stand,
+                    summe,
+                    mime(pfad),
+                    Dateiname.titel(pfad),
+                    fund.altbestand(),
+                    verwalter.get());
             return () -> {
                 aufnahme.nimmAuf(neu);
                 funde.loesche(fund);

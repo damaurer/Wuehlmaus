@@ -116,7 +116,15 @@ class Durchsicht implements Auftragsart {
         if (ordner.istWurzel()) {
             nichtLesbar = lauf.nichtLesbar;
         }
-        return nachts ? () -> auftraege.versucheAlleErneut(Dateiaufnahme.NAME) : Abschluss.NICHTS;
+        return () -> {
+            // Ein leerer Ordner wird oft erst noch gefüllt, dann ist auch das der Altbestand.
+            if (ordner.istWurzel() && lauf.gefunden) {
+                aufnahme.vermerkeErfasst(lauf.quelleId);
+            }
+            if (nachts) {
+                auftraege.versucheAlleErneut(Dateiaufnahme.NAME);
+            }
+        };
     }
 
     private final class Lauf {
@@ -125,6 +133,7 @@ class Durchsicht implements Auftragsart {
         private final UUID quelleId;
         private final List<Eintrag.Datei> schub = new ArrayList<>(SCHUB);
         private int nichtLesbar;
+        private boolean gefunden;
 
         Lauf(Dateiquelle quelle, UUID quelleId) {
             this.quelle = quelle;
@@ -167,6 +176,7 @@ class Durchsicht implements Auftragsart {
                 LOG.warn("Eine Datei des Bestands hat einen zu langen Pfad und wird übergangen");
                 return;
             }
+            gefunden = true;
             schub.add(datei);
             if (schub.size() == SCHUB) {
                 speichere();

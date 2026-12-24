@@ -6,6 +6,7 @@ import io.github.damaurer.wuehlmaus.auftraege.Auftrag;
 import io.github.damaurer.wuehlmaus.auftraege.Auftragsart;
 import io.github.damaurer.wuehlmaus.auftraege.NeuerAuftrag;
 import io.github.damaurer.wuehlmaus.dokumente.DateiAufgenommen;
+import io.github.damaurer.wuehlmaus.dokumente.Dokumentaufnahme;
 import io.github.damaurer.wuehlmaus.dokumente.Originale;
 import io.github.damaurer.wuehlmaus.dokumente.Originale.Original;
 import io.github.damaurer.wuehlmaus.texte.Lesung.Ergebnis;
@@ -44,6 +45,7 @@ class Textgewinnung implements Auftragsart {
     private final Arbeitskopien arbeitskopien;
     private final Leseprozesse leseprozesse;
     private final Texte texte;
+    private final Dokumentaufnahme aufnahme;
     private final Auftraege auftraege;
 
     Textgewinnung(
@@ -51,30 +53,38 @@ class Textgewinnung implements Auftragsart {
             Arbeitskopien arbeitskopien,
             Leseprozesse leseprozesse,
             Texte texte,
+            Dokumentaufnahme aufnahme,
             Auftraege auftraege) {
         this.originale = originale;
         this.arbeitskopien = arbeitskopien;
         this.leseprozesse = leseprozesse;
         this.texte = texte;
+        this.aufnahme = aufnahme;
         this.auftraege = auftraege;
     }
 
     @EventListener
     void beiNeuerDatei(DateiAufgenommen ereignis) {
         if (!texte.aktuell(ereignis.dokument())) {
-            auftraege.stelleEin(fuer(ereignis.dokument()));
+            auftraege.stelleEin(fuer(ereignis.dokument(), aufnahme.altbestand(ereignis.dokument())));
         }
     }
 
-    static NeuerAuftrag fuer(UUID dokument) {
+    static NeuerAuftrag fuer(UUID dokument, boolean altbestand) {
         return NeuerAuftrag.fuer(NAME)
                 .mitAngaben(Map.of(DOKUMENT, dokument.toString()))
-                .mitVorrang(VORRANG);
+                .mitVorrang(VORRANG)
+                .fuerAltbestand(altbestand);
     }
 
     @Override
     public String name() {
         return NAME;
+    }
+
+    @Override
+    public boolean machtPlatz() {
+        return true;
     }
 
     @Override
@@ -91,7 +101,7 @@ class Textgewinnung implements Auftragsart {
         if (dateien.getFirst().groesse() > BYTES_HOECHSTENS) {
             return () -> speichere(dokument, inhalt, Lesung.ohneText(Ergebnis.ZU_GROSS, null));
         }
-        return arbeitskopien.mit(dateien, fuer(dokument), (kopie, name) -> {
+        return arbeitskopien.mit(dateien, fuer(dokument, aufnahme.altbestand(dokument)), (kopie, name) -> {
             Lesung lesung = lies(kopie, name, auftrag);
             return () -> speichere(dokument, inhalt, lesung);
         });
@@ -103,7 +113,7 @@ class Textgewinnung implements Auftragsart {
         }
         texte.speichere(dokument, inhalt, lesung);
         if (lesung.seiten().contains(Seite.BILD)) {
-            auftraege.stelleEin(Scanlesung.fuer(dokument));
+            auftraege.stelleEin(Scanlesung.fuer(dokument, aufnahme.altbestand(dokument)));
         }
     }
 

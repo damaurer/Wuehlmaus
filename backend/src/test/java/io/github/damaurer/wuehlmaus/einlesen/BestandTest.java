@@ -114,6 +114,26 @@ class BestandTest {
     }
 
     @Test
+    void altbestandIstNurWasDieErsteDurchsichtFindet() throws Exception {
+        warteBis(() -> assertThat(altbestand("immer da.txt")).containsExactly(true));
+        warteBis(() -> assertThat(
+                        Zugriff.alsDienst(() -> jdbc.sql("select count(erfasst_am) from quelle where art = 'bestand'")
+                                .query(Long.class)
+                                .single()))
+                .isEqualTo(1));
+        schreibe("neu.txt", "neu " + name);
+
+        warteBis(() -> assertThat(altbestand(name + "/neu.txt")).containsExactly(false));
+        assertThat(Zugriff.alsDienst(() -> jdbc.sql("""
+                        select vorrang from auftrag where art = 'text_gewinnen' and angaben ->> 'dokument' = ?
+                        """)
+                        .param(dateien().get("neu.txt").toString())
+                        .query(Integer.class)
+                        .list()))
+                .containsExactly(300);
+    }
+
+    @Test
     void bisZurZuordnungSiehtEsNurDerVerwalter() throws Exception {
         schreibe("a.txt", "nur für Erika " + name);
         warteBis(() -> assertThat(dateien()).hasSize(1));
@@ -262,6 +282,14 @@ class BestandTest {
             return null;
         });
         return ergebnis;
+    }
+
+    private List<Boolean> altbestand(String pfad) {
+        return Zugriff.alsDienst(() -> jdbc.sql(
+                        "select d.altbestand from dokument d join datei f on f.dokument_id = d.id where f.pfad = ?")
+                .param(pfad)
+                .query(Boolean.class)
+                .list());
     }
 
     private List<String> vermisste() {

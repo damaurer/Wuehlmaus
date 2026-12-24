@@ -30,7 +30,7 @@ public class Neulesen {
         boolean verworfen = texte.verwirfStand(dokument);
         if (auftraege.versucheErneut(Textgewinnung.NAME, Textgewinnung.DOKUMENT, id) == 0 && verworfen) {
             // Darauf wartet jemand, deshalb vor allem, was von selbst gelesen wird.
-            auftraege.stelleEin(Textgewinnung.fuer(dokument).mitVorrang(NeuerAuftrag.NORMALER_VORRANG));
+            auftraege.stelleEin(Textgewinnung.fuer(dokument, false).mitVorrang(NeuerAuftrag.NORMALER_VORRANG));
         }
     }
 }

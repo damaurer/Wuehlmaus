@@ -4,6 +4,7 @@ import io.github.damaurer.wuehlmaus.auftraege.Auftragsart.Abschluss;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -45,8 +46,13 @@ class Warteschlange {
         this.sperrdauerMillis = sperrdauer.toMillis();
     }
 
-    /** Übernimmt den nächsten Auftrag, auch einen, dessen Ausführung abgebrochen ist. */
-    Optional<Uebernommen> uebernimm(boolean llmBereit) {
+    /**
+     * Übernimmt den nächsten Auftrag, auch einen, dessen Ausführung abgebrochen ist.
+     *
+     * @param mitLlm nur Aufträge, die das LLM brauchen, sonst nur die übrigen
+     * @param ohne Arten, die gerade nicht beginnen dürfen
+     */
+    Optional<Uebernommen> uebernimm(boolean mitLlm, Set<String> ohne) {
         return jdbc.sql("""
                         update auftrag set zustand = 'laeuft', versuche = versuche + 1, sperre = gen_random_uuid(),
                                gesperrt_bis = now() + :sperrdauer * interval '1 millisecond'
@@ -54,14 +60,15 @@ class Warteschlange {
                            select id from auftrag
                             where ((zustand = 'bereit' and fruehestens_am <= now())
                                 or (zustand = 'laeuft' and gesperrt_bis < now() and versuche < :versuche))
-                              and (not braucht_llm or :llmBereit)
+                              and braucht_llm = :mitLlm and art <> all (:ohne)
                             order by vorrang, fruehestens_am
                             limit 1 for update skip locked)
                         returning id, art, angaben, versuche, sperre
                         """)
                 .param("sperrdauer", sperrdauerMillis)
                 .param("versuche", VERSUCHE)
-                .param("llmBereit", llmBereit)
+                .param("mitLlm", mitLlm)
+                .param("ohne", ohne.toArray(String[]::new))
                 .query((satz, nummer) -> new Uebernommen(
                         new Auftrag(
                                 satz.getObject("id", UUID.class),
@@ -122,7 +129,10 @@ class Warteschlange {
                 .update();
     }
 
-    /** Beim geordneten Beenden: Der Versuch zählt nicht, und es geht gleich nach dem Start weiter. */
+    /**
+     * Beim geordneten Beenden und wenn die Arbeit Platz gemacht hat: Der Versuch zählt nicht, und es geht
+     * weiter, sobald es wieder darf.
+     */
     void gibZurueck(Uebernommen arbeit) {
         jdbc.sql("""
                         update auftrag set zustand = 'bereit', sperre = null, gesperrt_bis = null, versuche = versuche - 1

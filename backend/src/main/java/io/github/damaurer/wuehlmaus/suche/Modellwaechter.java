@@ -1,5 +1,6 @@
 package io.github.damaurer.wuehlmaus.suche;
 
+import io.github.damaurer.wuehlmaus.auftraege.Chatvorrang;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.modelle.EingebautesModell;
 import java.time.Duration;
@@ -21,6 +22,7 @@ class Modellwaechter implements SmartLifecycle {
 
     private final EingebautesModell modell;
     private final Suchindex suchindex;
+    private final Chatvorrang vorrang;
     private final Duration pause;
 
     private volatile @Nullable Thread thread;
@@ -28,9 +30,11 @@ class Modellwaechter implements SmartLifecycle {
     Modellwaechter(
             EingebautesModell modell,
             Suchindex suchindex,
+            Chatvorrang vorrang,
             @Value("${wuehlmaus.eingebautes-modell.nachsehen}") Duration pause) {
         this.modell = modell;
         this.suchindex = suchindex;
+        this.vorrang = vorrang;
         this.pause = pause;
     }
 
@@ -58,7 +62,9 @@ class Modellwaechter implements SmartLifecycle {
     private void laufe() {
         while (thread == Thread.currentThread()) {
             try {
-                if (modell.pruefe()) {
+                // Selbst die kurze Probe bremst eine Antwort, die das LLM auf demselben Gerät schreibt.
+                boolean spaeter = vorrang.gilt() && modell.name().isPresent();
+                if (!spaeter && modell.pruefe()) {
                     Zugriff.alsDienst(() -> {
                         suchindex.stosseAn();
                         return null;

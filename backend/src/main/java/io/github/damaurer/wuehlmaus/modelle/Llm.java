@@ -1,5 +1,6 @@
 package io.github.damaurer.wuehlmaus.modelle;
 
+import io.github.damaurer.wuehlmaus.auftraege.Chatvorrang;
 import io.github.damaurer.wuehlmaus.auftraege.LlmBereitschaft;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.modelle.Einstellung.Schritt;
@@ -54,6 +55,7 @@ public class Llm implements LlmBereitschaft, SmartLifecycle {
     private final Speicher speicher;
     private final Zugaenge zugaenge;
     private final Ausgang ausgang;
+    private final Chatvorrang vorrang;
     private final TransactionTemplate transaktion;
     private final Duration pause;
     private final Duration geduld;
@@ -75,12 +77,14 @@ public class Llm implements LlmBereitschaft, SmartLifecycle {
             Speicher speicher,
             Zugaenge zugaenge,
             Ausgang ausgang,
+            Chatvorrang vorrang,
             TransactionTemplate transaktion,
             @Value("${wuehlmaus.llm.nachsehen}") Duration pause,
             @Value("${wuehlmaus.llm.textlaenge-messen}") Duration geduld) {
         this.speicher = speicher;
         this.zugaenge = zugaenge;
         this.ausgang = ausgang;
+        this.vorrang = vorrang;
         this.transaktion = transaktion;
         this.pause = pause;
         this.geduld = geduld;
@@ -281,6 +285,8 @@ public class Llm implements LlmBereitschaft, SmartLifecycle {
         List<Schritt> schritte = new CopyOnWriteArrayList<>();
         Thread neu = Thread.ofVirtual().name("llm-test").unstarted(() -> {
             Test ergebnis = null;
+            // Neben dem Einlesen dauerte er auf demselben Gerät ein Vielfaches, und so lange antwortet niemand.
+            vorrang.beginne();
             try {
                 Test test = new Verbindungstest(ziel, schritte::add, geduld).fuehreAus();
                 if (!Thread.currentThread().isInterrupted()) {
@@ -290,6 +296,7 @@ public class Llm implements LlmBereitschaft, SmartLifecycle {
             } catch (RuntimeException e) {
                 LOG.error("Der Verbindungstest ist gescheitert", e);
             } finally {
+                vorrang.beende();
                 beendeTest(geprueft, ergebnis);
             }
         });

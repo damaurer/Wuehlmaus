@@ -29,6 +29,7 @@ public class Dokumentaufnahme {
 
     /**
      * @param datei Größe und Zeitpunkt, wie sie vor und nach dem Bilden der Prüfsumme waren
+     * @param altbestand war beim ersten Durchsehen der Quelle schon da
      * @param eingeliefertVon sieht das Dokument bis zur Zuordnung als einzige Person
      */
     public record NeueDatei(
@@ -37,6 +38,7 @@ public class Dokumentaufnahme {
             Pruefsumme pruefsumme,
             String mime,
             String titel,
+            boolean altbestand,
             UUID eingeliefertVon) {}
 
     /** Eine Datei, die schon zu einem Dokument gehört. */
@@ -59,6 +61,30 @@ public class Dokumentaufnahme {
         return jdbc.sql("select id from quelle where art = 'bestand'")
                 .query(UUID.class)
                 .single();
+    }
+
+    /** Ob die Quelle schon einmal ganz durchgesehen ist. Bis dahin gehört alles darin zum Altbestand. */
+    public boolean erfasst(UUID quelle) {
+        return jdbc.sql("select erfasst_am is not null from quelle where id = ?")
+                .param(quelle)
+                .query(Boolean.class)
+                .single();
+    }
+
+    /** Was von jetzt an dazukommt, ist neu. */
+    public void vermerkeErfasst(UUID quelle) {
+        jdbc.sql("update quelle set erfasst_am = now() where id = ? and erfasst_am is null")
+                .param(quelle)
+                .update();
+    }
+
+    /** Ob alles, was dieses Dokument betrifft, hinter neuen Dokumenten zurücksteht. */
+    public boolean altbestand(UUID dokument) {
+        return jdbc.sql("select altbestand from dokument where id = ?")
+                .param(dokument)
+                .query(Boolean.class)
+                .optional()
+                .orElse(false);
     }
 
     /** Welche dieser Dateien genau so, mit gleicher Größe und gleichem Zeitpunkt, schon aufgenommen sind. */
@@ -105,6 +131,12 @@ public class Dokumentaufnahme {
         UUID dokument = mitInhalt(sha256)
                 .or(() -> bisher.map(Vorhandene::dokument).filter(d -> ersetzeInhalt(d, pfad, neu.quelleId())))
                 .orElseGet(() -> legeAn(neu));
+        if (!neu.altbestand()) {
+            // Ein altes Dokument hat gerade jemand geändert oder noch einmal abgelegt.
+            jdbc.sql("update dokument set altbestand = false where id = ? and altbestand")
+                    .param(dokument)
+                    .update();
+        }
         jdbc.sql("""
                         insert into datei (dokument_id, quelle_id, pfad, sha256, groesse, geaendert_am, mime)
                         values (:dokument, :quelle, :pfad, decode(:sha256, 'hex'), :groesse, :geaendertAm,
@@ -221,8 +253,8 @@ public class Dokumentaufnahme {
     }
 
     private UUID legeAn(NeueDatei neu) {
-        return jdbc.sql("insert into dokument (titel, eingeliefert_von) values (?, ?) returning id")
-                .params(neu.titel(), neu.eingeliefertVon())
+        return jdbc.sql("insert into dokument (titel, eingeliefert_von, altbestand) values (?, ?, ?) returning id")
+                .params(neu.titel(), neu.eingeliefertVon(), neu.altbestand())
                 .query(UUID.class)
                 .single();
     }

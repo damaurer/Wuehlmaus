@@ -88,6 +88,14 @@ public class Auftraege {
                 .update();
     }
 
+    /** Wartende Aufträge dieser Art kommen spätestens mit diesem Vorrang an die Reihe. */
+    public void zieheVor(String art, int vorrang) {
+        jdbc.sql("update auftrag set vorrang = :vorrang where art = :art and zustand = 'bereit' and vorrang > :vorrang")
+                .param("vorrang", vorrang)
+                .param("art", art)
+                .update();
+    }
+
     /** Ob ein Auftrag dieser Art noch wartet oder gerade läuft. */
     public boolean offen(String art) {
         return jdbc.sql("select exists (select from auftrag where art = ? and zustand in ('bereit', 'laeuft'))")

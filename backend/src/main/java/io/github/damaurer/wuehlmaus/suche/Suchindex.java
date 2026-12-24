@@ -8,6 +8,7 @@ import io.github.damaurer.wuehlmaus.modelle.EingebautesModell;
 import io.github.damaurer.wuehlmaus.suche.Abschnitte.Abschnitt;
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.locks.ReentrantLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -47,14 +48,24 @@ class Suchindex implements Auftragsart {
 
     /** Stellt den Auftrag ein, wenn es etwas zu tun gibt. Ohne Modell nicht, dann sieht der Wächter nach. */
     void stosseAn() {
-        modell.name()
-                .filter(name -> !abschnitte.ohneVektor(name, 1).isEmpty() && !auftraege.offen(NAME))
-                .ifPresent(name -> auftraege.stelleEin(neu()));
+        naechster().ifPresent(auftrag -> {
+            if (auftraege.offen(NAME)) {
+                // Wartet er noch hinter dem Altbestand, muss ein neues Dokument das nicht.
+                auftraege.zieheVor(NAME, auftrag.vorrang());
+            } else {
+                auftraege.stelleEin(auftrag);
+            }
+        });
     }
 
     @Override
     public String name() {
         return NAME;
+    }
+
+    @Override
+    public boolean machtPlatz() {
+        return true;
     }
 
     @Override
@@ -64,7 +75,7 @@ class Suchindex implements Auftragsart {
             return Abschluss.NICHTS;
         }
         try {
-            return ergaenze() ? Abschluss.NICHTS : () -> auftraege.stelleEin(neu());
+            return ergaenze() ? Abschluss.NICHTS : () -> naechster().ifPresent(auftraege::stelleEin);
         } finally {
             arbeitet.unlock();
         }
@@ -123,7 +134,10 @@ class Suchindex implements Auftragsart {
         }
     }
 
-    private static NeuerAuftrag neu() {
-        return NeuerAuftrag.fuer(NAME).mitVorrang(VORRANG);
+    /** Wie eilig er ist, hängt vom nächsten Abschnitt ab. Leer, wenn nichts fehlt oder das Modell nicht bereit ist. */
+    private Optional<NeuerAuftrag> naechster() {
+        return modell.name()
+                .flatMap(name -> abschnitte.ohneVektor(name, 1).stream().findFirst())
+                .map(abschnitt -> NeuerAuftrag.fuer(NAME).mitVorrang(VORRANG).fuerAltbestand(abschnitt.altbestand()));
     }
 }
