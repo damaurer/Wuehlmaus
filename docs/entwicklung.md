@@ -387,10 +387,10 @@ Hat ein Dokument neuen Text, meldet das Modul `texte` das Ereignis `TextGelesen`
 
 - **Rangfolge:** Punkte eines Abschnitts sind die Ähnlichkeit (1 heißt gleich) plus 0,3 mal der Anteil der Wörter, die darin stehen. Ein Dokument zählt so viel wie sein bester Abschnitt. Es kommen höchstens 20 Dokumente mit je drei Stellen.
 - **Treffer gibt es fast immer,** denn irgendein Vektor ist immer der ähnlichste. Ob die Antwort darin steht, sagt die Suche nicht.
-- **Nur Passendes** liefert `Suche.passende`: Abschnitte, deren Ähnlichkeit mindestens 0,5 ist oder in denen alle Wörter der Frage stehen. Damit bleiben Plauderei und Grüße ohne Treffer.
+- **Nur Passendes** liefert `Suche.passende`: Abschnitte, deren Ähnlichkeit mindestens 0,5 ist oder in denen alle Wörter der Frage stehen. Damit bleiben Plauderei und Grüße ohne Treffer. Passen Jahr, Absender oder Kategorie zur Frage, stehen bis zu drei solche Dokumente vorn. Andere fallen deshalb nicht weg.
 - **Fundstellen:** `Suche.fundstellen` (`GET /api/suche/{nummer}`) nennt bis zu drei Stellen in einem Dokument. `marken` sind die Wörter der Frage, in jeder Beugung. Passt nur die Bedeutung, fehlen sie, und der Betrachter hebt die ganze Stelle blasser hervor.
 - **Rechte:** Beide Funktionen umgehen den Zeilenschutz, weil er den Index für den Volltext abschaltet. Sie prüfen selbst, und zwar für die Person der Verbindung. Dokumente lesen sie nur über `suchbare_dokumente`, dort stehen auch die Filter. Neue Bedingungen, etwa für den Papierkorb, gehören dorthin.
-- **Filter:** Besitzer, Jahr, Art und Absender. Jahr, Art und Absender bekommt ein Dokument erst mit der Einordnung (#35), bis dahin finden diese Filter nichts. `dokument.jahr` ist das Jahr, dem es zugeordnet ist, beim Steuerbescheid für 2023 also 2023.
+- **Filter:** Besitzer, Jahr, Art, Kategorie und Absender, jeweils mehrere Werte (`V19__suchauftrag.sql`). Jahr, Art und Absender bekommt ein Dokument erst mit der Einordnung (#35), bis dahin finden diese Filter nichts. `dokument.jahr` ist das Jahr, dem es zugeordnet ist, beim Steuerbescheid für 2023 also 2023.
 - **Enger Filter:** Bleiben höchstens 5.000 Abschnitte übrig, vergleicht `suche_bedeutung` alle. Sonst sucht sie im Vektorindex schrittweise weiter (`hnsw.iterative_scan`), bis genug Treffer den Filter überstehen.
 - **Ohne eingebautes Modell,** oder wenn es nicht in fünf Sekunden rechnet, zählt nur der Wortlaut. Im Ergebnis steht dann `nurWortlaut`.
 - **Messen:** `SuchgueteTest` prüft jeden Pull Request mit dem Testsatz, `VieleDokumenteTest` mit 20.000 Dokumenten. Die Bewertung steht in [messungen/suche.md](messungen/suche.md).
@@ -441,13 +441,34 @@ Das LLM benutzt nur, wer sich von der Klasse `Llm` im Modul `modelle` mit `model
 2. `text`, so oft es neuen gibt, mit der Zahl der Zeichen davor (`ab`). Wer sich neu verbindet, ersetzt damit, was schon dasteht.
 3. `ende` mit der ganzen Nachricht. Erst jetzt stehen Quellen und unbelegte Nummern fest, und der Text kann sich noch leicht ändern.
 
-- **Karten** sucht `Suche.passende`, bevor das LLM die Frage bekommt. Sie erscheinen deshalb sofort und auch ohne LLM. Gesucht wird nur in den eigenen Dokumenten samt den gemeinsamen, bei reinem Gruß oder Dank gar nicht.
+- **Karten** sucht `Suche.passende`, bevor das LLM die Frage bekommt. Sie erscheinen deshalb sofort und auch ohne LLM. [In wessen Dokumenten](#nach-wem-gefragt-ist) gesucht wird, steht in der Frage. Bei reinem Gruß oder Dank wird nicht gesucht.
 - **Fundort nie vom LLM:** `nachricht_dokument` speichert nur, welches Dokument mit welcher Seite es war. Titel, Absender und Ort kommen bei jedem Ansehen frisch aus der Datenbank. Darf die Person ein Dokument nicht mehr sehen, fehlt seine Karte auch in alten Gesprächen.
 - **Nur für eine Person:** Ein Gespräch gehört nur der Person, die es führt. Für alle anderen gibt es das nicht, auch nicht für den Verwalter in der App. Selbst `wm_dienst` hat keine Rechte an den beiden Tabellen. Wer die Datenbank selbst verwaltet, kann sie lesen.
 - **Passwörter:** `Passwortfilter` ersetzt offensichtliche durch „[Passwort entfernt]“, bevor die Nachricht gespeichert wird. Sicher ist das nicht: Ein gewöhnliches Wort mitten im Satz erkennt er nicht.
 - **Verlauf:** Das LLM bekommt die letzten Fragen samt Antworten mit, höchstens 6.000 Zeichen. Fragen ohne Antwort fehlen, weil manche Modelle verlangen, dass sich beide abwechseln.
 - **Grenzen:** 4.000 Zeichen je Nachricht, 20.000 je Antwort, eine Antwort zur Zeit je Gespräch. Kommt fünf Minuten lang kein Wort, gilt sie als gescheitert.
 - **Abbrechen:** Die Antwort endet sofort, die Verbindung zum LLM mit seinem nächsten Wort. Aus einem anderen Thread getrennt bliebe sie offen, und das LLM schriebe weiter.
+
+### Nach wem gefragt ist
+
+`Fragedeutung` liest aus jeder Nachricht, wessen Dokumente gemeint sind, um welche Jahre es geht und ob sie an die vorige anknüpft. Das sind feste Regeln und kein LLM, denn davon hängt ab, wessen Nummer in der Antwort steht:
+
+| Nachricht | Gesucht wird bei |
+| --- | --- |
+| „meine Steuernummer“, „die Miete“ | der Person, die fragt |
+| „Annas Steuernummer“, „die Steuernummer von Anna“ | Anna |
+| „Annas und mein Gehalt“, „Wann habe ich Anna Geld überwiesen?“ | beiden |
+| „von allen“, „Suche bei allen“ | allen |
+
+- **Gemeinsame Dokumente** sind immer dabei.
+- **Harter Filter:** Das LLM bekommt von anderen Personen nichts. Mit Jahr, Absender und Kategorie ist es anders, sie ändern nur die Reihenfolge.
+- **Namen** kommen aus den Konten. Es zählt der Vorname, auch im Genitiv. Der Nachname allein zählt nur nach „Frau“ oder „Herr“, weil ihn sich viele teilen. Passt ein Name auf zwei Personen, wird bei beiden gesucht. Wer kein Konto hat, wird nicht erkannt, auch „meine Frau“ ohne Namen nicht. Dann bleibt es bei den eigenen Dokumenten.
+- **Gesucht wird ohne den Namen,** wenn er schon den Filter bestimmt. Er steht in zu vielen Dokumenten.
+- **Nachfragen** wie „und vom Jahr davor?“ oder „und Anna?“ behalten Thema, Jahr und Person der vorigen Frage, soweit sie nichts anderes sagen. Als Nachfrage gilt, was kein eigenes Thema nennt, mit „und“ beginnt oder ein Wort wie „dafür“ enthält. Jede andere Frage gilt wieder den eigenen Dokumenten.
+- **Festgehalten** ist das in `nachricht.gesucht` und `gesucht_bei` (leer heißt alle). Die Oberfläche zeigt damit, wo gesucht wurde, und öffnet Dokumente an der richtigen Stelle.
+- **Nichts gefunden:** Die Oberfläche bietet dann immer an, bei allen zu suchen, und schickt dafür „Suche bei allen“ als Nachricht. Sie wechselt nie von selbst.
+- **Beschränkte Dokumente** verraten sich nicht: Wer nach ihnen fragt, bekommt dieselbe Antwort wie bei Dokumenten, die es nicht gibt.
+- **Neue Wendung:** ein Beispiel in `FragedeutungTest`, ganze Gespräche mit Dokumenten in `gespraeche.yaml`, die prüft `PersonenfragenTest`.
 
 ### Antworten aus Dokumenten
 
@@ -460,7 +481,7 @@ Das LLM benutzt nur, wer sich von der Klasse `Llm` im Modul `modelle` mit `model
 - **Grenze der Prüfung:** Sie ist reiner Textvergleich. Eine Nummer, die in einer Textstelle steht, aber zu etwas anderem gehört, fällt nicht auf.
 - **Nichts gefunden:** Dafür gibt die Anweisung einen festen Satz vor. `beleglage` ist dann `NICHTS_GEFUNDEN`, und die ähnlichen Dokumente sind nur auf Wunsch zu sehen.
 - **Später beschränkt:** `nachricht_beleg` hält fest, aus welchen Dokumenten eine Antwort stammen kann: alle, die das LLM dafür gelesen hat, und alle hinter früheren Antworten, die es mitbekam. Darf die Person eines davon nicht mehr sehen, oder ist es gelöscht, liefert `nachrichtentext()` nichts mehr, und im Gespräch steht nur, dass die Antwort nicht mehr verfügbar ist. An dieser Funktion vorbei gibt die Datenbank den Text nicht heraus. Wird die Beschränkung aufgehoben, ist die Antwort wieder da.
-- **Messen:** [messungen/antworten.md](messungen/antworten.md). Mit eigenem LLM, echter Suche und allen 50 Fragen des Testsatzes: `WUEHLMAUS_TEST_LLM='http://localhost:11434 qwen3.5:4b' ./mvnw test -Dtest=AntwortgueteLauf`. Der Bericht liegt danach unter `backend/target/testsatz/<Modell>/assistent.md`. `WUEHLMAUS_TEST_FRAGEN=2,42` stellt nur diese.
+- **Messen:** [messungen/antworten.md](messungen/antworten.md). Mit eigenem LLM, echter Suche und allen 50 Fragen des Testsatzes: `WUEHLMAUS_TEST_LLM='http://localhost:11434 qwen3.5:4b' ./mvnw test -Dtest=AntwortgueteLauf`. Der Bericht liegt danach unter `backend/target/testsatz/<Modell>/assistent.md`. `WUEHLMAUS_TEST_FRAGEN=2,42` stellt nur diese, `G` alle Gespräche aus `gespraeche.yaml`, `G3` nur das dritte. Deren Bericht heißt `gespraeche.md`.
 
 ## Testdokumente
 
@@ -470,6 +491,7 @@ Texterkennung, Einordnung, Suche und Antworten messen sich alle am selben Satz i
 | --- | --- |
 | `dokumente/` | 100 Dokumente der erfundenen Familie Beispiel, je eine Textdatei. Oben stehen die erwarteten Angaben, unter `---` der Inhalt |
 | `fragen.yaml` | 50 Fragen mit Antwort und Fundstelle, davon 6 ohne Antwort in den Dokumenten und 4 zu Dokumenten mit eingebauten Anweisungen an das LLM |
+| `gespraeche.yaml` | Gespräche, in denen Jonas und Mira nach sich und einander fragen, samt Nachfragen |
 | `schriften/` | Liberation, unter der SIL Open Font License |
 
 Im Repository stehen nur Texte. `Testsatz.schreibe` macht daraus die Dateien, jedes Mal gleich: 40 PDF mit Text, 20 saubere und 20 schlechte Scans und 20 Handyfotos. Manche Scans liegen falsch herum, manche Fotos sind nur per EXIF gedreht. Zum Ansehen schreibt dieser Befehl alle nach `backend/target/testsatz/dateien`:

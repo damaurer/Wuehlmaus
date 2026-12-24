@@ -25,6 +25,7 @@ public final class Testsatz {
     private static final Path ORDNER = ordner();
     private static final Map<String, Testdokument> DOKUMENTE = liesDokumente();
     private static final List<Testfrage> FRAGEN = liesFragen();
+    private static final List<Testgespraech> GESPRAECHE = liesGespraeche();
 
     private Testsatz() {}
 
@@ -42,6 +43,10 @@ public final class Testsatz {
 
     public static List<Testfrage> fragen() {
         return FRAGEN;
+    }
+
+    public static List<Testgespraech> gespraeche() {
+        return GESPRAECHE;
     }
 
     /** Erzeugt die Datei zu einem Dokument, je nach Wiedergabe als PDF oder JPEG. */
@@ -107,6 +112,24 @@ public final class Testsatz {
                         liste(eintrag, "antwort"),
                         liste(eintrag, "dokumente"),
                         liste(eintrag, "vorlage")))
+                .toList();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Testgespraech> liesGespraeche() {
+        List<Map<String, Object>> eintraege = new Yaml().load(liesDatei(ORDNER.resolve("gespraeche.yaml")));
+        return eintraege.stream()
+                .map(eintrag -> new Testgespraech(
+                        (String) eintrag.get("von"),
+                        ((List<Map<String, Object>>) eintrag.get("fragen"))
+                                .stream()
+                                        .map(frage -> new Testgespraech.Schritt(
+                                                (String) frage.get("frage"),
+                                                (String) frage.getOrDefault("gesucht", frage.get("frage")),
+                                                "alle".equals(frage.get("bei")) ? List.of() : liste(frage, "bei"),
+                                                liste(frage, "antwort"),
+                                                liste(frage, "dokumente")))
+                                        .toList()))
                 .toList();
     }
 

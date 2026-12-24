@@ -1305,6 +1305,25 @@
         },
         "required" : [ "geaendertAm", "id", "titel" ]
       },
+      "Gesucht" : {
+        "type" : "object",
+        "properties" : {
+          "personen" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "text" : {
+            "type" : "string"
+          },
+          "umfang" : {
+            "type" : "string",
+            "enum" : [ "EIGENE", "PERSONEN", "ALLE" ]
+          }
+        },
+        "required" : [ "personen", "text", "umfang" ]
+      },
       "Inhalt" : {
         "type" : "object",
         "properties" : {
@@ -1409,6 +1428,9 @@
           "erstelltAm" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "gesucht" : {
+            "$ref" : "#/components/schemas/Gesucht"
           },
           "hinweis" : {
             "type" : "string"

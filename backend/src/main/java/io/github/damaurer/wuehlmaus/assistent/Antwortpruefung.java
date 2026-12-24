@@ -26,7 +26,7 @@ record Antwortpruefung(
         @Nullable Beleglage beleglage) {
 
     /** Diesen Satz schreibt das LLM laut seiner Anweisung, wenn es keine Antwort findet. */
-    static final String NICHTS_GEFUNDEN = "Dazu habe ich in deinen Dokumenten nichts gefunden.";
+    static final String NICHTS_GEFUNDEN = "Dazu habe ich nichts gefunden.";
 
     private static final Pattern FAND_NICHTS = Pattern.compile("nichts (\\p{L}+ )?gefunden", Pattern.CASE_INSENSITIVE);
 

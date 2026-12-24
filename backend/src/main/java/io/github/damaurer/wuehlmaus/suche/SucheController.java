@@ -5,6 +5,7 @@ import io.github.damaurer.wuehlmaus.suche.Suche.Filter;
 import io.github.damaurer.wuehlmaus.suche.Suche.Fundstelle;
 import io.github.damaurer.wuehlmaus.suche.Suche.Suchergebnis;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -34,8 +35,12 @@ class SucheController {
             @RequestParam(required = false) @Nullable Integer jahr,
             @RequestParam(required = false) @Nullable UUID art,
             @RequestParam(required = false) @Nullable UUID absender) {
-        UUID vonWem = alle ? null : besitzer == null ? ich.id() : besitzer;
-        return suche.suche(ich.id(), frage, new Filter(vonWem, jahr, art, absender));
+        Set<UUID> vonWem = alle ? Set.of() : Set.of(besitzer == null ? ich.id() : besitzer);
+        return suche.suche(ich.id(), frage, new Filter(vonWem, menge(jahr), menge(art), Set.of(), menge(absender)));
+    }
+
+    private static <T> Set<T> menge(@Nullable T angabe) {
+        return angabe == null ? Set.of() : Set.of(angabe);
     }
 
     /** Wo die Antwort in diesem Dokument stehen könnte, zum Hinspringen und Markieren. */

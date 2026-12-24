@@ -63,7 +63,7 @@
                 >
                   @for (karte of auswahl.gezeigt; track karte.dokument.id) {
                     @if (auswahl.quellen) {
-                      <p class="neben">Quelle {{ karte.nr }}</p>
+                      <p class="neben">Quelle {{ karte.nr }}, {{ wessen(karte.dokument) }}</p>
                     }
                     <app-dokumentkarte
                       [dokument]="karte.dokument"
@@ -108,6 +108,19 @@
                   <p class="hinweis">Abgebrochen, die Antwort ist nicht vollständig.</p>
                 }
               }
+              @if (gesuchtBei(nachricht); as wo) {
+                <p class="neben">{{ wo }}</p>
+              }
+              @if (kannBeiAllenSuchen(offen, nachricht)) {
+                <button
+                  type="button"
+                  app-knopf
+                  [attr.aria-busy]="sendet()"
+                  (click)="sucheBeiAllen()"
+                >
+                  Bei allen suchen
+                </button>
+              }
               @if (auswahl.weitere.length) {
                 <details>
                   <summary>Ähnliche Dokumente ({{ auswahl.weitere.length }})</summary>
@@ -125,7 +138,10 @@
               @if (nachricht.karten.length) {
                 <a
                   routerLink="/dokumente"
-                  [queryParams]="{ frage: frageZu(offen, nachricht) }"
+                  [queryParams]="{
+                    frage: frageZu(offen, nachricht),
+                    wer: (nachricht.gesucht?.umfang ?? 'EIGENE') === 'EIGENE' ? null : 'alle',
+                  }"
                   class="neben"
                   >Mehr dazu in den Dokumenten suchen</a
                 >

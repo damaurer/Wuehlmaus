@@ -2,6 +2,7 @@ package io.github.damaurer.wuehlmaus.suche;
 
 import io.github.damaurer.wuehlmaus.testsatz.Testdokument;
 import io.github.damaurer.wuehlmaus.testsatz.Testfrage;
+import io.github.damaurer.wuehlmaus.testsatz.Testgespraech;
 import io.github.damaurer.wuehlmaus.testsatz.Testsatz;
 import java.io.IOException;
 import java.io.InputStream;
@@ -63,7 +64,12 @@ final class Testvektoren {
                 .map(Zerlegung::zerlege)
                 .flatMap(List::stream);
         Stream<String> fragen = Testsatz.fragen().stream().map(Testfrage::frage);
-        return Stream.of(abschnitte, fragen, nummern().stream())
+        Stream<String> gespraeche = Testsatz.gespraeche().stream()
+                .flatMap(gespraech -> gespraech.fragen().stream())
+                .map(Testgespraech.Schritt::gesucht)
+                // Nach Namen sucht der Assistent nicht mit.
+                .map(text -> text.replaceAll("( von| bei)? ?(Miras?|Jonas'?)", ""));
+        return Stream.of(abschnitte, fragen, nummern().stream(), gespraeche)
                 .flatMap(Function.identity())
                 .distinct()
                 .toList();
