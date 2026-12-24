@@ -34,7 +34,6 @@
     "@angular/service-worker": "^22.3.4",
     "@fontsource-variable/ibm-plex-sans": "^5.3.1",
     "intl-messageformat": "^13.0.0",
-    "lodash": "^4.17.15",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"
   },
