@@ -172,6 +172,57 @@ describe('Dokumente', () => {
     expect(text('.nur-text mark')).toEqual(['Kaution']);
   });
 
+  it('nennen Absender und Datum, sobald sie feststehen', async () => {
+    await oeffne('/dokumente');
+    await beantworte('/api/dokumente?seite=0', {
+      gesamt: 2,
+      dokumente: [{ ...dokument, absender: 'Hausverwaltung', datum: '2025-11-03' }, dokument],
+    });
+    expect(text('li .neben:not(.pfad)')).toEqual([
+      'Hausverwaltung, 3. November 2025',
+      'Aufgenommen am 2. Januar 2026',
+    ]);
+  });
+
+  it('zeigen, wohin ein Dokument gehört und warum', async () => {
+    await oeffne('/dokumente/7');
+    await beantworte('/api/dokumente/7', {
+      ...einzelheiten,
+      dokument: { ...dokument, absender: 'Finanzamt', datum: '2025-08-03' },
+      art: 'Bescheid',
+      kategorie: 'Steuern',
+      ordner: ['Erika', 'Steuern', '2024'],
+      einordnung: {
+        unsicher: true,
+        teilweiseGelesen: true,
+        gruende: [
+          { art: 'TEXTSTELLE', text: 'Bescheid für 2024' },
+          { art: 'NENNT_PERSON', text: 'Erika' },
+          { art: 'LLM_UNSICHER' },
+        ],
+        alternativen: [{ besitzer: 'Erika', kategorie: 'Bank' }, { kategorie: 'Wohnen' }],
+      },
+    });
+    expect(text('dd')).toEqual([
+      '7',
+      'Erika, Max',
+      'Bescheid',
+      'Finanzamt',
+      '3. August 2025',
+      'Steuern',
+      'Ordner mit vorhandenen Dokumenten',
+    ]);
+    const abschnitt = [...seite().querySelectorAll('section')]
+      .find((e) => e.querySelector('h2')?.textContent === 'Einordnung')!
+      .textContent.replace(/\s+/g, ' ');
+    expect(abschnitt).toContain('Erika / Steuern / 2024');
+    expect(abschnitt).toContain('nicht sicher');
+    expect(abschnitt).toContain('Im Dokument steht: „Bescheid für 2024“');
+    expect(abschnitt).toContain('Aus dem Haushalt nennt es nur Erika.');
+    expect(abschnitt).toContain('Nur teilweise gelesen');
+    expect(abschnitt).toContain('Auch möglich: Erika / Bank, Gemeinsam / Wohnen');
+  });
+
   it('sagen, was beim Einlesen noch fehlt', async () => {
     await oeffne('/dokumente');
     await beantworte('/api/einlesen/stand', {

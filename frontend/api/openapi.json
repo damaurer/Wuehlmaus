@@ -1075,6 +1075,18 @@
         },
         "required" : [ "dokumente", "gueltigBis", "id", "pruefwert", "vorschau", "zustand" ]
       },
+      "Alternative" : {
+        "type" : "object",
+        "properties" : {
+          "besitzer" : {
+            "type" : "string"
+          },
+          "kategorie" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "kategorie" ]
+      },
       "Angaben" : {
         "type" : "object",
         "properties" : {
@@ -1173,6 +1185,10 @@
               "type" : "string"
             }
           },
+          "datum" : {
+            "type" : "string",
+            "format" : "date"
+          },
           "erstelltAm" : {
             "type" : "string",
             "format" : "date-time"
@@ -1257,9 +1273,36 @@
         },
         "required" : [ "am", "quelle" ]
       },
+      "Einordnung" : {
+        "type" : "object",
+        "properties" : {
+          "alternativen" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Alternative"
+            }
+          },
+          "gruende" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Grund"
+            }
+          },
+          "teilweiseGelesen" : {
+            "type" : "boolean"
+          },
+          "unsicher" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "alternativen", "gruende", "teilweiseGelesen", "unsicher" ]
+      },
       "Einzelheiten" : {
         "type" : "object",
         "properties" : {
+          "art" : {
+            "type" : "string"
+          },
           "dateien" : {
             "type" : "array",
             "items" : {
@@ -1278,14 +1321,23 @@
           "eingeliefertVon" : {
             "type" : "string"
           },
+          "einordnung" : {
+            "$ref" : "#/components/schemas/Einordnung"
+          },
           "kategorie" : {
             "type" : "string"
+          },
+          "ordner" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
           },
           "unlesbar" : {
             "type" : "boolean"
           }
         },
-        "required" : [ "dateien", "dokument", "eingaenge", "unlesbar" ]
+        "required" : [ "dateien", "dokument", "eingaenge", "ordner", "unlesbar" ]
       },
       "Ergaenzung" : {
         "type" : "object",
@@ -1448,6 +1500,19 @@
           }
         },
         "required" : [ "personen", "text", "umfang" ]
+      },
+      "Grund" : {
+        "type" : "object",
+        "properties" : {
+          "art" : {
+            "type" : "string",
+            "enum" : [ "TEXTSTELLE", "NENNT_PERSON", "AN_MEHRERE", "AEHNLICHE", "LIEBER_BESCHRAENKT", "LLM_UNSICHER", "OHNE_LLM", "PERSON_FEHLT", "DATUM_UNKLAR", "JAHR_UNKLAR", "ANWEISUNG" ]
+          },
+          "text" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "art" ]
       },
       "Inhalt" : {
         "type" : "object",

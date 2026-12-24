@@ -64,13 +64,39 @@ public class Ordnerschema {
                         .query(UUID.class)
                         .optional(),
                 () -> legeAn(oben, name("kategorie", kategorie), null, kategorie));
-        String name = jahr == null ? OHNE_JAHR : jahr.toString();
+        String name = jahresordner(jahr);
         return findeOderLegeAn(
                 () -> jdbc.sql("select id from ordner where eltern_id = ? and name = ?")
                         .params(darunter, name)
                         .query(UUID.class)
                         .optional(),
                 () -> legeAn(darunter, name, null, null));
+    }
+
+    /**
+     * Ob nicht alle sehen dürften, was nach diesen Angaben abgelegt wird. Fehlt der Ordner noch, zählt der
+     * nächste vorhandene darüber.
+     */
+    boolean beschraenkt(@Nullable UUID besitzer, UUID kategorie, @Nullable Integer jahr) {
+        return jdbc.sql("""
+                        with besitz as (
+                          select id, beschraenkt from ordner
+                           where eltern_id is null
+                             and case when cast(:besitzer as uuid) is null then person_id is null and name = :gemeinsam
+                                      else person_id = cast(:besitzer as uuid) end),
+                        darunter as (
+                          select o.id, o.beschraenkt from ordner o join besitz b on o.eltern_id = b.id
+                           where o.kategorie_id = :kategorie)
+                        select coalesce(
+                          (select o.beschraenkt from ordner o join darunter d on o.eltern_id = d.id where o.name = :jahr),
+                          (select beschraenkt from darunter), (select beschraenkt from besitz), false)
+                        """)
+                .param("besitzer", besitzer)
+                .param("gemeinsam", GEMEINSAM)
+                .param("kategorie", kategorie)
+                .param("jahr", jahresordner(jahr))
+                .query(Boolean.class)
+                .single();
     }
 
     /** Wo die Datei eines zugeordneten Dokuments in der Ablage hingehört, ohne ihren Namen. */
@@ -95,6 +121,10 @@ public class Ordnerschema {
             pfad = pfad.mit(name);
         }
         return pfad;
+    }
+
+    private static String jahresordner(@Nullable Integer jahr) {
+        return jahr == null ? OHNE_JAHR : jahr.toString();
     }
 
     private UUID gemeinsam() {

@@ -15,6 +15,12 @@ import org.springframework.stereotype.Component;
 @Component
 public class Kategorien {
 
+    /**
+     * @param umfasst was außer dem Offensichtlichen dazugehört, manchmal leer
+     * @param nachBetroffenemJahr zählt das Jahr, um das es geht, und nicht das des Datums, siehe {@link Ordnerschema#jahr}
+     */
+    public record Kategorie(UUID id, String name, String umfasst, boolean nachBetroffenemJahr) {}
+
     private static final int AEHNLICHE = 3;
 
     private final JdbcClient jdbc;
@@ -27,6 +33,14 @@ public class Kategorien {
         return jdbc.sql("select name from kategorie order by lower(name)")
                 .query(String.class)
                 .list();
+    }
+
+    /** Die vorgegebenen zuerst, „Sonstiges“ als letzte davon. */
+    public List<Kategorie> mitUmfang() {
+        return jdbc.sql("""
+                        select id, name, umfasst, nach_betroffenem_jahr from kategorie
+                         order by not vorgegeben, name = 'Sonstiges', id
+                        """).query(Kategorie.class).list();
     }
 
     /** Groß- und Kleinschreibung ist egal. */

@@ -9,10 +9,17 @@
           <dd>{{ absender }}</dd>
         </div>
       }
-      <div>
-        <dt>Aufgenommen</dt>
-        <dd>{{ tag(dokument().erstelltAm) }}</dd>
-      </div>
+      @if (dokument().datum; as datum) {
+        <div>
+          <dt>Datum</dt>
+          <dd>{{ kalendertag(datum) }}</dd>
+        </div>
+      } @else {
+        <div>
+          <dt>Aufgenommen</dt>
+          <dd>{{ tag(dokument().erstelltAm) }}</dd>
+        </div>
+      }
       <div>
         <dt>Besitzer</dt>
         <dd>{{ besitzer() }}</dd>

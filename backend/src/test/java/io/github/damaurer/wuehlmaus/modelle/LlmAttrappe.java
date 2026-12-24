@@ -54,6 +54,11 @@ public final class LlmAttrappe implements AutoCloseable {
     /** So viele davon hat das Backend getrennt. */
     public final AtomicInteger haengendeGetrennt = new AtomicInteger();
 
+    /** Was sie auf die Frage nach der Einordnung eines Dokuments antwortet. */
+    public volatile String einordnung = "Das weiß ich nicht.";
+    /** Womit sie zuletzt danach gefragt wurde. */
+    public volatile JsonNode letzteEinordnung;
+
     /** Die Teile einer fortlaufenden Antwort. */
     public volatile List<String> teile = List.of("Bereit.");
     /** So viele Teile darf eine fortlaufende Antwort noch schicken, vor weiteren wartet sie. */
@@ -244,6 +249,10 @@ public final class LlmAttrappe implements AutoCloseable {
     }
 
     private String inhalt(JsonNode anfrage, String text) {
+        if (anfrage.path("response_format").toString().contains("kategorie")) {
+            letzteEinordnung = anfrage;
+            return einordnung;
+        }
         if (anfrage.has("response_format") && kenntFormat) {
             return "{\"brief_datum\": \"2025-11-03\", \"brief_betrag\": 487.36}";
         }

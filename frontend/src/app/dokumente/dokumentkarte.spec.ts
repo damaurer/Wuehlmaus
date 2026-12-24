@@ -9,6 +9,7 @@ const dokument = {
   titel: 'Mietvertrag',
   gemeinsam: false,
   erstelltAm: '2026-01-02T10:00:00Z',
+  datum: '2025-11-03',
   pfad: 'Wohnen/Miete & Co/vertrag.pdf',
   absender: 'Hausverwaltung Muster',
   besitzer: ['Erika', 'Max'],
@@ -36,7 +37,7 @@ describe('Dokumentkarte', () => {
     expect(karte.element.querySelector('h3')?.textContent).toBe('Mietvertrag');
     expect(karte.angaben).toEqual([
       'Absender: Hausverwaltung Muster',
-      'Aufgenommen: 2. Januar 2026',
+      'Datum: 3. November 2025',
       'Besitzer: Erika, Max',
       'Datei: Wohnen/Miete & Co / vertrag.pdf',
       'Original auf Papier: Ort nicht erfasst',
@@ -51,7 +52,13 @@ describe('Dokumentkarte', () => {
 
   it('bietet nichts an, was es nicht gibt', async () => {
     const karte = await zeige({
-      dokument: { ...dokument, pfad: undefined, absender: undefined, gemeinsam: true },
+      dokument: {
+        ...dokument,
+        pfad: undefined,
+        absender: undefined,
+        datum: undefined,
+        gemeinsam: true,
+      },
       papierort: 'Keller, Schrank 2',
     });
     expect(karte.angaben).toEqual([

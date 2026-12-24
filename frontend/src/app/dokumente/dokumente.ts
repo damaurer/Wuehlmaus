@@ -2,10 +2,11 @@ import { Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Anmeldung } from '../anmeldung/anmeldung';
-import { tag } from '../anmeldung/zeitpunkt';
+import { kalendertag, tag } from '../anmeldung/zeitpunkt';
 import { fehlertext, lies } from '../api/api';
 import { Knopf } from '../bausteine/knopf';
 import { Seite } from '../bausteine/seite';
+import type { Dokument } from './besitzer';
 import { beobachteEinlesestand } from './einlesestand';
 import { MarkierterText, auszug } from './fundstelle';
 import { Vorschaubild } from './vorschaubild';
@@ -29,7 +30,6 @@ export class Dokumente {
   private readonly ich = inject(Anmeldung).person;
   private readonly angaben = toSignal(inject(ActivatedRoute).queryParamMap, { requireSync: true });
 
-  protected readonly tag = tag;
   protected readonly fehlertext = fehlertext;
   protected readonly alle = ALLE;
   protected readonly frage = computed(() => this.angaben().get('frage')?.trim() ?? '');
@@ -134,6 +134,13 @@ export class Dokumente {
         ? '1 Dokument'
         : `${gesamt.toLocaleString('de-DE')} Dokumente, die neuesten zuerst`;
   });
+
+  /** Von wem und von wann es ist. Steht das nicht fest, zählt, wann es in die Wühlmaus kam. */
+  protected kurz({ absender, datum, erstelltAm }: Dokument) {
+    return [absender, datum ? kalendertag(datum) : `Aufgenommen am ${tag(erstelltAm)}`]
+      .filter(Boolean)
+      .join(', ');
+  }
 
   protected sucheNach(ereignis: Event, frage: string) {
     ereignis.preventDefault();

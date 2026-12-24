@@ -267,12 +267,19 @@ class RechteTest {
         assertThat(Zugriff.alsPerson(besitzerin, () -> anzahl(quellen, quelle))).isOne();
         assertThat(Zugriff.alsPerson(unbefugt, () -> anzahl(quellen, quelle))).isZero();
 
-        // Ebenso, dass jemand etwas geschickt hat.
-        String absender = "select count(*) from absender where id = ?";
-        assertThat(Zugriff.alsPerson(besitzerin, () -> anzahl(absender, geheim.absender())))
-                .isOne();
-        assertThat(Zugriff.alsPerson(unbefugt, () -> anzahl(absender, geheim.absender())))
-                .isZero();
+        // Ebenso, dass jemand etwas geschickt hat, welche Art es ist und wohin es auch gepasst hätte.
+        Map.of(
+                        "select count(*) from absender where id = ?", geheim.absender(),
+                        "select count(*) from dokumenttyp where id = ?", geheim.art(),
+                        "select count(*) from zuordnung_alternative where person_id = ?", besitzerin)
+                .forEach((abfrage, wert) -> {
+                    assertThat(Zugriff.alsPerson(besitzerin, () -> anzahl(abfrage, wert)))
+                            .as(abfrage)
+                            .isOne();
+                    assertThat(Zugriff.alsPerson(unbefugt, () -> anzahl(abfrage, wert)))
+                            .as(abfrage)
+                            .isZero();
+                });
     }
 
     /** Solche Funktionen umgehen den Zeilenschutz und müssen die Rechte selbst prüfen. Das zeigen SucheTest, EinlesestandTest und GespraecheTest. */
@@ -328,6 +335,13 @@ class RechteTest {
         daten.aendere("insert into vorschau (dokument_id, jpeg) values (?, 'x')", dokument);
         UUID kategorie = daten.neu("insert into kategorie (name) values (gen_random_uuid()::text) returning id");
         daten.aendere("update dokument set kategorie_id = ? where id = ?", kategorie, dokument);
+        daten.aendere("""
+                with neu as (
+                  insert into zuordnung (dokument_id, ordner_id, zustand, unsicher, teilweise_gelesen, gruende)
+                  select id, ordner_id, 'vorgeschlagen', false, false, '[]'
+                    from dokument where id = ? and ordner_id is not null returning id)
+                insert into zuordnung_alternative select id, 1, ?, ? from neu
+                """, dokument, besitzerin, kategorie);
         daten.aendere("""
                 insert into auftrag (art, vorrang, braucht_llm, zustand, versuche, fruehestens_am, beendet_am, angaben)
                 values ('text_gewinnen', 100, false, 'gescheitert', 5, now(), now(),

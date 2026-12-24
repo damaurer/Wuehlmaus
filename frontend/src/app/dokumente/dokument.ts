@@ -2,7 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { zeitpunkt } from '../anmeldung/zeitpunkt';
+import { kalendertag, zeitpunkt } from '../anmeldung/zeitpunkt';
 import { fehlertext, lies } from '../api/api';
 import type { components } from '../api/beschreibung';
 import { Knopf } from '../bausteine/knopf';
@@ -10,6 +10,7 @@ import { Seite } from '../bausteine/seite';
 import { AngabenFormular } from './angaben-formular';
 import { besitzerVon } from './besitzer';
 import { Betrachter } from './betrachter';
+import { begruende, ordnerpfad } from './einordnung';
 
 type Quellenart = components['schemas']['Eingang']['quelle'];
 
@@ -43,6 +44,9 @@ export class Dokumentseite {
 
   protected readonly quellen = QUELLEN;
   protected readonly fehlertext = fehlertext;
+  protected readonly kalendertag = kalendertag;
+  protected readonly begruende = begruende;
+  protected readonly ordnerpfad = ordnerpfad;
   /** Bei einer Adresse ohne Nummer gibt es nichts zu laden. */
   protected readonly nummer = computed(() => {
     const nummer = this.pfad().get('nummer') ?? '';
@@ -75,6 +79,14 @@ export class Dokumentseite {
 
   protected readonly besitzer = computed(() =>
     this.einzelheiten.hasValue() ? besitzerVon(this.einzelheiten.value().dokument) : '',
+  );
+
+  protected readonly alternativen = computed(() =>
+    this.einzelheiten.hasValue()
+      ? (this.einzelheiten.value().einordnung?.alternativen ?? [])
+          .map(({ besitzer, kategorie }) => ordnerpfad([besitzer, kategorie]))
+          .join(', ')
+      : '',
   );
 
   protected readonly unlesbar = computed(() => {

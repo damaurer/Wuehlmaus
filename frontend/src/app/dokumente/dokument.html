@@ -81,6 +81,24 @@
               <dt>Besitzer</dt>
               <dd>{{ besitzer() }}</dd>
             </div>
+            @if (einzelheiten.value().art; as art) {
+              <div>
+                <dt>Art</dt>
+                <dd>{{ art }}</dd>
+              </div>
+            }
+            @if (einzelheiten.value().dokument.absender; as absender) {
+              <div>
+                <dt>Absender</dt>
+                <dd>{{ absender }}</dd>
+              </div>
+            }
+            @if (einzelheiten.value().dokument.datum; as datum) {
+              <div>
+                <dt>Datum</dt>
+                <dd>{{ kalendertag(datum) }}</dd>
+              </div>
+            }
             @if (einzelheiten.value().kategorie; as kategorie) {
               <div>
                 <dt>Kategorie</dt>
@@ -120,6 +138,29 @@
             }
           }
         </section>
+        @if (einzelheiten.value().einordnung; as einordnung) {
+          <section>
+            <h2>Einordnung</h2>
+            <p class="pfad">{{ ordnerpfad(einzelheiten.value().ordner) }}</p>
+            @if (einordnung.unsicher) {
+              <p class="hinweis">Hier ist sich die Wühlmaus nicht sicher.</p>
+            }
+            <ul>
+              @for (grund of einordnung.gruende; track $index) {
+                <li>{{ begruende(grund) }}</li>
+              }
+              @if (einordnung.teilweiseGelesen) {
+                <li>
+                  Nur teilweise gelesen: Bei langen Dokumenten zählen der Anfang und die
+                  Überschriften.
+                </li>
+              }
+              @if (einordnung.alternativen.length) {
+                <li>Auch möglich: {{ alternativen() }}</li>
+              }
+            </ul>
+          </section>
+        }
         <section>
           <h2>Verlauf</h2>
           <ol>

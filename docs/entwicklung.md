@@ -137,6 +137,7 @@ Jedes Paket direkt unter `io.github.damaurer.wuehlmaus` ist ein Modul. Wofür es
 | `einlesen` | Dateien in Quellen finden und zu Dokumenten machen |
 | `texte` | Text je Seite und Vorschaubild aus den Dateien gewinnen, Seiten als Bild zeigen |
 | `suche` | Suchindex, also Text in Abschnitten mit Volltext und Vektor, und die Suche darin |
+| `einordnung` | Bestimmt mit dem LLM Art, Absender, Datum, Titel und Ordner jedes Dokuments |
 | `aktionen` | Bestätigungskarten: Änderungen aus dem Chat vorbereiten, ausführen und zurücknehmen |
 | `assistent` | Gespräche mit dem Assistenten und die Antworten des LLM |
 | `betrieb` | Zustand der Anwendung und Protokolldateien |
@@ -415,11 +416,36 @@ Hat ein Dokument neuen Text, meldet das Modul `texte` das Ereignis `TextGelesen`
 - **Nur Passendes** liefert `Suche.passende`: Abschnitte, deren Ähnlichkeit mindestens 0,5 ist oder in denen alle Wörter der Frage stehen. Damit bleiben Plauderei und Grüße ohne Treffer. Passen Jahr, Absender oder Kategorie zur Frage, stehen bis zu drei solche Dokumente vorn. Andere fallen deshalb nicht weg.
 - **Fundstellen:** `Suche.fundstellen` (`GET /api/suche/{nummer}`) nennt bis zu drei Stellen in einem Dokument. `marken` sind die Wörter der Frage, in jeder Beugung. Passt nur die Bedeutung, fehlen sie, und der Betrachter hebt die ganze Stelle blasser hervor.
 - **Rechte:** Beide Funktionen umgehen den Zeilenschutz, weil er den Index für den Volltext abschaltet. Sie prüfen selbst, und zwar für die Person der Verbindung. Dokumente lesen sie nur über `suchbare_dokumente`, dort stehen auch die Filter. Neue Bedingungen, etwa für den Papierkorb, gehören dorthin.
-- **Filter:** Besitzer, Jahr, Art, Kategorie und Absender, jeweils mehrere Werte (`V19__suchauftrag.sql`). Jahr, Art und Absender bekommt ein Dokument erst mit der Einordnung (#35), bis dahin finden diese Filter nichts. `dokument.jahr` ist das Jahr, dem es zugeordnet ist, beim Steuerbescheid für 2023 also 2023.
+- **Filter:** Besitzer, Jahr, Art, Kategorie und Absender, jeweils mehrere Werte (`V19__suchauftrag.sql`). Jahr, Art und Absender bekommt ein Dokument erst mit der [Einordnung](#einordnung), bis dahin finden diese Filter es nicht. `dokument.jahr` ist das Jahr, dem es zugeordnet ist, beim Steuerbescheid für 2023 also 2023.
 - **Enger Filter:** Bleiben höchstens 5.000 Abschnitte übrig, vergleicht `suche_bedeutung` alle. Sonst sucht sie im Vektorindex schrittweise weiter (`hnsw.iterative_scan`), bis genug Treffer den Filter überstehen.
 - **Ohne eingebautes Modell,** oder wenn es nicht in fünf Sekunden rechnet, zählt nur der Wortlaut. Im Ergebnis steht dann `nurWortlaut`.
 - **Messen:** `SuchgueteTest` prüft jeden Pull Request mit dem Testsatz, `VieleDokumenteTest` mit 20.000 Dokumenten. Die Bewertung steht in [messungen/suche.md](messungen/suche.md).
 - **Testvektoren:** `SuchgueteTest` braucht das Modell nicht, seine Vektoren sind aufgezeichnet. Ändern sich Testdokumente, Fragen, die Zerlegung oder das Modell, zeichnet dieser Befehl sie neu auf, mit einem eigenen llama.cpp wie oben: `WUEHLMAUS_TEST_EINGEBAUTES_MODELL=http://localhost:8090/v1 ./mvnw test -Dtest=TestvektorenSchreiben`
+
+## Einordnung
+
+Sobald ein Dokument gelesen ist, stellt das Modul `einordnung` den Auftrag `dokument_einordnen` ein. Bei Scans reicht dafür der Text der ersten zehn Seiten. Ohne Zutun entstehen Art, Absender, Datum, Titel, Besitzer und Ordner:
+
+1. **`Auszug`** wählt den Text aus: bei kurzen Dokumenten alles, sonst bis zu 6.000 Zeichen, also den Anfang und danach nur Überschriften. Zeilen, die sich an eine KI wenden, fallen weg.
+2. **`Anfrage`** stellt dem LLM eine einzige Frage mit festem Schema. Zur Wahl stehen nur vorhandene Arten, Kategorien und die Namen der Konten. Dateiname, Ordner und Quelle erfährt es nicht.
+3. **`Pruefung`** übernimmt nur, was die Regeln zulassen, und macht daraus einen `Vorschlag`.
+4. **`Zuordnungen.ordneZu`** im Modul `dokumente` speichert ihn und findet den Ordner nach dem [Schema](#ordner-und-dateinamen). Die Datei selbst zieht erst mit #37 um.
+
+| Angabe | Regel |
+| --- | --- |
+| Besitzer | Nur eine Person, die im Text steht. Richtet er sich an mehrere zusammen („Jonas und Mira Beispiel“), gehört das Dokument allen. Steht niemand mit Konto darin, ebenso |
+| Kategorie | Nur eine vorhandene, sonst `Sonstiges` |
+| Datum | Muss im Text stehen, nicht weiter als 31 Tage in der Zukunft. Steht nur sein Jahr da, gilt es als unsicher |
+| Absender, Titel | Mindestens die Hälfte der Wörter muss im Text stehen, Zahlen im Titel alle. Sonst bleibt der Absender leer und der Titel der alte |
+
+- **Immer ein Ziel:** Auch unsichere Dokumente werden eingeordnet. `zuordnung` hält `unsicher`, die Gründe (`Grundart`) und `teilweise_gelesen` fest, `zuordnung_alternative` die anderen möglichen Orte. Frühere Zuordnungen bleiben mit dem Zustand `ersetzt`.
+- **Im Zweifel beschränkt:** Kommt auch eine Alternative infrage und ist nur ihr Ordner beschränkt, gewinnt sie.
+- **Ähnliche Dokumente:** Liegen die ähnlichsten, die ein Mensch bestätigt hat (`zuordnung.zustand` ist `bestaetigt` oder `geaendert`), alle am selben Ort, zählt das mehr als die Antwort des LLM. Einzeln beschränkte zählen nicht mit, sonst verriete die Einordnung, dass es sie gibt. Bestätigen lässt sich eine Zuordnung in der Oberfläche noch nicht.
+- **Was ein Mensch angibt, bleibt:** ein bestätigter Ort, ein geänderter Titel (`dokument.titel_von_hand`) und eine nachgetragene Kategorie.
+- **Unbrauchbare Antwort:** Nach dem zweiten Versuch kommt das Dokument ohne Hilfe des LLM nach `Sonstiges` und gilt als unsicher.
+- **Ohne Text** bleibt ein Dokument im Eingang, auch wenn jemand Titel und Kategorie nachgetragen hat.
+- **Bösartiger Text:** Was in einem Dokument steht, kann es höchstens an einen Ort bringen, der ohnehin erlaubt ist: im Schema, in einer vorhandenen Kategorie und bei einer Person, die im übrigen Text genannt ist. Das setzen `Pruefung` und `Zuordnungen` durch, egal was das LLM antwortet. Zwischen diesen Orten kann geschickter Text noch lenken, denn `Auszug` erkennt nicht jeden Versuch. Mehr Rechte bekommt dadurch niemand.
+- **Messen:** `WUEHLMAUS_TEST_LLM='http://localhost:11434 gemma4:e4b' ./mvnw test -Dtest=EinordnungsgueteLauf` ordnet alle Testdokumente ein. Der Bericht liegt danach unter `backend/target/testsatz/<Modell>/einordnung.md`. `WUEHLMAUS_TEST_DOKUMENTE=mietvertrag,hoffest-2025` nimmt nur diese. Die Bewertung steht in [messungen/einordnung.md](messungen/einordnung.md).
 
 ## Hintergrundarbeit
 
@@ -600,7 +626,7 @@ Für Docker gibt es zwei Skripte. Sie prüfen die Images, die `docker compose bu
 | Skript | Prüft |
 | --- | --- |
 | `deploy/pruefung/image-inhalt.sh` | In den Images liegen nur die fertige Anwendung und Pakete der Distribution, kein Quelltext, kein README, kein Wiki |
-| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel, ohne Dateiablage oder mit einem ausgeschalteten LLM läuft die Anwendung mit einem Hinweis weiter, das Backend erreicht das eigene Gerät und sonst nur eingestellte Ziele, das eingebaute Modell wird einmal geladen und hat keinen Weg ins Internet, jeder Abschnitt hat Volltext und Vektor, die Suche findet ein Dokument nach seiner Bedeutung, vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, und bleiben unverändert, im Browser lassen sie sich suchen, öffnen und herunterladen, eine beschädigte Datei steht nur beim Stand des Einlesens und lässt sich ergänzen, im Chat erscheint eine Antwort Wort für Wort und übersteht das Neuladen, ein Dokument lässt sich dort umbenennen und wieder zurück, der Chat zeigt ein Dokument und den Stand des Einlesens und führt in die Einstellungen, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
+| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel, ohne Dateiablage oder mit einem ausgeschalteten LLM läuft die Anwendung mit einem Hinweis weiter, das Backend erreicht das eigene Gerät und sonst nur eingestellte Ziele, das eingebaute Modell wird einmal geladen und hat keinen Weg ins Internet, jeder Abschnitt hat Volltext und Vektor, die Suche findet ein Dokument nach seiner Bedeutung, vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, und bleiben unverändert, im Browser lassen sie sich suchen, öffnen und herunterladen, eine beschädigte Datei steht nur beim Stand des Einlesens und lässt sich ergänzen, im Chat erscheint eine Antwort Wort für Wort und übersteht das Neuladen, Dokumente sind von selbst eingeordnet, ein Dokument lässt sich im Chat umbenennen und wieder zurück, der Chat zeigt ein Dokument und den Stand des Einlesens und führt in die Einstellungen, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
 
 `betrieb.sh` startet ein eigenes Compose-Projekt auf Port 18080 und räumt es wieder ab. Eine laufende Installation bleibt unberührt. Es braucht Node.js, `npm ci` in `frontend/` und einmal `npx playwright install chromium`.
 

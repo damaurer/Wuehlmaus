@@ -10,10 +10,23 @@ const LANG = Array.from({ length: 60 }, (_, i) => `Satz ${i + 1} einer langen An
 
 const NICHTS = 'Dazu habe ich nichts gefunden.';
 const MIT_QUELLE = 'Der Bescheid liegt vor [1]. Er kostet 98.765,43 EUR.';
+const EINORDNUNG = JSON.stringify({
+  art: 'Bescheid',
+  absender: 'Hamsterbank',
+  datum: '',
+  titel: '',
+  besitzer: 'Gemeinsam',
+  stelle: '',
+  kategorie: 'Wohnen',
+  alternative: 'Behörde',
+  jahr: 0,
+  sicher: true,
+});
 
 /**
  * Ein LLM, das alle 25 Millisekunden ein Wort schreibt. Auf „ausführlich“ antwortet es lang, auf „Quelle“ mit
- * einem Verweis und einem erfundenen Betrag, auf „Luftschiff“ findet es nichts.
+ * einem Verweis und einem erfundenen Betrag, auf „Luftschiff“ findet es nichts. Dokumente ordnet es alle gleich
+ * ein, samt einem Absender, den es nicht gibt.
  */
 let llm: Server;
 let zuletztGefragt = '';
@@ -30,7 +43,7 @@ test.beforeAll(async () => {
         );
         return;
       }
-      const { stream, messages } = JSON.parse(inhalt);
+      const { stream, messages, response_format } = JSON.parse(inhalt);
       const stueck = (wahl: object) =>
         JSON.stringify({
           id: '1',
@@ -41,9 +54,10 @@ test.beforeAll(async () => {
         });
       if (!stream) {
         antwort.setHeader('Content-Type', 'application/json');
-        antwort.end(
-          stueck({ message: { role: 'assistant', content: 'Bereit.' }, finish_reason: 'stop' }),
-        );
+        const content = JSON.stringify(response_format)?.includes('kategorie')
+          ? EINORDNUNG
+          : 'Bereit.';
+        antwort.end(stueck({ message: { role: 'assistant', content }, finish_reason: 'stop' }));
         return;
       }
       zuletztGefragt = messages.at(-1).content;
@@ -303,4 +317,23 @@ test('was der Chat nicht kann, sagt die App selbst', async ({ page }) => {
   await expect(nachrichten(page).last().getByRole('region')).toHaveCount(0);
   await passtInDieBreite(page);
   expect(zuletztGefragt).toBe('');
+});
+
+test('Dokumente sind von selbst eingeordnet, erfundene Angaben fehlen', async ({ page }) => {
+  await page.goto('/dokumente?wer=alle&frage=Gebührenbescheid');
+  await page
+    .getByRole('listitem')
+    .filter({ hasText: 'Bescheid.pdf' })
+    .getByRole('link', { name: 'Bescheid' })
+    .click();
+  const einordnung = page.locator('section').filter({
+    has: page.getByRole('heading', { name: 'Einordnung' }),
+  });
+  await expect(async () => {
+    await page.reload();
+    await expect(einordnung).toContainText('Gemeinsam / Wohnen / ', { timeout: 2_000 });
+  }).toPass({ timeout: 25_000 });
+  await expect(einordnung).toContainText('Auch möglich: Gemeinsam / Behörde');
+  await expect(page.getByText('Hamsterbank')).toHaveCount(0);
+  await passtInDieBreite(page);
 });

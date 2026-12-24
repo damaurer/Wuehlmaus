@@ -1,6 +1,6 @@
 import { Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { tag } from '../anmeldung/zeitpunkt';
+import { kalendertag, tag } from '../anmeldung/zeitpunkt';
 import { Knopf } from '../bausteine/knopf';
 import { type Dokument, besitzerVon } from './besitzer';
 import { Vorschaubild } from './vorschaubild';
@@ -24,6 +24,7 @@ export class Dokumentkarte {
   readonly papierort = input<string>();
 
   protected readonly tag = tag;
+  protected readonly kalendertag = kalendertag;
   protected readonly besitzer = computed(() => besitzerVon(this.dokument()));
   protected readonly oeffnen = computed(() => {
     const seite = this.seite() ?? 1;

@@ -35,6 +35,6 @@ Diese Werte sind außer in Ruhe Einzelmessungen. Die ausführliche Antwort dauer
 
 ## Was die Messung nicht zeigt
 
-- **Aufträge für das LLM** gibt es erst mit der Einordnung (#35). Dass eine Frage sie sofort unterbricht und sie nachgeholt werden, prüft `ChatvorrangTest` mit einem nachgestellten LLM.
+- **Aufträge für das LLM** gab es bei der Messung noch nicht, die Einordnung kam später. Dass eine Frage sie sofort unterbricht und sie nachgeholt werden, prüft `ChatvorrangTest` mit einem nachgestellten LLM.
 - **Eine echte NAS** ist langsamer. Dort dauert auch der eine Abschnitt länger, auf den eine Frage warten muss.
 - **Dateien erfassen** ruht nicht. Es kostet vor allem Lesezugriffe und ist nach wenigen Minuten vorbei.
