@@ -37,7 +37,7 @@ updates:
         update-types: [minor, patch]
 
   - package-ecosystem: docker
-    directories: [/backend, /frontend, /deploy/datenbank]
+    directories: [/backend, /frontend, /deploy/datenbank, /deploy/modell]
     target-branch: develop
     schedule:
       interval: weekly
@@ -50,18 +50,6 @@ updates:
     groups:
       kleine-spruenge:
         update-types: [minor, patch]
-
-  - package-ecosystem: docker-compose
-    directory: /deploy
-    target-branch: develop
-    schedule:
-      interval: weekly
-      day: monday
-      time: '05:00'
-      timezone: Europe/Berlin
-    cooldown:
-      default-days: 7
-    open-pull-requests-limit: 2
 
   - package-ecosystem: github-actions
     directory: /

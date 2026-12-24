@@ -116,7 +116,9 @@ services:
   # Rechnet die Vektoren für die Suche nach Bedeutung, nur mit dem Prozessor.
   modell:
     <<: *absicherung
-    image: ghcr.io/ggml-org/llama.cpp:server-b13642
+    image: wuehlmaus-modell
+    pull_policy: never # wird hier gebaut, nicht heruntergeladen
+    build: ./modell
     user: '10001:10001'
     init: true
     # Wartet auf die Datei, falls das Laden erst später gelingt. Der Name hinter --alias steht später an

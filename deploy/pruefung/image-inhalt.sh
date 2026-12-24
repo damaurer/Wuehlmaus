@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prüft, dass die gebauten Images außer ihrem Basis-Image nur die fertige Anwendung enthalten, dazu
+# Prüft, dass die Images von Backend und Frontend außer ihrem Basis-Image nur die fertige Anwendung enthalten, dazu
 # Programme aus Paketen der Distribution.
 # Kommt eine neue Art von Datei absichtlich hinzu, wird sie unten in die Muster aufgenommen.
 set -euo pipefail

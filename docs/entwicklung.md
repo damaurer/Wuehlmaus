@@ -845,7 +845,7 @@ Alles andere steht nur in der Ausgabe. Gefunden wird nur, was öffentlich bekann
 2. Geht das nicht, kommt eine Ausnahme mit Begründung und Ablaufdatum in `deploy/pruefung/ausnahmen.yaml`, für eigenen Code in `ausnahmen-code.json` daneben (`regel`, `datei`, `grund`, `bis`). Ab diesem Datum ist der Bau wieder rot. Mehr als drei Monate sollten es nicht sein.
 3. Ein Geheimnis im Verlauf gilt als bekannt: sperren und ersetzen. Löschen reicht nicht. Tests erzeugen Schlüssel und Passwörter beim Lauf oder nehmen erkennbar erfundene.
 
-**Aktualisierungen** schlägt Dependabot jeden Montag als Pull Requests gegen `develop` vor, je Bereich gebündelt (`.github/dependabot.yml`). Auch das beginnt erst, wenn die Datei in `main` liegt. Von Hand angehoben werden Trivy und Gitleaks samt Prüfsumme in `sicherheit.sh`. Actions stehen überall mit dem ganzen Commit statt mit einer Versionsnummer, weil sich eine Nummer nachträglich auf anderen Code umbiegen lässt.
+**Aktualisierungen** schlägt Dependabot jeden Montag als Pull Requests gegen `develop` vor, je Bereich gebündelt (`.github/dependabot.yml`). Auch das beginnt erst, wenn die Datei in `main` liegt. Von Hand angehoben werden Trivy und Gitleaks samt Prüfsumme in `sicherheit.sh` und das Image in `deploy/modell/Dockerfile`, falls Dependabot mit dessen Nummern nicht zurechtkommt. Actions stehen überall mit dem ganzen Commit statt mit einer Versionsnummer, weil sich eine Nummer nachträglich auf anderen Code umbiegen lässt.
 
 ## Regeln
 

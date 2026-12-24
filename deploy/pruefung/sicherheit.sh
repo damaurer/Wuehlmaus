@@ -6,6 +6,7 @@
 # Ausnahmen stehen in ausnahmen.yaml.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+exec 2>&1 # Sonst stehen Fehler im Protokoll von GitHub nicht bei ihrem Image.
 
 trivy_version=0.77.0
 trivy_pruefsumme=c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
@@ -52,7 +53,9 @@ pruefe_luecken() { # Name, danach Art und Ziel für Trivy
   "$trivy" "$@" --quiet --scanners vuln --format json --output "$arbeit/funde.json"
   jq -r '[.Results[]?.Vulnerabilities[]?]
     | if length == 0 then "Keine bekannten Lücken" else
-        group_by(.Severity) | map("\(.[0].Severity): \(length), davon mit Korrektur \(map(select(.FixedVersion // "" != "")) | length)") | join("\n")
+        (group_by(.Severity)[] | "\(.[0].Severity): \(length), davon mit Korrektur \(map(select(.FixedVersion // "" != "")) | length)"),
+        (map(select((.Severity | IN("HIGH", "CRITICAL")) and (.FixedVersion // "" == ""))) | group_by(.VulnerabilityID)[]
+          | "  ohne Korrektur: \(.[0].VulnerabilityID) \(.[0].Severity) \(map(.PkgName) | unique | join(", "))")
       end' "$arbeit/funde.json"
   # Der zweite Lauf nutzt die Ergebnisse des ersten und zeigt nur, was den Bau scheitern lässt.
   local code=0
