@@ -160,7 +160,7 @@ class EinlesestandTest {
                 insert into fund (quelle_id, pfad, groesse, geaendert_am)
                 select id, ?, 1, now() from quelle where art = 'bestand' returning id
                 """, "Ordner/" + name);
-        long wartend = stand(verwalter).wartend();
+        assertThat(zustand(verwalter, fund)).isEqualTo("wartend");
         gescheitert("datei_aufnehmen", "fund", fund);
         UUID zweiter = id("""
                 insert into person (anmeldename, name, passwort_hash, rolle)
@@ -172,7 +172,7 @@ class EinlesestandTest {
             assertThat(eintrag.titel()).isEqualTo(name);
             assertThat(eintrag.nummer()).isNull();
         });
-        assertThat(stand(verwalter).wartend()).isLessThan(wartend);
+        assertThat(zustand(verwalter, fund)).isEqualTo("gescheitert");
         assertThat(gescheiterte(zweiter, name)).isEmpty();
         assertThatThrownBy(() -> versucheErneut(zweiter, fund)).isInstanceOf(NichtGefunden.class);
 
@@ -253,6 +253,16 @@ class EinlesestandTest {
 
     private Stand stand(UUID person) {
         return Zugriff.alsPerson(person, einlesestand::stand);
+    }
+
+    /** Nur dieser Eintrag, denn die Zähler ändern sich nebenher durch Dateien im Ordner. */
+    private String zustand(UUID person, UUID id) {
+        return Zugriff.alsPerson(
+                person,
+                () -> jdbc.sql("select zustand from einlesestand() where id = ?")
+                        .param(id)
+                        .query(String.class)
+                        .single());
     }
 
     private List<Gescheitert> alleGescheiterten(UUID person) {
