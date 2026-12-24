@@ -11,6 +11,7 @@ import io.github.damaurer.wuehlmaus.api.NichtGefunden;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Dokument;
+import io.github.damaurer.wuehlmaus.dokumente.Kategorien;
 import io.github.damaurer.wuehlmaus.dokumente.Testdokumente;
 import io.github.damaurer.wuehlmaus.einlesen.Einlesestand.Gescheitert;
 import io.github.damaurer.wuehlmaus.einlesen.Einlesestand.Grund;
@@ -68,6 +69,9 @@ class EinlesestandTest {
     @Autowired
     private Dokumente dokumente;
 
+    @Autowired
+    private Kategorien kategorien;
+
     private Testdokumente daten;
     private UUID verwalter;
     private UUID andere;
@@ -109,7 +113,11 @@ class EinlesestandTest {
         String kategorie = "Garten " + UUID.randomUUID();
         long vorher = stand(verwalter).vonHand();
 
-        ergaenze(verwalter, nummer, "  Alter\nMietvertrag " + name, " " + kategorie + " ");
+        assertThatThrownBy(() -> ergaenze(verwalter, nummer, "Alter Mietvertrag", kategorie))
+                .isInstanceOfSatisfying(
+                        Abgelehnt.class, a -> assertThat(a.detail()).contains("noch nicht", "„Wohnen“"));
+        assertThat(kategorien(verwalter)).doesNotContain(kategorie);
+        ergaenze(verwalter, nummer, "  Alter\nMietvertrag " + name, " " + kategorie + " ", true);
 
         assertThat(gescheiterte(verwalter, name)).isEmpty();
         assertThat(stand(verwalter).vonHand()).isEqualTo(vorher + 1);
@@ -283,14 +291,18 @@ class EinlesestandTest {
     }
 
     private void ergaenze(UUID person, long nummer, String titel, @Nullable String kategorie) {
+        ergaenze(person, nummer, titel, kategorie, false);
+    }
+
+    private void ergaenze(UUID person, long nummer, String titel, @Nullable String kategorie, boolean neueKategorie) {
         Zugriff.alsPerson(person, () -> {
-            dokumente.ergaenze(person, nummer, titel, kategorie);
+            dokumente.ergaenze(person, nummer, titel, kategorie, neueKategorie);
             return null;
         });
     }
 
     private List<String> kategorien(UUID person) {
-        return Zugriff.alsPerson(person, dokumente::kategorien);
+        return Zugriff.alsPerson(person, kategorien::alle);
     }
 
     private List<String> titel(UUID person) {

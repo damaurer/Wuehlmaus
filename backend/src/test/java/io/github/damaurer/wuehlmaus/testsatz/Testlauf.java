@@ -37,7 +37,7 @@ public final class Testlauf {
     private static final String HEUTE = "15.12.2025";
     private static final JsonMapper JSON = new JsonMapper();
 
-    /** Kategorie und was außer dem Offensichtlichen dazugehört. Endgültig legt sie Issue #34 fest. */
+    /** Kategorie und was außer dem Offensichtlichen dazugehört. OrdnerschemaTest prüft, dass es die vorgegebenen sind. */
     private static final Map<String, String> KATEGORIEN = kategorien();
 
     private static final List<String> ARTEN = List.of(
@@ -343,7 +343,7 @@ public final class Testlauf {
         return angaben;
     }
 
-    private static Map<String, String> kategorien() {
+    public static Map<String, String> kategorien() {
         Map<String, String> kategorien = new LinkedHashMap<>();
         kategorien.put("Steuern", "alles für die Einkommensteuer, auch Lohnsteuerbescheinigung und Spenden");
         kategorien.put("Versicherung", "auch für das Auto, aber ohne Krankenkasse");
@@ -359,6 +359,7 @@ public final class Testlauf {
         kategorien.put("Behörde", "Ausweis, Meldewesen, Kindergeld");
         kategorien.put("Rente", "gesetzliche Rente");
         kategorien.put("Verein", "auch Hobbys der Erwachsenen");
+        kategorien.put("Sonstiges", "nur was in keine andere Kategorie passt");
         return kategorien;
     }
 }

@@ -129,7 +129,7 @@ Jedes Paket direkt unter `io.github.damaurer.wuehlmaus` ist ein Modul. Wofür es
 | Modul | Inhalt |
 | --- | --- |
 | `personen` | Konten, Anmeldung und Sitzungen. Hier steht auch, welche Adressen ohne Anmeldung gehen |
-| `dokumente` | Dokumente und Ordner und wer sie sehen darf |
+| `dokumente` | Dokumente, Kategorien, Ordner und Dateinamen und wer was sehen darf |
 | `zugaenge` | Verschlüsselte Zugangsdaten für fremde Dienste, erlaubte Ziele und der Weg nach außen |
 | `modelle` | Eingestelltes LLM samt Verbindungstest und das eingebaute Modell, später auch das Ersatzmodell |
 | `auftraege` | Warteschlange für Hintergrundarbeit und tägliche Aufgaben |
@@ -182,6 +182,29 @@ Was daraus folgt, rechnen Trigger bei jeder Änderung aus. Das Ergebnis steht in
 - **Dokumentnummern** steigen fortlaufend. Aus einer Lücke lässt sich ahnen, dass es dort etwas gab oder gibt, aber nicht was.
 
 `RechteTest` ist Pflicht für alles Neue. Er schlägt fehl, solange eine neue Adresse in keiner seiner beiden Listen steht. Adressen, die von Dokumenten abhängen, müssen Unbefugten genauso antworten, als gäbe es das Dokument nicht. Lesbare Tabellen findet er selbst und verlangt für jede einen Testdatensatz. Testdaten legt `Testdokumente` an.
+
+## Ordner und Dateinamen
+
+Für jedes zugeordnete Dokument gibt es genau einen Ort. Verschoben wird noch nichts, das kommt mit #37:
+
+```text
+Archiv/Erika/Steuern/2024/2025-08-14 Finanzamt Musterhausen - Einkommensteuerbescheid.pdf
+Bereich/Besitzer/Kategorie/Jahr/Datum Absender - Titel
+```
+
+| Teil | Regel |
+| --- | --- |
+| Bereich | `Beschränkt`, wenn nicht alle das Dokument sehen dürfen, sonst `Archiv`. Er steht nicht in der Tabelle `ordner`, sondern folgt aus `dokument.beschraenkt`. Ändert sich die Beschränkung, muss die Datei umziehen, der Ordner in der App bleibt |
+| Besitzer | die eine Person, der es gehört, sonst `Gemeinsam`. Der Ordner behält seinen Namen, auch wenn die Person später anders heißt |
+| Kategorie | eine aus der Tabelle `kategorie`. 15 sind vorgegeben, `umfasst` sagt, was dazugehört |
+| Jahr | bei Steuern das Jahr, das sie betreffen, sonst das des Datums im Dokument, `Ohne Jahr`, wenn es keines gibt |
+
+- **Ordner:** `Ordnerschema.ordner` findet den passenden und legt an, was fehlt. `Ordnerschema.verzeichnis` nennt den Ort in der Ablage.
+- **Neue Kategorien** legt die Wühlmaus nie von selbst an, denn jede wäre ein neuer Ordner neben den anderen. Wer von Hand eine neue einträgt, muss sie bestätigen und bekommt ähnliche genannt (`Kategorien.aehnliche`). Passt keine, bleibt `Sonstiges`.
+- **Dateinamen** kommen immer aus `Namen.datei`. Gleiche Namen im selben Ordner bekommen eine Nummer: `… (2).pdf`. Als gleich gilt auch, was sich nur in Groß- und Kleinschreibung unterscheidet, weil Windows und macOS das so halten.
+- **Zeichen:** Umlaute bleiben. Was Windows nicht erlaubt, wird ersetzt oder entfällt, ebenso Punkte am Ende und Unsichtbares. Dateinamen haben höchstens 140 Byte, Ordnernamen 40, damit der ganze Pfad unter Windows geht.
+- **Geprüft** wird das mit allen Testdokumenten (`OrdnerschemaTest`), und `NamenTest` legt Dateien auch unter Windows und macOS an.
+- **Ordner anzeigen:** Eine Liste aller Ordner verriete, dass es Dokumente gibt, die jemand nicht sehen darf. Zeig nur Ordner mit sichtbaren Dokumenten.
 
 ## Oberfläche
 
