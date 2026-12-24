@@ -1,0 +1,74 @@
+/* Farben und Schrift wie in der App */
+:root {
+  --vp-font-family-base: 'IBM Plex Sans', system-ui, sans-serif;
+  --vp-c-brand-1: #1f4a36;
+  --vp-c-brand-2: #2a5f46;
+  --vp-c-brand-3: #1f4a36;
+  --vp-c-brand-soft: #e4eee8;
+  --vp-c-text-1: #1d2823;
+  --vp-c-text-2: #55625b;
+  --vp-c-bg-alt: #f5f7f6;
+  --vp-c-bg-soft: #f5f7f6;
+  --vp-button-alt-bg: #e7ebe9;
+  --vp-button-alt-hover-bg: #dce2df;
+}
+
+.dark {
+  --vp-c-brand-1: #93c8ab;
+  --vp-c-brand-2: #aad5bd;
+  --vp-c-brand-3: #2f6b4f;
+  --vp-c-brand-soft: rgba(147, 200, 171, 0.16);
+  --vp-c-text-1: #e6ebe8;
+  --vp-c-text-2: #a9b5ae;
+  --vp-c-bg: #161b18;
+  --vp-c-bg-alt: #111512;
+  --vp-c-bg-soft: #1d2420;
+  --vp-button-alt-bg: #2a332e;
+  --vp-button-alt-hover-bg: #35403a;
+}
+
+/* Lange deutsche Wörter auf schmalen Bildschirmen */
+.vp-doc {
+  hyphens: auto;
+}
+
+.vp-doc table {
+  font-size: 15px;
+}
+
+@media (min-width: 640px) {
+  .vp-doc table {
+    hyphens: manual;
+  }
+}
+
+/* Die Liste aller Einstellungen hat vier Spalten: auf dem Handy untereinander */
+@media (max-width: 639px) {
+  .einstellungsliste .vp-doc thead {
+    display: none;
+  }
+  .einstellungsliste .vp-doc :is(table, tbody, tr, td) {
+    display: block;
+    border: 0;
+    background: none;
+  }
+  .einstellungsliste .vp-doc tr {
+    padding: 12px 0;
+    border-bottom: 1px solid var(--vp-c-divider);
+  }
+  .einstellungsliste .vp-doc td {
+    padding: 2px 0;
+  }
+  .einstellungsliste .vp-doc td:first-child {
+    font-weight: 600;
+  }
+  .einstellungsliste .vp-doc td:nth-child(n + 3) {
+    color: var(--vp-c-text-2);
+  }
+  .einstellungsliste .vp-doc td:nth-child(3)::before {
+    content: 'Vorgabe: ';
+  }
+  .einstellungsliste .vp-doc td:nth-child(4)::before {
+    content: 'Wer: ';
+  }
+}
