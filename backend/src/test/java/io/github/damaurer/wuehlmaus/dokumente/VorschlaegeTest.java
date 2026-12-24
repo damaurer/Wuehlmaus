@@ -122,8 +122,9 @@ class VorschlaegeTest {
     private UUID max;
 
     @BeforeEach
-    void legeAn() {
+    void legeAn() throws InterruptedException {
         uhr.vor = Duration.ZERO;
+        warteAufTagesaufgabe();
         daten = new Testdokumente(jdbc);
         // Personen mit gleichem Namen bekämen Ordner mit einer Nummer dahinter.
         String zusatz = " " + UUID.randomUUID().toString().substring(0, 13);
@@ -403,6 +404,19 @@ class VorschlaegeTest {
                         "select o.eltern_id from ordner o join dokument d on d.ordner_id = o.id where d.id = ?",
                         dokument),
                 personen);
+    }
+
+    /** Nach dem Start läuft sie einmal von selbst. Mit vorgestellter Uhr nähme sie sonst mitten im Test etwas an. */
+    private void warteAufTagesaufgabe() throws InterruptedException {
+        long ende = System.nanoTime() + Duration.ofSeconds(30).toNanos();
+        while (!Zugriff.alsDienst(
+                () -> jdbc.sql("select exists (select from auftrag where art = ? and zustand = 'fertig')")
+                        .param(Vorschlaege.NAME)
+                        .query(Boolean.class)
+                        .single())) {
+            assertThat(System.nanoTime()).as("Die Tagesaufgabe lief nicht").isLessThan(ende);
+            Thread.sleep(20);
+        }
     }
 
     private void nimmAbgelaufeneAn() throws Exception {
