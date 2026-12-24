@@ -22,6 +22,15 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 public class Ordnerschema {
 
+    /** Hier legt man neue Dateien hinein. */
+    public static final Ablagepfad EINGANG = new Ablagepfad("Eingang");
+
+    /** Hier liegen Dateien, solange ihr Dokument keinem Ordner zugeordnet ist. */
+    static final Ablagepfad INTERN = new Ablagepfad("Intern");
+
+    /** Hier liegen Dateien, deren Inhalt es schon gibt. */
+    static final Ablagepfad DUPLIKATE = new Ablagepfad("Duplikate");
+
     static final String OFFEN = "Archiv";
     static final String BESCHRAENKT = "Beschränkt";
     static final String GEMEINSAM = "Gemeinsam";

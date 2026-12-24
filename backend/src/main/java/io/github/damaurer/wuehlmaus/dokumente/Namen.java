@@ -54,6 +54,18 @@ public final class Namen {
         return freier(name, endung.isEmpty() ? "" : "." + endung, DATEI_HOECHSTENS, belegt);
     }
 
+    /** Der bisherige Name. Er bekommt nur eine Nummer, wenn es ihn schon gibt, und wird höchstens kürzer. */
+    static String bisheriger(String name, Collection<String> belegt) {
+        var treffer = ENDUNG.matcher(name);
+        String endung = treffer.matches() ? "." + treffer.group(1) : "";
+        return freier(name.substring(0, name.length() - endung.length()), endung, DATEI_HOECHSTENS, belegt);
+    }
+
+    /** Ob Windows und macOS beide Namen für denselben halten. */
+    static boolean gleich(String einer, String anderer) {
+        return vergleichbar(einer).equals(vergleichbar(anderer));
+    }
+
     /** @param belegt Namen, die es an dieser Stelle schon gibt */
     static String ordner(String name, Collection<String> belegt) {
         String bereinigt = bereinige(name);

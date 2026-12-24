@@ -70,6 +70,22 @@ Ohne weitere Angabe liegen die Dokumente im Volume `wuehlmaus_ablage`. Auch dies
 
 An der Datei `.wuehlmaus-ablage` erkennt die Wühlmaus ihre Ablage wieder. Fehlt sie, ist meistens die Freigabe nicht eingehängt. Dann schreibt und liest die Wühlmaus dort nichts und zeigt unter „Einstellungen“ einen Hinweis. Alles, was in der Datenbank steht, bleibt nutzbar.
 
+### Neue Dokumente in den Eingang legen
+
+In der Dateiablage legt die Wühlmaus den Ordner `Eingang` an. Was darin landet, zum Beispiel vom Scanner, holt sie nach etwa einer halben Minute heraus, liest es und legt es richtig benannt ins Archiv:
+
+| Ordner | Inhalt |
+| --- | --- |
+| `Eingang` | Hier hinein mit neuen Dateien, auch in Unterordnern. Die Unterordner bleiben stehen |
+| `Intern` | Dateien, die noch gelesen und eingeordnet werden, und solche ohne lesbaren Text |
+| `Archiv`, `Beschränkt` | Fertig eingeordnete Dateien, siehe [Ordner und Dateinamen](#ordner-und-dateinamen) |
+| `Duplikate` | Dateien, deren Inhalt es schon gab. Die Wühlmaus löscht sie nicht, du darfst es |
+
+- **Freigabe für andere Geräte:** Damit ein Scanner oder PC dort hineinschreiben kann, muss `WUEHLMAUS_ABLAGE` ein eigener Ordner sein. Gib nur den Unterordner `Eingang` frei.
+- **Rechte:** Das Backend muss die Dateien lesen und aus ihrem Ordner entfernen dürfen. Unter Linux heißt das Schreibrecht der Kennung 10001 auch auf Unterordner, die ein anderes Programm anlegt. Ordner, die sich nicht lesen lassen, zählt ein Hinweis unter „Einstellungen“.
+- **Einordnen braucht ein LLM.** Ohne bleiben die Dateien in `Intern`. Suchen und öffnen lassen sie sich trotzdem.
+- **Rückgängig machen:** Beim Dokument steht unter „Umzüge der Datei“ jeder alte und neue Ort. Mit „Zurücklegen“ kommt die Datei an den vorigen Ort, unter ihrem alten Namen.
+
 ### Vorhandene Dokumente einlesen
 
 `WUEHLMAUS_BESTAND` in der `.env` nennt einen Ordner mit Dokumenten, die es schon gibt, zum Beispiel `/mnt/nas/dokumente`. Die Wühlmaus liest ihn samt Unterordnern ein, sobald das erste Konto angelegt ist. Danach bemerkt sie neue und geänderte Dateien spätestens nach einigen Minuten.
@@ -129,7 +145,7 @@ Jedes Paket direkt unter `io.github.damaurer.wuehlmaus` ist ein Modul. Wofür es
 | Modul | Inhalt |
 | --- | --- |
 | `personen` | Konten, Anmeldung und Sitzungen. Hier steht auch, welche Adressen ohne Anmeldung gehen |
-| `dokumente` | Dokumente, Kategorien, Ordner und Dateinamen und wer was sehen darf |
+| `dokumente` | Dokumente, Kategorien, Ordner und Dateinamen, das Verschieben der Dateien und wer was sehen darf |
 | `zugaenge` | Verschlüsselte Zugangsdaten für fremde Dienste, erlaubte Ziele und der Weg nach außen |
 | `modelle` | Eingestelltes LLM samt Verbindungstest und das eingebaute Modell, später auch das Ersatzmodell |
 | `auftraege` | Warteschlange für Hintergrundarbeit und tägliche Aufgaben |
@@ -187,7 +203,7 @@ Was daraus folgt, rechnen Trigger bei jeder Änderung aus. Das Ergebnis steht in
 
 ## Ordner und Dateinamen
 
-Für jedes zugeordnete Dokument gibt es genau einen Ort. Verschoben wird noch nichts, das kommt mit #37:
+Für jedes zugeordnete Dokument gibt es genau einen Ort. Dorthin kommt seine Datei, wenn sie in der eigenen Ablage liegt, siehe [Dateien verschieben](#dateien-verschieben):
 
 ```text
 Archiv/Erika/Steuern/2024/2025-08-14 Finanzamt Musterhausen - Einkommensteuerbescheid.pdf
@@ -196,7 +212,7 @@ Bereich/Besitzer/Kategorie/Jahr/Datum Absender - Titel
 
 | Teil | Regel |
 | --- | --- |
-| Bereich | `Beschränkt`, wenn nicht alle das Dokument sehen dürfen, sonst `Archiv`. Er steht nicht in der Tabelle `ordner`, sondern folgt aus `dokument.beschraenkt`. Ändert sich die Beschränkung, muss die Datei umziehen, der Ordner in der App bleibt |
+| Bereich | `Beschränkt`, wenn nicht alle das Dokument sehen dürfen, sonst `Archiv`. Er steht nicht in der Tabelle `ordner`, sondern folgt aus `dokument.beschraenkt`. Ändert sich die Beschränkung, muss die Datei umziehen (`Archivierung.veranlasse`), der Ordner in der App bleibt |
 | Besitzer | die eine Person, der es gehört, sonst `Gemeinsam`. Der Ordner behält seinen Namen, auch wenn die Person später anders heißt |
 | Kategorie | eine aus der Tabelle `kategorie`. 15 sind vorgegeben, `umfasst` sagt, was dazugehört |
 | Jahr | bei Steuern das Jahr, das sie betreffen, sonst das des Datums im Dokument, `Ohne Jahr`, wenn es keines gibt |
@@ -322,12 +338,30 @@ Das Backend hat keinen eigenen Weg nach außen. Jede Verbindung geht über den C
 Dateien liest und schreibt nur das Modul `ablage`. `Dateiablage.ablage()` liefert die eingestellte Ablage, andere Module kennen nur die Schnittstelle `Ablage` und Pfade vom Typ `Ablagepfad`. Bisher gibt es eine Umsetzung, `OrdnerAblage`, für Ordner, Volumes und eingehängte Freigaben.
 
 - **Nichts wird ersetzt oder gelöscht:** `schreibe` und `verschiebe` werfen `FileAlreadyExistsException`, wenn es das Ziel schon gibt, auch wenn mehrere gleichzeitig dasselbe Ziel wollen.
-- **Nach einem Absturz** ist eine Datei beim Wiederholen womöglich schon da. Ob es dieselbe ist, zeigt der Vergleich mit `pruefsumme`.
+- **Nach einem Absturz** ist eine Datei beim Wiederholen womöglich schon da. Ob es dieselbe ist, zeigt der Vergleich mit `pruefsumme`. Ein abgebrochenes Verschieben bringt `vollende` zu Ende. Nur dabei fällt etwas weg: ein leerer Platzhalter am Ziel oder die Quelle, wenn ihr Inhalt nachweislich schon am Ziel liegt.
 - **Nicht erreichbar ist nicht gelöscht:** Fehlt die Ablage als Ganzes, werfen alle Methoden `AblageNichtErreichbar`. `NoSuchFileException` heißt dagegen, dass die Ablage da ist und die Datei darin fehlt.
 - **Nicht in Anfragen warten:** Eine Freigabe ohne Gegenstelle kann einen Zugriff minutenlang anhalten. Was ohne die Datei auskommt, fragt die Ablage nicht.
 - **Änderungen bemerken:** `beobachte` meldet Änderungen schnell, aber nicht verlässlich. Sicher ist nur regelmäßiges Auflisten und der Vergleich von Größe und Zeitpunkt.
 - **Nur lesen:** `Dateiquelle` ist der Teil von `Ablage`, der nichts ändern kann. `Bestandsordner` liefert nur ihn.
 - **Neue Art von Ablage:** Ihr Test erbt von `AblageTestsatz` und muss ihn vollständig bestehen.
+
+### Dateien verschieben
+
+In der eigenen Ablage verschiebt nur `Dateibewegungen` im Modul `dokumente`. Jede Bewegung steht mit altem und neuem Pfad und der Prüfsumme in der Tabelle `dateibewegung`:
+
+1. **Eintragen:** Die Bewegung wird als `geplant` gespeichert. Ihr Ziel gilt ab jetzt als vergeben.
+2. **Ausführen und prüfen:** Die Datei zieht um, danach muss am neuen Ort die erwartete Prüfsumme stehen.
+3. **Abschließen:** Zustand `ausgefuehrt`, neuer Pfad in `datei` und der Eintrag `datei_verschoben` im Protokoll entstehen in einer Transaktion.
+
+Bricht das ab, sagt `geplant`, wo die Datei liegen kann: am alten Ort, am neuen oder an beiden. Der wiederholte Auftrag macht mit `setzeFort` dort weiter. `EingangTest` stellt jeden dieser Zustände her, `EingangAbsturzTest` beendet ein Backend mehrmals mitten in der Arbeit.
+
+- **Anlass:** `Archivierung.veranlasse(dokument)` nach allem, was den Ort ändert, in derselben Transaktion. Der Auftrag `dokument_ablegen` bestimmt das Ziel erst beim Ausführen. Ein anderer Titel allein benennt die Datei nicht um.
+- **Nur die eigene Ablage:** Was im Ordner mit vorhandenen Dokumenten liegt, bleibt dort.
+- **Zurücknehmen** (`Archivierung.nimmZurueck`) ist selbst eine Bewegung und lässt sich ebenso zurücknehmen. Es geht nur, solange die Datei noch dort liegt, wohin diese Bewegung sie gebracht hat, nicht aus `Beschränkt` in den offenen Bereich, und darf jeder, der das Dokument sieht. Danach bleibt die Datei dort, bis das Dokument neu eingeordnet wird. Sein Ordner in der App ändert sich dadurch nicht.
+- **Am Ziel liegt schon etwas:** Die Datei bekommt eine Nummer. Beim Zurücklegen bleibt sie dagegen, wo sie ist, und die Bewegung gilt als `gescheitert`.
+- **Während des Umzugs** findet `Originale` die Datei an beiden Orten.
+- **Duplikate:** Gibt es den Inhalt schon, kommt die Datei nach `Duplikate` (`datei.duplikat`) und gehört zum selben Dokument. Sind alle anderen verschwunden, rückt sie bei der nächsten Einordnung ins Archiv nach.
+- **Vermutlich dasselbe:** `Aehnliche` nennt beim Dokument andere mit gleichem Datum, ähnlichem Text und gleichen Zahlen, etwa den Scan zu einem PDF. Das ist nur ein Hinweis, zusammengeführt wird nie etwas. Auf das Datum kommt es an: Gehaltsabrechnungen aus zwei Monaten gleichen sich sonst fast ganz.
 
 ## Einlesen
 
@@ -336,8 +370,9 @@ Aus dem Bestandsordner werden Dokumente in zwei Arten von Aufträgen:
 1. **`bestand_durchsehen`** geht den Ordner durch und vergleicht Größe und Zeitpunkt mit der Tabelle `datei`. Was neu oder geändert ist, kommt in die Tabelle `fund`, zusammen mit einem Auftrag je Datei.
 2. **`datei_aufnehmen`** wartet, bis die Datei 30 Sekunden unverändert ist, bildet die Prüfsumme und legt das Dokument an.
 
+- **Eingang:** `Eingangsueberwachung` sieht alle zehn Sekunden im Ordner `Eingang` nach. Von dort geht es genauso weiter, nur kommt die Datei in Schritt 2 zuerst nach `Intern`, siehe [Dateien verschieben](#dateien-verschieben). Bis zur Einordnung sieht das Dokument nur der Verwalter mit dem ältesten Konto.
 - **Anlass:** `Bestandsueberwachung` stellt alle fünf Minuten eine vollständige Durchsicht ein und nach Meldungen des Dateisystems eine für den betroffenen Ordner.
-- **Nachts um 2 Uhr** folgt ein Abgleich in beide Richtungen: Dateien, die fehlen, bekommen `vermisst_seit`, ihr Dokument bleibt. Gescheiterte Aufnahmen beginnen von vorn.
+- **Nachts um 2 Uhr** folgt ein Abgleich in beide Richtungen: Dateien, die fehlen, bekommen `vermisst_seit`, ihr Dokument bleibt. Gescheiterte Aufnahmen und Umzüge beginnen von vorn, auch ohne Bestandsordner.
 - **Altbestand** ist, was die Durchsicht findet, bis sie den Ordner zum ersten Mal ganz gesehen hat (`quelle.erfasst_am`). Was danach dazukommt oder sich ändert, ist neu und wird in jedem Schritt zuerst bearbeitet. `dokument.altbestand` hält das fest.
 - **Nach einem Abbruch** beginnt die Durchsicht von vorn. Was schon in `fund` oder `datei` steht, übergeht sie.
 - **Speicher:** Die Durchsicht hält höchstens 500 Dateien gleichzeitig. Neue Schritte dürfen nie alle Dateien in eine Liste laden.
@@ -464,7 +499,7 @@ Sobald ein Dokument gelesen ist, stellt das Modul `einordnung` den Auftrag `doku
 1. **`Auszug`** wählt den Text aus: bei kurzen Dokumenten alles, sonst bis zu 6.000 Zeichen, also den Anfang und danach nur Überschriften. Zeilen, die sich an eine KI wenden, fallen weg.
 2. **`Anfrage`** stellt dem LLM eine einzige Frage mit festem Schema. Zur Wahl stehen nur vorhandene Arten, Kategorien und die Namen der Konten. Dateiname, Ordner und Quelle erfährt es nicht.
 3. **`Pruefung`** übernimmt nur, was die Regeln zulassen, und macht daraus einen `Vorschlag`.
-4. **`Zuordnungen.ordneZu`** im Modul `dokumente` speichert ihn und findet den Ordner nach dem [Schema](#ordner-und-dateinamen). Die Datei selbst zieht erst mit #37 um.
+4. **`Zuordnungen.ordneZu`** im Modul `dokumente` speichert ihn und findet den Ordner nach dem [Schema](#ordner-und-dateinamen). Danach zieht die Datei um, siehe [Dateien verschieben](#dateien-verschieben).
 
 | Angabe | Regel |
 | --- | --- |
@@ -478,7 +513,7 @@ Sobald ein Dokument gelesen ist, stellt das Modul `einordnung` den Auftrag `doku
 - **Ähnliche Dokumente:** Liegen die ähnlichsten, die ein Mensch bestätigt hat (`zuordnung.zustand` ist `bestaetigt` oder `geaendert`), alle am selben Ort, zählt das mehr als die Antwort des LLM. Einzeln beschränkte zählen nicht mit, sonst verriete die Einordnung, dass es sie gibt. Bestätigen lässt sich eine Zuordnung in der Oberfläche noch nicht.
 - **Was ein Mensch angibt, bleibt:** ein bestätigter Ort, ein geänderter Titel (`dokument.titel_von_hand`) und eine nachgetragene Kategorie.
 - **Unbrauchbare Antwort:** Nach dem zweiten Versuch kommt das Dokument ohne Hilfe des LLM nach `Sonstiges` und gilt als unsicher.
-- **Ohne Text** bleibt ein Dokument im Eingang, auch wenn jemand Titel und Kategorie nachgetragen hat.
+- **Ohne Text** bleibt ein Dokument ohne Ordner und seine Datei in `Intern`, auch wenn jemand Titel und Kategorie nachgetragen hat.
 - **Bösartiger Text:** Was in einem Dokument steht, kann es höchstens an einen Ort bringen, der ohnehin erlaubt ist: im Schema, in einer vorhandenen Kategorie und bei einer Person, die im übrigen Text genannt ist. Das setzen `Pruefung` und `Zuordnungen` durch, egal was das LLM antwortet. Zwischen diesen Orten kann geschickter Text noch lenken, denn `Auszug` erkennt nicht jeden Versuch. Mehr Rechte bekommt dadurch niemand.
 - **Messen:** `WUEHLMAUS_TEST_LLM='http://localhost:11434 gemma4:e4b' ./mvnw test -Dtest=EinordnungsgueteLauf` ordnet alle Testdokumente ein. Der Bericht liegt danach unter `backend/target/testsatz/<Modell>/einordnung.md`. `WUEHLMAUS_TEST_DOKUMENTE=mietvertrag,hoffest-2025` nimmt nur diese. Die Bewertung steht in [messungen/einordnung.md](messungen/einordnung.md).
 
@@ -588,7 +623,7 @@ So gut wie alles, was die App kann, soll auch per Nachricht gehen. Der `Funktion
 | Art | Darf | Beispiele |
 | --- | --- | --- |
 | `Lesen` | Text und Dokumente zeigen | `DokumentZeigen`, `EinlesestandZeigen` |
-| `Aendern` | nur eine [Bestätigungskarte](#änderungen-aus-dem-chat) vorbereiten | `Umbenennen` |
+| `Aendern` | nur eine [Bestätigungskarte](#änderungen-aus-dem-chat) vorbereiten | `Umbenennen`, `ZuruecklegenImChat` |
 | `Springen` | nur an eine Stelle der App führen (`Sprungziel`) | `EinstellungenOeffnen` |
 
 - **Nur als Sprung** gibt es alles Heikle: Zugangsdaten, Konten und Gruppen, Wechsel der Ablage, Sicherung zurückspielen. Endgültiges Löschen gibt es im Chat gar nicht.
@@ -689,7 +724,7 @@ Für Docker gibt es zwei Skripte. Sie prüfen die Images, die `docker compose bu
 | Skript | Prüft |
 | --- | --- |
 | `deploy/pruefung/image-inhalt.sh` | In den Images liegen nur die fertige Anwendung und Pakete der Distribution, kein Quelltext, kein README, kein Wiki |
-| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel, ohne Dateiablage oder mit einem ausgeschalteten LLM läuft die Anwendung mit einem Hinweis weiter, das Backend erreicht das eigene Gerät und sonst nur eingestellte Ziele, das eingebaute Modell wird einmal geladen und hat keinen Weg ins Internet, jeder Abschnitt hat Volltext und Vektor, die Suche findet ein Dokument nach seiner Bedeutung, vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, und bleiben unverändert, im Browser lassen sie sich suchen, öffnen und herunterladen, eine beschädigte Datei steht nur beim Stand des Einlesens und lässt sich ergänzen, im Chat erscheint eine Antwort Wort für Wort und übersteht das Neuladen, Dokumente sind von selbst eingeordnet, ein Dokument lässt sich im Chat umbenennen und wieder zurück, der Chat zeigt ein Dokument und den Stand des Einlesens und führt in die Einstellungen, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
+| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel, ohne Dateiablage oder mit einem ausgeschalteten LLM läuft die Anwendung mit einem Hinweis weiter, das Backend erreicht das eigene Gerät und sonst nur eingestellte Ziele, das eingebaute Modell wird einmal geladen und hat keinen Weg ins Internet, jeder Abschnitt hat Volltext und Vektor, die Suche findet ein Dokument nach seiner Bedeutung, vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, und bleiben unverändert, Dateien im Eingang werden von selbst zu Dokumenten und lassen sich zurücklegen, im Browser lassen sie sich suchen, öffnen und herunterladen, eine beschädigte Datei steht nur beim Stand des Einlesens und lässt sich ergänzen, im Chat erscheint eine Antwort Wort für Wort und übersteht das Neuladen, Dokumente sind von selbst eingeordnet, ein Dokument lässt sich im Chat umbenennen und wieder zurück, der Chat zeigt ein Dokument und den Stand des Einlesens und führt in die Einstellungen, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
 
 `betrieb.sh` startet ein eigenes Compose-Projekt auf Port 18080 und räumt es wieder ab. Eine laufende Installation bleibt unberührt. Es braucht Node.js, `npm ci` in `frontend/` und einmal `npx playwright install chromium`.
 

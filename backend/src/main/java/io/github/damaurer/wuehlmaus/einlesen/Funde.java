@@ -32,7 +32,8 @@ class Funde {
     /** Was der Verwalter oder jemand im Chat auslöst, soll nicht hinter tausend Dateien warten. */
     private static final int VORRANG = 2 * NeuerAuftrag.NORMALER_VORRANG;
 
-    record Fund(UUID id, UUID quelleId, boolean altbestand, Eintrag.Datei datei) {}
+    /** @param imEingang der eigenen Ablage, sonst im Bestand */
+    record Fund(UUID id, UUID quelleId, boolean imEingang, boolean altbestand, Eintrag.Datei datei) {}
 
     private final JdbcClient jdbc;
     private final Auftraege auftraege;
@@ -75,11 +76,13 @@ class Funde {
     }
 
     Optional<Fund> finde(UUID id) {
-        return jdbc.sql("select * from fund where id = ?")
+        return jdbc.sql(
+                        "select f.*, q.art = 'eingang' as im_eingang from fund f join quelle q on q.id = f.quelle_id where f.id = ?")
                 .param(id)
                 .query((satz, zeile) -> new Fund(
                         id,
                         satz.getObject("quelle_id", UUID.class),
+                        satz.getBoolean("im_eingang"),
                         satz.getBoolean("altbestand"),
                         new Eintrag.Datei(
                                 new Ablagepfad(satz.getString("pfad")),

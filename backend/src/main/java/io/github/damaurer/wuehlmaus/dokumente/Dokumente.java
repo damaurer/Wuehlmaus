@@ -4,6 +4,7 @@ import io.github.damaurer.wuehlmaus.api.Abgelehnt;
 import io.github.damaurer.wuehlmaus.api.NichtGefunden;
 import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
+import io.github.damaurer.wuehlmaus.dokumente.Aehnliche.Aehnliches;
 import io.github.damaurer.wuehlmaus.dokumente.Zuordnungen.Grund;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -51,10 +52,10 @@ public class Dokumente {
     private static final int TITEL_HOECHSTENS = 200;
     private static final int KATEGORIE_HOECHSTENS = 60;
 
-    /** Der Ort der Datei. Eigene Ablage vor Bestand, wie {@link Originale#zu}. */
+    /** Der Ort der Datei. Eigene Ablage vor Bestand, Duplikate zuletzt, wie {@link Originale#zu}. */
     private static final String PFAD = """
             (select f.pfad from datei f where f.dokument_id = d.id and f.vermisst_seit is null
-              order by f.ablage_id is null, f.id limit 1)
+              order by f.duplikat, f.ablage_id is null, f.id limit 1)
             """;
 
     /** Auch was in Ordnern darunter liegt. */
@@ -95,20 +96,40 @@ public class Dokumente {
     public enum Quellenart {
         ORDNER,
         /** Der Ordner mit Dokumenten, die es schon vor der Wühlmaus gab */
-        BESTAND
+        BESTAND,
+        /** Der Ordner „Eingang“ in der eigenen Ablage */
+        EINGANG
     }
 
     /**
      * @param eigene liegt in der eigenen Ablage, sonst dort, wo sie herkommt
+     * @param duplikat denselben Inhalt gab es schon, als diese Datei ankam
      * @param vermisstSeit fehlt, solange die Datei an ihrem Platz ist
      */
     public record Dateiort(
             String pfad,
             boolean eigene,
+            boolean duplikat,
             long groesse,
             @Nullable Instant vermisstSeit) {}
 
     public record Eingang(Quellenart quelle, Instant am) {}
+
+    /**
+     * Ein Umzug der Datei in der eigenen Ablage.
+     *
+     * @param am wann sie umgezogen ist, sonst wann es geplant wurde
+     * @param person Name, fehlt, wenn es von selbst geschah
+     * @param ruecknehmbar sie lässt sich an den alten Ort zurücklegen
+     */
+    public record Dateiweg(
+            UUID id,
+            String von,
+            String nach,
+            Dateibewegungen.Zustand zustand,
+            Instant am,
+            @Nullable String person,
+            boolean ruecknehmbar) {}
 
     /** @param besitzer Name, fehlt bei gemeinsam */
     public record Alternative(@Nullable String besitzer, String kategorie) {}
@@ -131,6 +152,8 @@ public class Dokumente {
      * @param unlesbar das Lesen ergab keinen Text
      * @param dateien alle mit demselben Inhalt, die für {@link Dokument#pfad} maßgebliche zuerst
      * @param eingaenge der erste zuerst, mehrere, wenn derselbe Inhalt öfter kam
+     * @param bewegungen die neueste zuerst
+     * @param vermutlichDasselbe andere Dokumente, deren Inhalt fast gleich ist
      */
     public record Einzelheiten(
             Dokument dokument,
@@ -141,7 +164,9 @@ public class Dokumente {
             boolean unlesbar,
             @Nullable String eingeliefertVon,
             List<Dateiort> dateien,
-            List<Eingang> eingaenge) {}
+            List<Eingang> eingaenge,
+            List<Dateiweg> bewegungen,
+            List<Aehnliches> vermutlichDasselbe) {}
 
     /** @param gesamt Anzahl über alle Seiten, nur sichtbare */
     public record Dokumentliste(long gesamt, List<Dokument> dokumente) {}
@@ -150,8 +175,18 @@ public class Dokumente {
     private final TransactionTemplate transaktion;
     private final Kategorien kategorien;
     private final JsonMapper json;
+    private final Archivierung archivierung;
+    private final Aehnliche aehnliche;
 
-    Dokumente(JdbcClient jdbc, TransactionTemplate transaktion, Kategorien kategorien, JsonMapper json) {
+    Dokumente(
+            JdbcClient jdbc,
+            TransactionTemplate transaktion,
+            Kategorien kategorien,
+            JsonMapper json,
+            Archivierung archivierung,
+            Aehnliche aehnliche) {
+        this.archivierung = archivierung;
+        this.aehnliche = aehnliche;
         this.jdbc = jdbc;
         this.kategorien = kategorien;
         this.json = json;
@@ -206,13 +241,14 @@ public class Dokumente {
                 .optional()
                 .orElse(null);
         List<Dateiort> dateien = jdbc.sql("""
-                        select pfad, ablage_id is not null as eigene, groesse, vermisst_seit from datei
-                         where dokument_id = ? order by vermisst_seit is not null, ablage_id is null, id
+                        select pfad, ablage_id is not null as eigene, duplikat, groesse, vermisst_seit from datei
+                         where dokument_id = ? order by vermisst_seit is not null, duplikat, ablage_id is null, id
                         """)
                 .param(dokument.id())
                 .query((satz, zeile) -> new Dateiort(
                         satz.getString("pfad"),
                         satz.getBoolean("eigene"),
+                        satz.getBoolean("duplikat"),
                         satz.getLong("groesse"),
                         zeitpunkt(satz, "vermisst_seit")))
                 .list();
@@ -250,7 +286,52 @@ public class Dokumente {
                 unlesbar,
                 eingeliefertVon,
                 dateien,
-                eingaenge);
+                eingaenge,
+                bewegungen(ich, dokument.id()),
+                aehnliche.zu(ich, dokument.id()));
+    }
+
+    /** Die neueste zuerst. Leer, wenn die Person das Dokument nicht sehen darf. */
+    List<Dateiweg> bewegungen(UUID ich, UUID dokument) {
+        return jdbc.sql("""
+                        select b.id, b.von_pfad as von, b.nach_pfad as nach, b.zustand,
+                               coalesce(b.ausgefuehrt_am, b.geplant_am) as am, p.name as person,
+                               b.zustand = 'ausgefuehrt' and f.pfad = b.nach_pfad
+                                 and not (d.beschraenkt and starts_with(b.von_pfad, :offen))
+                                 and not exists (select from dateibewegung o
+                                                  where o.datei_id = f.id and o.zustand = 'geplant') as ruecknehmbar
+                          from dateibewegung b join datei f on f.id = b.datei_id join dokument d on d.id = f.dokument_id
+                          left join person p on p.id = b.person_id
+                         where d.id = :dokument and
+                        """ + SICHTBAR + " order by am desc, b.id desc")
+                .param("offen", Ordnerschema.OFFEN + "/")
+                .param("dokument", dokument)
+                .param("ich", ich)
+                .query((satz, zeile) -> new Dateiweg(
+                        satz.getObject("id", UUID.class),
+                        satz.getString("von"),
+                        satz.getString("nach"),
+                        Dateibewegungen.Zustand.valueOf(
+                                satz.getString("zustand").toUpperCase(Locale.ROOT)),
+                        satz.getObject("am", OffsetDateTime.class).toInstant(),
+                        satz.getString("person"),
+                        satz.getBoolean("ruecknehmbar")))
+                .list();
+    }
+
+    /**
+     * Legt die Datei zurück, wie {@link Archivierung#nimmZurueck}. Wirft {@link NichtGefunden}, wenn die Bewegung
+     * nicht zu diesem Dokument gehört.
+     */
+    public void legeZurueck(UUID ich, long nummer, UUID bewegung) {
+        if (bewegungen(ich, finde(ich, nummer).id()).stream()
+                .noneMatch(weg -> weg.id().equals(bewegung))) {
+            throw new NichtGefunden();
+        }
+        Zugriff.alsDienst(() -> transaktion.execute(status -> {
+            archivierung.nimmZurueck(ich, bewegung);
+            return null;
+        }));
     }
 
     private List<String> ordner(@Nullable UUID ordner) {

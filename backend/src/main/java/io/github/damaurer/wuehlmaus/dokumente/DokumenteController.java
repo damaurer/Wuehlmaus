@@ -22,6 +22,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -78,6 +79,13 @@ class DokumenteController {
                 ergaenzung.titel(),
                 ergaenzung.kategorie(),
                 Boolean.TRUE.equals(ergaenzung.neueKategorie()));
+    }
+
+    /** Legt die Datei kurz danach dorthin zurück, wo sie vor dieser Bewegung lag. */
+    @PostMapping("/{nummer}/bewegungen/{bewegung}/ruecknahme")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void legeZurueck(@AuthenticationPrincipal Angemeldet ich, @PathVariable long nummer, @PathVariable UUID bewegung) {
+        dokumente.legeZurueck(ich.id(), nummer, bewegung);
     }
 
     /** Das Original zum Speichern. Es öffnet sich nie im Browser, denn darin könnten Skripte stecken. */

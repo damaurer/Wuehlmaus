@@ -3,15 +3,12 @@ package io.github.damaurer.wuehlmaus.einlesen;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.damaurer.wuehlmaus.Datenbankcontainer;
-import io.github.damaurer.wuehlmaus.WuehlmausAnwendung;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import java.io.IOException;
-import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Properties;
-import java.util.concurrent.TimeUnit;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -78,13 +75,10 @@ class NeustartTest {
                         values ('erika', 'Erika', 'hash', 'verwalter')
                         """).update());
 
-        Process backend = starteZweitesBackend();
-        try {
-            BestandTest.warteBis(() -> assertThat(anzahl("dokument"))
-                    .as(() -> "Ausgabe des zweiten Backends: " + ausgabe())
-                    .isGreaterThan(50));
-        } finally {
-            backend.destroyForcibly().waitFor(10, TimeUnit.SECONDS);
+        try (var backend = new ZweitesBackend(
+                datenbank, ordner, Map.of("wuehlmaus.bestand.ordner", bestand.toString()), SPERRDAUER, RUHE, TAKT)) {
+            BestandTest.warteBis(
+                    () -> assertThat(anzahl("dokument")).as(backend::ausgabe).isGreaterThan(50));
         }
         assertThat(anzahl("dokument")).as("Der Abbruch kam zu spät").isLessThan(ANZAHL);
 
@@ -95,40 +89,6 @@ class NeustartTest {
         BestandTest.warteBis(() -> assertThat(anzahl("fund")).isZero());
         for (String tabelle : List.of("dokument", "datei", "herkunft")) {
             assertThat(anzahl(tabelle)).as(tabelle).isEqualTo(ANZAHL);
-        }
-    }
-
-    private Process starteZweitesBackend() throws Exception {
-        // Über eine Datei, denn Umlaute im Passwort überstehen Aufruf und Umgebung nicht überall.
-        Properties angaben = new Properties();
-        angaben.put("spring.datasource.url", datenbank.getJdbcUrl());
-        angaben.put("spring.datasource.username", datenbank.getUsername());
-        angaben.put("spring.datasource.password", datenbank.getPassword());
-        angaben.put("wuehlmaus.bestand.ordner", bestand.toString());
-        Path datei = ordner.resolve("zugang.properties");
-        try (OutputStream ziel = Files.newOutputStream(datei)) {
-            angaben.store(ziel, null);
-        }
-        return new ProcessBuilder(
-                        Path.of(System.getProperty("java.home"), "bin", "java").toString(),
-                        "-cp",
-                        System.getProperty("java.class.path"),
-                        WuehlmausAnwendung.class.getName(),
-                        "--server.port=0",
-                        "--spring.config.additional-location=" + datei.toUri(),
-                        "--" + SPERRDAUER,
-                        "--" + RUHE,
-                        "--" + TAKT)
-                .redirectErrorStream(true)
-                .redirectOutput(ordner.resolve("ausgabe").toFile())
-                .start();
-    }
-
-    private String ausgabe() {
-        try {
-            return Files.readString(ordner.resolve("ausgabe"));
-        } catch (IOException e) {
-            return e.toString();
         }
     }
 

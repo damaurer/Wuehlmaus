@@ -125,6 +125,36 @@ final class OrdnerAblage extends Ordnerleser implements Ablage {
         });
     }
 
+    @Override
+    public void vollende(Ablagepfad von, Ablagepfad nach, Pruefsumme inhalt) throws IOException {
+        erreichbar(() -> {
+            Path quelle = finde(von);
+            Path ziel = findeZiel(nach);
+            boolean quelleDa = Files.isRegularFile(quelle, LinkOption.NOFOLLOW_LINKS);
+            boolean zielDa = Files.isRegularFile(ziel, LinkOption.NOFOLLOW_LINKS);
+            if (quelleDa && zielDa && !Files.isSameFile(quelle, ziel)) {
+                if (Files.size(ziel) == 0) {
+                    Files.delete(ziel); // der Platzhalter
+                } else if (pruefsumme(nach).equals(inhalt)) {
+                    // Die Kopie ist vollständig. Hat die Quelle inzwischen anderen Inhalt, ist sie eine neue Datei.
+                    if (pruefsumme(von).equals(inhalt)) {
+                        Files.delete(quelle);
+                    }
+                    return null;
+                }
+            }
+            if (quelleDa || !zielDa) {
+                verschiebe(von, nach);
+            }
+            return null;
+        });
+    }
+
+    @Override
+    public void legeOrdnerAn(Ablagepfad ordner) throws IOException {
+        erreichbar(() -> Files.createDirectories(finde(ordner)));
+    }
+
     private Path findeZiel(Ablagepfad ziel) throws IOException {
         if (ziel.istWurzel()) {
             throw new IllegalArgumentException("Das Ziel braucht einen Namen");

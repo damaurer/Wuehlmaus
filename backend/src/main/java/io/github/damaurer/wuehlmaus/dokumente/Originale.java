@@ -8,6 +8,7 @@ import io.github.damaurer.wuehlmaus.ablage.Dateiquelle;
 import io.github.damaurer.wuehlmaus.ablage.Pruefsumme;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.NoSuchFileException;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -36,11 +37,11 @@ public class Originale {
         this.bestand = bestand;
     }
 
-    /** Alle haben denselben Inhalt. Die aus der eigenen Ablage kommen zuerst, vermisste fehlen. */
+    /** Alle haben denselben Inhalt. Die aus der eigenen Ablage kommen zuerst, Duplikate zuletzt, vermisste fehlen. */
     public List<Original> zu(UUID dokument) {
         return jdbc.sql("""
                         select id, pfad, encode(sha256, 'hex') as sha256, groesse, ablage_id is not null as eigene
-                          from datei where dokument_id = ? and vermisst_seit is null order by eigene desc, id
+                          from datei where dokument_id = ? and vermisst_seit is null order by duplikat, eigene desc, id
                         """)
                 .param(dokument)
                 .query((satz, zeile) -> new Original(
@@ -54,11 +55,34 @@ public class Originale {
 
     /** Der Aufrufer schließt den Stream. */
     public InputStream oeffne(Original original) throws IOException {
-        Dateiquelle quelle = original.eigene()
-                ? ablage.ablage()
-                : bestand.quelle()
-                        .orElseThrow(
-                                () -> new AblageNichtErreichbar("Der Ordner mit den vorhandenen Dokumenten fehlt."));
-        return quelle.lies(original.pfad());
+        if (!original.eigene()) {
+            return bestand.quelle()
+                    .orElseThrow(() -> new AblageNichtErreichbar("Der Ordner mit den vorhandenen Dokumenten fehlt."))
+                    .lies(original.pfad());
+        }
+        Dateiquelle quelle = ablage.ablage();
+        try {
+            return quelle.lies(original.pfad());
+        } catch (NoSuchFileException e) {
+            // Vielleicht zieht sie gerade um oder ist es eben.
+            for (Ablagepfad pfad : jetzigePfade(original.id())) {
+                try {
+                    return quelle.lies(pfad);
+                } catch (NoSuchFileException auchNicht) {
+                    e.addSuppressed(auchNicht);
+                }
+            }
+            throw e;
+        }
+    }
+
+    private List<Ablagepfad> jetzigePfade(UUID datei) {
+        return jdbc.sql("""
+                        select nach_pfad from dateibewegung where datei_id = :datei and zustand = 'geplant'
+                        union all select pfad from datei where id = :datei
+                        """)
+                .param("datei", datei)
+                .query((satz, zeile) -> new Ablagepfad(satz.getString(1)))
+                .list();
     }
 }

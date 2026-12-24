@@ -135,6 +135,11 @@ class RechteTest {
                             List.of(geheim -> post("/api/einlesen/gescheitert/" + geheim.id() + "/versuch")
                                     .with(csrf()))),
                     Map.entry(
+                            "POST /api/dokumente/{nummer}/bewegungen/{bewegung}/ruecknahme",
+                            List.of(geheim -> post("/api/dokumente/" + geheim.nummer() + "/bewegungen/" + geheim.id()
+                                            + "/ruecknahme")
+                                    .with(csrf()))),
+                    Map.entry(
                             "PUT /api/dokumente/{nummer}/angaben",
                             List.of(geheim -> put("/api/dokumente/" + geheim.nummer() + "/angaben")
                                     .contentType(MediaType.APPLICATION_JSON)
@@ -272,6 +277,13 @@ class RechteTest {
                     .isZero();
         }
 
+        // Ebenso, wo eine Datei lag und liegt.
+        String bewegungen = "select count(*) from dateibewegung where id = ?";
+        assertThat(Zugriff.alsPerson(besitzerin, () -> anzahl(bewegungen, geheim.id())))
+                .isOne();
+        assertThat(Zugriff.alsPerson(unbefugt, () -> anzahl(bewegungen, geheim.id())))
+                .isZero();
+
         // Auch dass es diese Quelle gibt, wäre schon zu viel.
         String quellen = "select count(*) from quelle where id = ?";
         assertThat(Zugriff.alsPerson(besitzerin, () -> anzahl(quellen, quelle))).isOne();
@@ -346,6 +358,12 @@ class RechteTest {
                 insert into datei (dokument_id, quelle_id, pfad, sha256, groesse, mime)
                 values (?, ?, ?, sha256('x'), 1, 'application/pdf')
                 """, dokument, quelle, INHALT + "/x.pdf");
+        // Mit der Nummer des Dokuments. Zurücknehmen geht nicht, das erfährt aber nur die Besitzerin.
+        daten.aendere("""
+                insert into dateibewegung (id, datei_id, von_pfad, nach_pfad, sha256, zustand, ausgefuehrt_am)
+                select dokument_id, id, pfad, 'anderswo.pdf', sha256, 'ausgefuehrt', now()
+                  from datei where dokument_id = ?
+                """, dokument);
         daten.aendere("insert into vorschau (dokument_id, jpeg) values (?, 'x')", dokument);
         UUID kategorie = daten.neu("insert into kategorie (name) values (gen_random_uuid()::text) returning id");
         daten.aendere("update dokument set kategorie_id = ? where id = ?", kategorie, dokument);
@@ -376,7 +394,8 @@ class RechteTest {
                 String inhalt = antwort.getContentAsString(StandardCharsets.UTF_8)
                         .replace("/api/dokumente/" + geheim.nummer(), "/api/dokumente/…")
                         .replace("/api/suche/" + geheim.nummer(), "/api/suche/…")
-                        .replace("/gescheitert/" + geheim.id(), "/gescheitert/…");
+                        .replace("/gescheitert/" + geheim.id(), "/gescheitert/…")
+                        .replace("/bewegungen/" + geheim.id(), "/bewegungen/…");
                 ergebnis.put(adresse.getKey() + " " + i, antwort.getStatus() + " " + inhalt);
             }
         }

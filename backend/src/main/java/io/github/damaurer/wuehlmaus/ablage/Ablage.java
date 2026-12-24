@@ -5,8 +5,8 @@ import java.io.InputStream;
 import java.nio.file.FileAlreadyExistsException;
 
 /**
- * Alles, was die Wühlmaus mit Dateien tun kann, unabhängig davon, wo sie liegen. Ersetzen und Löschen
- * gibt es absichtlich nicht.
+ * Alles, was die Wühlmaus mit Dateien tun kann, unabhängig davon, wo sie liegen. Einen Inhalt zu
+ * ersetzen oder ganz zu löschen, ist absichtlich nicht möglich.
  *
  * <p>Was jede Umsetzung leisten muss, prüft der gemeinsame Testsatz {@code AblageTestsatz}.
  */
@@ -32,4 +32,21 @@ public interface Ablage extends Dateiquelle {
      *     unverändert.
      */
     void verschiebe(Ablagepfad von, Ablagepfad nach) throws IOException;
+
+    /**
+     * Bringt ein {@link #verschiebe} zu Ende, das vielleicht mittendrin abgebrochen ist, egal an welcher
+     * Stelle. Danach gibt es die Datei nur noch unter dem Ziel. Nur für ein Ziel, das vor dem ersten Versuch
+     * frei war: Eine leere Datei dort gilt als Rest davon.
+     *
+     * <p>Fehlt die Quelle und liegt am Ziel etwas, gilt es als verschoben, auch mit anderem Inhalt. Den prüft
+     * der Aufrufer.
+     *
+     * @param inhalt den die Datei beim ersten Versuch hatte
+     * @throws FileAlreadyExistsException wenn unter dem Ziel etwas anderes liegt und die Quelle noch da ist.
+     *     Beides bleibt unverändert.
+     */
+    void vollende(Ablagepfad von, Ablagepfad nach, Pruefsumme inhalt) throws IOException;
+
+    /** Samt den Ordnern darüber. Gibt es ihn schon, ändert sich nichts. */
+    void legeOrdnerAn(Ablagepfad ordner) throws IOException;
 }

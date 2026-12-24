@@ -113,6 +113,27 @@ test('eine beschädigte Datei steht nur beim Stand des Einlesens, bis jemand sie
   await expect(page.getByText('Wohnen')).toBeVisible();
 });
 
+test('eine Datei aus dem Eingang lässt sich zurücklegen', async ({ page }, { project }) => {
+  await suche(page, 'Laubbläser');
+  const treffer = page.getByRole('listitem').filter({ hasText: `Breite ${project.name}` });
+  await treffer.getByRole('link').first().click();
+  const umzuege = page.locator('app-umzuege li');
+  await expect(umzuege.last()).toContainText(`Von Eingang/Scan ${project.name}.txt`);
+  const vorher = await umzuege.count();
+  const knopf = umzuege.first().getByRole('button', { name: 'Zurücklegen nach' });
+  const dorthin = (await knopf.getAttribute('aria-label'))!.replace('Zurücklegen nach ', '');
+  await passtInDieBreite(page);
+
+  await knopf.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Umzüge der Datei' })).toBeFocused();
+  // Ohne Neuladen steht sie wieder am alten Ort, unter dem alten Namen.
+  await expect(umzuege).toHaveCount(vorher + 1);
+  await expect(umzuege.first()).toContainText(`Nach ${dorthin}`);
+  await expect(umzuege.first()).toContainText('zurückgelegt von');
+  await expect(knopf).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.angaben .pfad').filter({ hasText: dorthin })).toBeVisible();
+});
+
 test('eine geschützte Datei lässt sich erneut lesen, die Zähler laufen mit', async ({ page }) => {
   await page.goto('/dokumente/einlesen');
   const eintrag = page.getByRole('listitem').filter({ hasText: 'geschuetzt.pdf' });

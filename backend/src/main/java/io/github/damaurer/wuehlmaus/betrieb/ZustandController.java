@@ -5,6 +5,7 @@ import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.auftraege.Auftraege;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.einlesen.Bestandsueberwachung;
+import io.github.damaurer.wuehlmaus.einlesen.Eingangsueberwachung;
 import io.github.damaurer.wuehlmaus.modelle.EingebautesModell;
 import io.github.damaurer.wuehlmaus.modelle.Llm;
 import io.github.damaurer.wuehlmaus.zugaenge.Ausgang;
@@ -33,6 +34,7 @@ class ZustandController {
     private final Zugaenge zugaenge;
     private final Dateiablage dateiablage;
     private final Bestandsueberwachung bestand;
+    private final Eingangsueberwachung eingang;
     private final Ausgang ausgang;
     private final Llm llm;
     private final EingebautesModell eingebautesModell;
@@ -43,6 +45,7 @@ class ZustandController {
             Zugaenge zugaenge,
             Dateiablage dateiablage,
             Bestandsueberwachung bestand,
+            Eingangsueberwachung eingang,
             Ausgang ausgang,
             Llm llm,
             EingebautesModell eingebautesModell,
@@ -51,6 +54,7 @@ class ZustandController {
         this.zugaenge = zugaenge;
         this.dateiablage = dateiablage;
         this.bestand = bestand;
+        this.eingang = eingang;
         this.ausgang = ausgang;
         this.llm = llm;
         this.eingebautesModell = eingebautesModell;
@@ -71,6 +75,7 @@ class ZustandController {
                                 zugaenge.hinweis(),
                                 dateiablage.hinweis(),
                                 bestand.hinweis(),
+                                eingang.hinweis(),
                                 ausgang.hinweis(),
                                 llm.hinweis(),
                                 eingebautesModell.hinweis(),
