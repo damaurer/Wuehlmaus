@@ -437,18 +437,29 @@ Das LLM benutzt nur, wer sich von der Klasse `Llm` im Modul `modelle` mit `model
 
 `GET /api/gespraeche/{id}/antworten/{nachricht}` liefert eine Antwort als Server-Sent Events, immer von Anfang an:
 
-1. `karten` mit bis zu drei Dokumenten, die zur Frage passen, manchmal keinem.
+1. `karten` mit bis zu fünf Dokumenten, die zur Frage passen, manchmal keinem.
 2. `text`, so oft es neuen gibt, mit der Zahl der Zeichen davor (`ab`). Wer sich neu verbindet, ersetzt damit, was schon dasteht.
-3. `ende` mit der ganzen Nachricht.
+3. `ende` mit der ganzen Nachricht. Erst jetzt stehen Quellen und unbelegte Nummern fest, und der Text kann sich noch leicht ändern.
 
 - **Karten** sucht `Suche.passende`, bevor das LLM die Frage bekommt. Sie erscheinen deshalb sofort und auch ohne LLM. Gesucht wird nur in den eigenen Dokumenten samt den gemeinsamen, bei reinem Gruß oder Dank gar nicht.
 - **Fundort nie vom LLM:** `nachricht_dokument` speichert nur, welches Dokument mit welcher Seite es war. Titel, Absender und Ort kommen bei jedem Ansehen frisch aus der Datenbank. Darf die Person ein Dokument nicht mehr sehen, fehlt seine Karte auch in alten Gesprächen.
-- **Platz für mehr:** Das Ergebnis der Prüfung (#29) kommt zwischen den letzten `text` und `ende`. Der Browser übergeht Ereignisse, die er nicht kennt.
 - **Nur für eine Person:** Ein Gespräch gehört nur der Person, die es führt. Für alle anderen gibt es das nicht, auch nicht für den Verwalter in der App. Selbst `wm_dienst` hat keine Rechte an den beiden Tabellen. Wer die Datenbank selbst verwaltet, kann sie lesen.
 - **Passwörter:** `Passwortfilter` ersetzt offensichtliche durch „[Passwort entfernt]“, bevor die Nachricht gespeichert wird. Sicher ist das nicht: Ein gewöhnliches Wort mitten im Satz erkennt er nicht.
-- **Verlauf:** Das LLM bekommt die letzten Fragen samt Antworten mit, höchstens 10.000 Zeichen. Fragen ohne Antwort fehlen, weil manche Modelle verlangen, dass sich beide abwechseln.
+- **Verlauf:** Das LLM bekommt die letzten Fragen samt Antworten mit, höchstens 6.000 Zeichen. Fragen ohne Antwort fehlen, weil manche Modelle verlangen, dass sich beide abwechseln.
 - **Grenzen:** 4.000 Zeichen je Nachricht, 20.000 je Antwort, eine Antwort zur Zeit je Gespräch. Kommt fünf Minuten lang kein Wort, gilt sie als gescheitert.
 - **Abbrechen:** Die Antwort endet sofort, die Verbindung zum LLM mit seinem nächsten Wort. Aus einem anderen Thread getrennt bliebe sie offen, und das LLM schriebe weiter.
+
+### Antworten aus Dokumenten
+
+`Grundlagen` stellt zusammen, was das LLM bekommt, `Antwortpruefung` vergleicht danach, was es geschrieben hat:
+
+- **Nur wenige Textstellen:** Es sind die besten Abschnitte aus höchstens fünf Dokumenten, zusammen bis zu 9.000 Zeichen, nie ganze Dokumente. Kann das LLM laut Verbindungstest nur kurze Texte lesen, sind es weniger. Gefunden sind sie mit den Rechten der Person, das LLM bekommt also nichts, was sie nicht sehen darf.
+- **Quellen:** Das LLM schreibt `[2]` hinter eine Aussage, die Oberfläche macht daraus einen Link. Verweise auf Dokumente, die es nicht bekommen hat, fallen weg. Stehen im Satz Nummern, bleiben nur Verweise auf Dokumente, in denen sie vorkommen, notfalls wird der Verweis ergänzt.
+- **Nummern, Beträge und Daten** (`Zahlen`) werden unabhängig von der Schreibweise mit den Textstellen verglichen. Was dort nicht steht, landet in `unbelegt` und ist in der Oberfläche markiert. Das gilt auch für richtig Ausgerechnetes, etwa eine Summe. Einzelne Ziffern ohne Währung zählen nicht.
+- **Grenze der Prüfung:** Sie ist reiner Textvergleich. Eine Nummer, die in einer Textstelle steht, aber zu etwas anderem gehört, fällt nicht auf.
+- **Nichts gefunden:** Dafür gibt die Anweisung einen festen Satz vor. `beleglage` ist dann `NICHTS_GEFUNDEN`, und die ähnlichen Dokumente sind nur auf Wunsch zu sehen.
+- **Später beschränkt:** `nachricht_beleg` hält fest, aus welchen Dokumenten eine Antwort stammen kann: alle, die das LLM dafür gelesen hat, und alle hinter früheren Antworten, die es mitbekam. Darf die Person eines davon nicht mehr sehen, oder ist es gelöscht, liefert `nachrichtentext()` nichts mehr, und im Gespräch steht nur, dass die Antwort nicht mehr verfügbar ist. An dieser Funktion vorbei gibt die Datenbank den Text nicht heraus. Wird die Beschränkung aufgehoben, ist die Antwort wieder da.
+- **Messen:** [messungen/antworten.md](messungen/antworten.md). Mit eigenem LLM, echter Suche und allen 50 Fragen des Testsatzes: `WUEHLMAUS_TEST_LLM='http://localhost:11434 qwen3.5:4b' ./mvnw test -Dtest=AntwortgueteLauf`. Der Bericht liegt danach unter `backend/target/testsatz/<Modell>/assistent.md`. `WUEHLMAUS_TEST_TEIL=1/5` stellt nur jede fünfte Frage.
 
 ## Testdokumente
 
@@ -474,7 +485,7 @@ WUEHLMAUS_TEST_LLM='http://localhost:11434 qwen3:0.6b' ./mvnw test -Dtest=Testsa
 
 - **Nur ein Teil:** `WUEHLMAUS_TEST_TEIL=fragen` oder `dokumente`.
 - **Schlüssel:** `WUEHLMAUS_TEST_LLM_SCHLUESSEL`, wenn der Server einen verlangt.
-- **Was gemessen wird:** das Modell allein. Es bekommt auch bei Scans den richtigen Text und zu jeder Frage fünf festgelegte Dokumente. Texterkennung und Suche werden getrennt gemessen.
+- **Was gemessen wird:** das Modell allein. Es bekommt auch bei Scans den richtigen Text und zu jeder Frage fünf festgelegte Dokumente. Texterkennung und Suche werden getrennt gemessen, der ganze Assistent mit `AntwortgueteLauf`.
 - **Falsche Nummern** sind Nummern, Beträge und Daten, die nicht zur Frage gehören oder in keinem der vorgelegten Dokumente stehen. Bei Dokumenten sind es Fakten, zu denen ein anderer Wert kam.
 - **Vergleichen** lassen sich nur Berichte mit derselben Kennung. Sie ändert sich mit jedem Dokument und jeder Frage.
 

@@ -34,6 +34,7 @@ describe('Assistent', () => {
     zustand: 'FERTIG',
     erstelltAm: am,
     karten: [],
+    unbelegt: [],
   };
   const offen = {
     id: 'a1',
@@ -42,6 +43,7 @@ describe('Assistent', () => {
     zustand: 'LAEUFT',
     erstelltAm: am,
     karten: [],
+    unbelegt: [],
   };
   const gespraech = { id: 'g1', titel: 'Hallo', nachrichten: [frage, offen] };
   let http: HttpTestingController;
@@ -99,24 +101,24 @@ describe('Assistent', () => {
     await beantworte('GET', '/api/gespraeche', [{ id: 'g1', titel: 'Hallo', geaendertAm: am }]);
     await zeichne();
     expect(text('nav a')).toEqual(['Hallo 2. Januar 2026'.replace(' ', '')]);
-    expect(text('.text')).toEqual(['Hallo', '…']);
+    expect(text('li > p:not(.wer, .hinweis, .neben)')).toEqual(['Hallo', '…']);
 
     const [strom] = Strom.alle;
     expect(strom.url).toBe('/api/gespraeche/g1/antworten/a1?ngsw-bypass');
     strom.schicke('text', { ab: 0, text: 'Guten ' });
     strom.schicke('text', { ab: 6, text: 'Tag' });
     await zeichne();
-    expect(text('.text')).toEqual(['Hallo', 'Guten Tag']);
+    expect(text('li > p:not(.wer, .hinweis, .neben)')).toEqual(['Hallo', 'Guten Tag']);
     expect(knopf('Senden')).toBeUndefined();
 
     // Nach dem Wiederverbinden kommt alles noch einmal.
     strom.schicke('text', { ab: 0, text: 'Guten Tag, Er' });
     await zeichne();
-    expect(text('.text')[1]).toBe('Guten Tag, Er');
+    expect(text('li > p:not(.wer, .hinweis, .neben)')[1]).toBe('Guten Tag, Er');
 
     strom.schicke('ende', { ...offen, zustand: 'FERTIG', text: 'Guten Tag, Erika.' });
     await zeichne();
-    expect(text('.text')[1]).toBe('Guten Tag, Erika.');
+    expect(text('li > p:not(.wer, .hinweis, .neben)')[1]).toBe('Guten Tag, Erika.');
     expect(text('[role=status]')).toEqual(['Die Antwort ist da.']);
     expect(strom.readyState).toBe(Strom.CLOSED);
     expect(knopf('Senden')).toBeDefined();
@@ -135,7 +137,7 @@ describe('Assistent', () => {
       pfad: 'Wohnen/vertrag.pdf',
       besitzer: ['Erika'],
     };
-    const karten = [{ dokument, seite: 3 }];
+    const karten = [{ nr: 1, dokument, seite: 3, quelle: false }];
     Strom.alle[0].schicke('karten', karten);
     await zeichne();
     expect(text('h3')).toEqual(['Mietvertrag']);
@@ -150,6 +152,60 @@ describe('Assistent', () => {
     expect(text('.hinweis')).toEqual([hinweis]);
   });
 
+  it('zeigt nach der Antwort ihre Quellen und markiert, was nicht belegt ist', async () => {
+    await oeffne('/assistent?gespraech=g1');
+    await beantworte('GET', '/api/gespraeche/g1', gespraech);
+    const karten = [1, 2, 3, 4].map((nr) => ({
+      nr,
+      dokument: {
+        id: `d${nr}`,
+        nummer: nr,
+        titel: `Brief ${nr}`,
+        gemeinsam: true,
+        erstelltAm: am,
+        besitzer: [],
+      },
+      seite: 1,
+      quelle: false,
+    }));
+    const [strom] = Strom.alle;
+    strom.schicke('karten', karten);
+    await zeichne();
+    expect(text('.karten[aria-label="Gefundene Dokumente"] h3').length).toBe(3);
+
+    strom.schicke('ende', {
+      ...offen,
+      zustand: 'FERTIG',
+      text: 'Es sind 471 EUR [4].',
+      karten: karten.map((karte) => ({ ...karte, quelle: karte.nr === 4 })),
+      beleglage: 'BELEGT',
+      unbelegt: [{ anfang: 8, ende: 11 }],
+    });
+    await zeichne();
+    expect(text('.karten[aria-label="Quellen"] h3')).toEqual(['Brief 4']);
+    expect(text('mark')).toEqual(['471 (nicht belegt)']);
+    expect(text('.hinweis')[0]).toContain('markierten Angaben');
+    const verweis = seite().querySelector('a[aria-label="Quelle 4: Brief 4"]');
+    expect(verweis?.getAttribute('href')).toBe('/dokumente/4?frage=Hallo&seite=1');
+    expect(text('summary')).toEqual(['Ähnliche Dokumente (3)']);
+  });
+
+  it('stellt Dokumente zurück, wenn die Antwort in keinem steht', async () => {
+    await oeffne('/assistent?gespraech=g1');
+    const dokument = { id: 'd1', nummer: 7, titel: 'Brief', gemeinsam: true, erstelltAm: am };
+    const antwort = {
+      ...offen,
+      zustand: 'FERTIG',
+      text: 'Dazu habe ich in deinen Dokumenten nichts gefunden.',
+      karten: [{ nr: 1, dokument: { ...dokument, besitzer: [] }, seite: 1, quelle: false }],
+      beleglage: 'NICHTS_GEFUNDEN',
+    };
+    await beantworte('GET', '/api/gespraeche/g1', { ...gespraech, nachrichten: [frage, antwort] });
+    expect(text('section.karten')).toEqual([]);
+    expect(seite().querySelector('details')!.open).toBe(false);
+    expect(text('summary')).toEqual(['Ähnliche Dokumente (1)']);
+  });
+
   it('nimmt eine laufende Antwort nach dem Neuladen wieder auf und bricht sie ab', async () => {
     await oeffne('/assistent?gespraech=g1');
     await beantworte('GET', '/api/gespraeche/g1', gespraech);
@@ -160,7 +216,7 @@ describe('Assistent', () => {
     await beantworte('POST', '/api/gespraeche/g1/antworten/a1/abbruch', null, 204);
     Strom.alle[0].schicke('ende', { ...offen, zustand: 'ABGEBROCHEN', text: 'Anfang' });
     await zeichne();
-    expect(text('.text')[1]).toBe('Anfang');
+    expect(text('li > p:not(.wer, .hinweis, .neben)')[1]).toBe('Anfang');
     expect(text('.hinweis')[0]).toContain('Abgebrochen');
   });
 
@@ -176,7 +232,7 @@ describe('Assistent', () => {
 
     // Scheitert auch das Neuladen, bleibt das Gespräch stehen.
     await beantworte('GET', '/api/gespraeche/g1', {}, 502);
-    expect(text('.text')).toEqual(['Hallo', '…']);
+    expect(text('li > p:not(.wer, .hinweis, .neben)')).toEqual(['Hallo', '…']);
     Strom.alle[1].schicke('ende', {
       ...offen,
       zustand: 'GESCHEITERT',

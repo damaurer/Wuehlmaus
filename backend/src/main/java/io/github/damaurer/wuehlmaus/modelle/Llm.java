@@ -9,6 +9,7 @@ import io.github.damaurer.wuehlmaus.zugaenge.Zugaenge;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
@@ -98,6 +99,12 @@ public class Llm implements LlmBereitschaft, SmartLifecycle {
                                     : "Das LLM wird gerade geprüft. Versuche es gleich noch einmal."));
         }
         return verbindung.chatModell(einstellung.test().zusatzangaben());
+    }
+
+    /** Wie viele Token das eingestellte LLM laut Verbindungstest auf einmal lesen kann. Leer, wenn unbekannt. */
+    public synchronized OptionalInt textlaenge() {
+        Test test = einstellung == null ? null : einstellung.test();
+        return test == null || test.textlaenge() == 0 ? OptionalInt.empty() : OptionalInt.of(test.textlaenge());
     }
 
     @Override
