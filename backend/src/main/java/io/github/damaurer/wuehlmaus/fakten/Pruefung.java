@@ -43,6 +43,8 @@ record Pruefung(Textteil teil, List<Fakt> nummern, Haushalt haushalt, List<Perso
             "(?iu)(?<!\\p{L})(?:überweisen|zahlen|entrichten|begleichen)\\s+Sie\\b(?:(?!(?<!\\b\\d{1,2})[.!?]\\s|\\n\\s*\\n).){0,300}$",
             Pattern.DOTALL);
 
+    private static final Pattern ADRESSE_IM_INTERNET = Pattern.compile("(?i)\\S@\\S|\\bwww\\.");
+
     private static final Pattern NAME = Pattern.compile("\\p{L}{2}");
 
     private static final JsonMapper JSON = new JsonMapper();
@@ -79,7 +81,7 @@ record Pruefung(Textteil teil, List<Fakt> nummern, Haushalt haushalt, List<Perso
 
     /** @param inhaber wie das LLM ihn abgeschrieben hat */
     private Optional<Zugehoerigkeit> zugehoerigkeit(Fakt nummer, String inhaber) {
-        if (nummer.art() == Art.IBAN && sollDorthinZahlen(nummer)) {
+        if (nummer.art() == Art.IBAN && (sollDorthinZahlen(nummer) || stehtImBriefkopf(nummer))) {
             return Optional.of(new Zugehoerigkeit(true, null));
         }
         List<Person> personen = haushalt.genannte(inhaber);
@@ -98,6 +100,18 @@ record Pruefung(Textteil teil, List<Fakt> nummern, Haushalt haushalt, List<Perso
                 .filter(stueck -> stueck.seite().nr() == nummer.seite())
                 .map(stueck -> stueck.seite().lesbar().substring(0, nummer.anfang()))
                 .anyMatch(davor -> ZAHLEN_SIE.matcher(davor).find());
+    }
+
+    /**
+     * In einer Zeile mit der Adresse im Internet, wie im Kopf oder Fuß eines Briefs. Auch dort nennen kleine
+     * Modelle oft den Empfänger.
+     */
+    private boolean stehtImBriefkopf(Fakt nummer) {
+        return teil.stuecke().stream()
+                .filter(stueck -> stueck.seite().nr() == nummer.seite())
+                .map(stueck -> zeile(new Stueck(stueck.seite(), nummer.anfang(), nummer.ende())))
+                .anyMatch(zeile -> ADRESSE_IM_INTERNET.matcher(zeile).find()
+                        && haushalt.genannte(zeile).isEmpty());
     }
 
     /** Was nur die Beschriftung vor der Nummer ist, etwa „Konto“, nennt niemanden. */

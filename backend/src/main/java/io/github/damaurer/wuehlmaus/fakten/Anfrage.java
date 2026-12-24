@@ -36,7 +36,7 @@ record Anfrage(String anweisung, String text, String schema) {
     private static final String NUMMERN = """
             - nummern: der Name des Inhabers, wie er im Dokument steht: der Absender, wenn man dorthin zahlen soll \
             oder sie als seine Bankverbindung dasteht, sonst die Person, die dorthin Geld bekommt oder deren \
-            Nummer es ist.
+            Nummer es ist. Immer ein Name, nie die Nummer selbst.
             """;
 
     static Anfrage zu(String text, Haushalt haushalt, List<Fakt> nummern) {

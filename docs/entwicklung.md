@@ -503,7 +503,7 @@ Steht der ganze Text eines Dokuments fest, sucht das Modul `fakten` darin nach A
 - **Verlauf:** Jedes Dokument behält seine Fakten. Was heute gilt, ergibt sich aus `gilt_ab`, ältere Werte bleiben stehen.
 - **Falsche Prüfziffer:** Solche Nummern bleiben gespeichert, aber immer `offen`. Bei einer IBAN lehnt auch die Datenbank alles andere ab (`iban_stimmt`).
 - **Bilder:** Scanner und Apps legen oft selbst erkannten Text unsichtbar über das Bild. `PdfLeser` merkt das, `seite.gewinnung` ist dann `textebene_scan`, und die Werte sind `offen` wie nach der eigenen Texterkennung.
-- **Wem eine Nummer gehört:** Eine IBAN, auf die man laut demselben Satz zahlen soll, ist fremd, egal was das LLM sagt. Einer Person gehört eine Nummer nur, wenn deren Name im Dokument steht.
+- **Wem eine Nummer gehört:** Eine IBAN ist immer fremd, wenn man laut demselben Satz dorthin zahlen soll oder wenn sie in einer Zeile mit einer Adresse im Internet steht, wie im Fuß eines Briefs. Sonst entscheidet der Name, den das LLM als Inhaber abschreibt. Einer Person gehört eine Nummer nur, wenn deren Name im Dokument steht.
 - **Neu gelesen:** Ändert sich der Text einer Seite, verschwinden ihre Fakten und entstehen neu.
 - **Unbrauchbare Antwort:** Nach dem zweiten Versuch bleibt es für diesen Teil bei dem, was die Muster gefunden haben.
 - **Bösartiger Text:** Zeilen, die sich an eine KI wenden, bekommt das LLM nicht zu sehen, und die Muster überspringen sie. Alles andere, was ein Dokument behauptet, kann als Fakt entstehen, aber immer mit seiner Fundstelle.

@@ -175,6 +175,14 @@ class PruefungTest {
         assertThat(pruefung(TEXT).pruefe(antwort)).isEmpty();
     }
 
+    @Test
+    void imBriefkopfStehtDasKontoDesAbsenders() {
+        String zeile = "Hamsterwerke GmbH · info@hamsterwerke.example · DE89 3704 0044 0532 0130 00";
+        assertThat(wem("Hallo Erika\n" + zeile, "Erika")).containsExactly(new Zugehoerigkeit(true, null));
+        assertThat(wem("Erika, erika@muster.example, DE89 3704 0044 0532 0130 00", "Erika"))
+                .containsExactly(new Zugehoerigkeit(false, ERIKA.id()));
+    }
+
     private static List<Zugehoerigkeit> wem(String text, String inhaber) {
         return List.copyOf(pruefung(text)
                 .pruefe("{\"nummern\": {\"Kontoinhaber von DE89 3704 0044 0532 0130 00\": \"" + inhaber
