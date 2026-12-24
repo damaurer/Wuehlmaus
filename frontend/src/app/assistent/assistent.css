@@ -124,6 +124,14 @@ ol li {
   font-weight: 500;
 }
 
+.karten {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  margin: 4px 0 8px;
+}
+
 .text {
   white-space: pre-wrap;
 }

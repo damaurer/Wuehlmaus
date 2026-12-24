@@ -63,7 +63,13 @@ test.afterAll(() => {
   llm.close();
 });
 
-async function aendere(page: Page, method: string, adresse: string, data?: object) {
+async function aendere(
+  page: Page,
+  method: string,
+  adresse: string,
+  data?: object,
+  erlaubt = [204],
+) {
   const cookies = await page.context().cookies();
   const wert = cookies.find(({ name }) => name === 'XSRF-TOKEN')?.value ?? '';
   const antwort = await page.request.fetch(adresse, {
@@ -71,7 +77,7 @@ async function aendere(page: Page, method: string, adresse: string, data?: objec
     data,
     headers: { 'X-XSRF-TOKEN': wert },
   });
-  expect(antwort.status()).toBe(204);
+  expect(erlaubt).toContain(antwort.status());
 }
 
 /** Das Konto legt `deploy/pruefung/betrieb.sh` an. */
@@ -94,7 +100,8 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.afterEach(async ({ page }) => {
-  await aendere(page, 'DELETE', '/api/llm');
+  // Ein Test hat es selbst schon entfernt.
+  await aendere(page, 'DELETE', '/api/llm', undefined, [204, 404]);
 });
 
 async function schreibe(page: Page, nachricht: string) {
@@ -163,4 +170,31 @@ test('eine abgebrochene Antwort ist erkennbar, ein Gespräch lässt sich lösche
   await page.getByRole('button', { name: 'Endgültig löschen' }).click();
   await expect(nachrichten(page)).toHaveCount(0);
   await expect(page.getByRole('link', { name: frage })).toHaveCount(0);
+});
+
+test('passende Dokumente stehen da, bevor das LLM antwortet, und auch ganz ohne', async ({
+  page,
+}) => {
+  await schreibe(page, 'Zeig mir ausführlich den Gebührenbescheid');
+  const antwort = nachrichten(page).last();
+  const karte = antwort.getByRole('article').filter({ hasText: 'Bescheid.pdf' });
+  await expect(karte.getByRole('heading', { name: 'Bescheid' })).toBeVisible();
+  await expect(antwort).not.toContainText('Satz 60', { timeout: 1 });
+  await expect(karte).toContainText('Original auf Papier');
+  await passtInDieBreite(page);
+  await expect(antwort).toContainText('Satz 60', { timeout: 20_000 });
+
+  const herunterladen = page.waitForEvent('download');
+  await karte.getByRole('link', { name: 'Herunterladen' }).click();
+  expect((await herunterladen).suggestedFilename()).toBe('Bescheid.pdf');
+  await karte.getByRole('link', { name: 'Öffnen: Bescheid' }).click();
+  await expect(page.locator('.wort').first()).toHaveText('Gebührenbescheid');
+
+  await page.goBack();
+  await expect(karte).toBeVisible();
+  await aendere(page, 'DELETE', '/api/llm');
+  await schreibe(page, 'Gebührenbescheid');
+  await expect(nachrichten(page)).toHaveCount(4);
+  await expect(karte).toBeVisible();
+  await expect(antwort).toContainText('LLM');
 });

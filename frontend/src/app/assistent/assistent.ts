@@ -16,18 +16,22 @@ import { Aenderung, fehlertext, lies } from '../api/api';
 import type { components } from '../api/beschreibung';
 import { Knopf } from '../bausteine/knopf';
 import { Seite } from '../bausteine/seite';
+import { Dokumentkarte } from '../dokumente/dokumentkarte';
 import { Heimnetz } from '../rahmen/heimnetz';
-import { type Nachricht, verfolge } from './antwortstrom';
+import { type Karte, type Nachricht, verfolge } from './antwortstrom';
 
 type Gespraech = components['schemas']['Gespraech'];
 
 /** So nah am Ende der Seite gilt die Ansicht als ganz unten. */
 const NAHE = 80;
 
+/** So viele Zeichen nimmt die Suche in den Dokumenten an. */
+const FRAGE_HOECHSTENS = 500;
+
 /** Gespräche mit dem Assistenten. Welches offen ist, steht als `gespraech` in der Adresse. */
 @Component({
   selector: 'app-assistent',
-  imports: [Knopf, RouterLink, Seite],
+  imports: [Dokumentkarte, Knopf, RouterLink, Seite],
   templateUrl: './assistent.html',
   styleUrl: './assistent.css',
   host: { '(window:scroll)': 'merkeStelle()' },
@@ -105,6 +109,7 @@ export class Assistent {
         this.meldung.set('Die Wühlmaus antwortet …');
         beimEnde(
           verfolge(laufend.gespraech, laufend.nachricht, {
+            karten: (karten) => this.zeige(laufend.nachricht, karten),
             text: (neu, ab) => this.entsteht.update((bisher) => bisher.slice(0, ab) + neu),
             ende: (nachricht) => this.uebernimm(nachricht),
             gestoert: () => {
@@ -192,14 +197,33 @@ export class Assistent {
     });
   }
 
-  private uebernimm(antwort: Nachricht) {
+  /** Die Frage zu einer Antwort, so lang, wie die Suche sie nimmt. */
+  protected frageZu(gespraech: Gespraech, antwort: Nachricht) {
+    const stelle = gespraech.nachrichten.indexOf(antwort);
+    return gespraech.nachrichten[stelle - 1]?.text.slice(0, FRAGE_HOECHSTENS);
+  }
+
+  private zeige(nachricht: string, karten: Karte[]) {
+    this.ersetze(nachricht, (bisher) => ({ ...bisher, karten }));
+    if (karten.length) {
+      this.meldung.set(
+        `${karten.length === 1 ? 'Ein Dokument' : `${karten.length} Dokumente`} gefunden. Die Wühlmaus antwortet …`,
+      );
+    }
+  }
+
+  private ersetze(nachricht: string, neu: (bisher: Nachricht) => Nachricht) {
     this.gespraech.update(
       (gespraech) =>
         gespraech && {
           ...gespraech,
-          nachrichten: gespraech.nachrichten.map((n) => (n.id === antwort.id ? antwort : n)),
+          nachrichten: gespraech.nachrichten.map((n) => (n.id === nachricht ? neu(n) : n)),
         },
     );
+  }
+
+  private uebernimm(antwort: Nachricht) {
+    this.ersetze(antwort.id, () => antwort);
     this.meldung.set(
       antwort.zustand === 'FERTIG' ? 'Die Antwort ist da.' : 'Die Antwort ist unvollständig.',
     );

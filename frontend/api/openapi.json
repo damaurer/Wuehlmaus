@@ -1329,6 +1329,19 @@
         },
         "required" : [ "alsBild", "seiten", "unvollstaendig" ]
       },
+      "Karte" : {
+        "type" : "object",
+        "properties" : {
+          "dokument" : {
+            "$ref" : "#/components/schemas/Dokument"
+          },
+          "seite" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "dokument", "seite" ]
+      },
       "Konto" : {
         "type" : "object",
         "properties" : {
@@ -1393,6 +1406,12 @@
             "type" : "string",
             "format" : "uuid"
           },
+          "karten" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Karte"
+            }
+          },
           "rolle" : {
             "type" : "string",
             "enum" : [ "PERSON", "WUEHLMAUS" ]
@@ -1405,7 +1424,7 @@
             "enum" : [ "LAEUFT", "FERTIG", "ABGEBROCHEN", "GESCHEITERT" ]
           }
         },
-        "required" : [ "erstelltAm", "id", "rolle", "text", "zustand" ]
+        "required" : [ "erstelltAm", "id", "karten", "rolle", "text", "zustand" ]
       },
       "NeuesKonto" : {
         "type" : "object",

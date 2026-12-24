@@ -1,10 +1,8 @@
 import { Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { tag } from '../anmeldung/zeitpunkt';
-import type { components } from '../api/beschreibung';
 import { Knopf } from '../bausteine/knopf';
 import { type Dokument, besitzerVon } from './besitzer';
-import { MarkierterText, auszug } from './fundstelle';
 import { Vorschaubild } from './vorschaubild';
 
 /**
@@ -13,27 +11,23 @@ import { Vorschaubild } from './vorschaubild';
  */
 @Component({
   selector: 'app-dokumentkarte',
-  imports: [Knopf, MarkierterText, RouterLink, Vorschaubild],
+  imports: [Knopf, RouterLink, Vorschaubild],
   templateUrl: './dokumentkarte.html',
   styleUrl: './dokumentkarte.css',
 })
 export class Dokumentkarte {
   readonly dokument = input.required<Dokument>();
-  /** Die beste Stelle zur Frage. Dort öffnet sich das Dokument. */
-  readonly stelle = input<components['schemas']['Stelle']>();
+  /** Mit der besten Stelle zur Frage. Dort öffnet sich das Dokument. */
+  readonly seite = input<number>();
   readonly frage = input<string>();
   /** Wo das Original auf Papier liegt. */
   readonly papierort = input<string>();
 
   protected readonly tag = tag;
   protected readonly besitzer = computed(() => besitzerVon(this.dokument()));
-  protected readonly auszug = computed(() => {
-    const stelle = this.stelle();
-    return stelle && auszug(stelle.text, stelle.marken);
-  });
   protected readonly oeffnen = computed(() => {
-    const stelle = this.stelle();
-    return stelle ? `Auf Seite ${stelle.seite} öffnen` : 'Öffnen';
+    const seite = this.seite() ?? 1;
+    return seite > 1 ? `Auf Seite ${seite} öffnen` : 'Öffnen';
   });
   /** Ordner und Name der Datei. Ganz oben liegt sie in keinem Ordner. */
   protected readonly datei = computed(() => {

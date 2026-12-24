@@ -205,6 +205,25 @@ class RechteTest {
                 "insert into textstand (dokument_id, sha256, ergebnis, unvollstaendig) values (?, sha256('a'), 'gelesen', false)",
                 geheim.id());
 
+        UUID gespraech = Zugriff.alsPerson(
+                besitzerin,
+                () -> jdbc.sql("insert into gespraech (person_id, titel) values (?, 'x') returning id")
+                        .param(besitzerin)
+                        .query(UUID.class)
+                        .single());
+        UUID antwort = Zugriff.alsPerson(
+                besitzerin,
+                () -> jdbc.sql("insert into nachricht (gespraech_id, rolle, text, zustand)"
+                                + " values (?, 'wuehlmaus', '', 'fertig') returning id")
+                        .param(gespraech)
+                        .query(UUID.class)
+                        .single());
+        Zugriff.alsPerson(
+                besitzerin,
+                () -> jdbc.sql("insert into nachricht_dokument values (?, 1, ?, 1)")
+                        .params(antwort, geheim.id())
+                        .update());
+
         // Eine Tabelle betrifft Dokumente, wenn sie so heißt oder auf Dokument oder Ordner verweist.
         List<String> tabellen =
                 Zugriff.alsDienst(() -> jdbc.sql("""

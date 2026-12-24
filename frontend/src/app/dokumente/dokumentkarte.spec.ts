@@ -13,7 +13,6 @@ const dokument = {
   absender: 'Hausverwaltung Muster',
   besitzer: ['Erika', 'Max'],
 };
-const stelle = { seite: 3, text: 'Die Kaution beträgt', marken: [{ anfang: 4, ende: 11 }] };
 
 describe('Dokumentkarte', () => {
   async function zeige(angaben: Record<string, unknown>) {
@@ -33,9 +32,8 @@ describe('Dokumentkarte', () => {
   }
 
   it('nennt die Angaben und führt zur Fundstelle, zur Datei und in den Ordner', async () => {
-    const karte = await zeige({ dokument, stelle, frage: 'Kaution' });
+    const karte = await zeige({ dokument, seite: 3, frage: 'Kaution' });
     expect(karte.element.querySelector('h3')?.textContent).toBe('Mietvertrag');
-    expect(karte.element.querySelector('mark')?.textContent).toBe('Kaution');
     expect(karte.angaben).toEqual([
       'Absender: Hausverwaltung Muster',
       'Aufgenommen: 2. Januar 2026',
@@ -43,6 +41,7 @@ describe('Dokumentkarte', () => {
       'Datei: Wohnen/Miete & Co / vertrag.pdf',
       'Original auf Papier: Ort nicht erfasst',
     ]);
+    expect(karte.element.textContent).toContain('Auf Seite 3 öffnen');
     expect(karte.ziele).toEqual([
       '/dokumente?ordner=Wohnen%2FMiete%20%26%20Co&wer=alle',
       '/dokumente/7?frage=Kaution&seite=3',

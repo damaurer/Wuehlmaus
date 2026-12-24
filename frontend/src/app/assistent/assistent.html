@@ -55,6 +55,23 @@
           @for (nachricht of offen.nachrichten; track nachricht.id) {
             <li [class.person]="nachricht.rolle === 'PERSON'">
               <p class="wer">{{ nachricht.rolle === 'PERSON' ? 'Du' : 'Wühlmaus' }}</p>
+              @if (nachricht.karten.length) {
+                <section class="karten" aria-label="Gefundene Dokumente">
+                  @for (karte of nachricht.karten; track karte.dokument.id) {
+                    <app-dokumentkarte
+                      [dokument]="karte.dokument"
+                      [seite]="karte.seite"
+                      [frage]="frageZu(offen, nachricht)"
+                    />
+                  }
+                  <a
+                    routerLink="/dokumente"
+                    [queryParams]="{ frage: frageZu(offen, nachricht) }"
+                    class="neben"
+                    >Mehr dazu in den Dokumenten suchen</a
+                  >
+                </section>
+              }
               @if (nachricht.zustand === 'LAEUFT') {
                 <p class="text">{{ entsteht() || '…' }}</p>
               } @else {
@@ -79,8 +96,8 @@
         <div class="anfang">
           <p>Womit kann ich dir helfen? Deine Gespräche siehst nur du.</p>
           <p class="neben">
-            Deine Dokumente kann ich noch nicht lesen. Du findest sie über die Suche unter
-            <a routerLink="/dokumente">Dokumente</a>.
+            Zu deiner Frage zeige ich dir die passenden Dokumente und wo sie liegen. Lesen kann ich
+            sie noch nicht. Alle findest du unter <a routerLink="/dokumente">Dokumente</a>.
           </p>
         </div>
       }

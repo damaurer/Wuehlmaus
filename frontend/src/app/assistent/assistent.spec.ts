@@ -27,8 +27,22 @@ class Strom extends EventTarget {
 
 describe('Assistent', () => {
   const am = '2026-01-02T10:00:00Z';
-  const frage = { id: 'f1', rolle: 'PERSON', text: 'Hallo', zustand: 'FERTIG', erstelltAm: am };
-  const offen = { id: 'a1', rolle: 'WUEHLMAUS', text: '', zustand: 'LAEUFT', erstelltAm: am };
+  const frage = {
+    id: 'f1',
+    rolle: 'PERSON',
+    text: 'Hallo',
+    zustand: 'FERTIG',
+    erstelltAm: am,
+    karten: [],
+  };
+  const offen = {
+    id: 'a1',
+    rolle: 'WUEHLMAUS',
+    text: '',
+    zustand: 'LAEUFT',
+    erstelltAm: am,
+    karten: [],
+  };
   const gespraech = { id: 'g1', titel: 'Hallo', nachrichten: [frage, offen] };
   let http: HttpTestingController;
   let rahmen: RouterTestingHarness;
@@ -107,6 +121,33 @@ describe('Assistent', () => {
     expect(strom.readyState).toBe(Strom.CLOSED);
     expect(knopf('Senden')).toBeDefined();
     expect(Strom.alle.length).toBe(1);
+  });
+
+  it('zeigt gefundene Dokumente, noch bevor das LLM schreibt', async () => {
+    await oeffne('/assistent?gespraech=g1');
+    await beantworte('GET', '/api/gespraeche/g1', gespraech);
+    const dokument = {
+      id: 'd1',
+      nummer: 7,
+      titel: 'Mietvertrag',
+      gemeinsam: false,
+      erstelltAm: am,
+      pfad: 'Wohnen/vertrag.pdf',
+      besitzer: ['Erika'],
+    };
+    const karten = [{ dokument, seite: 3 }];
+    Strom.alle[0].schicke('karten', karten);
+    await zeichne();
+    expect(text('h3')).toEqual(['Mietvertrag']);
+    expect(text('[role=status]')[0]).toContain('Ein Dokument gefunden');
+    expect(seite().querySelector('a[href="/dokumente/7?frage=Hallo&seite=3"]')).not.toBeNull();
+    expect(Strom.alle.length).toBe(1);
+
+    const hinweis = 'Es ist noch kein LLM eingestellt.';
+    Strom.alle[0].schicke('ende', { ...offen, zustand: 'GESCHEITERT', hinweis, karten });
+    await zeichne();
+    expect(text('h3')).toEqual(['Mietvertrag']);
+    expect(text('.hinweis')).toEqual([hinweis]);
   });
 
   it('nimmt eine laufende Antwort nach dem Neuladen wieder auf und bricht sie ab', async () => {

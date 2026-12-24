@@ -2,9 +2,6 @@
   <app-vorschaubild [nummer]="dokument().nummer" />
   <div class="text">
     <h3>{{ dokument().titel }}</h3>
-    @if (auszug(); as auszug) {
-      <p><app-markierter-text [text]="auszug.text" [marken]="auszug.marken" /></p>
-    }
     <dl>
       @if (dokument().absender; as absender) {
         <div>
@@ -42,7 +39,7 @@
       <a
         app-knopf
         [routerLink]="['/dokumente', dokument().nummer]"
-        [queryParams]="{ frage: frage() || null, seite: stelle()?.seite }"
+        [queryParams]="{ frage: frage() || null, seite: seite() }"
         [attr.aria-label]="oeffnen() + ': ' + dokument().titel"
         >{{ oeffnen() }}</a
       >

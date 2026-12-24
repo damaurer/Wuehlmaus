@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
@@ -56,6 +57,15 @@ public class Suche {
     private static final char MARKE_ANFANG = '\uE000';
 
     private static final char MARKE_ENDE = '\uE001';
+
+    /**
+     * Darunter passt die Bedeutung nicht mehr. Grüße, Dank und Plauderei liegen fast immer darunter, Fragen zu
+     * vorhandenen Dokumenten fast immer darüber. Siehe docs/messungen/suche.md.
+     */
+    private static final double PASST_AB = 0.5;
+
+    /** Ohne das eingebaute Modell zählt, ob so viele Wörter der Frage in einem Abschnitt stehen. */
+    private static final double PASST_AB_WORTLAUT = 0.5;
 
     private static final int DOKUMENTE = 20;
     private static final int STELLEN_JE_DOKUMENT = 3;
@@ -125,12 +135,33 @@ public class Suche {
     public Suchergebnis suche(UUID ich, String frage, Filter filter) {
         String gesucht = pruefe(frage);
         Optional<Vektor> vektor = modell.berechneFrage(gesucht);
+        return new Suchergebnis(
+                vektor.isEmpty(), treffer(ich, gesucht, vektor.orElse(null), filter, fund -> true, DOKUMENTE));
+    }
+
+    /**
+     * Wie {@link #suche}, aber nur, was wirklich zur Frage passt. Zu einem Gruß ist das nichts. Gefundene
+     * Dokumente enthalten trotzdem nicht unbedingt die Antwort.
+     */
+    public List<Treffer> passende(UUID ich, String frage, Filter filter, int hoechstens) {
+        String gesucht = pruefe(frage);
+        Vektor vektor = modell.berechneFrage(gesucht).orElse(null);
+        Predicate<Fund> passt = vektor == null
+                ? fund -> fund.wortlaut() >= PASST_AB_WORTLAUT
+                // Nummern und Namen allein haben kaum Bedeutung, dafür stehen sie wörtlich da.
+                : fund -> fund.wortlaut() == 1 || fund.aehnlichkeit() != null && fund.aehnlichkeit() >= PASST_AB;
+        return treffer(ich, gesucht, vektor, filter, passt, hoechstens);
+    }
+
+    private List<Treffer> treffer(
+            UUID ich, String gesucht, @Nullable Vektor vektor, Filter filter, Predicate<Fund> passt, int hoechstens) {
         Map<UUID, List<Fund>> stellen = new LinkedHashMap<>();
-        bewerte(funde(gesucht, vektor.orElse(null), filter))
+        bewerte(funde(gesucht, vektor, filter))
                 .sorted(Comparator.comparingDouble(Bewertet::punkte).reversed())
                 .map(Bewertet::fund)
+                .filter(passt)
                 .forEach(fund -> {
-                    if (stellen.size() < DOKUMENTE || stellen.containsKey(fund.dokument())) {
+                    if (stellen.size() < hoechstens || stellen.containsKey(fund.dokument())) {
                         List<Fund> bisher = stellen.computeIfAbsent(fund.dokument(), id -> new ArrayList<>());
                         if (bisher.size() < STELLEN_JE_DOKUMENT) {
                             bisher.add(fund);
@@ -141,16 +172,14 @@ public class Suche {
                 marken(gesucht, stellen.values().stream().flatMap(List::stream).toList());
         Map<UUID, Dokument> gefunden =
                 dokumente.finde(ich, stellen.keySet()).stream().collect(toMap(Dokument::id, Function.identity()));
-        return new Suchergebnis(
-                vektor.isEmpty(),
-                stellen.entrySet().stream()
-                        .filter(eintrag -> gefunden.containsKey(eintrag.getKey()))
-                        .map(eintrag -> new Treffer(
-                                gefunden.get(eintrag.getKey()),
-                                eintrag.getValue().stream()
-                                        .map(fund -> new Stelle(fund.seite(), fund.text(), marken.get(fund.id())))
-                                        .toList()))
-                        .toList());
+        return stellen.entrySet().stream()
+                .filter(eintrag -> gefunden.containsKey(eintrag.getKey()))
+                .map(eintrag -> new Treffer(
+                        gefunden.get(eintrag.getKey()),
+                        eintrag.getValue().stream()
+                                .map(fund -> new Stelle(fund.seite(), fund.text(), marken.get(fund.id())))
+                                .toList()))
+                .toList();
     }
 
     /**

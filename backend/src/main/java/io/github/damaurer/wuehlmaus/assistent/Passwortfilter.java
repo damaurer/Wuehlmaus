@@ -70,6 +70,11 @@ final class Passwortfilter {
         boolean trifftZu(MatchResult fund);
     }
 
+    /** Zum Suchen in Dokumenten, dort steht die Ersetzung nirgends. */
+    static String ohneErsatz(String bereinigt) {
+        return bereinigt.replace(ERSATZ, " ");
+    }
+
     private static String ersetze(Pattern muster, String text, Pruefung pruefung) {
         return muster.matcher(text)
                 .replaceAll(fund -> Matcher.quoteReplacement(
