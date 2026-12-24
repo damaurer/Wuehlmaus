@@ -149,11 +149,19 @@ class ZugaengeTest {
                         .startsWith("Der Hauptschlüssel fehlt.")
                         .contains("aus deiner Sicherung"));
         assertThat(ausgabe).contains("zugang.hauptschluesselFehlt");
+        // Ein neuer Schlüssel machte die gespeicherten Zugangsdaten endgültig unlesbar.
+        assertThat(ohne.abhilfe()).isEqualTo(Zugaenge.Abhilfe.VON_HAND);
         assertThatThrownBy(() -> lies(ohne, id)).isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(() -> speichere(ohne, "neu")).isInstanceOf(IllegalStateException.class);
 
         Files.writeString(datei, ersterSchluessel);
         assertThat(lies(starte(), id)).isEqualTo(PASSWORT);
+    }
+
+    @Test
+    void ohneSchluesselUndOhneZugangsdatenHilftEinNeuer() throws IOException {
+        Files.delete(datei);
+        assertThat(starte().abhilfe()).isEqualTo(Zugaenge.Abhilfe.ANLEGEN);
     }
 
     @Test

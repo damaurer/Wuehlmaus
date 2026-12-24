@@ -14,6 +14,7 @@
     "pretest:einmal": "npm run api:typen",
     "test:einmal": "ng test --watch=false",
     "test:browser": "playwright test",
+    "test:einrichtung": "playwright test --config playwright.einrichtung.config.ts",
     "format": "prettier --write .",
     "format:pruefen": "prettier --check .",
     "api:typen": "openapi-typescript api/openapi.json --output src/app/api/beschreibung.ts"

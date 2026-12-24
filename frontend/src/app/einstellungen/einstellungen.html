@@ -3,8 +3,9 @@
   <app-mein-konto id="konto" />
 
   @if (anmeldung.person()?.rolle === 'VERWALTER') {
-    <app-personen id="personen" />
-    <app-sprachmodell id="llm" (geaendert)="ziele.aktualisiere()" />
+    <app-offene-punkte #offen id="einrichtung" />
+    <app-personen id="personen" (geaendert)="offen.aktualisiere()" />
+    <app-sprachmodell id="llm" (geaendert)="ziele.aktualisiere(); offen.aktualisiere()" />
     <app-ziele #ziele />
   }
 

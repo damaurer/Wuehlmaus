@@ -49,6 +49,10 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${DATENBANK_PASSWORT:?Bitte in deploy/.env setzen, Vorlage ist .env.example}
       # Leer, solange WUEHLMAUS_BESTAND fehlt. Dann hängt unten nur ein leeres Volume.
       WUEHLMAUS_BESTAND_ORDNER: ${WUEHLMAUS_BESTAND:+/opt/wuehlmaus/bestand}
+      # Nur zum Anzeigen: Die Einrichtung nennt damit Zeilen und Befehle, die zu diesem Gerät passen.
+      WUEHLMAUS_AUF_DEM_GERAET_ABLAGE: ${WUEHLMAUS_ABLAGE:-}
+      WUEHLMAUS_AUF_DEM_GERAET_BESTAND: ${WUEHLMAUS_BESTAND:-}
+      WUEHLMAUS_AUF_DEM_GERAET_SCHLUESSEL: ${WUEHLMAUS_SCHLUESSEL:-}
       WUEHLMAUS_AUSGANG_PROXY: ausgang:1080
       WUEHLMAUS_AUSGANG_ZIELE: /opt/wuehlmaus/ziele/ziele
       WUEHLMAUS_EINGEBAUTES_MODELL_ADRESSE: http://modell:8080/v1

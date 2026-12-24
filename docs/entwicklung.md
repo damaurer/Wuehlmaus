@@ -58,6 +58,8 @@ docker compose exec backend java -jar wuehlmaus.jar einrichtungscode
 
 Der Code gilt 30 Minuten und nur einmal. Ist er abgelaufen, führe den Befehl noch einmal aus. Der vorige Code gilt dann nicht mehr. Bietet dein NAS ein Terminal für einzelne Container an, genügt dort im Container `backend` der Teil ab `java`.
 
+Danach führt dich die Wühlmaus durch die übrige [Einrichtung](#einrichtung).
+
 Solange die Wühlmaus nur über HTTP läuft, gehen auch Passwörter unverschlüsselt durch das Heimnetz.
 
 - `--build` baut die Images aus dem aktuellen Stand des Repositorys. Ohne die Angabe startet Docker vorhandene Images unverändert.
@@ -69,13 +71,25 @@ Solange die Wühlmaus nur über HTTP läuft, gehen auch Passwörter unverschlüs
 - Das Datenbank-Passwort gilt ab dem ersten Start. Wird es später nur in der `.env` geändert, kann sich das Backend nicht mehr anmelden.
 - Unter Windows laufen die Befehle in Git Bash.
 
+### Einrichtung
+
+Nach dem ersten Konto geht es Schritt für Schritt weiter:
+
+1. **Gerät:** Prüft Dateiablage, vorhandene Dokumente, Hauptschlüssel und HTTPS. Fehlt etwas, stehen dort die Zeile für die `.env` und die Befehle. Die Seite prüft von selbst immer wieder, auch nach einem Neustart der Container.
+2. **LLM:** Dieselben Angaben wie unter [LLM anbinden](#llm-anbinden).
+3. **Personen:** Konten für den Haushalt.
+4. **Abschluss:** Was eingerichtet und was noch offen ist.
+
+Jeder Schritt lässt sich überspringen. „Später weitermachen“ führt sofort in die App. Beim nächsten Öffnen geht es beim nächsten offenen Schritt weiter, bis du am Ende auf „Wühlmaus benutzen“ klickst. Was offen blieb, steht danach unter „Einstellungen“ im Abschnitt „Einrichtung“. Von dort lässt sie sich jederzeit wieder öffnen. Nur Verwalter sehen sie.
+
 ### Dateiablage wählen
 
 Ohne weitere Angabe liegen die Dokumente im Volume `wuehlmaus_ablage`. Auch dieses löscht `docker compose down --volumes`. Einen eigenen Ordner legt `WUEHLMAUS_ABLAGE` in der `.env` fest, zum Beispiel `/mnt/nas/wuehlmaus`:
 
 - **Rechte:** Unter Linux läuft das Backend mit der Kennung 10001 und muss den Ordner beschreiben dürfen, zum Beispiel nach `sudo chown 10001 /mnt/nas/wuehlmaus`. Bei einer Windows-Freigabe (SMB) legen das die Optionen `uid=10001,gid=10001` beim Einhängen fest.
 - **Reihenfolge:** Hänge eine Freigabe ein, bevor die Container starten. Kommt sie erst später dazu, sieht das Backend sie nach `docker compose restart backend`.
-- **Umzug:** Halte die Container an und kopiere den ganzen Inhalt samt der versteckten Datei `.wuehlmaus-ablage` in den neuen Ordner. Ändere erst dann die `.env`.
+- **Noch keine Dokumente:** Solange keine Datei in der Ablage aufgenommen ist, genügt es, die `.env` zu ändern und `docker compose up --detach --wait` auszuführen. Dateien, die noch im alten Ordner `Eingang` liegen, legst du selbst in den neuen.
+- **Umzug:** Danach halte die Container an und kopiere den ganzen Inhalt samt der versteckten Datei `.wuehlmaus-ablage` in den neuen Ordner. Ändere erst dann die `.env`.
 
 An der Datei `.wuehlmaus-ablage` erkennt die Wühlmaus ihre Ablage wieder. Fehlt sie, ist meistens die Freigabe nicht eingehängt. Dann schreibt und liest die Wühlmaus dort nichts und zeigt unter „Einstellungen“ einen Hinweis. Alles, was in der Datenbank steht, bleibt nutzbar.
 
@@ -180,7 +194,8 @@ Jedes Paket direkt unter `io.github.damaurer.wuehlmaus` ist ein Modul. Wofür es
 | `aktionen` | Bestätigungskarten: Änderungen aus dem Chat vorbereiten, ausführen und zurücknehmen |
 | `neuigkeiten` | Was eine Person beim Öffnen der App erfährt und was davon sie schon kennt |
 | `assistent` | Gespräche mit dem Assistenten und die Antworten des LLM |
-| `betrieb` | Zustand der Anwendung und Protokolldateien |
+| `einrichtung` | Schritte nach dem ersten Konto und was davon offen ist |
+| `betrieb` | Zustand der Anwendung, Prüfung des Geräts und Protokolldateien |
 | `datenbank`, `api` | Grundlage für alle anderen |
 
 - **Von außen nutzbar** ist nur, was öffentlich direkt im Paket des Moduls liegt. Unterpakete sind sein Inneres. `ModulgrenzenTest` lässt den Build scheitern, wenn ein Modul in das Innere eines anderen greift oder zwei Module im Kreis voneinander abhängen.
@@ -206,6 +221,8 @@ Jedes Paket direkt unter `io.github.damaurer.wuehlmaus` ist ein Modul. Wofür es
 - **Durchprobieren:** Ab dem fünften falschen Versuch für ein Konto wächst die Wartezeit von 30 Sekunden auf höchstens 5 Minuten. Ein neues Passwort oder ein Neustart des Backends setzt sie zurück. Für den Einrichtungscode gilt dasselbe, dort setzt ein neuer Code sie zurück.
 - **Befehle am Gerät** laufen als eigener Prozess neben dem Backend: `WuehlmausAnwendung.main` erkennt ihren Namen, bevor Spring startet. Ihre Klassen sind keine Komponenten, damit weder API noch Chat sie erreichen. Beispiele sind `Zugangsbefehl` und `Einrichtungsbefehl`, die Datenbank bekommen sie über `Geraetebefehl`. Geheimnisse stehen nur in ihrer Ausgabe, nie in der Befehlszeile oder im Protokoll.
 - **Erstes Konto:** `/api/anmeldung/ersteinrichtung` verlangt den Einrichtungscode, den der Befehl `einrichtungscode` am Gerät zeigt. In der Datenbank steht nur sein SHA-256. Eingelöst wird er zusammen mit dem Anlegen des Kontos, danach bleibt die Ersteinrichtung geschlossen. In Tests liefert ihn `Testeinrichtung.code`.
+- **Einrichtung:** Bis zum Abschluss sagt `einrichtungLaeuft` in `/api/anmeldung` der Oberfläche, dass sie den Verwalter zuerst dorthin führt. Den Stand hält die Zeile `einrichtung` in der Tabelle `einstellung` fest. Sie entsteht mit dem ersten Konto. Ohne sie, also bei älteren Installationen, läuft keine Einrichtung.
+- **Neuer Schritt der Einrichtung:** `Einrichtungsschritt.Art` ergänzen und im Modul der Einstellung eine Bean vom Typ `Einrichtungsschritt` anlegen. Im Frontend kommt der Name in `einrichtung/schritte.ts` und die Ansicht, dieselbe wie in den Einstellungen, in `einrichtung.html` dazu. Fehlt eines davon, scheitert der Start oder der Build.
 - **Tests** anderer Module melden sich mit `.with(Testanmeldung.angemeldet())` an. Ändernde Aufrufe brauchen dazu `.with(csrf())`.
 
 ## Wer welches Dokument sieht
@@ -256,6 +273,7 @@ Bereich/Besitzer/Kategorie/Jahr/Datum Absender - Titel
 | `styles.css` | Farben, Schrift und Maße als Variablen. Ansichten nennen keine eigenen Farben |
 | `app/bausteine/` | Wiederverwendbare Teile: `app-seite` (Überschrift und Inhalt), `app-knopf`, `app-symbol`, `app-formular` und `app-eingabe` |
 | `app/anmeldung/` | Wer angemeldet ist, und alles, was vor dem Menü steht |
+| `app/einrichtung/` | Die [Einrichtung](#einrichtung) nach dem ersten Konto, die Prüfung des Geräts und die offenen Punkte in den Einstellungen |
 | `app/dokumente/` | Suche, Trefferliste, die Karte eines gefundenen Dokuments (`app-dokumentkarte`), die eines ausgelesenen Werts (`app-faktkarte`) mit seinem Ausschnitt aus dem Bild und der Auswahl, wem eine Nummer gehört (`app-inhaberwahl`), Betrachter, die Seite eines Dokuments und der Stand des Einlesens |
 | `app/eingang/` | Offene [Vorschläge](#vorschläge), ihr Zähler im Menü und die [gelernten Regeln](#gelernte-regeln). Das Formular für einen anderen Ordner (`app-ordnerwahl`) liegt bei den Dokumenten |
 | `app/neuigkeiten/` | Die Zeilen über jeder Ansicht mit dem, was [seit dem letzten Besuch](#neuigkeiten) dazukam |
@@ -839,11 +857,11 @@ Für Docker gibt es drei Skripte. Sie prüfen die Images, die `docker compose bu
 | --- | --- |
 | `deploy/pruefung/image-inhalt.sh` | In den Images liegen nur die fertige Anwendung und Pakete der Distribution, kein Quelltext, kein README, kein Wiki |
 | `deploy/pruefung/sicherheit.sh` | Bekannte Lücken in Images und Bausteinen, Geheimnisse im Verlauf, siehe [Sicherheitslücken](#sicherheitslücken) |
-| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, das erste Konto entsteht nur mit dem Code vom Gerät, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel, ohne Dateiablage oder mit einem ausgeschalteten LLM läuft die Anwendung mit einem Hinweis weiter, das Backend erreicht das eigene Gerät und sonst nur eingestellte Ziele, das eingebaute Modell wird einmal geladen und hat keinen Weg ins Internet, jeder Abschnitt hat Volltext und Vektor, die Suche findet ein Dokument nach seiner Bedeutung, vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, und bleiben unverändert, Dateien im Eingang werden von selbst zu Dokumenten und lassen sich zurücklegen, im Browser lassen sie sich suchen, öffnen und herunterladen, eine beschädigte Datei steht nur beim Stand des Einlesens und lässt sich ergänzen, im Chat erscheint eine Antwort Wort für Wort und übersteht das Neuladen, Dokumente sind von selbst eingeordnet, Vorschläge lassen sich im Eingang bestätigen und ändern, daraus entstehen Regeln, wer ein Dokument bekommt, erfährt das beim Öffnen der App genau einmal, ein Dokument lässt sich im Chat umbenennen und wieder zurück, der Chat zeigt ein Dokument und den Stand des Einlesens und führt in die Einstellungen, eine Steuernummer von einem Scan steht auch ohne LLM sofort da und lässt sich berichtigen und umhängen, ein Neustart verliert keine Daten, ein ausgesperrter Verwalter kommt mit dem Befehl am Gerät wieder hinein, das Protokoll enthält keine Inhalte |
+| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, eine leere Installation lässt sich im Browser einrichten, auch nach Abbruch und Neustart, das erste Konto entsteht nur mit dem Code vom Gerät, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel, ohne Dateiablage oder mit einem ausgeschalteten LLM läuft die Anwendung mit einem Hinweis weiter, das Backend erreicht das eigene Gerät und sonst nur eingestellte Ziele, das eingebaute Modell wird einmal geladen und hat keinen Weg ins Internet, jeder Abschnitt hat Volltext und Vektor, die Suche findet ein Dokument nach seiner Bedeutung, vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, und bleiben unverändert, Dateien im Eingang werden von selbst zu Dokumenten und lassen sich zurücklegen, im Browser lassen sie sich suchen, öffnen und herunterladen, eine beschädigte Datei steht nur beim Stand des Einlesens und lässt sich ergänzen, im Chat erscheint eine Antwort Wort für Wort und übersteht das Neuladen, Dokumente sind von selbst eingeordnet, Vorschläge lassen sich im Eingang bestätigen und ändern, daraus entstehen Regeln, wer ein Dokument bekommt, erfährt das beim Öffnen der App genau einmal, ein Dokument lässt sich im Chat umbenennen und wieder zurück, der Chat zeigt ein Dokument und den Stand des Einlesens und führt in die Einstellungen, eine Steuernummer von einem Scan steht auch ohne LLM sofort da und lässt sich berichtigen und umhängen, ein Neustart verliert keine Daten, ein ausgesperrter Verwalter kommt mit dem Befehl am Gerät wieder hinein, das Protokoll enthält keine Inhalte |
 
 `betrieb.sh` startet ein eigenes Compose-Projekt auf Port 18080 und räumt es wieder ab. Eine laufende Installation bleibt unberührt. Es braucht Node.js, `npm ci` in `frontend/` und einmal `npx playwright install chromium`.
 
-**Browsertest:** `frontend/browsertest/` bedient die laufende Anwendung in PC- und Handybreite. `betrieb.sh` startet ihn mit seinem Konto und seinen Dokumenten. Mit `WUEHLMAUS_ADRESSE=http://localhost:4200 WUEHLMAUS_GERAET=localhost npm run test:browser` geht er auch gegen `npm start`, wenn dort dasselbe angelegt ist. Für den Chat startet er selbst ein erfundenes LLM und stellt es ein.
+**Browsertest:** `frontend/browsertest/` bedient die laufende Anwendung in PC- und Handybreite. `betrieb.sh` startet ihn mit seinem Konto und seinen Dokumenten. Mit `WUEHLMAUS_ADRESSE=http://localhost:4200 WUEHLMAUS_GERAET=localhost npm run test:browser` geht er auch gegen `npm start`, wenn dort dasselbe angelegt ist. Für den Chat startet er selbst ein erfundenes LLM und stellt es ein. Die Tests in `browsertest/einrichtung/` brauchen eine leere Installation und laufen deshalb getrennt, mit `npm run test:einrichtung`.
 
 `npm test` im Frontend lässt die Tests bei jeder Änderung neu laufen.
 

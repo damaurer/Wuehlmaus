@@ -17,8 +17,13 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 class AnmeldungController {
 
-    /** Ohne Person ist niemand angemeldet. */
-    record Anmeldestand(boolean eingerichtet, @Nullable EigenesKonto person) {}
+    /**
+     * Ohne Person ist niemand angemeldet.
+     *
+     * @param eingerichtet ob es schon ein Konto gibt
+     * @param einrichtungLaeuft ob die Person zuerst die Einrichtung sieht
+     */
+    record Anmeldestand(boolean eingerichtet, @Nullable EigenesKonto person, boolean einrichtungLaeuft) {}
 
     record Anmeldedaten(String anmeldename, String passwort) {}
 
@@ -37,9 +42,11 @@ class AnmeldungController {
 
     @GetMapping("/anmeldung")
     Anmeldestand stand(@AuthenticationPrincipal @Nullable Angemeldet ich) {
-        return ich == null
-                ? new Anmeldestand(konten.eingerichtet(), null)
-                : new Anmeldestand(true, konten.eigenes(ich.id()));
+        if (ich == null) {
+            return new Anmeldestand(konten.eingerichtet(), null, false);
+        }
+        EigenesKonto konto = konten.eigenes(ich.id());
+        return new Anmeldestand(true, konto, konten.einrichtungLaeuft(konto));
     }
 
     @PostMapping("/anmeldung")

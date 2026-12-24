@@ -132,6 +132,10 @@ public class Dateiablage implements SmartLifecycle {
                 Optional<UUID> kennung = gespeicherteKennung();
                 ablage = new OrdnerAblage(wurzel, kennung.isPresent() ? kennung.get() : richteEin(kennzeichen));
             }
+            if (!erreichbar(ablage) && nochLeer()) {
+                // Beim Einrichten wechselt der Ordner noch. Dann beginnt die Ablage im neuen von vorn.
+                ablage = new OrdnerAblage(wurzel, richteEin(kennzeichen));
+            }
             ablage.pruefeErreichbar();
         } catch (AblageNichtErreichbar e) {
             return Text.von(
@@ -153,10 +157,27 @@ public class Dateiablage implements SmartLifecycle {
             kennung = UUID.randomUUID();
             OrdnerAblage.schreibeKennzeichen(wurzel, kennung);
         }
-        jdbc.sql("insert into ablage (id, art) values (?, 'ordner')")
-                .param(kennung)
-                .update();
+        jdbc.sql("""
+                        insert into ablage (id, art) values (?, 'ordner')
+                        on conflict ((true)) do update set id = excluded.id
+                        """).param(kennung).update();
         return kennung;
+    }
+
+    private static boolean erreichbar(OrdnerAblage ablage) {
+        try {
+            ablage.pruefeErreichbar();
+            return true;
+        } catch (AblageNichtErreichbar e) {
+            return false;
+        }
+    }
+
+    /** Solange kein Dokument eine Datei in der Ablage hat, geht mit einem anderen Ordner nichts verloren. */
+    private boolean nochLeer() {
+        return jdbc.sql("select not exists (select from datei where ablage_id is not null)")
+                .query(Boolean.class)
+                .single();
     }
 
     private Optional<UUID> gespeicherteKennung() {

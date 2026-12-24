@@ -1,0 +1,131 @@
+<div class="kopf">
+  <p class="marke"><img src="logo.svg" alt="" width="40" height="40" /> Wühlmaus</p>
+  @if (gewaehlt() && gewaehlt() !== 'ABSCHLUSS') {
+    <button type="button" app-knopf (click)="spaeter()">
+      {{ t(laeuft() ? 'einrichtung.spaeter' : 'einrichtung.schliessen') }}
+    </button>
+  }
+</div>
+
+@if (geladen.error()) {
+  <p class="hinweis" role="status">{{ t('einrichtung.nichtGeladen') }}</p>
+}
+
+@if (gewaehlt()) {
+  <h1 #ueberschrift tabindex="-1">
+    {{
+      aktuell()
+        ? t('einrichtung.schrittVon', { schritt: stelle() + 2, schritte: schritte().length + 1 })
+        : t('einrichtung.fertig')
+    }}
+  </h1>
+
+  <nav [attr.aria-label]="t('einrichtung.schritte')">
+    <ol>
+      <li class="punkt erledigt">
+        <app-symbol name="haken" />
+        <span>{{ t('einrichtung.konto') }}</span>
+      </li>
+      @for (schritt of schritte(); track schritt.art) {
+        <li>
+          <button
+            type="button"
+            class="punkt"
+            [class.erledigt]="schritt.erledigt"
+            [attr.aria-current]="schritt.art === gewaehlt() ? 'step' : null"
+            [attr.aria-label]="
+              t(schritt.erledigt ? 'einrichtung.schrittErledigt' : 'einrichtung.schrittOffen', {
+                name: t(namen[schritt.art]),
+              })
+            "
+            (click)="zeige(schritt.art)"
+          >
+            @if (schritt.erledigt) {
+              <app-symbol name="haken" />
+            }
+            {{ t(namen[schritt.art]) }}
+          </button>
+        </li>
+      }
+      <li>
+        <button
+          type="button"
+          class="punkt"
+          [attr.aria-current]="gewaehlt() === 'ABSCHLUSS' ? 'step' : null"
+          (click)="zeige('ABSCHLUSS')"
+        >
+          {{ t('einrichtung.abschluss') }}
+        </button>
+      </li>
+    </ol>
+  </nav>
+
+  @if (aktuell(); as schritt) {
+    @switch (schritt.art) {
+      @case ('GERAET') {
+        <app-geraetepruefung (geaendert)="lade()" />
+      }
+      @case ('LLM') {
+        <app-sprachmodell (geaendert)="lade()" />
+      }
+      @case ('PERSONEN') {
+        <app-personen (geaendert)="lade()" />
+      }
+      @default never;
+    }
+  } @else {
+    <section>
+      <p>
+        {{
+          offen().length
+            ? t('einrichtung.offen', { anzahl: offen().length })
+            : t('einrichtung.allesErledigt')
+        }}
+      </p>
+      <ul class="stand">
+        @for (schritt of schritte(); track schritt.art) {
+          <li>
+            <span class="name">{{ t(namen[schritt.art]) }}</span>
+            <span [class.offen]="!schritt.erledigt">{{
+              t(schritt.erledigt ? 'einrichtung.istErledigt' : 'einrichtung.istOffen')
+            }}</span>
+          </li>
+        }
+      </ul>
+      <h2>{{ t('einrichtung.soGehtEsWeiter') }}</h2>
+      <p>{{ t('einrichtung.weiterEingang') }}</p>
+      <p>{{ t('einrichtung.weiterFragen') }}</p>
+    </section>
+  }
+
+  <div role="alert">
+    @if (fehler()) {
+      <p class="hinweis">{{ t(fehler()) }}</p>
+    }
+  </div>
+  <div class="fuss">
+    @if (stelle() !== 0) {
+      <button type="button" app-knopf (click)="zurueck()">{{ t('einrichtung.zurueck') }}</button>
+    }
+    @if (aktuell(); as schritt) {
+      @if (!schritt.erledigt) {
+        <button type="button" app-knopf (click)="ueberspringe(schritt.art)">
+          {{ t('einrichtung.ueberspringen') }}
+        </button>
+      }
+      @if (schritt.erledigt || schritt.art === 'PERSONEN') {
+        <button type="button" app-knopf art="haupt" (click)="bestaetige(schritt.art)">
+          {{ t(schritt.erledigt ? 'einrichtung.weiter' : 'einrichtung.nurIch') }}
+        </button>
+      }
+    } @else {
+      <button type="button" app-knopf art="haupt" (click)="benutze()">
+        {{ t('einrichtung.benutzen') }}
+      </button>
+    }
+  </div>
+  @if (aktuell()?.erledigt === false) {
+    <p class="neben">{{ t('einrichtung.ueberspringenFolge') }}</p>
+  }
+}
+<app-sprachwahl />

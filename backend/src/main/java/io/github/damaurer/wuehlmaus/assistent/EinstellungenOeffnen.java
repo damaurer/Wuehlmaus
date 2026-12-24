@@ -29,6 +29,8 @@ class EinstellungenOeffnen implements Springen {
     private static final String ABLAGE =
             "(?:(?:den|die) )?(?:ablage|dateiablage|speicherort)(?: (?:der|meiner|für die) (?:dokumente|dateien))?";
 
+    private static final String EINRICHTUNG = "(?:(?:die|den|der) )?(?:einrichtung|einrichtungsassistent(?:en)?)";
+
     private static final String REGELN = "(?:(?:die|deine|meine) )?(?:gelernten? )?regeln";
 
     private record Weg(
@@ -86,6 +88,16 @@ class EinstellungenOeffnen implements Springen {
                     false),
             new Weg(
                     Auftrag.muster(
+                            ANFANG + "(?:öffne|starte|zeige?)(?: mir)?(?: bitte)? " + EINRICHTUNG,
+                            ANFANG + EINRICHTUNG + " (?:öffnen|starten|fortsetzen|abschließen|zeigen|anzeigen)",
+                            ANFANG + "(?:setze?|führe?) (?:bitte )?" + EINRICHTUNG + " fort",
+                            "was (?:ist|muss) (?:noch|alles noch) (?:einzurichten|eingerichtet werden)",
+                            "wo (?:ist|finde ich) " + EINRICHTUNG),
+                    Text.von("chat.weg.einrichtung"),
+                    Sprungziel.EINRICHTUNG,
+                    true),
+            new Weg(
+                    Auftrag.muster(
                             "einstellungen",
                             ANFANG + "(?:öffne|zeige?)(?: mir)?(?: bitte)? (?:die |deine )?einstellungen(?: an)?",
                             ANFANG + "(?:die )?einstellungen (?:öffnen|zeigen|anzeigen|ändern)",
@@ -115,7 +127,9 @@ class EinstellungenOeffnen implements Springen {
                 "Wechsle die Ablage",
                 "Was hast du gelernt?",
                 "Zeig mir die Regeln",
-                "Wo kann ich die Regeln ändern?");
+                "Wo kann ich die Regeln ändern?",
+                "Öffne die Einrichtung",
+                "Setze die Einrichtung fort");
     }
 
     @Override

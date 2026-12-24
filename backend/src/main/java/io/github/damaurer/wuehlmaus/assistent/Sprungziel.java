@@ -12,7 +12,8 @@ enum Sprungziel {
     EINSTELLUNGEN(Text.von("sprung.einstellungen"), "/einstellungen", null),
     KONTO(Text.von("sprung.konto"), "/einstellungen", "konto"),
     PERSONEN(Text.von("sprung.personen"), "/einstellungen", "personen"),
-    LLM(Text.von("sprung.llm"), "/einstellungen", "llm");
+    LLM(Text.von("sprung.llm"), "/einstellungen", "llm"),
+    EINRICHTUNG(Text.von("sprung.einrichtung"), "/einstellungen", "einrichtung");
 
     /**
      * Für die Oberfläche.
