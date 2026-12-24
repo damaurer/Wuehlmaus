@@ -18,7 +18,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 class DatenbankKonfiguration {
 
     private static final String PERSON = "wm_person";
-    private static final String DIENST = "wm_dienst";
+    static final String DIENST = "wm_dienst";
 
     @Bean
     DataSource dataSource(DataSourceProperties besitzer, Environment umgebung) {

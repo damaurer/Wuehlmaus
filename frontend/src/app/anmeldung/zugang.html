@@ -38,7 +38,19 @@
       />
       <button type="submit" app-knopf art="haupt">{{ t('anmeldung.anmelden') }}</button>
     </form>
-    <p class="neben">{{ t('anmeldung.passwortVergessen') }}</p>
+    <details>
+      <summary>{{ t('anmeldung.passwortVergessen') }}</summary>
+      <p>{{ t('anmeldung.vergessenAlsNutzer') }}</p>
+      <p>{{ t('anmeldung.vergessenAlsVerwalter') }}</p>
+      <p>
+        <code dir="ltr">
+          @for (wort of befehl; track $index) {
+            <span>{{ wort }}</span>&ngsp;
+          }
+        </code>
+      </p>
+      <p>{{ t('anmeldung.vergessenBefehl') }}</p>
+    </details>
   }
   @case ('passwort') {
     <h1 tabindex="-1">{{ t('anmeldung.eigenesPasswort') }}</h1>

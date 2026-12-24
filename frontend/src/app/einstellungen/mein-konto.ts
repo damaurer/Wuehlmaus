@@ -68,13 +68,13 @@ export class MeinKonto {
 
   protected readonly zurueckgesetzt = computed(() => {
     const zuletzt = this.anmeldung.person()?.passwortZurueckgesetzt;
-    return (
-      zuletzt &&
-      this.t('konto.zurueckgesetzt', {
-        name: zuletzt.von,
-        zeitpunkt: this.texte.zeitpunkt(zuletzt.am),
-      })
-    );
+    if (!zuletzt) {
+      return undefined;
+    }
+    const zeitpunkt = this.texte.zeitpunkt(zuletzt.am);
+    return zuletzt.von
+      ? this.t('konto.zurueckgesetzt', { name: zuletzt.von, zeitpunkt })
+      : this.t('konto.zurueckgesetztAmGeraet', { zeitpunkt });
   });
 
   protected async meldeAb() {

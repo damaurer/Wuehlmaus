@@ -37,7 +37,7 @@ public class Konten {
     public record Mitglied(UUID id, String name) {}
 
     /**
-     * Das eigene Konto, samt der letzten Zurücksetzung durch den Verwalter.
+     * Das eigene Konto, samt der letzten Zurücksetzung durch den Verwalter oder am Gerät.
      *
      * @param sprache der Oberfläche, etwa {@code de}. Fehlt, solange die des Browsers gilt
      */
@@ -50,7 +50,8 @@ public class Konten {
             @Nullable Zuruecksetzung passwortZurueckgesetzt,
             @Nullable String sprache) {}
 
-    public record Zuruecksetzung(Instant am, String von) {}
+    /** @param von fehlt, wenn es am Gerät geschah, siehe {@link Zugangsbefehl} */
+    public record Zuruecksetzung(Instant am, @Nullable String von) {}
 
     private final PersonRepository personen;
     private final Sitzungen sitzungen;
@@ -129,7 +130,7 @@ public class Konten {
         return alsDienst(() -> {
             Person person = finde(ich);
             Zuruecksetzung letzte = jdbc.sql("""
-                            select zeit, name from protokoll join person on person.id = person_id
+                            select zeit, name from protokoll left join person on person.id = person_id
                              where betroffene_person_id = ? and art = 'passwort_zurueckgesetzt'
                              order by zeit desc limit 1
                             """)

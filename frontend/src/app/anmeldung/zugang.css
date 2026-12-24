@@ -20,8 +20,28 @@ h1:focus {
   outline: none;
 }
 
-.neben {
-  color: var(--farbe-nebentext);
+summary {
+  min-height: var(--bedienhoehe);
+  align-content: center;
+  color: var(--farbe-haupt);
+  cursor: pointer;
+}
+
+details p + p {
+  margin-top: 12px;
+}
+
+code {
+  display: block;
+  padding: 10px 12px;
+  background: var(--farbe-flaeche);
+  border: 1px solid var(--farbe-linie);
+  border-radius: var(--rundung);
+  user-select: all;
+}
+
+code span {
+  white-space: nowrap;
 }
 
 .hinweis {

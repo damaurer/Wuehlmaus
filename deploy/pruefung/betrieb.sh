@@ -268,3 +268,24 @@ warte_auf_hinweise '"hinweise":\[\]' 'Nach dem Neustart fehlt die Dateiablage od
 if compose logs modell-laden | grep -q 'geladen von'; then fehler 'Das Modell wird bei jedem Start neu geladen.'; fi
 angemeldet -f "$adresse/api/personen" >/dev/null || fehler 'Der Neustart hat Geräte abgemeldet.'
 echo 'Die Daten sind nach dem Neustart noch da, Geräte bleiben angemeldet.'
+
+# Die Prüfung hat das erste Konto angelegt, es steht deshalb in der Liste oben.
+sql "UPDATE person SET aktiv = false WHERE anmeldename = 'pruefung'"
+uebrige="SELECT md5(string_agg(p::text, '' ORDER BY id)) FROM person p WHERE anmeldename <> 'pruefung'"
+uebrige_vorher=$(sql "$uebrige")
+ausgabe=$(compose exec -T backend java -jar wuehlmaus.jar zugang-wiederherstellen <<<1) ||
+  fehler 'Der Befehl für einen ausgesperrten Verwalter scheitert.'
+vorlaeufig=$(awk '/^Vorläufiges Passwort:/ { print $NF }' <<<"$ausgabe")
+[ -n "$vorlaeufig" ] || fehler 'Der Befehl zeigt kein vorläufiges Passwort.'
+[ "$(angemeldet -o /dev/null -w '%{http_code}' "$adresse/api/personen")" = 401 ] ||
+  fehler 'Nach dem Zurücksetzen am Gerät gilt die alte Sitzung weiter.'
+[ "$(sende POST /api/anmeldung '{"anmeldename": "pruefung", "passwort": "nur-fuer-die-pruefung"}')" = 400 ] ||
+  fehler 'Nach dem Zurücksetzen am Gerät gilt das alte Passwort weiter.'
+[ "$(sende POST /api/anmeldung "{\"anmeldename\": \"pruefung\", \"passwort\": \"$vorlaeufig\"}")" = 204 ] ||
+  fehler 'Das vorläufige Passwort vom Gerät gilt nicht.'
+[ "$(sende PUT /api/ich/passwort "{\"bisher\": \"$vorlaeufig\", \"neu\": \"wieder-ein-eigenes\"}")" = 204 ] ||
+  fehler 'Nach dem Zurücksetzen am Gerät lässt sich kein eigenes Passwort festlegen.'
+angemeldet -f "$adresse/api/personen" >/dev/null || fehler 'Der Verwalter kommt nicht wieder hinein.'
+[ "$(sql "$uebrige")" = "$uebrige_vorher" ] || fehler 'Der Befehl hat andere Konten verändert.'
+if compose logs | grep -qF -- "$vorlaeufig"; then fehler 'Das vorläufige Passwort steht im Protokoll.'; fi
+echo 'Ein ausgesperrter Verwalter kommt mit dem Befehl am Gerät wieder hinein.'

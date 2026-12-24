@@ -124,6 +124,19 @@ Für die Suche nach Bedeutung bringt die Wühlmaus ein eigenes kleines Modell mi
 - **Solange es fehlt,** steht unter „Einstellungen“ ein Hinweis. Dokumente werden trotzdem eingelesen, ihre Vektoren holt die Wühlmaus nach. Ob das Laden klappt, zeigt `docker compose logs modell-laden`.
 - **Dauer:** Auf vier Prozessorkernen etwa eine halbe Sekunde je Seite, auf einer NAS eher mehr. Das läuft im Hintergrund, nachdem der Text aller Dokumente gelesen ist.
 
+### Passwort des Verwalters vergessen
+
+Das Passwort einer Person setzt der Verwalter unter „Einstellungen“ zurück. Kommt kein Verwalter mehr hinein, geht es auf dem Gerät, auf dem die Wühlmaus läuft. Führe im Ordner `deploy` aus, während sie läuft:
+
+```sh
+docker compose exec backend java -jar wuehlmaus.jar zugang-wiederherstellen
+```
+
+1. Der Befehl zeigt alle Konten mit der Rolle Verwalter. Gib die Nummer deines Kontos ein. Nur die Eingabetaste bricht ab.
+2. Er zeigt einmal ein vorläufiges Passwort. Melde dich damit im Browser an und lege ein eigenes fest.
+
+Eine Sperre des Kontos ist damit aufgehoben, und es ist auf allen Geräten abgemeldet. Dokumente, Einstellungen und andere Konten ändern sich nicht. Bei der Anmeldung steht, wann das Passwort am Gerät zurückgesetzt wurde. Bietet dein NAS ein Terminal für einzelne Container an, genügt dort im Container `backend` der Teil ab `java`.
+
 ### Hauptschlüssel aufbewahren
 
 Passwörter und Schlüssel für fremde Dienste (LLM, Postfächer, Speicher) stehen verschlüsselt in der Datenbank. Lesen lassen sie sich nur zusammen mit der Datei `deploy/schluessel/hauptschluessel`. Einen anderen Ordner legt `WUEHLMAUS_SCHLUESSEL` in der `.env` fest.
@@ -181,8 +194,9 @@ Jedes Paket direkt unter `io.github.damaurer.wuehlmaus` ist ein Modul. Wofür es
 - **Sitzung:** Im Cookie steckt ein Zufallswert, in der Tabelle `sitzung` nur dessen SHA-256. Jede Anfrage liest dort nach, deshalb wirken Abmelden und Sperren sofort. Nach 30 Tagen ohne Nutzung endet die Sitzung.
 - **Ändern** geht nur mit dem Wert aus dem Cookie `XSRF-TOKEN` im Kopf `X-XSRF-TOKEN`. Angular schickt ihn von selbst mit.
 - **Vorläufiges Passwort:** Vergibt der Verwalter ein Passwort, kann die Person damit nur ein eigenes festlegen. Bis dahin hat sie keine Rolle.
-- **Protokoll:** Kontoänderungen nennen, wer gehandelt hat (`person_id`) und wen es betrifft (`betroffene_person_id`). Beide dürfen den Eintrag lesen.
-- **Durchprobieren:** Ab dem fünften falschen Versuch für ein Konto wächst die Wartezeit von 30 Sekunden auf höchstens 5 Minuten. Ein Neustart des Backends setzt sie zurück.
+- **Protokoll:** Kontoänderungen nennen, wer gehandelt hat (`person_id`) und wen es betrifft (`betroffene_person_id`). Beide dürfen den Eintrag lesen. Fehlt `person_id` bei einer Kontoänderung, geschah sie mit einem Befehl am Gerät.
+- **Durchprobieren:** Ab dem fünften falschen Versuch für ein Konto wächst die Wartezeit von 30 Sekunden auf höchstens 5 Minuten. Ein neues Passwort oder ein Neustart des Backends setzt sie zurück.
+- **Befehle am Gerät** laufen als eigener Prozess neben dem Backend: `WuehlmausAnwendung.main` erkennt ihren Namen, bevor Spring startet. Ihre Klassen sind keine Komponenten, damit weder API noch Chat sie erreichen. Beispiel ist `Zugangsbefehl`, die Datenbank bekommen sie von `Dienstverbindung`. Geheimnisse stehen nur in ihrer Ausgabe, nie in der Befehlszeile oder im Protokoll.
 - **Tests** anderer Module melden sich mit `.with(Testanmeldung.angemeldet())` an. Ändernde Aufrufe brauchen dazu `.with(csrf())`.
 
 ## Wer welches Dokument sieht
@@ -270,7 +284,7 @@ Kein sichtbarer oder vorgelesener Text steht im Code. Alle stehen auf Deutsch in
 - **Ganze Sätze:** Nie aus Teilen zusammensetzen, die Reihenfolge ist in jeder Sprache anders. Mitten im Satz ein Link oder ein Feld: `Texte.teile`.
 - **Zahlen:** `{n, number}` schreibt 1.200, `{n}` lässt die Zahl, wie sie ist, zum Beispiel für die Nummer eines Dokuments. Zeitpunkte, Tage, Zahlen und Aufzählungen außerhalb von Sätzen bildet `Texte`.
 - **Mehrzahl:** `one` gilt in manchen Sprachen auch für 21 oder 0. Steht im Text statt der Zahl ein Wort wie „Ein“, dann mit `=1`.
-- **Bleibt deutsch:** Protokolldateien, Ausnahmen, Anweisungen an das LLM und seine Antworten, Aufträge an den Chat, Ordnernamen und Kategorien. Sätze, die vor V25 gespeichert wurden, bleiben es auch (`allgemein.wortlaut`).
+- **Bleibt deutsch:** Protokolldateien, Ausnahmen, die Ausgabe der Befehle am Gerät, Anweisungen an das LLM und seine Antworten, Aufträge an den Chat, Ordnernamen und Kategorien. Sätze, die vor V25 gespeichert wurden, bleiben es auch (`allgemein.wortlaut`).
 - **Prüfung:** `feste-texte.spec.ts` und `SprachschluesselTest` schlagen fehl, wenn ein Text fest im Code steht oder in `de.json` fehlt, `sprachen.spec.ts`, wenn eine Übersetzung andere Platzhalter hat als das Original oder der Hinweis auf KI fehlt.
 
 **Neue Sprache:**
@@ -816,7 +830,7 @@ Für Docker gibt es drei Skripte. Sie prüfen die Images, die `docker compose bu
 | --- | --- |
 | `deploy/pruefung/image-inhalt.sh` | In den Images liegen nur die fertige Anwendung und Pakete der Distribution, kein Quelltext, kein README, kein Wiki |
 | `deploy/pruefung/sicherheit.sh` | Bekannte Lücken in Images und Bausteinen, Geheimnisse im Verlauf, siehe [Sicherheitslücken](#sicherheitslücken) |
-| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel, ohne Dateiablage oder mit einem ausgeschalteten LLM läuft die Anwendung mit einem Hinweis weiter, das Backend erreicht das eigene Gerät und sonst nur eingestellte Ziele, das eingebaute Modell wird einmal geladen und hat keinen Weg ins Internet, jeder Abschnitt hat Volltext und Vektor, die Suche findet ein Dokument nach seiner Bedeutung, vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, und bleiben unverändert, Dateien im Eingang werden von selbst zu Dokumenten und lassen sich zurücklegen, im Browser lassen sie sich suchen, öffnen und herunterladen, eine beschädigte Datei steht nur beim Stand des Einlesens und lässt sich ergänzen, im Chat erscheint eine Antwort Wort für Wort und übersteht das Neuladen, Dokumente sind von selbst eingeordnet, Vorschläge lassen sich im Eingang bestätigen und ändern, daraus entstehen Regeln, wer ein Dokument bekommt, erfährt das beim Öffnen der App genau einmal, ein Dokument lässt sich im Chat umbenennen und wieder zurück, der Chat zeigt ein Dokument und den Stand des Einlesens und führt in die Einstellungen, eine Steuernummer von einem Scan steht auch ohne LLM sofort da und lässt sich berichtigen und umhängen, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
+| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel, ohne Dateiablage oder mit einem ausgeschalteten LLM läuft die Anwendung mit einem Hinweis weiter, das Backend erreicht das eigene Gerät und sonst nur eingestellte Ziele, das eingebaute Modell wird einmal geladen und hat keinen Weg ins Internet, jeder Abschnitt hat Volltext und Vektor, die Suche findet ein Dokument nach seiner Bedeutung, vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, und bleiben unverändert, Dateien im Eingang werden von selbst zu Dokumenten und lassen sich zurücklegen, im Browser lassen sie sich suchen, öffnen und herunterladen, eine beschädigte Datei steht nur beim Stand des Einlesens und lässt sich ergänzen, im Chat erscheint eine Antwort Wort für Wort und übersteht das Neuladen, Dokumente sind von selbst eingeordnet, Vorschläge lassen sich im Eingang bestätigen und ändern, daraus entstehen Regeln, wer ein Dokument bekommt, erfährt das beim Öffnen der App genau einmal, ein Dokument lässt sich im Chat umbenennen und wieder zurück, der Chat zeigt ein Dokument und den Stand des Einlesens und führt in die Einstellungen, eine Steuernummer von einem Scan steht auch ohne LLM sofort da und lässt sich berichtigen und umhängen, ein Neustart verliert keine Daten, ein ausgesperrter Verwalter kommt mit dem Befehl am Gerät wieder hinein, das Protokoll enthält keine Inhalte |
 
 `betrieb.sh` startet ein eigenes Compose-Projekt auf Port 18080 und räumt es wieder ab. Eine laufende Installation bleibt unberührt. Es braucht Node.js, `npm ci` in `frontend/` und einmal `npx playwright install chromium`.
 
