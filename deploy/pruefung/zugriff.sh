@@ -144,6 +144,7 @@ if [ $ipv6 = ja ]; then
   # Der Anbieter vergibt ein neues Netz, das alte gehört danach jemand anderem.
   als_root ip route delete 2001:db8:2:2::/64 dev wm-geraet
   als_root ip address add 2001:db8:2:2::1/64 dev wm-geraet nodad
+  im_rechner ip route add 2001:db8:2:2::/64 dev wm-rechner
   als_root ip address change 2001:db8:1:1::1/64 dev wm-geraet preferred_lft 0
   neues_netz() { [ "$(frage 2001:db8:2:2::2 '[2001:db8:2:2::1]')" = 200 ] && [ "$(frage 2001:db8:1:1::2 '[2001:db8:2:2::1]')" = 000 ]; }
   warte_auf 'Ein neues IPv6-Netz des Anbieters gilt nicht von selbst.' neues_netz
