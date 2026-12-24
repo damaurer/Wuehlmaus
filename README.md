@@ -11,6 +11,9 @@
 > [!NOTE]
 > **Wühlmaus ist in Planung.** Es gibt noch keine lauffähige Version. Alles, was hier steht, beschreibt das Ziel und kann sich noch ändern.
 
+> [!WARNING]
+> **Nur für das Heimnetz.** Wühlmaus wird ausschließlich für den Betrieb im eigenen Heimnetz entwickelt, nicht für das öffentliche Internet. Mach die App nicht von außen erreichbar, etwa über eine Portfreigabe im Router. Sie verwaltet sehr persönliche Dokumente.
+
 ## Was ist Wühlmaus?
 
 Wühlmaus soll Briefe, Rechnungen, Verträge und Bescheide selbstständig einlesen, in Ordner einsortieren und archivieren. Wenn du etwas brauchst, fragst du im Chat:
@@ -46,7 +49,7 @@ Du bekommst die Information selbst, das passende Dokument zum Öffnen und den Or
 
 ## Datenschutz
 
-- Wühlmaus ist für den Betrieb im eigenen Heimnetz gedacht, nicht als Dienst im Internet.
+- Deine Dokumente verwaltest du im eigenen Heimnetz, einen Wühlmaus-Dienst im Internet gibt es nicht.
 - Das Sprachmodell wählst du selbst. Läuft es ebenfalls im Heimnetz, bleiben die Dokumenttexte beim Fragen dort.
 - Ist kein Sprachmodell eingerichtet oder erreichbar, soll ein kleines eingebautes Modell einspringen, das ohne Verbindung nach außen auskommt.
 - Verbindungen nach außen, etwa zu E-Mail-Postfächern, Cloudspeichern oder zur Websuche, richtest du ausdrücklich selbst ein.
