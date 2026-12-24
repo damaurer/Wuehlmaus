@@ -75,6 +75,13 @@ describe('Sicherung', () => {
     expect(knopf('Jetzt sichern')!.disabled).toBe(false);
   });
 
+  it('nennt den Befehl zum Zurückspielen, sobald es etwas zurückzuspielen gibt', async () => {
+    const { seite } = await starte({ ...bereit, letzte: '2026-12-24T03:30:00Z', dateien: 12 });
+    expect(seite.querySelector('details code')?.textContent).toBe(
+      'docker compose run --rm backend sicherung-zurueckspielen',
+    );
+  });
+
   it('sagt nicht zweimal, dass das Ziel fehlt', async () => {
     const text = wortlaut('Der Ordner fehlt.');
     const { seite } = await starte({ ...bereit, zustand: 'NICHT_DA', text, warnung: text });

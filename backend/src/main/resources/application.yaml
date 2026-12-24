@@ -47,6 +47,7 @@ wuehlmaus:
     ordner: ''
     # Muss zur Version der Datenbank passen, also mindestens so neu sein.
     pg-dump: pg_dump
+    pg-restore: pg_restore
   # Der Ordner „Eingang“ in der Ablage. So oft wird nachgesehen, ob etwas Neues darin liegt.
   eingang:
     takt: 10s

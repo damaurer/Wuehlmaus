@@ -102,7 +102,7 @@ class SicherungsspeicherTest {
         List<Datei> dateien = Stream.of(inhalte)
                 .map(inhalt -> new Datei("Archiv/" + inhalt.sha256(), inhalt.sha256()))
                 .toList();
-        speicher.schliesseAb(new Verzeichnis(1, zeit, UUID.randomUUID(), dateien, List.of()));
+        speicher.schliesseAb(new Verzeichnis(1, zeit, UUID.randomUUID(), dateien, List.of(), null));
     }
 
     private Sicherungsspeicher speicher(int schluessel) {

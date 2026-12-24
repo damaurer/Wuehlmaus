@@ -359,6 +359,33 @@ compose up --no-build --wait || fehler 'Mit dem früheren Ziel für die Sicherun
 sichere '"hinweise":\[\]' 'Nach einer gelungenen Sicherung bleibt die Warnung stehen.'
 echo 'Ist das Ziel der Sicherung voll oder nicht da, erscheint eine Warnung, bis wieder eine gelingt.'
 
+# Wie auf einem neuen Gerät: Datenbank und Dateiablage sind weg, es bleiben Sicherung, Hauptschlüssel und .env.
+inhalt() {
+  for tabelle in person ordner dokument datei zugriff dokument_sichtbar abschnitt; do
+    sql "SELECT '$tabelle', count(*), md5(string_agg(t::text, '' ORDER BY t::text)) FROM $tabelle t"
+  done
+  docker run --rm --network none --entrypoint bash --volume wuehlmaus-pruefung_ablage:/ablage:ro wuehlmaus-backend \
+    -c 'cd /ablage && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum'
+}
+spiele_zurueck() { compose run --rm -T backend sicherung-zurueckspielen <<<1; }
+if spiele_zurueck; then fehler 'Zurückspielen geht, während das Backend läuft.'; fi
+compose stop backend
+inhalt_vorher=$(inhalt)
+grep -q 'Archiv/' <<<"$inhalt_vorher" || fehler 'Die Gegenprobe scheitert: In der Ablage liegt nichts.'
+if spiele_zurueck; then fehler 'Zurückspielen überschreibt eine eingerichtete Installation.'; fi
+[ "$(inhalt)" = "$inhalt_vorher" ] || fehler 'Ein abgelehntes Zurückspielen hat etwas geändert.'
+compose down
+docker volume rm wuehlmaus-pruefung_datenbank wuehlmaus-pruefung_ablage >/dev/null
+bericht=$(spiele_zurueck) || fehler 'Die Sicherung lässt sich nicht auf ein leeres System zurückspielen.'
+echo "$bericht"
+grep -q 'jede Tabelle hat so viele Zeilen' <<<"$bericht" || fehler 'Nach dem Zurückspielen fehlt der Bericht.'
+[ "$(inhalt)" = "$inhalt_vorher" ] || fehler 'Nach dem Zurückspielen ist nicht alles wie vorher.'
+compose up --no-build --wait || fehler 'Nach dem Zurückspielen wird die Anwendung nicht bereit.'
+warte_auf_hinweise '"hinweise":\[\]' 'Nach dem Zurückspielen ist etwas nicht zu gebrauchen.' 60
+gefunden=$(angemeldet -f --get --data-urlencode 'frage=Was kosten Müllabfuhr und Kehrdienst?' "$adresse/api/suche")
+grep -q '"titel":"Bescheid"' <<<"$gefunden" || fehler 'Nach dem Zurückspielen findet die Suche nichts.'
+echo 'Eine Sicherung lässt sich auf ein leeres System zurückspielen, danach ist alles wie vorher. Was eingerichtet ist, bleibt dabei unberührt.'
+
 sql "CREATE TABLE neustart_pruefung AS SELECT 'noch da' AS inhalt"
 compose down
 compose up --no-build --wait || fehler 'Die Container werden nach dem Neustart nicht bereit.'

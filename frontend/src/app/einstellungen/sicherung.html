@@ -42,6 +42,11 @@
   @if (stand.zustand === 'BEREIT' || stand.letzte) {
     <p role="status">{{ stand.laeuft ? t('sicherung.laeuft') : letzte() }}</p>
     <p class="neben">{{ t('sicherung.aufbewahrung') }}</p>
+    <details>
+      <summary>{{ t('sicherung.zurueckspielen') }}</summary>
+      <p>{{ t('sicherung.zurueckspielenErklaerung') }}</p>
+      <code dir="ltr">{{ zurueckspielen }}</code>
+    </details>
   }
   @if (stand.einrichtbar) {
     <button type="button" app-knopf art="haupt" [disabled]="beschaeftigt()" (click)="richteEin()">

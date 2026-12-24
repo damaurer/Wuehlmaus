@@ -1,10 +1,7 @@
 package io.github.damaurer.wuehlmaus.sicherung;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.OutputStream;
-import java.net.URI;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -27,7 +24,6 @@ class Datenbankabzug {
     }
 
     private static final Logger LOG = LoggerFactory.getLogger(Datenbankabzug.class);
-    private static final int HOECHSTENS_FEHLERTEXT = 2_000;
 
     private final String programm;
     private final Map<String, String> umgebung;
@@ -35,14 +31,9 @@ class Datenbankabzug {
     /** Als Besitzer der Datenbank, die anderen Rollen dürfen nicht alles lesen. */
     Datenbankabzug(@Value("${wuehlmaus.sicherung.pg-dump}") String programm, DataSourceProperties besitzer) {
         this.programm = programm;
-        URI adresse = URI.create(besitzer.determineUrl().substring("jdbc:".length()));
-        // Als Umgebung, denn die Befehlszeile eines Prozesses können andere sehen.
-        this.umgebung = Map.of(
-                "PGHOST", adresse.getHost(),
-                "PGPORT", String.valueOf(adresse.getPort() < 0 ? 5432 : adresse.getPort()),
-                "PGDATABASE", adresse.getPath().substring(1),
-                "PGUSER", besitzer.determineUsername(),
-                "PGPASSWORD", besitzer.determinePassword());
+        this.umgebung = Datenbankzugang.aus(
+                        besitzer.determineUrl(), besitzer.determineUsername(), besitzer.determinePassword())
+                .umgebung();
     }
 
     /** @param stand Name eines Snapshots, dessen Transaktion bis zum Ende offen bleiben muss */
@@ -59,7 +50,7 @@ class Datenbankabzug {
         try {
             prozess.getOutputStream().close();
             CompletableFuture<String> fehlertext = new CompletableFuture<>();
-            Thread.ofVirtual().start(() -> fehlertext.complete(lies(prozess.getErrorStream())));
+            Thread.ofVirtual().start(() -> fehlertext.complete(Fehlerausgabe.lies(prozess.getErrorStream())));
             prozess.getInputStream().transferTo(ziel);
             int ergebnis = prozess.waitFor();
             if (ergebnis != 0) {
@@ -69,16 +60,6 @@ class Datenbankabzug {
             }
         } finally {
             prozess.destroyForcibly();
-        }
-    }
-
-    private static String lies(InputStream fehler) {
-        try (fehler) {
-            String anfang = new String(fehler.readNBytes(HOECHSTENS_FEHLERTEXT), StandardCharsets.UTF_8).strip();
-            fehler.transferTo(OutputStream.nullOutputStream());
-            return anfang;
-        } catch (IOException e) {
-            return "";
         }
     }
 }

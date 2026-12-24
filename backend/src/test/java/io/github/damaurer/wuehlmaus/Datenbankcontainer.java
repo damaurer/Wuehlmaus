@@ -17,6 +17,11 @@ public class Datenbankcontainer {
 
     @Bean
     PostgreSQLContainer datenbank() throws IOException {
+        return neu();
+    }
+
+    /** Ein weiterer, wie auf einem neuen Gerät. Starten und beenden muss ihn der Test. */
+    public static PostgreSQLContainer neu() throws IOException {
         return new PostgreSQLContainer(DockerImageName.parse(imageImBetrieb()).asCompatibleSubstituteFor("postgres"))
                 .withDatabaseName("wuehlmaus")
                 .withUsername("wuehlmaus")
@@ -29,19 +34,19 @@ public class Datenbankcontainer {
             angaben.add("spring.datasource.url", datenbank::getJdbcUrl);
             angaben.add("spring.datasource.username", datenbank::getUsername);
             angaben.add("spring.datasource.password", datenbank::getPassword);
-            angaben.add("wuehlmaus.sicherung.pg-dump", () -> pgDump(datenbank));
+            angaben.add("wuehlmaus.sicherung.pg-dump", () -> programm(datenbank, "pg_dump"));
         };
     }
 
-    /** Auf dem eigenen Rechner fehlt pg_dump oder ist zu alt. Das im Container passt immer. */
-    private static String pgDump(PostgreSQLContainer datenbank) {
+    /** Auf dem eigenen Rechner fehlen die Programme von PostgreSQL oder sind zu alt. Die im Container passen immer. */
+    public static String programm(PostgreSQLContainer datenbank, String name) {
         try {
-            Path skript = Files.createTempFile("pg_dump", ".sh");
+            Path skript = Files.createTempFile(name, ".sh");
             skript.toFile().deleteOnExit();
             Files.writeString(skript, """
                     #!/bin/sh
-                    exec docker exec -e PGPASSWORD -e PGUSER -e PGDATABASE %s pg_dump --host=localhost "$@"
-                    """.formatted(datenbank.getContainerId()));
+                    exec docker exec -i -e PGPASSWORD -e PGUSER -e PGDATABASE -e PGOPTIONS %s %s --host=localhost "$@"
+                    """.formatted(datenbank.getContainerId(), name));
             skript.toFile().setExecutable(true);
             return skript.toString();
         } catch (IOException e) {

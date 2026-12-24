@@ -33,6 +33,14 @@
       />
       <button type="submit" app-knopf art="haupt">{{ t('konto.anlegen') }}</button>
     </form>
+    <details>
+      <summary>{{ t('anmeldung.schonSicherung') }}</summary>
+      <p>{{ t('anmeldung.zurueckspielen') }}</p>
+      <ng-container *ngTemplateOutlet="befehl; context: { $implicit: haltBackendAn }" />
+      <ng-container *ngTemplateOutlet="befehl; context: { $implicit: spielZurueck }" />
+      <ng-container *ngTemplateOutlet="befehl; context: { $implicit: starte }" />
+      <p>{{ t('anmeldung.nachZurueckspielen') }}</p>
+    </details>
   }
   @case ('anmelden') {
     <h1 tabindex="-1">{{ t('anmeldung.anmelden') }}</h1>

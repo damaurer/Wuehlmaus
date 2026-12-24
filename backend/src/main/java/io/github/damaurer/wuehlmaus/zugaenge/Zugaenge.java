@@ -149,6 +149,20 @@ public class Zugaenge implements SmartInitializingSingleton {
         return Optional.ofNullable(schluessel).map(aktuell -> aktuell.ableitung(zweck));
     }
 
+    /**
+     * Wie {@link #ableitung(String)}, für jede Version des Hauptschlüssels eine, die neueste zuerst. Nur für Befehle am
+     * Gerät, die ohne die Anwendung laufen.
+     *
+     * @return leer, wenn die Datei fehlt oder unbrauchbar ist
+     */
+    public static List<SecretKey> ableitungen(Path datei, String zweck) {
+        try {
+            return Hauptschluessel.lies(datei).ableitungen(zweck);
+        } catch (Unbrauchbar e) {
+            return List.of();
+        }
+    }
+
     private Hauptschluessel schluessel() {
         if (schluessel == null) {
             throw new IllegalStateException("Der Hauptschlüssel fehlt oder ist unbrauchbar.");

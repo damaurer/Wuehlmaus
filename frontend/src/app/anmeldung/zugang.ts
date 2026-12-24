@@ -27,6 +27,10 @@ export class Zugang {
   protected readonly anmeldung = inject(Anmeldung);
   protected readonly zugangWiederherstellen = befehl('zugang-wiederherstellen');
   protected readonly einrichtungscode = befehl('einrichtungscode');
+  protected readonly haltBackendAn = 'docker compose stop backend'.split(' ');
+  protected readonly spielZurueck =
+    'docker compose run --rm backend sicherung-zurueckspielen'.split(' ');
+  protected readonly starte = 'docker compose up --detach --wait'.split(' ');
 
   protected readonly zurueckgesetzt = computed(() => {
     const angabe = this.anmeldung.person()?.passwortZurueckgesetzt;
