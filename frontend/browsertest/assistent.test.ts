@@ -326,6 +326,7 @@ test('Dokumente sind von selbst eingeordnet, erfundene Angaben fehlen', async ({
     .filter({ hasText: 'Bescheid.pdf' })
     .getByRole('link', { name: 'Bescheid' })
     .click();
+  await expect(page.getByRole('heading', { name: 'Bescheid', level: 1 })).toBeVisible();
   const einordnung = page.locator('section').filter({
     has: page.getByRole('heading', { name: 'Einordnung' }),
   });

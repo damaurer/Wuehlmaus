@@ -22,7 +22,7 @@ record Haushalt(List<Person> personen) {
 
     private static final int UM_DAS_UND = 2;
 
-    /** Zum Beispiel „Herrn Jonas Beispiel“ und darunter „Frau Mira Beispiel“ */
+    /** Zum Beispiel „Herrn Jonas Beispiel, Frau Mira Beispiel“, auch auf zwei Zeilen */
     private static final int WOERTER_ANSCHRIFT = 8;
 
     private static final Pattern WORTGRENZE = Pattern.compile("[^\\p{L}]+");
@@ -57,17 +57,18 @@ record Haushalt(List<Person> personen) {
      */
     boolean gemeinsamGenannt(String text) {
         List<String> zeilen = text.lines().filter(not(String::isBlank)).toList();
-        return IntStream.range(0, zeilen.size())
-                .anyMatch(i -> verbunden(zeilen.get(i))
-                        || i > 0
-                                && nenntEinen(zeilen.get(i - 1))
-                                && nenntMehrere(zeilen.get(i - 1) + " " + zeilen.get(i)));
+        return verbunden(text)
+                || IntStream.range(0, zeilen.size())
+                        .anyMatch(i -> nenntMehrere(zeilen.get(i))
+                                || i > 0
+                                        && nenntEinen(zeilen.get(i - 1))
+                                        && nenntMehrere(zeilen.get(i - 1) + " " + zeilen.get(i)));
     }
 
-    /** Zwei Namen mit „und“ dazwischen und höchstens Anrede und Nachname dabei */
-    private boolean verbunden(String zeile) {
+    /** Zwei Namen mit „und“ dazwischen und höchstens Anrede und Nachname dabei, auch über das Ende der Zeile hinweg */
+    private boolean verbunden(String text) {
         List<String> woerter = WORTGRENZE
-                .splitAsStream(zeile.replace("&", " und "))
+                .splitAsStream(text.replace("&", " und "))
                 .filter(not(String::isEmpty))
                 .toList();
         return IntStream.range(0, woerter.size())

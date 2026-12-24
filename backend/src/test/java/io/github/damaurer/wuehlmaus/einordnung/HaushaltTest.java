@@ -43,7 +43,7 @@ class HaushaltTest {
                 .isTrue();
         assertThat(HAUSHALT.gemeinsamGenannt("Herrn Jonas Beispiel\nFrau Mira Beispiel\nAhornweg 7"))
                 .isTrue();
-        assertThat(HAUSHALT.gemeinsamGenannt("Mieter sind Jonas Beispiel und Mira Beispiel, wohnhaft im Ahornweg 7"))
+        assertThat(HAUSHALT.gemeinsamGenannt("Mieter sind Jonas Beispiel und\nMira Beispiel, wohnhaft im Ahornweg 7"))
                 .isTrue();
         assertThat(HAUSHALT.gemeinsamGenannt("Herrn Jonas Beispiel\nAhornweg 7\nWir haben den Vertrag von Mira Beispiel"
                         + " zu Ihrer Person geprüft und schicken ihn zurück."))
