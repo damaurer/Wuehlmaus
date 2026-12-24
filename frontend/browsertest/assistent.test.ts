@@ -243,3 +243,26 @@ test('findet sich nichts, geht die Suche auf Wunsch bei allen weiter', async ({ 
   expect(zuletztGefragt).toContain('Zusammen geht es um: Was kostet mein Luftschiff?');
   await expect(page.getByRole('button', { name: 'Bei allen suchen' })).toHaveCount(0);
 });
+
+test('ein Dokument heißt erst nach der Bestätigung anders, und das lässt sich zurücknehmen', async ({
+  page,
+}) => {
+  await schreibe(page, 'Benenne Bescheid in „Gebühren 2025“ um');
+  const antwort = nachrichten(page).last();
+  const karte = antwort.getByRole('region', { name: 'Titel ändern' });
+  const titel = antwort.getByRole('article').getByRole('heading');
+  await expect(karte).toContainText('Betrifft ein Dokument.');
+  await expect(titel).toHaveText('Bescheid');
+  await passtInDieBreite(page);
+
+  await karte.getByRole('button', { name: 'Ausführen' }).click();
+  await expect(karte).toContainText('Ausgeführt.');
+  await expect(titel).toHaveText('Gebühren 2025');
+  await page.reload();
+  await expect(titel).toHaveText('Gebühren 2025');
+
+  await karte.getByRole('button', { name: 'Rückgängig machen' }).click();
+  await expect(karte).toContainText('Rückgängig gemacht.');
+  await expect(titel).toHaveText('Bescheid');
+  await expect(karte.getByRole('button')).toHaveCount(0);
+});

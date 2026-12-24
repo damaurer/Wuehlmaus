@@ -6,9 +6,12 @@ import static java.util.stream.Collectors.toList;
 import static java.util.stream.Collectors.toMap;
 import static java.util.stream.Collectors.toSet;
 
+import io.github.damaurer.wuehlmaus.aktionen.Aktionen;
+import io.github.damaurer.wuehlmaus.aktionen.Aktionen.Aktionskarte;
 import io.github.damaurer.wuehlmaus.api.Abgelehnt;
 import io.github.damaurer.wuehlmaus.api.NichtGefunden;
 import io.github.damaurer.wuehlmaus.assistent.Antwortlauf.Stand;
+import io.github.damaurer.wuehlmaus.assistent.Auftragsannahme.Ergebnis;
 import io.github.damaurer.wuehlmaus.assistent.Grundlagen.Grundlage;
 import io.github.damaurer.wuehlmaus.assistent.Grundlagen.Runde;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
@@ -117,6 +120,8 @@ public class Gespraeche {
      * @param beleglage fehlt, wenn es nichts zu belegen gab
      * @param unbelegt Nummern, Beträge und Daten in {@code text}, die in keiner Textstelle stehen
      * @param gesucht fehlt, wenn es nichts zu suchen gab, etwa nach einem Gruß
+     * @param auftrag die Person wollte etwas ändern, darauf hat die App geantwortet und nicht das LLM
+     * @param aktion die Änderung, über die sie entscheidet
      */
     public record Nachricht(
             UUID id,
@@ -128,7 +133,9 @@ public class Gespraeche {
             List<Karte> karten,
             @Nullable Beleglage beleglage,
             List<Marke> unbelegt,
-            @Nullable Gesucht gesucht) {}
+            @Nullable Gesucht gesucht,
+            boolean auftrag,
+            @Nullable Aktionskarte aktion) {}
 
     /** @param nachrichten die älteste zuerst, auf jede Frage folgt eine Antwort */
     public record Gespraech(UUID id, String titel, List<Nachricht> nachrichten) {}
@@ -138,18 +145,24 @@ public class Gespraeche {
     private final Antworten antworten;
     private final Grundlagen grundlagen;
     private final Dokumente dokumente;
+    private final Auftragsannahme auftragsannahme;
+    private final Aktionen aktionen;
 
     Gespraeche(
             JdbcClient jdbc,
             TransactionTemplate transaktion,
             Antworten antworten,
             Grundlagen grundlagen,
-            Dokumente dokumente) {
+            Dokumente dokumente,
+            Auftragsannahme auftragsannahme,
+            Aktionen aktionen) {
         this.jdbc = jdbc;
         this.transaktion = transaktion;
         this.antworten = antworten;
         this.grundlagen = grundlagen;
         this.dokumente = dokumente;
+        this.auftragsannahme = auftragsannahme;
+        this.aktionen = aktionen;
     }
 
     /** Das mit der neuesten Frage zuerst. */
@@ -207,6 +220,9 @@ public class Gespraeche {
         Thread.ofVirtual().name("antwort").start(() -> {
             try {
                 Zugriff.alsPerson(ich, () -> {
+                    if (erledige(ich, ergebnis, frage, lauf[0])) {
+                        return null;
+                    }
                     Grundlage grundlage = grundlagen.ermittle(ich, antwort.id(), frage, frueher, vorige);
                     lauf[0].zeige(grundlage.karten());
                     antworten.antworte(
@@ -221,6 +237,56 @@ public class Gespraeche {
             }
         });
         return ergebnis;
+    }
+
+    /**
+     * Beantwortet einen Auftrag gleich selbst. Dokumenttext spielt dabei keine Rolle, und das LLM erfährt
+     * auch später nichts davon.
+     *
+     * @return ob die Nachricht einer war
+     */
+    private boolean erledige(UUID ich, Gespraech gespraech, String frage, Antwortlauf lauf) {
+        List<Nachricht> nachrichten = gespraech.nachrichten();
+        Nachricht antwort = nachrichten.getLast();
+        Nachricht vorige = nachrichten.size() < 4 ? null : nachrichten.get(nachrichten.size() - 3);
+        try {
+            Ergebnis ergebnis = auftragsannahme.nimmAn(ich, frage, vorige);
+            if (ergebnis == null) {
+                return false;
+            }
+            transaktion.executeWithoutResult(status -> {
+                // Der Text nennt Titel. Sind die Dokumente später beschränkt, verschwindet er.
+                jdbc.sql("select merke_belege(?, ?, '{}')")
+                        .params(
+                                antwort.id(),
+                                ergebnis.dokumente().stream().map(Dokument::id).toArray(UUID[]::new))
+                        .query((zeile, nr) -> true)
+                        .list();
+                jdbc.sql("update nachricht set text = ?, zustand = 'fertig', auftrag = true where id = ?")
+                        .params(ergebnis.text(), antwort.id())
+                        .update();
+                if (ergebnis.plan() != null) {
+                    int nr = 1;
+                    for (Dokument dokument : ergebnis.dokumente()) {
+                        jdbc.sql("insert into nachricht_dokument (nachricht_id, nr, dokument_id, seite)"
+                                        + " values (?, ?, ?, 1)")
+                                .params(antwort.id(), nr++, dokument.id())
+                                .update();
+                    }
+                    aktionen.plane(ich, antwort.id(), ergebnis.plan());
+                }
+            });
+            lauf.beende(finde(ich, gespraech.id(), antwort.id()));
+        } catch (RuntimeException e) {
+            LOG.error("Ein Auftrag aus dem Chat ließ sich nicht vorbereiten", e);
+            lauf.beende(speichere(
+                    antwort,
+                    "",
+                    Zustand.GESCHEITERT,
+                    "Das hat nicht geklappt. Versuche es gleich noch einmal.",
+                    new Grundlage(List.of(), Vorlage.LEER, List.of(), "", null)));
+        }
+        return true;
     }
 
     /** Was eine Antwort bisher ergeben hat. Das Warten übernimmt der Aufrufer mit dem Ergebnis. */
@@ -325,7 +391,9 @@ public class Gespraeche {
                         .toList(),
                 pruefung.beleglage(),
                 pruefung.unbelegt(),
-                grundlage.gesucht());
+                grundlage.gesucht(),
+                false,
+                null);
         try {
             transaktion.executeWithoutResult(status -> {
                 jdbc.sql("""
@@ -361,7 +429,9 @@ public class Gespraeche {
                     fertig.karten(),
                     fertig.beleglage(),
                     fertig.unbelegt(),
-                    fertig.gesucht());
+                    fertig.gesucht(),
+                    false,
+                    null);
         }
     }
 
@@ -390,14 +460,16 @@ public class Gespraeche {
                                 n.karten(),
                                 n.beleglage(),
                                 n.unbelegt(),
-                                n.gesucht())
+                                n.gesucht(),
+                                n.auftrag(),
+                                n.aktion())
                         : n)
                 .toList();
     }
 
     private List<Nachricht> ausDatenbank(UUID ich, UUID gespraech) {
         List<Nachricht> nachrichten = jdbc.sql("""
-                        select n.id, n.rolle, n.zustand, n.hinweis, n.erstellt_am, n.beleglage, n.unbelegt,
+                        select n.id, n.rolle, n.zustand, n.hinweis, n.erstellt_am, n.beleglage, n.unbelegt, n.auftrag,
                                nachrichtentext(n.id) as text, n.gesucht, coalesce(n.gesucht_bei, '{}') as gesucht_bei,
                                array(select p.name from person p where p.id = any (n.gesucht_bei)
                                       order by lower(p.name)) as gesucht_namen
@@ -409,6 +481,12 @@ public class Gespraeche {
                 .list();
         // Erst danach: Sonst fehlten einer Antwort, die gerade fertig wird, ihre Quellen.
         Map<UUID, List<Karte>> karten = karten(ich, gespraech);
+        Map<UUID, Aktionskarte> zurAktion = aktionen.zu(
+                ich,
+                nachrichten.stream()
+                        .filter(Nachricht::auftrag)
+                        .map(Nachricht::id)
+                        .toList());
         return nachrichten.stream()
                 .map(n -> new Nachricht(
                         n.id(),
@@ -420,7 +498,9 @@ public class Gespraeche {
                         karten.getOrDefault(n.id(), List.of()),
                         n.beleglage(),
                         n.unbelegt(),
-                        n.gesucht()))
+                        n.gesucht(),
+                        n.auftrag(),
+                        zurAktion.get(n.id())))
                 .toList();
     }
 
@@ -456,12 +536,15 @@ public class Gespraeche {
         return nachricht.zustand() == Zustand.LAEUFT && !antworten.laeuft(nachricht.id());
     }
 
-    /** Fragen ohne Antwort fehlen, denn viele Modelle verlangen, dass sich beide abwechseln. */
+    /**
+     * Fragen ohne Antwort fehlen, denn viele Modelle verlangen, dass sich beide abwechseln. Aufträge fehlen,
+     * sonst schriebe das LLM selbst, es habe etwas vorbereitet.
+     */
     private static List<Runde> frueher(List<Nachricht> nachrichten) {
         List<Runde> ergebnis = new ArrayList<>();
         for (int i = 0; i < nachrichten.size() - 2; i += 2) {
             Nachricht antwort = nachrichten.get(i + 1);
-            if (!antwort.text().isBlank()) {
+            if (!antwort.text().isBlank() && !antwort.auftrag()) {
                 ergebnis.add(new Runde(antwort.id(), nachrichten.get(i).text(), antwort.text(), antwort.unbelegt()));
             }
         }
@@ -483,7 +566,7 @@ public class Gespraeche {
         return zeile.substring(0, ende) + " …";
     }
 
-    /** Noch ohne Karten. */
+    /** Noch ohne Dokumente und Aktion. */
     private static Nachricht lies(UUID ich, ResultSet zeile) throws SQLException {
         UUID id = zeile.getObject("id", UUID.class);
         String text = zeile.getString("text");
@@ -508,6 +591,8 @@ public class Gespraeche {
                     List.of(),
                     null,
                     List.of(),
+                    null,
+                    zeile.getBoolean("auftrag"),
                     null);
         }
         String lage = zeile.getString("beleglage");
@@ -524,7 +609,9 @@ public class Gespraeche {
                 IntStream.range(0, grenzen.length / 2)
                         .mapToObj(i -> new Marke(grenzen[2 * i], grenzen[2 * i + 1]))
                         .toList(),
-                gesucht);
+                gesucht,
+                zeile.getBoolean("auftrag"),
+                null);
     }
 
     private static Instant zeit(ResultSet zeile, String spalte) throws SQLException {

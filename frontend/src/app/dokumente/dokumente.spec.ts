@@ -155,7 +155,7 @@ describe('Dokumente', () => {
     expect(text('.wort')).toEqual(['Kaution']);
     expect(seite().querySelector<HTMLElement>('.wort')?.style.left).toBe('16%');
     expect(ziel.mock.contexts).toEqual([seite().querySelector('.wort')]);
-    expect(text('dd')[0]).toBe('Erika, Max');
+    expect(text('dd').slice(0, 2)).toEqual(['7', 'Erika, Max']);
     expect(seite().querySelector('a[download]')?.getAttribute('href')).toBe(
       '/api/dokumente/7/datei?ngsw-bypass',
     );

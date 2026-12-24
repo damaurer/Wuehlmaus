@@ -137,6 +137,7 @@ Jedes Paket direkt unter `io.github.damaurer.wuehlmaus` ist ein Modul. Wofür es
 | `einlesen` | Dateien in Quellen finden und zu Dokumenten machen |
 | `texte` | Text je Seite und Vorschaubild aus den Dateien gewinnen, Seiten als Bild zeigen |
 | `suche` | Suchindex, also Text in Abschnitten mit Volltext und Vektor, und die Suche darin |
+| `aktionen` | Bestätigungskarten: Änderungen aus dem Chat vorbereiten, ausführen und zurücknehmen |
 | `assistent` | Gespräche mit dem Assistenten und die Antworten des LLM |
 | `betrieb` | Zustand der Anwendung und Protokolldateien |
 | `datenbank`, `api` | Grundlage für alle anderen |
@@ -190,7 +191,7 @@ Was daraus folgt, rechnen Trigger bei jeder Änderung aus. Das Ergebnis steht in
 | `app/bausteine/` | Wiederverwendbare Teile: `app-seite` (Überschrift und Inhalt), `app-knopf`, `app-symbol`, `app-formular` und `app-eingabe` |
 | `app/anmeldung/` | Wer angemeldet ist, und alles, was vor dem Menü steht |
 | `app/dokumente/` | Suche, Trefferliste, die Karte eines gefundenen Dokuments (`app-dokumentkarte`), Betrachter, die Seite eines Dokuments und der Stand des Einlesens |
-| `app/assistent/` | Gespräche, Eingabefeld und die Antwort, während sie entsteht |
+| `app/assistent/` | Gespräche, Eingabefeld, die Antwort, während sie entsteht, und die Bestätigungskarte (`app-aktionskarte`) |
 | `app/rahmen/` | Menü, Hinweis ohne Heimnetz, Installation als App, neue Version |
 
 - **Neuer Bereich:** `app/rahmen/bereiche.ts` nennt alle Bereiche des Menüs. Fehlt `laden`, ist der Bereich noch leer und bleibt ausgeblendet. Mit `laden` erscheint er in Menü und Leiste und bekommt seine Adresse, `unterseiten` ergänzt weitere.
@@ -452,6 +453,24 @@ Das LLM benutzt nur, wer sich von der Klasse `Llm` im Modul `modelle` mit `model
 - **Grenzen:** 4.000 Zeichen je Nachricht, 20.000 je Antwort, eine Antwort zur Zeit je Gespräch. Kommt fünf Minuten lang kein Wort, gilt sie als gescheitert.
 - **Abbrechen:** Die Antwort endet sofort, die Verbindung zum LLM mit seinem nächsten Wort. Aus einem anderen Thread getrennt bliebe sie offen, und das LLM schriebe weiter.
 
+### Änderungen aus dem Chat
+
+Aus dem Chat ändert sich nur etwas über eine Bestätigungskarte. `Aktionen` speichert die geplante Änderung in der Tabelle `aktion` und zeigt sie bei der Antwort. Erst wenn die Person „Ausführen“ tippt, geschieht genau das Gespeicherte:
+
+| Zustand | Heißt |
+| --- | --- |
+| `OFFEN` | Es ist noch nichts geschehen. Nach einer Stunde ist die Karte `ABGELAUFEN` |
+| `AUSGEFUEHRT` | Lässt sich zurücknehmen, solange sich seitdem nichts daran geändert hat |
+| `ABGELEHNT`, `ZURUECKGENOMMEN` | Hier geht nichts mehr |
+
+- **Nur einmal:** Zustand, Änderung und Protokoll stehen in einer Transaktion. Wer gleichzeitig noch einmal tippt, wartet und wird dann abgelehnt.
+- **Genau diese Karte:** Die Oberfläche schickt den `pruefwert` der Karte mit, einen Hash über alles Gespeicherte. Passt er nicht, wird nichts ausgeführt.
+- **Rechte:** Fremde Karten gibt es nicht. Darf die Person eines der Dokumente nicht mehr sehen, gibt es auch ihre Karte nicht mehr. Beim Ausführen prüft die Aktion die Rechte noch einmal selbst.
+- **Protokoll:** `aktion_ausgefuehrt`, `aktion_abgelehnt` und `aktion_zurueckgenommen` mit der Id der Karte als `vorgang_id`, dazu der Eintrag der Änderung selbst.
+- **Neue Aktion:** eine Bean vom Typ `Aktionsart` in dem Modul, dem die Änderung gehört, Beispiel `Titelaenderung`. Ihre Angaben enthalten auch den Stand davor. Weicht er beim Ausführen oder Zurücknehmen ab, lehnt sie ab. Die Vorschau nennt alles, was sich ändert.
+- **Aufträge erkennt** bisher `Umbenennung`, etwa „Benenne Dokument 12 in „Mietvertrag“ um“. Das sind feste Regeln und kein LLM, der Auftrag kommt also nie aus einem Dokument. `Auftragsannahme` sucht das Dokument nach Nummer, Titel oder in der vorigen Antwort und fragt nach, wenn das nicht eindeutig ist.
+- **Ohne LLM:** Auf einen Auftrag antwortet die App selbst (`nachricht.auftrag`). Das LLM erfährt auch später nichts davon, sonst behauptet es irgendwann selbst, etwas vorbereitet zu haben.
+
 ### Nach wem gefragt ist
 
 `Fragedeutung` liest aus jeder Nachricht, wessen Dokumente gemeint sind, um welche Jahre es geht und ob sie an die vorige anknüpft. Das sind feste Regeln und kein LLM, denn davon hängt ab, wessen Nummer in der Antwort steht:
@@ -539,7 +558,7 @@ Für Docker gibt es zwei Skripte. Sie prüfen die Images, die `docker compose bu
 | Skript | Prüft |
 | --- | --- |
 | `deploy/pruefung/image-inhalt.sh` | In den Images liegen nur die fertige Anwendung und Pakete der Distribution, kein Quelltext, kein README, kein Wiki |
-| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel, ohne Dateiablage oder mit einem ausgeschalteten LLM läuft die Anwendung mit einem Hinweis weiter, das Backend erreicht das eigene Gerät und sonst nur eingestellte Ziele, das eingebaute Modell wird einmal geladen und hat keinen Weg ins Internet, jeder Abschnitt hat Volltext und Vektor, die Suche findet ein Dokument nach seiner Bedeutung, vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, und bleiben unverändert, im Browser lassen sie sich suchen, öffnen und herunterladen, eine beschädigte Datei steht nur beim Stand des Einlesens und lässt sich ergänzen, im Chat erscheint eine Antwort Wort für Wort und übersteht das Neuladen, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
+| `deploy/pruefung/betrieb.sh` | Startseite und Backend antworten, ohne Anmeldung ist nichts anderes erreichbar, nichts kommt von fremden Servern, Geräte speichern keine Antworten, nur das Frontend hat einen Port, kein Container läuft als root, ohne Hauptschlüssel, ohne Dateiablage oder mit einem ausgeschalteten LLM läuft die Anwendung mit einem Hinweis weiter, das Backend erreicht das eigene Gerät und sonst nur eingestellte Ziele, das eingebaute Modell wird einmal geladen und hat keinen Weg ins Internet, jeder Abschnitt hat Volltext und Vektor, die Suche findet ein Dokument nach seiner Bedeutung, vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, und bleiben unverändert, im Browser lassen sie sich suchen, öffnen und herunterladen, eine beschädigte Datei steht nur beim Stand des Einlesens und lässt sich ergänzen, im Chat erscheint eine Antwort Wort für Wort und übersteht das Neuladen, ein Dokument lässt sich dort umbenennen und wieder zurück, ein Neustart verliert keine Daten, das Protokoll enthält keine Inhalte |
 
 `betrieb.sh` startet ein eigenes Compose-Projekt auf Port 18080 und räumt es wieder ab. Eine laufende Installation bleibt unberührt. Es braucht Node.js, `npm ci` in `frontend/` und einmal `npx playwright install chromium`.
 

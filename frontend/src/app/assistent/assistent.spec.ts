@@ -35,6 +35,7 @@ describe('Assistent', () => {
     erstelltAm: am,
     karten: [],
     unbelegt: [],
+    auftrag: false,
   };
   const offen = {
     id: 'a1',
@@ -44,6 +45,7 @@ describe('Assistent', () => {
     erstelltAm: am,
     karten: [],
     unbelegt: [],
+    auftrag: false,
   };
   const gespraech = { id: 'g1', titel: 'Hallo', nachrichten: [frage, offen] };
   let http: HttpTestingController;
@@ -254,6 +256,86 @@ describe('Assistent', () => {
     expect(text('li > .neben')[0]).toBe('Gesucht in den Dokumenten von Anna und den gemeinsamen.');
     const mehr = seite().querySelector('li > a.neben')!.getAttribute('href');
     expect(mehr).toBe('/dokumente?frage=Annas%20Nummer%20vom%20Vorjahr&wer=alle');
+  });
+
+  describe('bei einer vorbereiteten Änderung', () => {
+    const aktion = {
+      id: 'k1',
+      vorschau: {
+        titel: 'Titel ändern',
+        aenderungen: [{ was: 'Titel', vorher: 'Scan 004', nachher: 'Mietvertrag' }],
+      },
+      dokumente: 1,
+      zustand: 'OFFEN',
+      gueltigBis: am,
+      pruefwert: 'p1',
+    };
+    const dokument = {
+      id: 'd1',
+      nummer: 7,
+      titel: 'Scan 004',
+      gemeinsam: true,
+      erstelltAm: am,
+      besitzer: [],
+    };
+    const mitAktion = (zustand: string) => ({
+      ...gespraech,
+      nachrichten: [
+        frage,
+        {
+          ...offen,
+          zustand: 'FERTIG',
+          text: 'Vorbereitet.',
+          karten: [{ nr: 1, dokument, seite: 1, quelle: false }],
+          auftrag: true,
+          aktion: { ...aktion, zustand },
+        },
+      ],
+    });
+    const adresse = '/api/aktionen/k1/';
+
+    beforeEach(async () => {
+      await oeffne('/assistent?gespraech=g1');
+      await beantworte('GET', '/api/gespraeche/g1', mitAktion('OFFEN'));
+    });
+
+    it('ändert erst nach dem Tippen und nur einmal, danach geht es rückgängig', async () => {
+      expect(text('app-aktionskarte dt')).toEqual(['Titel bisher', 'Titel neu']);
+      expect(text('app-aktionskarte dd')).toEqual(['Scan 004', 'Mietvertrag']);
+      expect(text('app-aktionskarte')[0]).toContain('Betrifft ein Dokument.');
+      expect(text('li > a.neben')).toEqual([]);
+
+      knopf('Ausführen')!.click();
+      knopf('Ausführen')!.click();
+      expect((await beantworte('POST', `${adresse}ausfuehrung`, null, 204)).body).toEqual({
+        pruefwert: 'p1',
+      });
+      expect(text('.stand')).toEqual(['Ausgeführt.']);
+      expect(document.activeElement?.classList).toContain('stand');
+      expect(knopf('Ausführen')).toBeUndefined();
+      await beantworte('GET', '/api/gespraeche/g1', mitAktion('AUSGEFUEHRT'));
+
+      knopf('Rückgängig machen')!.click();
+      await beantworte('POST', `${adresse}ruecknahme`, null, 204);
+      expect(text('.stand')).toEqual(['Rückgängig gemacht.']);
+      expect(text('app-aktionskarte button')).toEqual([]);
+    });
+
+    it('lässt sich verwerfen', async () => {
+      knopf('Verwerfen')!.click();
+      await beantworte('POST', `${adresse}ablehnung`, null, 204);
+      expect(text('.stand')[0]).toContain('Verworfen');
+      expect(text('app-aktionskarte button')).toEqual([]);
+    });
+
+    it('zeigt, warum es nicht mehr geht, und den neuen Stand', async () => {
+      knopf('Ausführen')!.click();
+      await beantworte('POST', `${adresse}ausfuehrung`, { detail: 'Abgelaufen, leider.' }, 409);
+      expect(text('app-aktionskarte [role=alert]')).toEqual(['Abgelaufen, leider.']);
+      await beantworte('GET', '/api/gespraeche/g1', mitAktion('ABGELAUFEN'));
+      expect(text('.stand')[0]).toContain('Es hat sich nichts geändert.');
+      expect(text('app-aktionskarte button')).toEqual([]);
+    });
   });
 
   it('nimmt eine laufende Antwort nach dem Neuladen wieder auf und bricht sie ab', async () => {
