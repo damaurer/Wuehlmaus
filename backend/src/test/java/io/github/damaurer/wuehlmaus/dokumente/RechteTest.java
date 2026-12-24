@@ -151,11 +151,34 @@ class RechteTest {
                                             + "/ruecknahme")
                                     .with(csrf()))),
                     Map.entry(
+                            "GET /api/vorschlaege",
+                            List.of(
+                                    geheim -> get("/api/vorschlaege?alle=true"),
+                                    geheim -> get("/api/vorschlaege?besitzer=" + geheim.besitzerin()))),
+                    Map.entry("GET /api/vorschlaege/anzahl", List.of(geheim -> get("/api/vorschlaege/anzahl"))),
+                    // Die Einordnung gibt es nicht. Dass es eine andere gibt, erfährt nur die Besitzerin.
+                    Map.entry(
+                            "POST /api/vorschlaege/bestaetigung",
+                            List.of(geheim -> post("/api/vorschlaege/bestaetigung")
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"dokumente\": [" + auswahl(geheim) + "]}")
+                                    .with(csrf()))),
+                    Map.entry(
+                            "POST /api/dokumente/verschiebung",
+                            List.of(geheim -> post("/api/dokumente/verschiebung")
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"dokumente\": [" + auswahl(geheim) + "], \"gemeinsam\": true}")
+                                    .with(csrf()))),
+                    Map.entry(
                             "PUT /api/dokumente/{nummer}/angaben",
                             List.of(geheim -> put("/api/dokumente/" + geheim.nummer() + "/angaben")
                                     .contentType(MediaType.APPLICATION_JSON)
                                     .content("{\"titel\": \"Neu\"}")
                                     .with(csrf())))));
+
+    private static String auswahl(Geheim geheim) {
+        return "{\"nummer\": " + geheim.nummer() + ", \"einordnung\": \"" + UUID.randomUUID() + "\"}";
+    }
 
     @Autowired
     private MockMvc mockMvc;
@@ -392,10 +415,10 @@ class RechteTest {
         daten.aendere("""
                 with neu as (
                   insert into zuordnung (dokument_id, ordner_id, zustand, unsicher, teilweise_gelesen, gruende)
-                  select id, ordner_id, 'vorgeschlagen', false, false, '[]'
-                    from dokument where id = ? and ordner_id is not null returning id)
+                  select id, coalesce(ordner_id, ?), 'vorgeschlagen', false, false, '[]'
+                    from dokument where id = ? returning id)
                 insert into zuordnung_alternative select id, 1, ?, ? from neu
-                """, dokument, besitzerin, kategorie);
+                """, daten.ordner(null), dokument, besitzerin, kategorie);
         daten.aendere("""
                 insert into auftrag (art, vorrang, braucht_llm, zustand, versuche, fruehestens_am, beendet_am, angaben)
                 values ('text_gewinnen', 100, false, 'gescheitert', 5, now(), now(),

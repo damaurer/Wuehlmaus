@@ -6,6 +6,7 @@ import org.jspecify.annotations.Nullable;
 
 /** Stellen der App, zu denen eine Antwort führen kann. Steht kleingeschrieben in der Datenbank. */
 enum Sprungziel {
+    EINGANG(Text.von("sprung.eingang"), "/eingang", null),
     EINLESESTAND(Text.von("sprung.einlesestand"), "/dokumente/einlesen", null),
     EINSTELLUNGEN(Text.von("sprung.einstellungen"), "/einstellungen", null),
     KONTO(Text.von("sprung.konto"), "/einstellungen", "konto"),

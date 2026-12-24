@@ -126,7 +126,7 @@ class Einordnung implements Auftragsart {
     @Override
     public Abschluss fuehreAus(Auftrag auftrag) throws LlmNichtBereit {
         UUID dokument = UUID.fromString(auftrag.angaben().get(DOKUMENT));
-        if (zuordnungen.entschieden(dokument)) {
+        if (!zuordnungen.brauchtVorschlag(dokument)) {
             return Abschluss.NICHTS;
         }
         List<Seite> seiten = seiten(dokument);

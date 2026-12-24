@@ -49,10 +49,7 @@ class ZuruecklegenImChat implements Chatfunktion.Aendern {
         if (bezug == null) {
             return null;
         }
-        List<Dokument> gemeint = bezug.finde(dokumente, auftrag.ich(), auftrag.ich(), auftrag.vorige());
-        if (gemeint.isEmpty() && bezug.titel() != null) {
-            gemeint = bezug.finde(dokumente, auftrag.ich(), null, auftrag.vorige());
-        }
+        List<Dokument> gemeint = bezug.findeEigeneZuerst(dokumente, auftrag);
         if (gemeint.isEmpty()) {
             return new Vorbereitung(Dokumentbezug.unbekannt(BEISPIEL), null, List.of());
         }

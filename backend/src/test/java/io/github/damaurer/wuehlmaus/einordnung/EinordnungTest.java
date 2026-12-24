@@ -11,8 +11,9 @@ import io.github.damaurer.wuehlmaus.auftraege.Auftrag;
 import io.github.damaurer.wuehlmaus.auftraege.Auftragsart.Abschluss;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente;
-import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Alternative;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Einzelheiten;
+import io.github.damaurer.wuehlmaus.dokumente.Einordnungen.Alternative;
+import io.github.damaurer.wuehlmaus.dokumente.Einordnungen.Zustand;
 import io.github.damaurer.wuehlmaus.dokumente.Kategorien;
 import io.github.damaurer.wuehlmaus.dokumente.Testdokumente;
 import io.github.damaurer.wuehlmaus.dokumente.Zuordnungen.Grund;
@@ -24,6 +25,7 @@ import io.github.damaurer.wuehlmaus.personen.Testanmeldung;
 import io.github.damaurer.wuehlmaus.suche.Suchtestsatz;
 import io.github.damaurer.wuehlmaus.texte.TextGelesen;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -145,14 +147,20 @@ class EinordnungTest {
         assertThat(einzelheiten.dokument().titel()).isEqualTo("Einkommensteuer 2024");
         assertThat(einzelheiten.dokument().besitzer()).containsExactly(erikasName);
         assertThat(einzelheiten.dokument().gemeinsam()).isFalse();
-        assertThat(einzelheiten.einordnung())
-                .isEqualTo(new Dokumente.Einordnung(
-                        false,
-                        false,
-                        List.of(
-                                new Grund(Grundart.TEXTSTELLE, "Bescheid für 2024"),
-                                new Grund(Grundart.NENNT_PERSON, erikasName)),
-                        List.of(new Alternative(erikasName, "Bank"))));
+        var ergebnis = einzelheiten.einordnung();
+        assertThat(ergebnis.zustand()).isEqualTo(Zustand.VORGESCHLAGEN);
+        assertThat(ergebnis.fristBis())
+                .isBetween(
+                        Instant.now().plus(Duration.ofDays(7)).minusSeconds(60),
+                        Instant.now().plus(Duration.ofDays(7)));
+        assertThat(ergebnis.entschiedenVon()).isNull();
+        assertThat(ergebnis.unsicher()).isFalse();
+        assertThat(ergebnis.teilweiseGelesen()).isFalse();
+        assertThat(ergebnis.gruende())
+                .containsExactly(
+                        new Grund(Grundart.TEXTSTELLE, "Bescheid für 2024"),
+                        new Grund(Grundart.NENNT_PERSON, erikasName));
+        assertThat(ergebnis.alternativen()).containsExactly(new Alternative(erika, erikasName, "Bank"));
         assertThat(einwert("select jahr from dokument where id = ?", dokument)).isEqualTo("2024");
         assertThat(einwert("select zustand from zuordnung where dokument_id = ?", dokument))
                 .isEqualTo("vorgeschlagen");
@@ -239,7 +247,7 @@ class EinordnungTest {
         assertThat(einzelheiten.ordner()).containsExactly(erikasName, "Gesundheit", "2025");
         assertThat(einzelheiten.einordnung().unsicher()).isTrue();
         assertThat(einzelheiten.einordnung().alternativen())
-                .containsExactly(new Alternative(erikasName, "Versicherung"));
+                .containsExactly(new Alternative(erika, erikasName, "Versicherung"));
         assertThat(einzelheiten.einordnung().gruende()).contains(new Grund(Grundart.LIEBER_BESCHRAENKT, null));
         assertThat(einwert("select beschraenkt from dokument where id = ?", dokument))
                 .isEqualTo("t");
@@ -268,7 +276,7 @@ class EinordnungTest {
         assertThat(einzelheiten(danach).kategorie()).isEqualTo("Verein");
         assertThat(einzelheiten(danach).einordnung().gruende()).contains(new Grund(Grundart.AEHNLICHE, null));
         assertThat(einzelheiten(danach).einordnung().alternativen())
-                .containsExactly(new Alternative(erikasName, "Bank"));
+                .containsExactly(new Alternative(erika, erikasName, "Bank"));
 
         // Sonst verriete die Einordnung, dass es ein geheimes Dokument dieser Art gibt.
         daten.beschraenkeDokument(bestaetigt, erika);

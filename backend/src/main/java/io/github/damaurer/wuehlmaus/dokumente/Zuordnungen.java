@@ -1,7 +1,10 @@
 package io.github.damaurer.wuehlmaus.dokumente;
 
 import java.sql.Types;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -73,6 +76,9 @@ public class Zuordnungen {
             boolean teilweiseGelesen,
             List<Grund> gruende) {}
 
+    /** So lange kann man sich umentscheiden, danach gilt ein Vorschlag als angenommen. */
+    static final Duration FRIST = Duration.ofDays(7);
+
     private record Stand(@Nullable UUID kategorieId, boolean ergaenzt, boolean titelVonHand) {}
 
     private static final String RECHTSFORM =
@@ -82,8 +88,10 @@ public class Zuordnungen {
     private final Ordnerschema schema;
     private final JsonMapper json;
     private final Archivierung archivierung;
+    private final Clock uhr;
 
-    Zuordnungen(JdbcClient jdbc, Ordnerschema schema, JsonMapper json, Archivierung archivierung) {
+    Zuordnungen(JdbcClient jdbc, Ordnerschema schema, JsonMapper json, Archivierung archivierung, Clock uhr) {
+        this.uhr = uhr;
         this.jdbc = jdbc;
         this.schema = schema;
         this.json = json;
@@ -97,8 +105,20 @@ public class Zuordnungen {
                 .list();
     }
 
+    /**
+     * Ob ein Vorschlag noch etwas beiträgt. Hat ein Mensch den Ordner gewählt, bevor es einen gab, fehlen noch
+     * Titel, Absender und Datum.
+     */
+    public boolean brauchtVorschlag(UUID dokument) {
+        return !entschieden(dokument)
+                || jdbc.sql("select not exists (select from zuordnung where dokument_id = ? and not von_hand)")
+                        .param(dokument)
+                        .query(Boolean.class)
+                        .single();
+    }
+
     /** Ob ein Mensch schon entschieden hat, wohin es gehört. Dann bleibt es dabei. */
-    public boolean entschieden(UUID dokument) {
+    private boolean entschieden(UUID dokument) {
         return jdbc.sql("""
                         select exists (select from zuordnung
                                         where dokument_id = ? and zustand in ('bestaetigt', 'geaendert'))
@@ -106,7 +126,8 @@ public class Zuordnungen {
     }
 
     /**
-     * Wirkt sofort, die Datei folgt kurz danach (siehe {@link Archivierung}). Was ein Mensch angegeben hat, bleibt: Titel, Kategorie und eine bestätigte Zuordnung.
+     * Wirkt sofort, die Datei folgt kurz danach (siehe {@link Archivierung}). Was ein Mensch angegeben hat,
+     * bleibt: Titel, Kategorie und ein bestätigter oder gewählter Ordner.
      *
      * <p>Kommt neben dem Ziel auch eine Alternative infrage und nur deren Ordner ist beschränkt, geht das
      * Dokument dorthin. Zu Unrecht verborgen lässt es sich verschieben, zu Unrecht gezeigt ist es gesehen.
@@ -114,7 +135,12 @@ public class Zuordnungen {
     @Transactional(propagation = Propagation.MANDATORY)
     public void ordneZu(UUID dokument, Vorschlag vorschlag) {
         Stand vorher = stand(dokument, "").orElse(null);
-        if (vorher == null || entschieden(dokument)) {
+        if (vorher == null || !brauchtVorschlag(dokument)) {
+            return;
+        }
+        if (entschieden(dokument)) {
+            speichereAngaben(dokument, vorschlag);
+            archivierung.veranlasse(dokument);
             return;
         }
         List<Ziel> moeglich = new ArrayList<>();
@@ -144,13 +170,24 @@ public class Zuordnungen {
         if (!stand(dokument, " for no key update").equals(Optional.of(vorher)) || entschieden(dokument)) {
             throw new IllegalStateException("Jemand hat das Dokument gerade geändert");
         }
-        speichere(dokument, ordner, ziel, jahr, vorschlag);
-        jdbc.sql("update zuordnung set zustand = 'ersetzt' where dokument_id = ? and zustand <> 'ersetzt'")
-                .param(dokument)
-                .update();
+        speichereAngaben(dokument, vorschlag);
+        speichereOrt(
+                dokument,
+                ordner,
+                ziel.besitzer() == null ? List.of() : List.of(ziel.besitzer()),
+                ziel.besitzer() == null,
+                ziel.kategorie(),
+                jahr);
+        jdbc.sql("""
+                        insert into protokoll (art, nachher)
+                        select 'dokument_eingeordnet', jsonb_build_object('dokument', nummer, 'ordner', ordner_id)
+                          from dokument where id = ?
+                        """).param(dokument).update();
+        ersetze(dokument);
         UUID zuordnung = jdbc.sql("""
-                        insert into zuordnung (dokument_id, ordner_id, zustand, unsicher, teilweise_gelesen, gruende)
-                        values (:dokument, :ordner, 'vorgeschlagen', :unsicher, :teilweise, :gruende::jsonb)
+                        insert into zuordnung (dokument_id, ordner_id, zustand, unsicher, teilweise_gelesen, gruende,
+                                               frist_bis)
+                        values (:dokument, :ordner, 'vorgeschlagen', :unsicher, :teilweise, :gruende::jsonb, :frist)
                         returning id
                         """)
                 .param("dokument", dokument)
@@ -158,6 +195,7 @@ public class Zuordnungen {
                 .param("unsicher", vorschlag.unsicher() || ausgewichen)
                 .param("teilweise", vorschlag.teilweiseGelesen())
                 .param("gruende", json.writeValueAsString(gruende))
+                .param("frist", OffsetDateTime.now(uhr).plus(FRIST))
                 .query(UUID.class)
                 .single();
         for (int i = 0; i < moeglich.size(); i++) {
@@ -172,36 +210,55 @@ public class Zuordnungen {
         archivierung.veranlasse(dokument);
     }
 
-    private void speichere(UUID dokument, UUID ordner, Ziel ziel, @Nullable Integer jahr, Vorschlag vorschlag) {
-        jdbc.sql("delete from dokument_besitzer where dokument_id = ?")
-                .param(dokument)
-                .update();
-        if (ziel.besitzer() != null) {
-            jdbc.sql("insert into dokument_besitzer values (?, ?)")
-                    .params(dokument, ziel.besitzer())
-                    .update();
-        }
+    private void speichereAngaben(UUID dokument, Vorschlag vorschlag) {
         jdbc.sql("""
-                        with neu as (
-                          update dokument
-                             set ordner_id = :ordner, gemeinsam = :gemeinsam, kategorie_id = :kategorie, jahr = :jahr,
-                                 datum = :datum, absender_id = cast(:absender as uuid),
-                                 dokumenttyp_id = (select id from dokumenttyp where lower(name) = lower(:art)),
-                                 titel = case when titel_von_hand then titel else coalesce(:titel, titel) end
-                           where id = :dokument returning nummer)
-                        insert into protokoll (art, nachher)
-                        select 'dokument_eingeordnet', jsonb_build_object('dokument', nummer, 'ordner', :ordner::uuid)
-                          from neu
+                        update dokument
+                           set datum = :datum, absender_id = cast(:absender as uuid),
+                               dokumenttyp_id = (select id from dokumenttyp where lower(name) = lower(:art)),
+                               titel = case when titel_von_hand then titel else coalesce(:titel, titel) end
+                         where id = :dokument
                         """)
-                .param("ordner", ordner)
-                .param("gemeinsam", ziel.besitzer() == null)
-                .param("kategorie", ziel.kategorie())
-                .param("jahr", jahr, Types.SMALLINT)
                 .param("datum", vorschlag.datum(), Types.DATE)
                 .param("absender", vorschlag.absender() == null ? null : absender(vorschlag.absender()))
                 .param("art", vorschlag.art(), Types.VARCHAR)
                 .param("titel", vorschlag.titel(), Types.VARCHAR)
                 .param("dokument", dokument)
+                .update();
+    }
+
+    /** Wem es gehört und wo es liegt. Den Ordner muss es schon geben. */
+    void speichereOrt(
+            UUID dokument,
+            UUID ordner,
+            List<UUID> besitzer,
+            boolean gemeinsam,
+            @Nullable UUID kategorie,
+            @Nullable Integer jahr) {
+        jdbc.sql("delete from dokument_besitzer where dokument_id = ?")
+                .param(dokument)
+                .update();
+        for (UUID person : besitzer) {
+            jdbc.sql("insert into dokument_besitzer values (?, ?)")
+                    .params(dokument, person)
+                    .update();
+        }
+        jdbc.sql("""
+                        update dokument set ordner_id = :ordner, gemeinsam = :gemeinsam,
+                               kategorie_id = cast(:kategorie as uuid), jahr = :jahr
+                         where id = :dokument
+                        """)
+                .param("ordner", ordner)
+                .param("gemeinsam", gemeinsam)
+                .param("kategorie", kategorie)
+                .param("jahr", jahr, Types.SMALLINT)
+                .param("dokument", dokument)
+                .update();
+    }
+
+    /** Die bisherige Zuordnung bleibt als Verlauf stehen. */
+    void ersetze(UUID dokument) {
+        jdbc.sql("update zuordnung set zustand = 'ersetzt' where dokument_id = ? and zustand <> 'ersetzt'")
+                .param(dokument)
                 .update();
     }
 

@@ -19,11 +19,14 @@ import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Nachricht;
 import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Zustand;
 import io.github.damaurer.wuehlmaus.assistent.Sprungziel.Sprung;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
+import io.github.damaurer.wuehlmaus.dokumente.Kategorien;
 import io.github.damaurer.wuehlmaus.dokumente.Testdokumente;
+import io.github.damaurer.wuehlmaus.dokumente.Zuordnungen;
 import io.github.damaurer.wuehlmaus.personen.Person;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -42,6 +45,7 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -65,6 +69,15 @@ class AenderungImChatTest {
 
     @Autowired
     private PostgreSQLContainer datenbank;
+
+    @Autowired
+    private Zuordnungen zuordnungen;
+
+    @Autowired
+    private Kategorien kategorien;
+
+    @Autowired
+    private TransactionTemplate transaktion;
 
     private Testdokumente daten;
     private UUID erika;
@@ -368,6 +381,135 @@ class AenderungImChatTest {
                                 .query(Long.class)
                                 .single()))
                 .isZero();
+    }
+
+    @Test
+    void wasIstNeuNenntDieOffenenVorschlaege() throws Exception {
+        Nachricht nichts = schreibe("Was ist neu?");
+        ordneEin("Bank", true);
+        Nachricht antwort = schreibe("Was ist neu?");
+        assertThat(antwort.zustand()).isEqualTo(Zustand.FERTIG);
+        assertThat(Deutsch.von(antwort.eigenerText()))
+                .isNotEqualTo(Deutsch.von(nichts.eigenerText()))
+                .contains(
+                        "neu eingeordnet",
+                        "nicht sicher",
+                        "Dokument " + nummer + ": „Scan 004“ in Erika",
+                        " / Bank / 2025");
+        assertThat(antwort.karten())
+                .anySatisfy(k -> assertThat(k.dokument().id()).isEqualTo(dokument));
+        assertThat(antwort.sprung()).isEqualTo(new Sprung(Text.von("sprung.eingang"), "/eingang", null));
+    }
+
+    @Test
+    void verschiebtErstNachDerBestaetigungUndAufWunschZurueck() throws Exception {
+        ordneEin("Bank", false);
+        List<String> vorher = ordner();
+        Gespraech gespraech = beginne("Öffne Dokument " + nummer);
+        Aktionskarte karte =
+                frage(gespraech.id(), "Verschiebe das zu Versicherung").aktion();
+        assertThat(karte.vorschau().aenderungen())
+                .containsExactly(new Aenderung(
+                        Text.von("vorschlag.ordner"),
+                        String.join(" / ", vorher),
+                        String.join(" / ", vorher).replace("Bank", "Versicherung")));
+        assertThat(karte.vorschau().hinweis()).isNull();
+        assertThat(ordner()).isEqualTo(vorher);
+
+        fuehreAus(karte, erika, 204);
+        assertThat(ordner()).containsExactly(vorher.getFirst(), "Versicherung", "2025");
+        assertThat(zustaende()).containsExactly("ersetzt", "geaendert");
+        nimmZurueck(karte, erika, 204);
+        assertThat(ordner()).isEqualTo(vorher);
+        // Wieder ein Vorschlag, über den man noch entscheiden kann.
+        assertThat(zustaende()).containsExactly("ersetzt", "ersetzt", "vorgeschlagen");
+        assertThat(Zugriff.alsDienst(() -> jdbc.sql(
+                                "select count(distinct frist_bis) from zuordnung where dokument_id = ? and not von_hand")
+                        .param(dokument)
+                        .query(Long.class)
+                        .single()))
+                .as("Die Frist läuft weiter")
+                .isOne();
+
+        assertThat(Deutsch.von(
+                        schreibe("Verschiebe Dokument " + nummer + " zu Bank").eigenerText()))
+                .contains("schon in diesem Ordner");
+        assertThat(Deutsch.von(schreibe("Verschiebe Dokument " + nummer + " nach Atlantis")
+                        .eigenerText()))
+                .contains("kenne ich nicht", "Versicherung");
+        assertThat(ordner()).isEqualTo(vorher);
+    }
+
+    @Test
+    void dieKarteSagtWerEsDanachSieht() throws Exception {
+        ordneEin("Gesundheit", false);
+        UUID max = daten.person("Max Sichtbar");
+        UUID gesundheit = Zugriff.alsDienst(
+                () -> jdbc.sql("select o.eltern_id from ordner o join dokument d on d.ordner_id = o.id where d.id = ?")
+                        .param(dokument)
+                        .query(UUID.class)
+                        .single());
+        daten.beschraenkeOrdner(gesundheit, erika);
+        Aktionskarte karte =
+                schreibe("Leg Dokument " + nummer + " unter Bank ab").aktion();
+        assertThat(Deutsch.von(karte.vorschau().hinweis())).startsWith("Danach").contains("Max Sichtbar", "sehen");
+
+        // Kommt inzwischen jemand dazu, stimmt der Satz auf der Karte nicht mehr.
+        daten.person("Nora");
+        assertThat(Deutsch.ausFehler(fuehreAus(karte, erika, 409))).contains("andere Personen");
+        assertThat(ordner()).contains("Gesundheit");
+        fuehreAus(schreibe("Leg Dokument " + nummer + " unter Bank ab").aktion(), erika, 204);
+        assertThat(ordner()).contains("Bank");
+    }
+
+    @Test
+    void hatJemandInzwischenVerschobenGiltDieKarteNicht() throws Exception {
+        ordneEin("Bank", false);
+        Aktionskarte eine =
+                schreibe("Verschiebe Dokument " + nummer + " zu Steuern").aktion();
+        Aktionskarte andere =
+                schreibe("Verschiebe Dokument " + nummer + " zu Energie").aktion();
+        fuehreAus(andere, erika, 204);
+        assertThat(Deutsch.ausFehler(fuehreAus(eine, erika, 412))).contains("Inzwischen");
+        assertThat(ordner()).contains("Energie");
+        fuehreAus(schreibe("Verschiebe Dokument " + nummer + " zu Wohnen").aktion(), erika, 204);
+        nimmZurueck(andere, erika, 412);
+        assertThat(ordner()).contains("Wohnen");
+    }
+
+    private void ordneEin(String kategorie, boolean unsicher) {
+        Zugriff.alsDienst(() -> {
+            transaktion.executeWithoutResult(status -> zuordnungen.ordneZu(
+                    dokument,
+                    new Zuordnungen.Vorschlag(
+                            "Rechnung",
+                            null,
+                            LocalDate.of(2025, 8, 3),
+                            null,
+                            null,
+                            new Zuordnungen.Ziel(
+                                    erika, kategorien.finde(kategorie).orElseThrow()),
+                            List.of(),
+                            unsicher,
+                            false,
+                            List.of())));
+            return true;
+        });
+    }
+
+    private List<String> ordner() {
+        return Zugriff.alsDienst(() -> jdbc.sql("select unnest(ordnerpfad(ordner_id)) from dokument where id = ?")
+                .param(dokument)
+                .query(String.class)
+                .list());
+    }
+
+    private List<String> zustaende() {
+        return Zugriff.alsDienst(
+                () -> jdbc.sql("select zustand from zuordnung where dokument_id = ? order by erstellt_am, id")
+                        .param(dokument)
+                        .query(String.class)
+                        .list());
     }
 
     @Test

@@ -78,6 +78,12 @@ record Dokumentbezug(@Nullable Long nummer, @Nullable String titel) {
                 .stream().map(Karte::dokument).toList();
     }
 
+    /** Titel gelten zuerst bei den eigenen Dokumenten und nur, wenn dort nichts passt, bei allen. */
+    List<Dokument> findeEigeneZuerst(Dokumente dokumente, Auftrag auftrag) {
+        List<Dokument> gemeint = finde(dokumente, auftrag.ich(), auftrag.ich(), auftrag.vorige());
+        return gemeint.isEmpty() && titel != null ? finde(dokumente, auftrag.ich(), null, auftrag.vorige()) : gemeint;
+    }
+
     static List<Dokument> genannt(List<Dokument> gemeint) {
         return gemeint.subList(0, Math.min(gemeint.size(), GENANNT_HOECHSTENS));
     }
