@@ -189,7 +189,7 @@ Was daraus folgt, rechnen Trigger bei jeder Änderung aus. Das Ergebnis steht in
 | `styles.css` | Farben, Schrift und Maße als Variablen. Ansichten nennen keine eigenen Farben |
 | `app/bausteine/` | Wiederverwendbare Teile: `app-seite` (Überschrift und Inhalt), `app-knopf`, `app-symbol`, `app-formular` und `app-eingabe` |
 | `app/anmeldung/` | Wer angemeldet ist, und alles, was vor dem Menü steht |
-| `app/dokumente/` | Suche, Trefferliste, Betrachter, die Seite eines Dokuments und der Stand des Einlesens |
+| `app/dokumente/` | Suche, Trefferliste, die Karte eines gefundenen Dokuments (`app-dokumentkarte`), Betrachter, die Seite eines Dokuments und der Stand des Einlesens |
 | `app/assistent/` | Gespräche, Eingabefeld und die Antwort, während sie entsteht |
 | `app/rahmen/` | Menü, Hinweis ohne Heimnetz, Installation als App, neue Version |
 
@@ -200,7 +200,7 @@ Was daraus folgt, rechnen Trigger bei jeder Änderung aus. Das Ergebnis steht in
 - **Breite:** Ab 800 Pixeln steht das Menü an der Seite, darunter am unteren Rand. Alles muss bei 360 Pixeln bedienbar sein.
 - **Nichts von fremden Servern:** Schriften und Bilder liegen in der Anwendung. `betrieb.sh` prüft Startseite und Stile darauf.
 - **Nichts auf dem Gerät:** Der Service Worker (`ngsw-config.json`) speichert nur die Oberfläche. Aufrufe an `/api` gehen an ihm vorbei, und nginx verbietet dem Browser, Antworten aufzuheben. Daten gehören deshalb auch nicht in `localStorage` oder ähnliche Speicher.
-- **Zustand in der Adresse:** Frage, Vorfilter und Seite der Dokumente stehen hinter dem Fragezeichen. So führt „Zurück“ dorthin, wo man war.
+- **Zustand in der Adresse:** Frage, Vorfilter, Ordner und Seite der Dokumente stehen hinter dem Fragezeichen. So führt „Zurück“ dorthin, wo man war.
 - **Bilder und Dateien aus der API** holt der Browser selbst, ohne `lies()`. Ihre Adressen brauchen `?ngsw-bypass`, sonst nimmt der Service Worker sie an.
 - **Ohne Heimnetz** erscheint der Hinweis von selbst, sobald ein Aufruf keine Antwort bekommt. Was mit `lies()` geladen wurde, lädt nach der Rückkehr neu.
 - **Als App installieren** lässt der Browser nur über HTTPS oder `localhost` zu. Unter `npm start` ist der Service Worker aus, zum Ausprobieren dient die Fassung in Docker.
@@ -387,6 +387,7 @@ Hat ein Dokument neuen Text, meldet das Modul `texte` das Ereignis `TextGelesen`
 
 - **Rangfolge:** Punkte eines Abschnitts sind die Ähnlichkeit (1 heißt gleich) plus 0,3 mal der Anteil der Wörter, die darin stehen. Ein Dokument zählt so viel wie sein bester Abschnitt. Es kommen höchstens 20 Dokumente mit je drei Stellen.
 - **Treffer gibt es fast immer,** denn irgendein Vektor ist immer der ähnlichste. Ob die Antwort darin steht, sagt die Suche nicht.
+- **Nur Passendes** liefert `Suche.passende`: Abschnitte, deren Ähnlichkeit mindestens 0,5 ist oder in denen alle Wörter der Frage stehen. Damit bleiben Plauderei und Grüße ohne Treffer.
 - **Fundstellen:** `Suche.fundstellen` (`GET /api/suche/{nummer}`) nennt bis zu drei Stellen in einem Dokument. `marken` sind die Wörter der Frage, in jeder Beugung. Passt nur die Bedeutung, fehlen sie, und der Betrachter hebt die ganze Stelle blasser hervor.
 - **Rechte:** Beide Funktionen umgehen den Zeilenschutz, weil er den Index für den Volltext abschaltet. Sie prüfen selbst, und zwar für die Person der Verbindung. Dokumente lesen sie nur über `suchbare_dokumente`, dort stehen auch die Filter. Neue Bedingungen, etwa für den Papierkorb, gehören dorthin.
 - **Filter:** Besitzer, Jahr, Art und Absender. Jahr, Art und Absender bekommt ein Dokument erst mit der Einordnung (#35), bis dahin finden diese Filter nichts. `dokument.jahr` ist das Jahr, dem es zugeordnet ist, beim Steuerbescheid für 2023 also 2023.
@@ -436,10 +437,13 @@ Das LLM benutzt nur, wer sich von der Klasse `Llm` im Modul `modelle` mit `model
 
 `GET /api/gespraeche/{id}/antworten/{nachricht}` liefert eine Antwort als Server-Sent Events, immer von Anfang an:
 
-1. `text`, so oft es neuen gibt, mit der Zahl der Zeichen davor (`ab`). Wer sich neu verbindet, ersetzt damit, was schon dasteht.
-2. `ende` mit der ganzen Nachricht.
+1. `karten` mit bis zu drei Dokumenten, die zur Frage passen, manchmal keinem.
+2. `text`, so oft es neuen gibt, mit der Zahl der Zeichen davor (`ab`). Wer sich neu verbindet, ersetzt damit, was schon dasteht.
+3. `ende` mit der ganzen Nachricht.
 
-- **Platz für mehr:** Karten zu Dokumenten (#28) kommen vor den ersten `text`, das Ergebnis der Prüfung (#29) zwischen den letzten `text` und `ende`. Der Browser übergeht Ereignisse, die er nicht kennt.
+- **Karten** sucht `Suche.passende`, bevor das LLM die Frage bekommt. Sie erscheinen deshalb sofort und auch ohne LLM. Gesucht wird nur in den eigenen Dokumenten samt den gemeinsamen, bei reinem Gruß oder Dank gar nicht.
+- **Fundort nie vom LLM:** `nachricht_dokument` speichert nur, welches Dokument mit welcher Seite es war. Titel, Absender und Ort kommen bei jedem Ansehen frisch aus der Datenbank. Darf die Person ein Dokument nicht mehr sehen, fehlt seine Karte auch in alten Gesprächen.
+- **Platz für mehr:** Das Ergebnis der Prüfung (#29) kommt zwischen den letzten `text` und `ende`. Der Browser übergeht Ereignisse, die er nicht kennt.
 - **Nur für eine Person:** Ein Gespräch gehört nur der Person, die es führt. Für alle anderen gibt es das nicht, auch nicht für den Verwalter in der App. Selbst `wm_dienst` hat keine Rechte an den beiden Tabellen. Wer die Datenbank selbst verwaltet, kann sie lesen.
 - **Passwörter:** `Passwortfilter` ersetzt offensichtliche durch „[Passwort entfernt]“, bevor die Nachricht gespeichert wird. Sicher ist das nicht: Ein gewöhnliches Wort mitten im Satz erkennt er nicht.
 - **Verlauf:** Das LLM bekommt die letzten Fragen samt Antworten mit, höchstens 10.000 Zeichen. Fragen ohne Antwort fehlen, weil manche Modelle verlangen, dass sich beide abwechseln.

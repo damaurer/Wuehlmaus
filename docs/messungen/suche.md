@@ -28,6 +28,20 @@ Der Wortlaut hilft bei ganzen Fragen kaum: Wörter wie „hoch“ und „lautet�
 | Seltene Wörter stärker zählen | Kein Unterschied. Es bräuchte Zahlen aus allen Dokumenten, auch aus gesperrten |
 | Bewertung von PostgreSQL (`ts_rank`, `ts_rank_cd`) | Gleich gut oder schlechter und viel langsamer |
 
+## Ab wann ein Dokument passt
+
+Der Assistent zeigt höchstens drei Karten, und nur Dokumente, deren bester Abschnitt eine Ähnlichkeit von mindestens 0,5 hat oder alle Wörter der Frage enthält. Zum Vergleich die höchste Ähnlichkeit je Eingabe, in allen Dokumenten gesucht:
+
+| Eingabe | Höchste Ähnlichkeit |
+| --- | --- |
+| 44 Fragen mit Antwort im Bestand | 0,51 bis 0,70, eine bei 0,45 |
+| 6 Fragen ohne Antwort im Bestand | 0,47 bis 0,58 |
+| 15 Grüße, Dank und Plaudereien | 0,32 bis 0,50 |
+
+- **Unter den drei Karten** ist bei 41 von 44 Fragen das richtige Dokument. Das prüft `SuchgueteTest`.
+- **Ob die Antwort im Bestand steht,** lässt sich so nicht erkennen: Zu den Fragen ohne Antwort erscheinen meistens trotzdem Karten.
+- **Dauer** von der Frage bis zu den Karten, mit dem echten Modell und 45 Dateien auf vier Prozessorkernen: 0,1 bis 0,4 Sekunden.
+
 ## Geschwindigkeit
 
 Gemessen mit 20.000 Dokumenten und 60.000 Abschnitten auf vier Prozessorkernen:

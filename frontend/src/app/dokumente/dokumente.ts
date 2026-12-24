@@ -15,7 +15,8 @@ const ALLE = 'alle';
 
 /**
  * Dokumente suchen und durchblättern. Was gewählt ist, steht in der Adresse, damit „Zurück“ dorthin
- * führt: `frage`, `wer` (Id einer Person oder `alle`, sonst die eigenen) und `teil` der Liste.
+ * führt: `frage`, `wer` (Id einer Person oder `alle`, sonst die eigenen), `ordner` und `teil` der
+ * Liste. Eine Frage gilt immer für alle Ordner.
  */
 @Component({
   selector: 'app-dokumente',
@@ -33,6 +34,9 @@ export class Dokumente {
   protected readonly alle = ALLE;
   protected readonly frage = computed(() => this.angaben().get('frage')?.trim() ?? '');
   protected readonly wer = computed(() => this.angaben().get('wer') ?? undefined);
+  protected readonly ordner = computed(() =>
+    this.frage() ? undefined : (this.angaben().get('ordner') ?? undefined),
+  );
   protected readonly teil = computed(() => Math.max(1, Number(this.angaben().get('teil')) || 1));
 
   private readonly einlesestand = beobachteEinlesestand();
@@ -65,7 +69,11 @@ export class Dokumente {
   );
 
   protected readonly liste = lies('/api/dokumente', () =>
-    this.frage() ? undefined : { suche: { ...this.vorfilter(), seite: this.teil() - 1 } },
+    this.frage()
+      ? undefined
+      : {
+          suche: { ...this.vorfilter(), verzeichnis: this.ordner(), seite: this.teil() - 1 },
+        },
   );
   protected readonly suche = lies('/api/suche', () =>
     this.frage() ? { suche: { ...this.vorfilter(), frage: this.frage() } } : undefined,
@@ -132,10 +140,14 @@ export class Dokumente {
     if (frage.trim() === this.frage()) {
       this.quelle().reload();
     }
-    this.waehle({ frage: frage.trim() || null });
+    this.waehle({ frage: frage.trim() || null, ordner: null });
   }
 
-  protected waehle(angaben: { frage?: string | null; wer?: string | null }) {
+  protected waehle(angaben: {
+    frage?: string | null;
+    wer?: string | null;
+    ordner?: string | null;
+  }) {
     void this.router.navigate([], {
       queryParams: { ...angaben, teil: null },
       queryParamsHandling: 'merge',

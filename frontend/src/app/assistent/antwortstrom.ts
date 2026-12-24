@@ -2,9 +2,13 @@ import type { components } from '../api/beschreibung';
 
 export type Nachricht = components['schemas']['Nachricht'];
 
+export type Karte = components['schemas']['Karte'];
+
 const NEUER_VERSUCH = 3_000;
 
 interface Empfaenger {
+  /** Die gefundenen Dokumente, noch vor dem ersten Text. */
+  karten(karten: Karte[]): void;
   /** Neuer Text. `ab` sagt, wie viele Zeichen der Antwort davor stehen. */
   text(neu: string, ab: number): void;
   /** Die fertige Nachricht. Danach kommt nichts mehr. */
@@ -24,6 +28,9 @@ export function verfolge(gespraech: string, nachricht: string, empfaenger: Empfa
   const verbinde = () => {
     // Der Service Worker würde den Strom sonst annehmen.
     quelle = new EventSource(`/api/gespraeche/${gespraech}/antworten/${nachricht}?ngsw-bypass`);
+    quelle.addEventListener('karten', (ereignis) =>
+      empfaenger.karten(JSON.parse(ereignis.data) as Karte[]),
+    );
     quelle.addEventListener('text', (ereignis) => {
       const { ab, text } = JSON.parse(ereignis.data) as { ab: number; text: string };
       empfaenger.text(text, ab);

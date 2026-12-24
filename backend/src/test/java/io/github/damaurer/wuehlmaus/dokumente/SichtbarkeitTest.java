@@ -271,12 +271,60 @@ class SichtbarkeitTest {
                 .query(Long.class)
                 .single());
 
-        Dokumente.Dokumentliste erste = Zugriff.alsPerson(max, () -> dokumente.liste(max, lena, 0));
-        Dokumente.Dokumentliste zweite = Zugriff.alsPerson(max, () -> dokumente.liste(max, lena, 1));
+        Dokumente.Dokumentliste erste = Zugriff.alsPerson(max, () -> dokumente.liste(max, lena, null, 0));
+        Dokumente.Dokumentliste zweite = Zugriff.alsPerson(max, () -> dokumente.liste(max, lena, null, 1));
 
         assertThat(erste.gesamt()).isEqualTo(51 + gemeinsame);
         assertThat(erste.dokumente()).hasSize(50);
         assertThat(zweite.dokumente()).hasSize((int) (1 + gemeinsame)).doesNotContainAnyElementsOf(erste.dokumente());
+    }
+
+    @Test
+    void nenntAbsenderBesitzerUndOrtDerDatei() {
+        UUID dokument = daten.dokument(daten.ordner(null), null);
+        UUID absender = daten.neu("insert into absender (name) values ('Stadtwerke ' || uuidv7()) returning id");
+        daten.aendere("insert into dokument_besitzer values (?, ?), (?, ?)", dokument, max, dokument, erika);
+        daten.aendere("update dokument set absender_id = ? where id = ?", absender, dokument);
+        legeAb(dokument, "Energie/2025/strom.pdf");
+
+        Dokumente.Dokument gefunden = Zugriff.alsPerson(lena, () -> dokumente.finde(lena, List.of(dokument)))
+                .getFirst();
+
+        assertThat(gefunden.absender()).startsWith("Stadtwerke ");
+        assertThat(gefunden.besitzer()).containsExactly("Erika", "Max");
+        assertThat(gefunden.pfad()).isEqualTo("Energie/2025/strom.pdf");
+    }
+
+    @Test
+    void zeigtWasInEinemOrdnerUndDarunterLiegt() {
+        UUID ordner = daten.ordner(null);
+        String oben = "Ver_sicherung % " + UUID.randomUUID();
+        UUID direkt = daten.dokument(ordner, null);
+        UUID darunter = daten.dokument(ordner, null);
+        UUID aehnlich = daten.dokument(ordner, null);
+        UUID verschwunden = daten.dokument(ordner, null);
+        legeAb(direkt, oben + "/a.pdf");
+        legeAb(darunter, oben + "/2025/b.pdf");
+        legeAb(aehnlich, oben + " alt/c.pdf");
+        legeAb(verschwunden, oben + "/d.pdf");
+        daten.aendere("update datei set vermisst_seit = now() where dokument_id = ?", verschwunden);
+
+        assertThat(imOrdner(oben)).containsExactly(darunter, direkt);
+        assertThat(imOrdner(oben + "/2025")).containsExactly(darunter);
+    }
+
+    private void legeAb(UUID dokument, String pfad) {
+        UUID quelle = daten.neu("insert into quelle (art, name) values ('ordner', 'Test') returning id");
+        daten.aendere("""
+                insert into datei (dokument_id, quelle_id, pfad, sha256, groesse, mime)
+                values (?, ?, ?, sha256('x'), 1, 'application/pdf')
+                """, dokument, quelle, pfad);
+    }
+
+    private List<UUID> imOrdner(String verzeichnis) {
+        return Zugriff.alsPerson(max, () -> dokumente.liste(max, null, verzeichnis, 0)).dokumente().stream()
+                .map(Dokumente.Dokument::id)
+                .toList();
     }
 
     /** Beginnt das zweite, während das erste noch nicht abgeschlossen ist. */
@@ -308,7 +356,7 @@ class SichtbarkeitTest {
     }
 
     private List<UUID> liste(UUID ich, UUID besitzer, Set<UUID> nur) {
-        return Zugriff.alsPerson(ich, () -> dokumente.liste(ich, besitzer, 0)).dokumente().stream()
+        return Zugriff.alsPerson(ich, () -> dokumente.liste(ich, besitzer, null, 0)).dokumente().stream()
                 .map(Dokumente.Dokument::id)
                 .filter(nur::contains)
                 .toList();

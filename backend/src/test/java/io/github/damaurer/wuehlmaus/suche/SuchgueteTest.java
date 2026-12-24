@@ -12,6 +12,7 @@ import io.github.damaurer.wuehlmaus.testsatz.Testdokument;
 import io.github.damaurer.wuehlmaus.testsatz.Testfrage;
 import io.github.damaurer.wuehlmaus.testsatz.Testsatz;
 import java.io.IOException;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -115,6 +116,30 @@ class SuchgueteTest {
             String erstes = suche("Jonas", nummer, false).getFirst();
             assertThat(Testsatz.dokument(erstes).text()).contains(nummer);
         });
+    }
+
+    /** Der Assistent zeigt drei Karten. Was kaum passt, fällt dabei weg, das Richtige soll bleiben. */
+    @Test
+    void unterDreiPassendenIstFastImmerDasRichtigeDokument() {
+        List<String> verfehlt = new ArrayList<>();
+        long laengste = 0;
+        for (Testfrage frage : Testsatz.fragen()) {
+            UUID ich = personen.get(frage.von());
+            boolean nenntAndere = personen.keySet().stream()
+                    .anyMatch(name -> !name.equals(frage.von()) && frage.frage().contains(name));
+            Filter filter = new Filter(nenntAndere ? null : ich, null, null, null);
+            long beginn = System.nanoTime();
+            List<String> gefunden = Zugriff.alsPerson(ich, () -> suche.passende(ich, frage.frage(), filter, 3)).stream()
+                    .map(treffer -> namen.get(treffer.dokument().id()))
+                    .toList();
+            laengste = Math.max(laengste, System.nanoTime() - beginn);
+            if (!frage.dokumente().isEmpty() && gefunden.stream().noneMatch(frage.dokumente()::contains)) {
+                verfehlt.add(frage.frage());
+            }
+        }
+        System.out.printf("Unter drei Karten verfehlt: %s, längste Suche %d ms%n", verfehlt, laengste / 1_000_000);
+        assertThat(verfehlt).hasSizeLessThanOrEqualTo(4);
+        assertThat(Duration.ofNanos(laengste)).isLessThan(Duration.ofSeconds(1));
     }
 
     private List<String> suche(String person, String frage, boolean nurEigene) {

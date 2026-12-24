@@ -84,8 +84,8 @@ class GespraecheController {
     }
 
     /**
-     * Die Antwort als Server-Sent Events, immer von Anfang an: erst {@code text}, so oft es neuen gibt, dann
-     * {@code ende} mit der ganzen Nachricht.
+     * Die Antwort als Server-Sent Events, immer von Anfang an: erst {@code karten} mit den
+     * gefundenen Dokumenten, dann {@code text}, so oft es neuen gibt, am Schluss {@code ende} mit der ganzen Nachricht.
      */
     @GetMapping(path = "/{id}/antworten/{nachricht}", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     void verfolge(
@@ -99,15 +99,20 @@ class GespraecheController {
         antwort.setCharacterEncoding(StandardCharsets.UTF_8);
         antwort.setHeader("X-Accel-Buffering", "no"); // nginx soll nicht sammeln
         try {
+            boolean mitKarten = false;
             int ab = 0;
             Stand stand;
             sende(antwort, ":\n\n");
             do {
-                stand = zuschauer.warte(ab);
+                stand = zuschauer.warte(mitKarten, ab);
+                if (stand.karten() != null) {
+                    sende(antwort, "karten", stand.karten());
+                    mitKarten = true;
+                }
                 if (!stand.neu().isEmpty()) {
                     sende(antwort, "text", new Textteil(ab, stand.neu()));
                     ab += stand.neu().length();
-                } else if (stand.ende() == null) {
+                } else if (stand.karten() == null && stand.ende() == null) {
                     sende(antwort, ":\n\n");
                 }
             } while (stand.ende() == null);

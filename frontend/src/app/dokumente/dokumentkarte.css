@@ -1,0 +1,60 @@
+article {
+  display: flex;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid var(--farbe-linie);
+  border-radius: var(--rundung);
+}
+
+.text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+h3 {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+dl {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+dl div {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 8px;
+}
+
+dt {
+  color: var(--farbe-nebentext);
+}
+
+dd {
+  min-width: 0;
+  margin: 0;
+}
+
+.knoepfe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+@media (max-width: 480px) {
+  article {
+    gap: 12px;
+    padding: 12px;
+  }
+}

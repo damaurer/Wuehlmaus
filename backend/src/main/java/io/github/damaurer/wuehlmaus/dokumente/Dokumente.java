@@ -47,10 +47,22 @@ public class Dokumente {
     private static final int TITEL_HOECHSTENS = 200;
     private static final int KATEGORIE_HOECHSTENS = 60;
 
-    /** Alles aus der Tabelle samt dem Ort der Datei. Eigene Ablage vor Bestand, wie {@link Originale#zu}. */
-    private static final String SPALTEN = """
-            select d.*, (select f.pfad from datei f where f.dokument_id = d.id and f.vermisst_seit is null
-                          order by f.ablage_id is null, f.id limit 1) as pfad
+    /** Der Ort der Datei. Eigene Ablage vor Bestand, wie {@link Originale#zu}. */
+    private static final String PFAD = """
+            (select f.pfad from datei f where f.dokument_id = d.id and f.vermisst_seit is null
+              order by f.ablage_id is null, f.id limit 1)
+            """;
+
+    /** Auch was in Ordnern darunter liegt. */
+    private static final String LIEGT_IN =
+            "(cast(:verzeichnis as text) is null or starts_with(" + PFAD + ", cast(:verzeichnis as text) || '/'))";
+
+    /** Alles aus der Tabelle samt Absender, Besitzern und dem Ort der Datei. */
+    private static final String SPALTEN = "select d.*, " + PFAD + """
+            as pfad,
+            (select a.name from absender a where a.id = d.absender_id) as absender,
+            array(select p.name from dokument_besitzer b join person p on p.id = b.person_id
+                   where b.dokument_id = d.id order by lower(p.name)) as besitzer
             """;
 
     /**
@@ -59,6 +71,8 @@ public class Dokumente {
      * @param erstelltAm wann es in die Wühlmaus kam
      * @param pfad wo die Datei liegt, vom Ordner der Ablage oder des Bestands aus. Fehlt, wenn sie gerade
      *     nirgends zu finden ist
+     * @param absender fehlt, solange keiner feststeht
+     * @param besitzer Namen, leer bei gemeinsamen und solange es niemandem zugeordnet ist
      */
     public record Dokument(
             UUID id,
@@ -67,7 +81,9 @@ public class Dokumente {
             @Nullable UUID ordnerId,
             boolean gemeinsam,
             Instant erstelltAm,
-            @Nullable String pfad) {}
+            @Nullable String pfad,
+            @Nullable String absender,
+            List<String> besitzer) {}
 
     /** Auf welchem Weg ein Dokument kam. Steht kleingeschrieben in der Datenbank. */
     public enum Quellenart {
@@ -91,7 +107,6 @@ public class Dokumente {
     /**
      * @param kategorie fehlt, solange keine feststeht
      * @param unlesbar das Lesen ergab keinen Text
-     * @param besitzer Namen, leer bei gemeinsamen und solange es niemandem zugeordnet ist
      * @param dateien alle mit demselben Inhalt, die für {@link Dokument#pfad} maßgebliche zuerst
      * @param eingaenge der erste zuerst, mehrere, wenn derselbe Inhalt öfter kam
      */
@@ -99,7 +114,6 @@ public class Dokumente {
             Dokument dokument,
             @Nullable String kategorie,
             boolean unlesbar,
-            List<String> besitzer,
             @Nullable String eingeliefertVon,
             List<Dateiort> dateien,
             List<Eingang> eingaenge) {}
@@ -119,18 +133,23 @@ public class Dokumente {
      * Neueste zuerst, ohne die unlesbaren, zu denen noch niemand etwas ergänzt hat.
      *
      * @param besitzer nur Dokumente dieser Person samt den gemeinsamen, {@code null} für alle
+     * @param verzeichnis nur Dokumente, deren Datei in diesem Ordner oder darunter liegt, {@code null} für alle.
+     *     Geschrieben wie der Anfang von {@link Dokument#pfad}, ohne Schrägstrich am Ende
      * @param seite beginnt bei 0
      */
-    public Dokumentliste liste(UUID ich, @Nullable UUID besitzer, int seite) {
-        String auswahl = " from dokument d where " + SICHTBAR + " and " + BRAUCHBAR + " and " + GEHOERT;
+    public Dokumentliste liste(UUID ich, @Nullable UUID besitzer, @Nullable String verzeichnis, int seite) {
+        String auswahl =
+                " from dokument d where " + SICHTBAR + " and " + BRAUCHBAR + " and " + GEHOERT + " and " + LIEGT_IN;
         long gesamt = jdbc.sql("select count(*)" + auswahl)
                 .param("ich", ich)
                 .param("besitzer", besitzer)
+                .param("verzeichnis", verzeichnis)
                 .query(Long.class)
                 .single();
         List<Dokument> dokumente = jdbc.sql(SPALTEN + auswahl + " order by d.nummer desc limit :anzahl offset :ab")
                 .param("ich", ich)
                 .param("besitzer", besitzer)
+                .param("verzeichnis", verzeichnis)
                 .param("anzahl", JE_SEITE)
                 .param("ab", (long) Math.max(seite, 0) * JE_SEITE)
                 .query(Dokumente::lies)
@@ -148,14 +167,9 @@ public class Dokumente {
                 .orElseThrow(NichtGefunden::new);
     }
 
-    /** Wie {@link #finde(UUID, long)}, dazu Besitzer, Herkunft und alle Orte der Datei. */
+    /** Wie {@link #finde(UUID, long)}, dazu Kategorie, Herkunft und alle Orte der Datei. */
     public Einzelheiten einzelheiten(UUID ich, long nummer) {
         Dokument dokument = finde(ich, nummer);
-        List<String> besitzer =
-                jdbc.sql("""
-                        select p.name from dokument_besitzer b join person p on p.id = b.person_id
-                         where b.dokument_id = ? order by lower(p.name)
-                        """).param(dokument.id()).query(String.class).list();
         String eingeliefertVon = jdbc.sql(
                         "select p.name from dokument d join person p on p.id = d.eingeliefert_von where d.id = ?")
                 .param(dokument.id())
@@ -192,7 +206,7 @@ public class Dokumente {
                 .param(dokument.id())
                 .query(Boolean.class)
                 .single();
-        return new Einzelheiten(dokument, kategorie, unlesbar, besitzer, eingeliefertVon, dateien, eingaenge);
+        return new Einzelheiten(dokument, kategorie, unlesbar, eingeliefertVon, dateien, eingaenge);
     }
 
     /** Die vorgegebenen Kategorien und die von Dokumenten, die die Person sehen darf. */
@@ -281,6 +295,8 @@ public class Dokumente {
                 satz.getObject("ordner_id", UUID.class),
                 satz.getBoolean("gemeinsam"),
                 satz.getObject("erstellt_am", OffsetDateTime.class).toInstant(),
-                satz.getString("pfad"));
+                satz.getString("pfad"),
+                satz.getString("absender"),
+                List.of((String[]) satz.getArray("besitzer").getArray()));
     }
 }

@@ -97,6 +97,13 @@
           }
         }, {
           "in" : "query",
+          "name" : "verzeichnis",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "in" : "query",
           "name" : "seite",
           "required" : false,
           "schema" : {
@@ -1035,6 +1042,15 @@
       "Dokument" : {
         "type" : "object",
         "properties" : {
+          "absender" : {
+            "type" : "string"
+          },
+          "besitzer" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
           "erstelltAm" : {
             "type" : "string",
             "format" : "date-time"
@@ -1061,7 +1077,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "erstelltAm", "gemeinsam", "id", "nummer", "titel" ]
+        "required" : [ "besitzer", "erstelltAm", "gemeinsam", "id", "nummer", "titel" ]
       },
       "Dokumentliste" : {
         "type" : "object",
@@ -1122,12 +1138,6 @@
       "Einzelheiten" : {
         "type" : "object",
         "properties" : {
-          "besitzer" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string"
-            }
-          },
           "dateien" : {
             "type" : "array",
             "items" : {
@@ -1153,7 +1163,7 @@
             "type" : "boolean"
           }
         },
-        "required" : [ "besitzer", "dateien", "dokument", "eingaenge", "unlesbar" ]
+        "required" : [ "dateien", "dokument", "eingaenge", "unlesbar" ]
       },
       "Ergaenzung" : {
         "type" : "object",
@@ -1319,6 +1329,19 @@
         },
         "required" : [ "alsBild", "seiten", "unvollstaendig" ]
       },
+      "Karte" : {
+        "type" : "object",
+        "properties" : {
+          "dokument" : {
+            "$ref" : "#/components/schemas/Dokument"
+          },
+          "seite" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "dokument", "seite" ]
+      },
       "Konto" : {
         "type" : "object",
         "properties" : {
@@ -1383,6 +1406,12 @@
             "type" : "string",
             "format" : "uuid"
           },
+          "karten" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Karte"
+            }
+          },
           "rolle" : {
             "type" : "string",
             "enum" : [ "PERSON", "WUEHLMAUS" ]
@@ -1395,7 +1424,7 @@
             "enum" : [ "LAEUFT", "FERTIG", "ABGEBROCHEN", "GESCHEITERT" ]
           }
         },
-        "required" : [ "erstelltAm", "id", "rolle", "text", "zustand" ]
+        "required" : [ "erstelltAm", "id", "karten", "rolle", "text", "zustand" ]
       },
       "NeuesKonto" : {
         "type" : "object",

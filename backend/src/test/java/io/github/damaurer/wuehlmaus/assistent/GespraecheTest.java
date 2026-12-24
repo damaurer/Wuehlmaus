@@ -116,6 +116,71 @@ class GespraecheTest {
     }
 
     @Test
+    void passendeDokumenteKommenVorDemTextUndBleibenImGespraech() throws Exception {
+        UUID dokument = beleg("Nistkastenrechnung", 2);
+        server.teile = List.of("Sieh dort nach.");
+        server.freigabe.drainPermits();
+        Gespraech neu = beginne("Zeig mir die Nistkastenrechnung");
+        Nachricht offen = neu.nachrichten().getLast();
+        var strom = CompletableFuture.supplyAsync(() -> strom(neu.id(), offen.id()));
+
+        // Sie stehen schon da, solange das LLM noch nichts geschrieben hat.
+        warteBis(() -> liesJetzt(neu.id()).nachrichten().getLast().karten().size() == 1);
+        assertThat(lies(neu.id()).nachrichten().getLast().zustand()).isEqualTo(Zustand.LAEUFT);
+        server.freigabe.release();
+
+        String ereignisse = strom.get(20, TimeUnit.SECONDS);
+        assertThat(ereignisse.indexOf("event: karten"))
+                .isNotNegative()
+                .isEqualTo(ereignisse.lastIndexOf("event: karten"))
+                .isLessThan(ereignisse.indexOf("event: text"));
+        Nachricht antwort = lies(neu.id()).nachrichten().getLast();
+        assertThat(antwort.karten()).singleElement().satisfies(karte -> {
+            assertThat(karte.dokument().id()).isEqualTo(dokument);
+            assertThat(karte.seite()).isEqualTo(2);
+        });
+        assertThat(neu.nachrichten().getFirst().karten()).isEmpty();
+
+        // Wird das Dokument beschränkt, ist es auch aus dem alten Gespräch weg.
+        daten.beschraenkeDokument(dokument);
+        assertThat(lies(neu.id()).nachrichten().getLast().karten()).isEmpty();
+        assertThat(strom(neu.id(), offen.id())).doesNotContain("Nistkastenrechnung");
+    }
+
+    @Test
+    void dokumenteKommenAuchOhneLlmAberNichtZuEinemDank() throws Exception {
+        beleg("Futterhausrechnung Danke", 1);
+        frage(delete("/api/llm"), erika, Person.Rolle.VERWALTER, 204);
+        warteBis(() -> !llm.bereit());
+
+        Nachricht antwort = fertig(beginne("Futterhausrechnung").id());
+        assertThat(antwort.zustand()).isEqualTo(Zustand.GESCHEITERT);
+        assertThat(antwort.karten()).hasSize(1);
+
+        assertThat(fertig(beginne("Vielen Dank! 😊 Danke.").id()).karten()).isEmpty();
+        assertThat(fertig(beginne("Mein Passwort ist Futterhausrechnung1!").id())
+                        .karten())
+                .isEmpty();
+    }
+
+    /** Ein Dokument von Erika mit diesem Wort auf der angegebenen Seite. */
+    private UUID beleg(String wort, int seite) {
+        UUID dokument = daten.dokument(daten.ordner(null), null);
+        Zugriff.alsDienst(() -> {
+            jdbc.sql("insert into dokument_besitzer values (?, ?)")
+                    .params(dokument, erika)
+                    .update();
+            jdbc.sql("insert into seite (dokument_id, nr, text, gewinnung) values (?, ?, ?, 'struktur')")
+                    .params(dokument, seite, wort)
+                    .update();
+            return jdbc.sql("insert into abschnitt (dokument_id, seite, nr, text) values (?, ?, 1, ?)")
+                    .params(dokument, seite, wort)
+                    .update();
+        });
+        return dokument;
+    }
+
+    @Test
     void ohneVerbindungZumGeraetEntstehtDieAntwortTrotzdem() throws Exception {
         server.teile = List.of("Eins ", "zwei.");
         Gespraech neu = beginne("Zähle bitte.");
@@ -266,6 +331,14 @@ class GespraecheTest {
 
     private Gespraech lies(UUID gespraech) throws Exception {
         return json.readValue(frage(get("/api/gespraeche/" + gespraech), erika, 200), Gespraech.class);
+    }
+
+    private Gespraech liesJetzt(UUID gespraech) {
+        try {
+            return lies(gespraech);
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     /** Wartet, bis die letzte Antwort zu Ende ist. */
