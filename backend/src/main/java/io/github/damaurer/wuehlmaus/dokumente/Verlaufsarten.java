@@ -28,6 +28,9 @@ class Verlaufsarten {
     static final String DATEI = "datei_verschoben";
     static final String BESCHRAENKT = "beschraenkung_geaendert";
 
+    static final String GELOESCHT = "dokument_geloescht";
+    static final String WIEDERHERGESTELLT = "dokument_wiederhergestellt";
+
     static final String NOTIZ_ANGELEGT = "notiz_angelegt";
     static final String NOTIZ_GEAENDERT = "notiz_geaendert";
     static final String NOTIZ_GELOESCHT = "notiz_geloescht";
@@ -127,6 +130,27 @@ class Verlaufsarten {
             @Override
             public Text text(Eintrag<Nichts> eintrag) {
                 return Text.von("verlauf.nachgeprueft");
+            }
+        };
+    }
+
+    /** Zu sehen ist das erst, wenn es das Dokument wieder gibt. */
+    @Bean
+    Verlaufsart<Nichts> geloescht() {
+        return new VonSelbst<>(GELOESCHT, Nichts.class, null) {
+            @Override
+            public Text text(Eintrag<Nichts> eintrag) {
+                return Text.von("verlauf.geloescht");
+            }
+        };
+    }
+
+    @Bean
+    Verlaufsart<Nichts> wiederhergestellt() {
+        return new VonSelbst<>(WIEDERHERGESTELLT, Nichts.class, null) {
+            @Override
+            public Text text(Eintrag<Nichts> eintrag) {
+                return Text.von("verlauf.wiederhergestellt");
             }
         };
     }

@@ -22,6 +22,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -48,8 +49,11 @@ class DokumenteController {
     private final Dokumente dokumente;
     private final Originale originale;
     private final Papieroriginale papieroriginale;
+    private final Papierkorb papierkorb;
 
-    DokumenteController(Dokumente dokumente, Originale originale, Papieroriginale papieroriginale) {
+    DokumenteController(
+            Dokumente dokumente, Originale originale, Papieroriginale papieroriginale, Papierkorb papierkorb) {
+        this.papierkorb = papierkorb;
         this.papieroriginale = papieroriginale;
         this.dokumente = dokumente;
         this.originale = originale;
@@ -139,5 +143,12 @@ class DokumenteController {
 
     private static Abgelehnt nichtVerfuegbar(Text text) {
         return new Abgelehnt(HttpStatus.SERVICE_UNAVAILABLE, text);
+    }
+
+    /** Es kommt in den Papierkorb, siehe {@link PapierkorbController}. */
+    @DeleteMapping("/{nummer}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void loesche(@AuthenticationPrincipal Angemeldet ich, @PathVariable long nummer) {
+        papierkorb.loesche(ich.id(), nummer);
     }
 }

@@ -154,7 +154,7 @@ final class OrdnerAblage extends Ordnerleser implements Ablage {
         return Files.isRegularFile(finde(datei), LinkOption.NOFOLLOW_LINKS);
     }
 
-    /** Nur aufzurufen, wenn der Inhalt nachweislich noch woanders liegt. */
+    /** Nur aufzurufen, wenn der Inhalt nachweislich noch woanders liegt oder für immer weg soll. */
     void entferne(Ablagepfad datei) throws IOException {
         Path pfad = findeDatei(datei);
         Files.delete(pfad);
@@ -220,6 +220,18 @@ final class OrdnerAblage extends Ordnerleser implements Ablage {
             }
             if (quelleDa || !zielDa) {
                 verschiebe(von, nach);
+            }
+            return null;
+        });
+    }
+
+    @Override
+    public void loesche(Ablagepfad datei) throws IOException {
+        erreichbar(() -> {
+            try {
+                entferne(datei);
+            } catch (NoSuchFileException e) {
+                // Ein früherer Versuch war schon so weit.
             }
             return null;
         });

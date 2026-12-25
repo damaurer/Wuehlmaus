@@ -98,7 +98,7 @@ class NotizenTest {
         assertThat(findet(erika, wort, nummer)).isFalse();
         assertThat(lies(erika, nummer).dokument().titel()).isEqualTo("Das Teil " + anderes);
 
-        rufe(erika, delete("/api/notizen/" + nummer), null, 204);
+        rufe(erika, delete("/api/dokumente/" + nummer), null, 204);
         assertThat(findet(erika, anderes, nummer)).isFalse();
     }
 
@@ -112,7 +112,7 @@ class NotizenTest {
         assertThat(findet(erika, wort, nummer)).isTrue();
         rufe(max, get("/api/dokumente/" + nummer), null, 404);
         aendere(max, nummer, "Geschenk: " + wort, "Weg", 404);
-        rufe(max, delete("/api/notizen/" + nummer), null, 404);
+        rufe(max, delete("/api/dokumente/" + nummer), null, 404);
     }
 
     @Test
@@ -140,23 +140,23 @@ class NotizenTest {
     }
 
     @Test
-    void geloeschteSiehtNiemandUndNurWerSieGeloeschtHatHoltSieZurueck() throws Exception {
+    void geloeschteSiehtNiemandUndNurWemSieGehoertHoltSieZurueck() throws Exception {
         long nummer = schreibe(TEXT);
-        String fremd = rufe(max, delete("/api/notizen/" + nummer), null, 409);
+        String fremd = rufe(max, delete("/api/dokumente/" + nummer), null, 409);
         assertThat(Deutsch.ausFehler(fremd)).startsWith("Löschen kann die Notiz nur");
 
-        rufe(erika, delete("/api/notizen/" + nummer), null, 204);
+        rufe(erika, delete("/api/dokumente/" + nummer), null, 204);
         for (UUID person : List.of(erika, max)) {
             rufe(person, get("/api/dokumente/" + nummer), null, 404);
             assertThat(nummern(person)).doesNotContain(nummer);
         }
-        rufe(erika, delete("/api/notizen/" + nummer), null, 404);
-        rufe(max, post("/api/notizen/" + nummer + "/wiederherstellung"), null, 404);
+        rufe(erika, delete("/api/dokumente/" + nummer), null, 404);
+        rufe(max, post("/api/papierkorb/" + nummer + "/wiederherstellung"), null, 404);
 
-        rufe(erika, post("/api/notizen/" + nummer + "/wiederherstellung"), null, 204);
+        rufe(erika, post("/api/papierkorb/" + nummer + "/wiederherstellung"), null, 204);
         assertThat(lies(max, nummer).dokument().notiz()).isEqualTo(TEXT);
         assertThat(saetze(erika, nummer)).containsExactly("Notiz zurückgeholt", "Notiz gelöscht", "Notiz geschrieben");
-        rufe(erika, post("/api/notizen/" + nummer + "/wiederherstellung"), null, 409);
+        rufe(erika, post("/api/papierkorb/" + nummer + "/wiederherstellung"), null, 409);
     }
 
     @Test
@@ -167,12 +167,15 @@ class NotizenTest {
         long bleibt = schreibe("Bleibt " + wort);
         aendere(erika, alt, "Alt " + wort, "Uralt " + wort, 204);
         UUID alteId = id(alt);
-        rufe(erika, delete("/api/notizen/" + alt), null, 204);
-        rufe(erika, delete("/api/notizen/" + neuer), null, 204);
+        rufe(erika, delete("/api/dokumente/" + alt), null, 204);
+        rufe(erika, delete("/api/dokumente/" + neuer), null, 204);
         daten.aendere("update dokument set geloescht_am = now() - interval '31 days' where id = ?", alteId);
 
-        Zugriff.alsDienst(() ->
-                jdbc.sql("select entferne_geloeschte()").query(Integer.class).single());
+        assertThat(Zugriff.alsDienst(() -> jdbc.sql("select entferne_dokument(?)")
+                        .param(alteId)
+                        .query(Boolean.class)
+                        .single()))
+                .isTrue();
 
         assertThat(Zugriff.alsDienst(() -> jdbc.sql("select nummer from dokument where nummer = any (?)")
                         .param(new Long[] {alt, neuer, bleibt})
@@ -184,8 +187,8 @@ class NotizenTest {
                         .query(Long.class)
                         .single()))
                 .isZero();
-        rufe(erika, post("/api/notizen/" + alt + "/wiederherstellung"), null, 404);
-        rufe(erika, post("/api/notizen/" + neuer + "/wiederherstellung"), null, 204);
+        rufe(erika, post("/api/papierkorb/" + alt + "/wiederherstellung"), null, 404);
+        rufe(erika, post("/api/papierkorb/" + neuer + "/wiederherstellung"), null, 204);
     }
 
     @Test

@@ -126,8 +126,9 @@ public class Anlagenaufnahme {
 
     private boolean vorhanden(Pruefsumme inhalt) {
         return jdbc.sql("""
-                        select exists (select from datei where sha256 = decode(?, 'hex') and ablage_id is not null
-                                                           and vermisst_seit is null)
+                        select exists (select from datei f join dokument d on d.id = f.dokument_id
+                                        where f.sha256 = decode(?, 'hex') and f.ablage_id is not null
+                                          and f.vermisst_seit is null and d.geloescht_am is null)
                         """).param(inhalt.sha256()).query(Boolean.class).single();
     }
 }

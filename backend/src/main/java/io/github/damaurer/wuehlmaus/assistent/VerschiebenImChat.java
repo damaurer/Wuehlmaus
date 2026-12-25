@@ -45,6 +45,9 @@ class VerschiebenImChat implements Chatfunktion.Aendern {
             " (?:gehört(?: (?:zu|zum|zur|nach|in|unter))?|nach|zu|zum|zur|in|unter|bei|der kategorie|dem ordner) ",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
+    private static final Pattern PAPIERKORB =
+            Pattern.compile(" (?:in den|aus dem) papierkorb\\b", Pattern.CASE_INSENSITIVE);
+
     /** Titel und Ordner sind kürzer. */
     private static final int REST_HOECHSTENS = 400;
 
@@ -77,6 +80,9 @@ class VerschiebenImChat implements Chatfunktion.Aendern {
     public @Nullable Vorbereitung bereiteVor(Auftrag auftrag) {
         if (NummerUmhaengen.meint(auftrag)) {
             return null; // „Die IBAN gehört Max“ meint nicht das Dokument.
+        }
+        if (PAPIERKORB.matcher(auftrag.text()).find()) {
+            return null; // Darum kümmern sich LoeschenImChat und EinstellungenOeffnen.
         }
         String rest = rest(EINDEUTIG, auftrag.text());
         boolean eindeutig = rest != null && FUGE.matcher(rest).find();

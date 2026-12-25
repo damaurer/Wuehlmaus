@@ -97,6 +97,20 @@ abstract class AblageTestsatz {
     }
 
     @Test
+    void loeschtGenauDieseDateiUndVertraegtEinenZweitenVersuch() throws IOException {
+        Ablagepfad daneben = new Ablagepfad("Energie/2026/Vertrag.pdf");
+        schreibe(RECHNUNG, "weg damit");
+        schreibe(daneben, "bleibt");
+
+        ablage.loesche(RECHNUNG);
+        ablage.loesche(RECHNUNG);
+        ablage.loesche(new Ablagepfad("gibt/es/nicht.pdf"));
+
+        assertThat(pfade(new Ablagepfad("Energie/2026"))).containsExactly(daneben);
+        assertThat(lies(daneben)).isEqualTo("bleibt");
+    }
+
+    @Test
     void schreibtNieUeberEineVorhandeneDatei() throws IOException {
         schreibe(RECHNUNG, "zuerst");
 

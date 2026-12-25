@@ -6,7 +6,7 @@ import java.nio.file.FileAlreadyExistsException;
 
 /**
  * Alles, was die Wühlmaus mit Dateien tun kann, unabhängig davon, wo sie liegen. Einen Inhalt zu
- * ersetzen oder ganz zu löschen, ist absichtlich nicht möglich.
+ * ersetzen, ist absichtlich nicht möglich.
  *
  * <p>Was jede Umsetzung leisten muss, prüft der gemeinsame Testsatz {@code AblageTestsatz}.
  */
@@ -46,6 +46,12 @@ public interface Ablage extends Dateiquelle {
      *     Beides bleibt unverändert.
      */
     void vollende(Ablagepfad von, Ablagepfad nach, Pruefsumme inhalt) throws IOException;
+
+    /**
+     * Löscht eine Datei für immer. Nur dafür, dass jemand ihr Dokument gelöscht hat. Fehlt sie schon, ist alles gut, denn
+     * vielleicht ist nur ein früherer Versuch abgebrochen.
+     */
+    void loesche(Ablagepfad datei) throws IOException;
 
     /** Samt den Ordnern darüber. Gibt es ihn schon, ändert sich nichts. */
     void legeOrdnerAn(Ablagepfad ordner) throws IOException;

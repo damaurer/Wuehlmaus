@@ -72,7 +72,7 @@ public class Archivierung implements Auftragsart {
     }
 
     /**
-     * Nach allem aufzurufen, was den Ort ändert: Zuordnung oder Beschränkung. Nur mit {@code
+     * Nach allem aufzurufen, was den Ort ändert: Zuordnung, Beschränkung oder Papierkorb. Nur mit {@code
      * Zugriff.alsDienst}. Gibt es nichts zu verschieben, geschieht nichts.
      */
     public void veranlasse(UUID dokument) {
@@ -192,7 +192,7 @@ public class Archivierung implements Auftragsart {
 
     /**
      * Was ins Archiv gehört. Ein Duplikat nur, wenn es den Inhalt sonst nirgends mehr gibt. Was jemand
-     * zurücklegen ließ, bleibt liegen, bis es eine neuere Zuordnung gibt.
+     * zurücklegen ließ, bleibt liegen, bis es eine neuere Zuordnung gibt oder das Dokument im Papierkorb war.
      */
     private List<Datei> dateien(UUID dokument) {
         return jdbc.sql("""
@@ -203,12 +203,15 @@ public class Archivierung implements Auftragsart {
                            and (not f.duplikat or f.id = (
                              select x.id from datei x where x.dokument_id = d.id and x.vermisst_seit is null
                               order by x.duplikat, x.id limit 1))
-                           and not exists (
+                           and (d.geloescht_am is not null or not exists (
                              select from dateibewegung b
                               where b.datei_id = f.id and b.nimmt_zurueck is not null and b.zustand = 'ausgefuehrt'
+                                and not exists (
+                                  select from dateibewegung n
+                                   where n.datei_id = f.id and n.ausgefuehrt_am > b.ausgefuehrt_am)
                                 and b.geplant_am > coalesce((
                                   select z.erstellt_am from zuordnung z
-                                   where z.dokument_id = d.id and z.zustand <> 'ersetzt'), '-infinity'))
+                                   where z.dokument_id = d.id and z.zustand <> 'ersetzt'), '-infinity')))
                          order by f.id
                         """).param(dokument).query(Datei.class).list();
     }

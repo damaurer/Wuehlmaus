@@ -47,6 +47,8 @@ class EinstellungenOeffnen implements Springen {
 
     private static final String VERLAUF = "(?:(?:den|der|meinen) )?(?:(?:ganzen|gesamten) )?verlauf";
 
+    private static final String PAPIERKORB = "(?:(?:den|der|meinen|unseren) )?papierkorb";
+
     private static final String BESTAND =
             "(?:(?:den|die|meinen?|unseren?|alle)(?: vorhandenen| alten)? )?(?:bestand|altbestand"
                     + "|(?:vorhandenen|alten) (?:dokumente|dateien|unterlagen)|dokumentenbestand)";
@@ -181,6 +183,19 @@ class EinstellungenOeffnen implements Springen {
                             ANFANG + AENDERUNG + " (?:wieder )?(?:rückgängig machen|zurücknehmen)"),
                     Text.von("chat.weg.verlauf"),
                     Sprungziel.VERLAUF,
+                    false),
+            new Weg(
+                    Auftrag.muster(
+                            PAPIERKORB,
+                            ANFANG + "(?:öffne|zeige?|leere?)(?: mir)?(?: bitte)? " + PAPIERKORB + "(?: an)?",
+                            ANFANG + PAPIERKORB + " (?:öffnen|zeigen|anzeigen|ansehen|leeren)",
+                            "wo (?:ist|finde ich) " + PAPIERKORB,
+                            "was (?:ist|liegt) (?:im|in unserem|in meinem) papierkorb",
+                            ANFANG + "(?:hole?|stelle?|nimm) .{1,80} (?:aus dem papierkorb(?: zurück)?|wieder her)",
+                            ANFANG + ".{1,80} (?:aus dem papierkorb (?:zurück)?(?:holen|nehmen)|wiederherstellen)",
+                            "wo (?:sind|finde ich) (?:die |meine )?gelöschten? (?:dokumente|dateien|notizen)"),
+                    Text.von("chat.weg.papierkorb"),
+                    Sprungziel.PAPIERKORB,
                     false),
             new Weg(
                     Auftrag.muster(
@@ -333,6 +348,10 @@ class EinstellungenOeffnen implements Springen {
                 "Mach die letzte Änderung rückgängig",
                 "Mach das rückgängig",
                 "Kannst du die letzte Änderung rückgängig machen?",
+                "Zeig mir den Papierkorb",
+                "Was ist im Papierkorb?",
+                "Hol Dokument 12 aus dem Papierkorb zurück",
+                "Wo finde ich gelöschte Dokumente?",
                 "Sortiere meinen Bestand um",
                 "Kannst du die alten Dokumente neu ordnen?",
                 "Nimm die Umsortierung zurück",

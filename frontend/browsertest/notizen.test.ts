@@ -41,11 +41,11 @@ test('eine Notiz schreiben, finden, ändern, löschen und zurückholen', async (
 
   await page.goto(adresse);
   await notiz.getByRole('button', { name: 'Notiz löschen' }).click();
-  await expect(notiz.getByText('Notiz gelöscht.')).toBeVisible();
+  await expect(notiz.getByText('Die Notiz liegt jetzt im Papierkorb.')).toBeVisible();
   await notiz.getByRole('button', { name: 'Rückgängig machen' }).click();
   await expect(notiz.getByText('liegt in der Garage')).toBeVisible();
   await notiz.getByRole('button', { name: 'Notiz löschen' }).click();
-  await expect(notiz.getByText('Notiz gelöscht.')).toBeVisible();
+  await expect(notiz.getByText('Die Notiz liegt jetzt im Papierkorb.')).toBeVisible();
   await page.goto(`/dokumente?frage=${wort}`);
   await expect(page.locator('main h1')).toBeVisible();
   await expect(treffer).toHaveCount(0);

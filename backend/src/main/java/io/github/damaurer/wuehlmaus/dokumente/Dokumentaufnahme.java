@@ -142,7 +142,8 @@ public class Dokumentaufnahme {
      * Welche dieser Dateien genau so, mit gleicher Größe und gleichem Zeitpunkt, schon aufgenommen sind.
      *
      * <p>Dazu gehört auch, was gerade in den Eingang oder den Bestand zurückgelegt wird: Dort liegt die Datei schon, bevor ihr
-     * neuer Pfad eingetragen ist. Beides fragt eine einzige Abfrage, sonst fiele der Augenblick dazwischen durch.
+     * neuer Pfad eingetragen ist. Und was liegen blieb, obwohl das Dokument gelöscht ist. Alles fragt eine einzige
+     * Abfrage, sonst fiele der Augenblick dazwischen durch.
      */
     public Set<Ablagepfad> unveraenderte(UUID quelle, Collection<Eintrag.Datei> dateien) {
         if (dateien.isEmpty()) {
@@ -162,6 +163,11 @@ public class Dokumentaufnahme {
                            and (b.nach_quelle_id = :quelle
                              or b.nach_quelle_id is null and exists (
                                select from quelle where id = :quelle and art in ('eingang', 'eingangsordner')))
+                        union all
+                        select p.pfad, g.groesse, g.geaendert_am
+                          from unnest(array[:pfade]) as p (pfad)
+                          join geloeschte_datei g on g.pfad = sha256(convert_to(p.pfad, 'UTF8'))
+                         where g.quelle_id = :quelle and g.groesse is not null and g.geaendert_am is not null
                         """)
                 .param("quelle", quelle)
                 .param("pfade", dateien.stream().map(d -> d.pfad().wert()).toList())
@@ -174,6 +180,37 @@ public class Dokumentaufnahme {
                 .filter(bekannt::contains)
                 .map(Eintrag.Datei::pfad)
                 .collect(Collectors.toSet());
+    }
+
+    /**
+     * Ob jemand genau diesen Inhalt aus dieser Quelle gelöscht hat. Die Datei liegt dort noch, soll aber nicht von selbst
+     * wieder ein Dokument werden, auch nicht unter einem anderen Namen. Dann ist sie danach vermerkt.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean bleibtGeloescht(NeueDatei neu) {
+        String sha256 = neu.pruefsumme().sha256();
+        sperreInhalte(sha256);
+        if (mitInhalt(sha256).isPresent()) {
+            return false; // Inzwischen gibt es das Dokument wieder.
+        }
+        return jdbc.sql("""
+                                insert into geloeschte_datei (quelle_id, pfad, sha256, groesse, geaendert_am)
+                                select :quelle, sha256(convert_to(:pfad, 'UTF8')), decode(:sha256, 'hex'), :groesse, :am
+                                 where exists (select from geloeschte_datei
+                                                where quelle_id = :quelle and sha256 = decode(:sha256, 'hex'))
+                                    or exists (select from datei
+                                                where quelle_id = :quelle and sha256 = decode(:sha256, 'hex'))
+                                on conflict (quelle_id, pfad) do update
+                                  set sha256 = excluded.sha256, groesse = excluded.groesse,
+                                      geaendert_am = excluded.geaendert_am
+                                """)
+                        .param("quelle", neu.quelleId())
+                        .param("pfad", neu.datei().pfad().wert())
+                        .param("sha256", sha256)
+                        .param("groesse", neu.datei().groesse())
+                        .param("am", neu.datei().geaendertAm().atOffset(ZoneOffset.UTC))
+                        .update()
+                > 0;
     }
 
     /**
@@ -319,20 +356,23 @@ public class Dokumentaufnahme {
         return jdbc.sql("select id from ablage").query(UUID.class).single();
     }
 
+    /** Was gelöscht ist, zählt nicht. Kommt derselbe Inhalt wieder herein, wird er ein neues Dokument. */
     Optional<UUID> mitInhalt(String sha256) {
-        return jdbc.sql("select dokument_id from datei where sha256 = decode(?, 'hex') order by id limit 1")
-                .param(sha256)
-                .query(UUID.class)
-                .optional();
+        return jdbc.sql("""
+                        select f.dokument_id from datei f join dokument d on d.id = f.dokument_id
+                         where f.sha256 = decode(?, 'hex') and d.geloescht_am is null order by f.id limit 1
+                        """).param(sha256).query(UUID.class).optional();
     }
 
     /**
-     * Ob das Dokument den neuen Inhalt dieser Datei bekommen kann, weil der bisherige nirgends sonst liegt.
+     * Ob das Dokument den neuen Inhalt dieser Datei bekommen kann, weil der bisherige nirgends sonst liegt und
+     * niemand es gelöscht hat.
      * Vermisste Dateien vergisst es dann, sie hatten den bisherigen Inhalt.
      */
     private boolean ersetzeInhalt(UUID dokument, String pfad, @Nullable UUID quelle) {
         boolean anderswo = jdbc.sql("""
-                        select exists (select from datei
+                        select exists (select from dokument where id = :dokument and geloescht_am is not null)
+                            or exists (select from datei
                                         where dokument_id = :dokument and vermisst_seit is null
                                           and not (quelle_id is not distinct from cast(:quelle as uuid) and pfad = :pfad))
                         """)

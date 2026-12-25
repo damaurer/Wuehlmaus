@@ -249,6 +249,29 @@ class SicherungTest {
     }
 
     @Test
+    void wasInzwischenJemandEndgueltigLoeschtFehltNicht() throws Exception {
+        lege(daten.dokument(null, null), "Archiv/da.txt", "da");
+        UUID geloescht = daten.dokument(null, null);
+        lege(geloescht, "Archiv/weg.txt", "weg");
+        // Nach dem Abzug der Datenbank, bevor die Dateien an der Reihe sind.
+        doAnswer(aufruf -> {
+                    Files.deleteIfExists(ablage("Archiv/weg.txt"));
+                    aendere("delete from dokument where id = ?", geloescht);
+                    return 0L;
+                })
+                .when(ziel)
+                .freierPlatz();
+        richteEin();
+        Versuch versuch = warteAufVersuch();
+        assertThat(versuch.gelungen()).isTrue();
+        assertThat(versuch.fehlende()).isZero();
+        assertThat(hinweis()).isEmpty();
+        // Die gesicherte Datenbank kennt es noch, beim Zurückspielen darf das nicht überraschen.
+        assertThat(speicher().liesVerzeichnis(speicher().zeiten().getFirst()).fehlende())
+                .containsExactly("Archiv/weg.txt");
+    }
+
+    @Test
     void einVollesZielFuehrtZurWarnungUndZuEinemNeuenVersuch() throws Exception {
         lege(daten.dokument(null, null), "Archiv/gross.txt", "zu groß dafür");
         doReturn(5L).when(ziel).freierPlatz();

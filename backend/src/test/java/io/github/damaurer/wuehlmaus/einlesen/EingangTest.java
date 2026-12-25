@@ -42,6 +42,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -54,6 +55,7 @@ import org.springframework.transaction.support.TransactionTemplate;
             "wuehlmaus.auftraege.nachfrage=50ms"
         })
 @Import(Datenbankcontainer.class)
+@DirtiesContext // Sonst legt die Überwachung den Ordner "Eingang" wieder an, während JUnit aufräumt.
 class EingangTest {
 
     /** Wie weit das Verschieben war, als die Anwendung abstürzte. Eingetragen war es schon. */

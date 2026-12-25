@@ -12,6 +12,7 @@ import io.github.damaurer.wuehlmaus.Datenbankcontainer;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.personen.Person;
 import java.nio.charset.StandardCharsets;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -50,6 +51,8 @@ class RechteTest {
 
     /** Antwortet nie mit etwas, das von Dokumenten oder Ordnern abhängt. */
     static final Set<String> OHNE_DOKUMENTE = Set.of(
+            // Hier liegt noch keines, siehe PapierkorbTest.
+            "GET /api/papierkorb",
             "GET /api/zustand",
             "GET /api/anmeldung",
             "POST /api/anmeldung",
@@ -366,7 +369,7 @@ class RechteTest {
                             "POST /api/papierregeln/{id}/entfernung",
                             List.of(geheim -> post("/api/papierregeln/" + geheim.id() + "/entfernung")
                                     .with(csrf()))),
-                    // Es ist keine Notiz und nicht gelöscht. Das erfährt nur die Besitzerin.
+                    // Es ist keine Notiz und liegt nicht im Papierkorb. Das erfährt nur die Besitzerin.
                     Map.entry(
                             "PUT /api/notizen/{nummer}",
                             List.of(geheim -> put("/api/notizen/" + geheim.nummer())
@@ -374,13 +377,17 @@ class RechteTest {
                                     .content("{\"bisher\": \"a\", \"text\": \"b\"}")
                                     .with(csrf()))),
                     Map.entry(
-                            "DELETE /api/notizen/{nummer}",
+                            "DELETE /api/dokumente/{nummer}",
                             List.of(geheim ->
-                                    delete("/api/notizen/" + geheim.nummer()).with(csrf()))),
+                                    delete("/api/dokumente/" + geheim.nummer()).with(csrf()))),
                     Map.entry(
-                            "POST /api/notizen/{nummer}/wiederherstellung",
-                            List.of(geheim -> post("/api/notizen/" + geheim.nummer() + "/wiederherstellung")
+                            "POST /api/papierkorb/{nummer}/wiederherstellung",
+                            List.of(geheim -> post("/api/papierkorb/" + geheim.nummer() + "/wiederherstellung")
                                     .with(csrf()))),
+                    Map.entry(
+                            "DELETE /api/papierkorb/{nummer}",
+                            List.of(geheim ->
+                                    delete("/api/papierkorb/" + geheim.nummer()).with(csrf()))),
                     Map.entry(
                             "PUT /api/dokumente/{nummer}/angaben",
                             List.of(geheim -> put("/api/dokumente/" + geheim.nummer() + "/angaben")
@@ -740,7 +747,11 @@ class RechteTest {
 
     private Map<String, String> antworten(UUID person, Geheim geheim) throws Exception {
         Map<String, String> ergebnis = new LinkedHashMap<>();
-        for (var adresse : MIT_DOKUMENTEN.entrySet()) {
+        // Zuletzt das Löschen, danach gäbe es für die anderen Adressen kein Dokument mehr.
+        var adressen = MIT_DOKUMENTEN.entrySet().stream()
+                .sorted(Comparator.comparing(adresse -> adresse.getKey().equals("DELETE /api/dokumente/{nummer}")))
+                .toList();
+        for (var adresse : adressen) {
             for (int i = 0; i < adresse.getValue().size(); i++) {
                 MockHttpServletResponse antwort = mockMvc.perform(
                                 adresse.getValue().get(i).apply(geheim).with(angemeldet(person, Person.Rolle.NUTZER)))
@@ -750,6 +761,7 @@ class RechteTest {
                 String inhalt = antwort.getContentAsString(StandardCharsets.UTF_8)
                         .replace("/api/dokumente/" + geheim.nummer(), "/api/dokumente/…")
                         .replace("/api/notizen/" + geheim.nummer(), "/api/notizen/…")
+                        .replace("/api/papierkorb/" + geheim.nummer(), "/api/papierkorb/…")
                         .replace("/api/suche/" + geheim.nummer(), "/api/suche/…")
                         .replace("/api/ordner/" + geheim.ordnerId(), "/api/ordner/…")
                         .replace("/api/verantwortliche/ordner/" + geheim.ordnerId(), "/api/verantwortliche/ordner/…")

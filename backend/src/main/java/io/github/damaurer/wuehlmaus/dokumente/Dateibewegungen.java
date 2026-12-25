@@ -186,6 +186,62 @@ public class Dateibewegungen {
         }
     }
 
+    /** Solange das läuft, bewegt sich keine Datei. */
+    void ungestoert(Runnable arbeit) throws InterruptedException {
+        einzeln.lockInterruptibly();
+        try {
+            arbeit.run();
+        } finally {
+            einzeln.unlock();
+        }
+    }
+
+    /**
+     * Löscht alle Dateien des Dokuments in der eigenen Ablage. Nur innerhalb von {@link #ungestoert}, damit keine davon
+     * gerade unterwegs ist. Ist ein Umzug abgebrochen, kann sie an beiden Orten liegen.
+     *
+     * <p>Im Eingang und bei abgebrochenen Umzügen liegt unter dem Namen vielleicht schon etwas anderes. Dort zählt der
+     * Inhalt.
+     */
+    void loescheDateien(UUID dokument) throws IOException {
+        record Fundort(String pfad, String sha256, boolean sicher) {}
+        List<Fundort> orte = jdbc.sql("""
+                        select f.pfad, encode(f.sha256, 'hex') as sha256,
+                               not starts_with(f.pfad, :eingang) and not exists (
+                                 select from dateibewegung b where b.datei_id = f.id and b.zustand = 'geplant') as sicher
+                          from datei f where f.dokument_id = :dokument and f.ablage_id is not null
+                        union
+                        select o.pfad, encode(f.sha256, 'hex'), false
+                          from dateibewegung b join datei f on f.id = b.datei_id
+                          cross join lateral (values (b.von_quelle_id, b.von_pfad), (b.nach_quelle_id, b.nach_pfad))
+                            as o (quelle, pfad)
+                         where f.dokument_id = :dokument and b.zustand = 'geplant' and o.quelle is null
+                        """)
+                .param("eingang", Ordnerschema.EINGANG.wert() + "/")
+                .param("dokument", dokument)
+                .query(Fundort.class)
+                .list();
+        Ablage ablage = dateiablage.ablage();
+        for (Fundort ort : orte) {
+            Ablagepfad pfad = new Ablagepfad(ort.pfad());
+            if (ort.sicher() || liegtDort(ablage, pfad, new Pruefsumme(ort.sha256()))) {
+                ablage.loesche(pfad);
+            }
+        }
+    }
+
+    void loesche(Ablagepfad pfad) throws IOException {
+        dateiablage.ablage().loesche(pfad);
+    }
+
+    private static boolean liegtDort(Ablage ablage, Ablagepfad pfad, Pruefsumme inhalt) throws IOException {
+        try {
+            return ablage.pruefsumme(pfad).equals(inhalt);
+        } catch (NoSuchFileException e) {
+            return false;
+        }
+    }
+
     /** Ob die Datei zu den Duplikaten gekommen ist. */
     public static boolean istDuplikat(Bewegung bewegung) {
         return istDuplikat(bewegung.nach());
@@ -621,13 +677,17 @@ public class Dateibewegungen {
         }
     }
 
-    /** Auch wenn die andere Datei gerade erst auf dem Weg herein ist. Vermisste zählen nicht. */
+    /** Auch wenn die andere Datei gerade erst auf dem Weg herein ist. Vermisste und Gelöschte zählen nicht. */
     private boolean bekannt(Ablagepfad von, Pruefsumme inhalt) {
         return jdbc.sql("""
-                        select exists (select from datei where sha256 = decode(:sha256, 'hex') and vermisst_seit is null
-                                          and not (ablage_id is not null and pfad = :von))
-                            or exists (select from dateibewegung
-                                        where zustand = 'geplant' and sha256 = decode(:sha256, 'hex') and von_pfad <> :von)
+                        select exists (select from datei f join dokument d on d.id = f.dokument_id
+                                        where f.sha256 = decode(:sha256, 'hex') and f.vermisst_seit is null
+                                          and d.geloescht_am is null and not (f.ablage_id is not null and f.pfad = :von))
+                            or exists (select from dateibewegung b
+                                        where b.zustand = 'geplant' and b.sha256 = decode(:sha256, 'hex')
+                                          and b.von_pfad <> :von and not exists (
+                                            select from datei f join dokument d on d.id = f.dokument_id
+                                             where f.id = b.datei_id and d.geloescht_am is not null))
                         """)
                 .param("sha256", inhalt.sha256())
                 .param("von", von.wert())

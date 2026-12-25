@@ -34,7 +34,7 @@ test('ein Dokument suchen, an der Fundstelle öffnen und herunterladen', async (
   await expect(page.getByRole('img', { name: 'Seite 1' })).toBeVisible();
   await expect(page.locator('.wort').first()).toHaveText('Gebührenbescheid');
   await expect(page.locator('.wort').first()).toBeInViewport();
-  await expect(page.getByText('Bescheid.pdf')).toBeVisible();
+  await expect(page.locator('.spalten').getByText('Bescheid.pdf')).toBeVisible();
   await passtInDieBreite(page);
 
   const herunterladen = page.waitForEvent('download');

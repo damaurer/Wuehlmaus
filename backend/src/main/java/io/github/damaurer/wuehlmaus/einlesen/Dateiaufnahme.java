@@ -136,7 +136,9 @@ class Dateiaufnahme implements Auftragsart {
                     fund.altbestand(),
                     einlieferer);
             return () -> {
-                aufnahme.nimmAuf(neu);
+                if (!aufnahme.bleibtGeloescht(neu)) {
+                    aufnahme.nimmAuf(neu);
+                }
                 funde.loesche(fund);
             };
         } catch (NoSuchFileException | AblageNichtErreichbar e) {
