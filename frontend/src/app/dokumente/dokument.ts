@@ -13,6 +13,7 @@ import { BeschraenkungAbschnitt } from './beschraenkung-abschnitt';
 import { Betrachter } from './betrachter';
 import { Faktkarte } from './faktkarte';
 import { EinordnungAbschnitt } from './einordnung-abschnitt';
+import { NotizAbschnitt } from './notiz-abschnitt';
 import { OriginalAbschnitt } from './original-abschnitt';
 import { Rechnungsabgleich } from './rechnungsabgleich';
 import { Texte, angabe } from '../sprache/texte';
@@ -59,6 +60,7 @@ const FAKTEN_ZUERST = 6;
     EinordnungAbschnitt,
     Faktkarte,
     Knopf,
+    NotizAbschnitt,
     OriginalAbschnitt,
     Rechnungsabgleich,
     RouterLink,
@@ -111,6 +113,9 @@ export class Dokumentseite {
     const fakten = this.fakten.hasValue() ? this.fakten.value() : [];
     return this.alleFakten() ? fakten : fakten.slice(0, FAKTEN_ZUERST);
   });
+
+  /** Eine Notiz, die gerade gelöscht wurde. Bis zum Verlassen der Seite lässt sie sich hier zurückholen. */
+  protected readonly geloescht = linkedSignal({ source: this.nummer, computation: () => false });
 
   private readonly betrachter = viewChild(Betrachter);
   private readonly beschraenkung = viewChild(BeschraenkungAbschnitt);

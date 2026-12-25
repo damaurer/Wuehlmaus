@@ -51,6 +51,23 @@ describe('Dokumentkarte', () => {
     ]);
   });
 
+  it('kennzeichnet eine Notiz und zeigt ihren Text statt einer Datei', async () => {
+    const karte = await zeige({
+      dokument: {
+        ...dokument,
+        pfad: undefined,
+        absender: undefined,
+        datum: undefined,
+        notiz: 'Der Fahrzeugbrief liegt im Tresor.',
+      },
+    });
+    expect(karte.element.querySelector('.notiz')?.textContent).toBe(
+      'NotizDer Fahrzeugbrief liegt im Tresor.',
+    );
+    expect(karte.angaben).toEqual(['Geschrieben: 2. Januar 2026', 'Besitzer: Erika, Max']);
+    expect(karte.ziele).toEqual(['/dokumente/7']);
+  });
+
   it('bietet nichts an, was es nicht gibt', async () => {
     const karte = await zeige({
       dokument: {

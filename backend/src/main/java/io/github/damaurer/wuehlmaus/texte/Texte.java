@@ -2,6 +2,7 @@ package io.github.damaurer.wuehlmaus.texte;
 
 import io.github.damaurer.wuehlmaus.ablage.Pruefsumme;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumentaufnahme;
+import io.github.damaurer.wuehlmaus.dokumente.NotizGespeichert;
 import io.github.damaurer.wuehlmaus.texte.Erkennung.Wortlage;
 import io.github.damaurer.wuehlmaus.texte.Lesung.Gewinnung;
 import io.github.damaurer.wuehlmaus.texte.Lesung.Seite;
@@ -13,6 +14,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -85,6 +87,18 @@ class Texte {
         }
         aufnahme.setzeUnlesbar(dokument, ohneText(dokument));
         ereignisse.publishEvent(new TextGelesen(dokument));
+    }
+
+    /**
+     * Eine Notiz besteht aus einer Seite. Einen Eintrag in {@code textstand} bekommt sie nicht, denn da ist keine Datei
+     * zu lesen. Deshalb ordnet sie auch niemand ein, und Fakten sucht niemand darin.
+     */
+    @EventListener
+    @Transactional(propagation = Propagation.MANDATORY)
+    void beiNotiz(NotizGespeichert notiz) {
+        sperre(notiz.dokument());
+        ersetzeSeiten(notiz.dokument(), List.of(new Seite(notiz.text(), Gewinnung.STRUKTUR, List.of())));
+        ereignisse.publishEvent(new TextGelesen(notiz.dokument()));
     }
 
     /** Seiten, die ein Bild sind und deren Text noch niemand erkannt hat, der Reihe nach. */

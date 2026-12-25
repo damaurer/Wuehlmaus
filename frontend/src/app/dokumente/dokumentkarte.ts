@@ -25,6 +25,8 @@ export class Dokumentkarte {
   readonly seite = input<number>();
   readonly frage = input<string>();
 
+  /** Statt der Datei steht dann der Text da. */
+  protected readonly istNotiz = computed(() => this.dokument().notiz !== undefined);
   protected readonly beschreibe = beschreibe;
   protected readonly tag = this.texte.tag;
   protected readonly kalendertag = this.texte.kalendertag;

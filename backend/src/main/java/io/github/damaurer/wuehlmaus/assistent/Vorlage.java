@@ -57,8 +57,11 @@ record Vorlage(List<String> dokumente) {
                 ? "allen"
                 : String.join(" und ", dokument.besitzer());
         StringBuilder text = new StringBuilder("[%d] %s, gehört %s".formatted(nr, dokument.titel(), besitzer));
-        stellen.forEach(stelle ->
-                text.append("\nSeite ").append(stelle.seite()).append(":\n").append(stelle.text()));
+        if (dokument.notiz() != null) {
+            text.append(". Das ist eine Notiz, die jemand aus dem Haushalt geschrieben hat");
+        }
+        stellen.forEach(stelle -> text.append(dokument.notiz() == null ? "\nSeite " + stelle.seite() + ":\n" : ":\n")
+                .append(stelle.text()));
         return text.toString();
     }
 

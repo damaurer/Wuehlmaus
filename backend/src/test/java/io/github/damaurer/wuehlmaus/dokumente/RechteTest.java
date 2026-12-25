@@ -3,6 +3,7 @@ package io.github.damaurer.wuehlmaus.dokumente;
 import static io.github.damaurer.wuehlmaus.personen.Testanmeldung.angemeldet;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -69,6 +70,8 @@ class RechteTest {
             "POST /api/gruppen",
             "PUT /api/gruppen/{id}",
             "DELETE /api/gruppen/{id}",
+            // Wer sie anlegt, sieht sie auch, siehe NotizenTest.
+            "POST /api/notizen",
             // Dass Ablageorte nichts über verborgene Dokumente verraten, zeigt PapieroriginaleTest.
             "GET /api/orte",
             "POST /api/orte",
@@ -293,6 +296,21 @@ class RechteTest {
                                     .contentType(MediaType.APPLICATION_JSON)
                                     .content("{\"zustand\": \"NUR_DIGITAL\"}")
                                     .with(csrf()))),
+                    // Es ist keine Notiz und nicht gelöscht. Das erfährt nur die Besitzerin.
+                    Map.entry(
+                            "PUT /api/notizen/{nummer}",
+                            List.of(geheim -> put("/api/notizen/" + geheim.nummer())
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"bisher\": \"a\", \"text\": \"b\"}")
+                                    .with(csrf()))),
+                    Map.entry(
+                            "DELETE /api/notizen/{nummer}",
+                            List.of(geheim ->
+                                    delete("/api/notizen/" + geheim.nummer()).with(csrf()))),
+                    Map.entry(
+                            "POST /api/notizen/{nummer}/wiederherstellung",
+                            List.of(geheim -> post("/api/notizen/" + geheim.nummer() + "/wiederherstellung")
+                                    .with(csrf()))),
                     Map.entry(
                             "PUT /api/dokumente/{nummer}/angaben",
                             List.of(geheim -> put("/api/dokumente/" + geheim.nummer() + "/angaben")
@@ -384,6 +402,8 @@ class RechteTest {
                 "insert into textstand (dokument_id, sha256, ergebnis, unvollstaendig) values (?, sha256('a'), 'gelesen', false)",
                 geheim.id());
 
+        daten.aendere("insert into notiz (dokument_id, text) values (?, ?)", geheim.id(), INHALT);
+
         UUID gespraech = Zugriff.alsPerson(
                 besitzerin,
                 () -> jdbc.sql("insert into gespraech (person_id, titel) values (?, 'x') returning id")
@@ -445,6 +465,7 @@ class RechteTest {
                         "nachricht_fakt",
                         "original",
                         "original_geltung",
+                        "notiz",
                         "protokoll");
         for (String tabelle : tabellen) {
             if (tabelle.equals("vorbild")) {
@@ -487,11 +508,16 @@ class RechteTest {
                 });
     }
 
-    /** Solche Funktionen umgehen den Zeilenschutz und müssen die Rechte selbst prüfen. Das zeigen SucheTest, EinlesestandTest und GespraecheTest. */
+    /** Solche Funktionen umgehen den Zeilenschutz und müssen die Rechte selbst prüfen. Das zeigen SucheTest, EinlesestandTest, GespraecheTest und NotizenImChatTest. */
     @Test
     void funktionenOhneZeilenschutzSindAufgenommen() {
-        Set<String> geprueft =
-                Set.of("suche_wortlaut", "suche_bedeutung", "einlesestand", "merke_belege", "nachrichtentext");
+        Set<String> geprueft = Set.of(
+                "suche_wortlaut",
+                "suche_bedeutung",
+                "einlesestand",
+                "merke_belege",
+                "nachrichtentext",
+                "selbst_geloescht");
         assertThat(Zugriff.alsDienst(() -> jdbc.sql("""
                                 select p.proname from pg_proc p
                                  where p.pronamespace = 'public'::regnamespace and p.prosecdef
@@ -619,6 +645,7 @@ class RechteTest {
                 // Was die Person selbst in die Adresse geschrieben hat, darf in der Antwort stehen.
                 String inhalt = antwort.getContentAsString(StandardCharsets.UTF_8)
                         .replace("/api/dokumente/" + geheim.nummer(), "/api/dokumente/…")
+                        .replace("/api/notizen/" + geheim.nummer(), "/api/notizen/…")
                         .replace("/api/suche/" + geheim.nummer(), "/api/suche/…")
                         .replace("/api/ordner/" + geheim.ordnerId(), "/api/ordner/…")
                         .replace("/api/regeln/" + geheim.id(), "/api/regeln/…")

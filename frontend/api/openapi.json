@@ -1001,7 +1001,7 @@
     },
     "/api/gespraeche/{id}" : {
       "delete" : {
-        "operationId" : "loesche_1",
+        "operationId" : "loesche_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -1158,7 +1158,7 @@
         "tags" : [ "gruppen-controller" ]
       },
       "post" : {
-        "operationId" : "legeAn_3",
+        "operationId" : "legeAn_4",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -1200,7 +1200,7 @@
     },
     "/api/gruppen/{id}" : {
       "delete" : {
-        "operationId" : "loesche",
+        "operationId" : "loesche_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -1218,7 +1218,7 @@
         "tags" : [ "gruppen-controller" ]
       },
       "put" : {
-        "operationId" : "aendere_3",
+        "operationId" : "aendere_4",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -1409,6 +1409,102 @@
           }
         },
         "tags" : [ "neuigkeiten-controller" ]
+      }
+    },
+    "/api/notizen" : {
+      "post" : {
+        "operationId" : "legeAn_3",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NeueNotiz"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AngelegteNotiz"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "notizen-controller" ]
+      }
+    },
+    "/api/notizen/{nummer}" : {
+      "delete" : {
+        "operationId" : "loesche",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "notizen-controller" ]
+      },
+      "put" : {
+        "operationId" : "aendere_3",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Notizaenderung"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "notizen-controller" ]
+      }
+    },
+    "/api/notizen/{nummer}/wiederherstellung" : {
+      "post" : {
+        "operationId" : "stelleWiederHer",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "notizen-controller" ]
       }
     },
     "/api/ordner" : {
@@ -2599,6 +2695,16 @@
         },
         "required" : [ "adresse", "ausserhalbBestaetigt", "modell", "schluesselHinterlegt" ]
       },
+      "AngelegteNotiz" : {
+        "type" : "object",
+        "properties" : {
+          "nummer" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "nummer" ]
+      },
       "Anmeldedaten" : {
         "type" : "object",
         "properties" : {
@@ -2807,6 +2913,9 @@
           "id" : {
             "type" : "string",
             "format" : "uuid"
+          },
+          "notiz" : {
+            "type" : "string"
           },
           "nummer" : {
             "type" : "integer",
@@ -3708,6 +3817,22 @@
         },
         "required" : [ "name" ]
       },
+      "NeueNotiz" : {
+        "type" : "object",
+        "properties" : {
+          "besitzer" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "gemeinsam" : {
+            "type" : "boolean"
+          },
+          "text" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "text" ]
+      },
       "NeueQuelle" : {
         "type" : "object",
         "properties" : {
@@ -3813,6 +3938,18 @@
           }
         },
         "required" : [ "adresse", "art", "bis", "text" ]
+      },
+      "Notizaenderung" : {
+        "type" : "object",
+        "properties" : {
+          "bisher" : {
+            "type" : "string"
+          },
+          "text" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "bisher", "text" ]
       },
       "Ordnerebene" : {
         "type" : "object",

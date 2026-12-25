@@ -1,9 +1,15 @@
 <article>
-  <app-vorschaubild [nummer]="dokument().nummer" />
+  <app-vorschaubild [nummer]="dokument().nummer" [notiz]="istNotiz()" />
   <div class="text">
     <h3>
       <bdi>{{ dokument().titel }}</bdi>
     </h3>
+    @if (istNotiz()) {
+      <p class="notiz">
+        <span>{{ t('notiz.notiz') }}</span>
+        <bdi>{{ dokument().notiz }}</bdi>
+      </p>
+    }
     <dl>
       @if (dokument().absender; as absender) {
         <div>
@@ -20,7 +26,7 @@
         </div>
       } @else {
         <div>
-          <dt>{{ t('dokument.aufgenommen') }}</dt>
+          <dt>{{ t(istNotiz() ? 'notiz.geschrieben' : 'dokument.aufgenommen') }}</dt>
           <dd>{{ tag(dokument().erstelltAm) }}</dd>
         </div>
       }
@@ -28,26 +34,30 @@
         <dt>{{ t('dokument.besitzer') }}</dt>
         <dd>{{ besitzer() }}</dd>
       </div>
-      <div>
-        <dt>{{ t('dokument.datei') }}</dt>
-        @if (datei(); as datei) {
-          <dd>
-            <bdi dir="ltr">
-              @if (datei.ordner; as ordner) {
-                <a routerLink="/dokumente" [queryParams]="{ ordner, wer: 'alle' }">{{ ordner }}</a>
-                /
-              }
-              {{ datei.name }}
-            </bdi>
-          </dd>
-        } @else {
-          <dd>{{ t('dokument.liegtNichtMehrAmPlatz') }}</dd>
-        }
-      </div>
-      <div>
-        <dt>{{ t('dokument.originalAufPapier') }}</dt>
-        <dd>{{ t(beschreibe(dokument().original)) }}</dd>
-      </div>
+      @if (!istNotiz()) {
+        <div>
+          <dt>{{ t('dokument.datei') }}</dt>
+          @if (datei(); as datei) {
+            <dd>
+              <bdi dir="ltr">
+                @if (datei.ordner; as ordner) {
+                  <a routerLink="/dokumente" [queryParams]="{ ordner, wer: 'alle' }">{{
+                    ordner
+                  }}</a>
+                  /
+                }
+                {{ datei.name }}
+              </bdi>
+            </dd>
+          } @else {
+            <dd>{{ t('dokument.liegtNichtMehrAmPlatz') }}</dd>
+          }
+        </div>
+        <div>
+          <dt>{{ t('dokument.originalAufPapier') }}</dt>
+          <dd>{{ t(beschreibe(dokument().original)) }}</dd>
+        </div>
+      }
     </dl>
     <div class="knoepfe">
       <a

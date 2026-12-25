@@ -79,6 +79,7 @@ public class Dokumente {
     private static final String SPALTEN = "select d.*, " + PFAD + """
             as pfad,
             (select a.name from absender a where a.id = d.absender_id) as absender,
+            (select n.text from notiz n where n.dokument_id = d.id) as notiz,
             array(select p.name from dokument_besitzer b join person p on p.id = b.person_id
                    where b.dokument_id = d.id order by lower(p.name)) as besitzer
             """;
@@ -93,6 +94,7 @@ public class Dokumente {
      * @param absender fehlt, solange keiner feststeht
      * @param besitzer Namen, leer bei gemeinsamen und solange es niemandem zugeordnet ist
      * @param original ob es das Dokument auf Papier gibt und wo
+     * @param notiz der ganze Text einer Notiz. Sie hat keine Datei. Fehlt bei allen anderen Dokumenten
      */
     public record Dokument(
             UUID id,
@@ -105,11 +107,23 @@ public class Dokumente {
             @Nullable String pfad,
             @Nullable String absender,
             List<String> besitzer,
-            Papieroriginal original) {
+            Papieroriginal original,
+            @Nullable String notiz) {
 
         private Dokument mit(Papieroriginal original) {
             return new Dokument(
-                    id, nummer, titel, ordnerId, gemeinsam, datum, erstelltAm, pfad, absender, besitzer, original);
+                    id,
+                    nummer,
+                    titel,
+                    ordnerId,
+                    gemeinsam,
+                    datum,
+                    erstelltAm,
+                    pfad,
+                    absender,
+                    besitzer,
+                    original,
+                    notiz);
         }
     }
 
@@ -543,6 +557,28 @@ public class Dokumente {
                 .list());
     }
 
+    /**
+     * Notizen, in denen alle diese Wörter stehen, die neuesten zuerst.
+     *
+     * @param besitzer wie bei {@link #liste}
+     */
+    public List<Dokument> notizenMit(UUID ich, @Nullable UUID besitzer, String woerter, int hoechstens) {
+        String auswahl = """
+                 from dokument d join notiz n on n.dokument_id = d.id
+                where not exists (select from regexp_split_to_table(lower(:woerter), '\\s+') wort
+                                   where position(wort in lower(n.text)) = 0)
+                  and %s and %s
+                order by d.nummer desc limit :hoechstens
+                """.formatted(SICHTBAR, GEHOERT);
+        return mitOriginalen(jdbc.sql(SPALTEN + auswahl)
+                .param("ich", ich)
+                .param("besitzer", besitzer)
+                .param("woerter", woerter.strip())
+                .param("hoechstens", hoechstens)
+                .query(Dokumente::lies)
+                .list());
+    }
+
     /** Auch wenn es sie gibt und die Person das nur nicht wissen darf. */
     private static Text rueckfrage(List<String> aehnliche) {
         return aehnliche.stream()
@@ -603,6 +639,7 @@ public class Dokumente {
                 satz.getString("pfad"),
                 satz.getString("absender"),
                 List.of((String[]) satz.getArray("besitzer").getArray()),
-                Papieroriginal.UNGEKLAERT);
+                Papieroriginal.UNGEKLAERT,
+                satz.getString("notiz"));
     }
 }

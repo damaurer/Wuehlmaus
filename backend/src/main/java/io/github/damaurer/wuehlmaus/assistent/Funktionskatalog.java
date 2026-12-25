@@ -81,6 +81,9 @@ class Funktionskatalog {
         Map<Chatfunktion, Ergebnis> treffer = new LinkedHashMap<>();
         for (Chatfunktion funktion : funktionen) {
             Ergebnis ergebnis = frage(funktion, auftrag);
+            if (ergebnis != null && funktion.gehtVor()) {
+                return ergebnis;
+            }
             if (ergebnis != null) {
                 treffer.put(funktion, ergebnis);
             }

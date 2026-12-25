@@ -45,6 +45,24 @@ dd {
   margin: 0;
 }
 
+.notiz {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  white-space: pre-line;
+}
+
+.notiz span {
+  margin-inline-end: 6px;
+  padding: 1px 8px;
+  color: var(--farbe-haupt);
+  background: var(--farbe-auswahl);
+  border-radius: var(--rundung);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
 .knoepfe {
   display: flex;
   flex-wrap: wrap;

@@ -20,7 +20,10 @@ export function besitzerVon({ gemeinsam, besitzer }: Dokument, { t }: Texte) {
 }
 
 /** Von wem und von wann es ist. Steht das nicht fest, zählt, wann es in die Wühlmaus kam. */
-export function kurzbeschreibung({ absender, datum, erstelltAm }: Dokument, texte: Texte) {
+export function kurzbeschreibung({ absender, datum, erstelltAm, notiz }: Dokument, texte: Texte) {
+  if (notiz !== undefined) {
+    return texte.t('notiz.vom', { tag: texte.tag(erstelltAm) });
+  }
   const zeit = datum
     ? texte.kalendertag(datum)
     : texte.t('dokument.aufgenommenAm', { tag: texte.tag(erstelltAm) });

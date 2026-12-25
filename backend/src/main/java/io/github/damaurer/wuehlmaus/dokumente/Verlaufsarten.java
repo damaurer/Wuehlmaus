@@ -28,6 +28,11 @@ class Verlaufsarten {
     static final String DATEI = "datei_verschoben";
     static final String BESCHRAENKT = "beschraenkung_geaendert";
 
+    static final String NOTIZ_ANGELEGT = "notiz_angelegt";
+    static final String NOTIZ_GEAENDERT = "notiz_geaendert";
+    static final String NOTIZ_GELOESCHT = "notiz_geloescht";
+    static final String NOTIZ_WIEDERHERGESTELLT = "notiz_wiederhergestellt";
+
     private static final String TITEL = "titel";
     private static final String ORDNER = "ordner";
 
@@ -57,6 +62,9 @@ class Verlaufsarten {
             @Nullable UUID datei, String pfad, @Nullable Boolean bestand) {}
 
     record Nichts() {}
+
+    /** Der Verlauf zeigt ihn nicht. */
+    record Notizstand(String text) {}
 
     /** Fragt mit den Rechten der Person. */
     @Component
@@ -123,6 +131,38 @@ class Verlaufsarten {
         };
     }
 
+    @Bean
+    Verlaufsart<Nichts> notizAngelegt() {
+        return new VonSelbst<>(NOTIZ_ANGELEGT, Nichts.class, null) {
+            @Override
+            public Text text(Eintrag<Nichts> eintrag) {
+                return Text.von("verlauf.notizAngelegt");
+            }
+        };
+    }
+
+    /** Zu sehen ist das erst, wenn es die Notiz wieder gibt. */
+    @Bean
+    Verlaufsart<Nichts> notizGeloescht() {
+        return new VonSelbst<>(NOTIZ_GELOESCHT, Nichts.class, null) {
+            @Override
+            public Text text(Eintrag<Nichts> eintrag) {
+                return Text.von("verlauf.notizGeloescht");
+            }
+        };
+    }
+
+    @Bean
+    Verlaufsart<Nichts> notizWiederhergestellt() {
+        return new VonSelbst<>(NOTIZ_WIEDERHERGESTELLT, Nichts.class, null) {
+            @Override
+            public Text text(Eintrag<Nichts> eintrag) {
+                return Text.von("verlauf.notizWiederhergestellt");
+            }
+        };
+    }
+
+    /** Lässt sich im Verlauf nicht zurücknehmen. */
     private abstract static class VonSelbst<S> implements Verlaufsart<S> {
 
         private final String art;
@@ -211,6 +251,58 @@ class Verlaufsarten {
                     eintrag.dokument(),
                     eintrag.nachher().titel(),
                     eintrag.vorher().titel(),
+                    eintrag.id());
+        }
+    }
+
+    @Component
+    static class NotizGeaendert implements Verlaufsart<Notizstand> {
+
+        private final Notizen notizen;
+
+        NotizGeaendert(Notizen notizen) {
+            this.notizen = notizen;
+        }
+
+        @Override
+        public String art() {
+            return NOTIZ_GEAENDERT;
+        }
+
+        @Override
+        public Class<Notizstand> stand() {
+            return Notizstand.class;
+        }
+
+        @Override
+        public Text text(Eintrag<Notizstand> eintrag) {
+            return Text.von("verlauf.notizGeaendert");
+        }
+
+        @Override
+        public String gegenstand(Eintrag<Notizstand> eintrag) {
+            return "notiz";
+        }
+
+        @Override
+        public boolean ruecknehmbar() {
+            return true;
+        }
+
+        @Override
+        public @Nullable Hindernis hindernis(UUID ich, Eintrag<Notizstand> eintrag) {
+            return notizen.lautetNoch(eintrag.dokument(), eintrag.nachher().text())
+                    ? null
+                    : Hindernis.inzwischenAnders();
+        }
+
+        @Override
+        public void nimmZurueck(UUID ich, Eintrag<Notizstand> eintrag, boolean sichtBestaetigt) {
+            notizen.aendere(
+                    ich,
+                    eintrag.dokument(),
+                    eintrag.nachher().text(),
+                    eintrag.vorher().text(),
                     eintrag.id());
         }
     }

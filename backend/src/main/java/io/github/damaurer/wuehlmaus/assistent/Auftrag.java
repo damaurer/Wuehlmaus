@@ -13,12 +13,14 @@ import org.jspecify.annotations.Nullable;
  * Was eine {@link Chatfunktion} zu sehen bekommt. Text aus Dokumenten ist nicht dabei.
  *
  * @param text die Nachricht der Person in einer Zeile, ohne Satzzeichen am Ende
+ * @param wortlaut die ganze Nachricht samt Absätzen und Satzzeichen
  * @param vorige die letzte Antwort im Gespräch, fehlt am Anfang. Ihre Karten sagen, worauf sich „es“ bezieht,
  *     ihr Text darf nie einen Auftrag ergeben
  * @param genannte die Angaben, die die App zuletzt selbst genannt hat, auch wenn sie danach nachgefragt oder eine
  *     Karte gezeigt hat
  */
-record Auftrag(UUID ich, String text, @Nullable Nachricht vorige, List<Faktantwort> genannte) {
+record Auftrag(
+        UUID ich, String text, String wortlaut, @Nullable Nachricht vorige, List<Faktantwort> genannte) {
 
     /** „Wie kann ich ein Dokument umbenennen?“ ist eine Frage. */
     static final String KEINE_FRAGE =
@@ -29,7 +31,7 @@ record Auftrag(UUID ich, String text, @Nullable Nachricht vorige, List<Faktantwo
             "(?:(?:hallo|bitte|kannst du|könntest du|würdest du|ich möchte|ich will)(?: bitte)?[ ,]+)*";
 
     static Auftrag aus(UUID ich, String nachricht, @Nullable Nachricht vorige, List<Faktantwort> genannte) {
-        return new Auftrag(ich, einzeilig(nachricht), vorige, genannte);
+        return new Auftrag(ich, einzeilig(nachricht), nachricht.strip(), vorige, genannte);
     }
 
     static String einzeilig(String nachricht) {

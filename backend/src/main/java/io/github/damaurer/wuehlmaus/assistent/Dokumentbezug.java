@@ -28,16 +28,16 @@ record Dokumentbezug(@Nullable Long nummer, @Nullable String titel) {
     static final String ZITAT = AUF + "[^„“”\"»«]+" + AUF;
 
     private static final Pattern NUMMER = Pattern.compile(
-            "(?:(?:das|dem|des) )?(?:dokuments?|nr\\.?|nummer|#)(?:[ #]*(?:nr\\.?|nummer))?[ #]*(\\d{1,15})",
+            "(?:(?:das|dem|des|die|der) )?(?:dokuments?|notiz|nr\\.?|nummer|#)(?:[ #]*(?:nr\\.?|nummer))?[ #]*(\\d{1,15})",
             Pattern.CASE_INSENSITIVE);
 
     private static final Pattern VORIGES = Pattern.compile(
-            "es|sie|ihn|das|dies|(?:das|dieses|dem|diesem|des|diesen|dieser|dies|den|die) (?:dokuments?|datei)",
+            "es|sie|ihn|das|dies|(?:das|dieses|dem|diesem|des|diesen|dieser|dies|den|die) (?:dokuments?|datei|notiz)",
             Pattern.CASE_INSENSITIVE);
 
     /** Davor steht nichts vom Titel. */
     private static final Pattern BEGLEITER = Pattern.compile(
-            "^(?:(?:das|die|den|dem|der|des|mein\\w{0,2}|unser\\w{0,2}|dokument|datei|mit dem titel) )+",
+            "^(?:(?:das|die|den|dem|der|des|mein\\w{0,2}|unser\\w{0,2}|dokument|datei|notiz|mit dem titel) )+",
             Pattern.CASE_INSENSITIVE);
 
     /** @param angabe fehlt, wenn die Person kein Dokument nennt */

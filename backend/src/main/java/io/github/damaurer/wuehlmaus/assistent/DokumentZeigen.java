@@ -26,7 +26,7 @@ class DokumentZeigen implements Lesen {
                     + " (?<ziel>.+?)(?: mir| uns)?" + NOCHMAL + "(?: an)?",
             Auftrag.KEINE_FRAGE + Auftrag.BITTE + "(?:mir |uns )?" + "(?<ziel>.+?)(?: mir| uns)?" + NOCHMAL
                     + " (?<verb>öffnen|anzeigen|zeigen)",
-            "(?<verb>)(?<ziel>dokument (?:nr\\.? ?|nummer )?\\d{1,15})");
+            "(?<verb>)(?<ziel>(?:dokument|notiz) (?:nr\\.? ?|nummer )?\\d{1,15})");
 
     private final Dokumente dokumente;
 
@@ -41,6 +41,7 @@ class DokumentZeigen implements Lesen {
                 "Zeig mir bitte Dokument Nr. 12",
                 "Kannst du mir Dokument 12 zeigen?",
                 "Dokument 12",
+                "Zeig mir Notiz 12",
                 "Öffne es",
                 "Zeig mir das Dokument nochmal");
     }
