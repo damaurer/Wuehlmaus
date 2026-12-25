@@ -25,7 +25,12 @@ cp ../backend/src/test/resources/dokumente/{geschuetzt.pdf,steuerbescheid.png} "
 for breite in PC Handy; do # je eine beschädigte Datei mit eigenem Inhalt für den Browsertest
   { cat ../backend/src/test/resources/dokumente/kaputt.pdf && echo "% $breite"; } >"$WUEHLMAUS_BESTAND/kaputt-$breite.pdf"
 done
+touch -d '1 day ago' "$WUEHLMAUS_BESTAND"/kaputt-*.pdf # Ihnen fehlt das Ende, frische hielte die Wühlmaus für halb geschrieben.
+WUEHLMAUS_QUELLEN=$(mktemp -d)
+export WUEHLMAUS_QUELLEN
+mkdir "$WUEHLMAUS_QUELLEN"/Downloads-{PC,Handy} # je einer für den Browsertest
 chmod 755 "$WUEHLMAUS_SCHLUESSEL"
+chmod -R u=rwX,go=rX "$WUEHLMAUS_QUELLEN"
 chmod 777 "$sicherung"
 chmod -R u=rwX,go=rX "$WUEHLMAUS_BESTAND"
 cookies=$(mktemp)
@@ -52,7 +57,7 @@ bestand_vorher=$(bestand_stand)
 
 in_sicherung() { docker run --rm --user 0 --network none --entrypoint "$1" --volume "$sicherung:/sicherung" wuehlmaus-backend "${@:2}"; }
 leere_sicherung() { in_sicherung find /sicherung -mindepth 1 -delete; } # gehört der Kennung des Backends
-trap 'compose down --volumes >/dev/null 2>&1; leere_sicherung; rm -rf "$sicherung" "$WUEHLMAUS_SCHLUESSEL" "$WUEHLMAUS_BESTAND" "$cookies" "$eigene_ablage"' EXIT
+trap 'compose down --volumes >/dev/null 2>&1; leere_sicherung; rm -rf "$sicherung" "$WUEHLMAUS_SCHLUESSEL" "$WUEHLMAUS_BESTAND" "$WUEHLMAUS_QUELLEN" "$cookies" "$eigene_ablage"' EXIT
 compose down --volumes >/dev/null 2>&1
 compose up --no-build --wait || fehler 'Die Container werden nicht bereit.'
 
@@ -266,8 +271,8 @@ sql "UPDATE dokument SET beschraenkt_selbst = true
        WHERE id = (SELECT dokument_id FROM datei WHERE pfad = 'Verträge/Müller.txt')"
 verborgen=$(sql "SELECT nummer FROM dokument WHERE beschraenkt_selbst")
 (cd ../frontend && WUEHLMAUS_ADRESSE=$adresse WUEHLMAUS_VERBORGEN=$verborgen npm run test:browser) ||
-  fehler 'Im Browser verhalten sich Assistent, Dokumente, der Eingang, die Neuigkeiten, der Stand des Einlesens, die Sprachen oder der Zugriff nicht wie erwartet.'
-echo 'Im Browser antwortet der Assistent Wort für Wort und nennt gespeicherte Nummern auch ohne LLM. Dokumente lassen sich suchen, öffnen, herunterladen und zurücklegen und unlesbare ergänzen, Vorschläge für ihren Ordner bestätigen und ändern, auch in Handybreite. Wer ein Dokument bekommt, erfährt das beim Öffnen der App genau einmal. Zwei Personen nutzen zugleich zwei Sprachen. Ein beschränktes Dokument gibt es für andere nicht.'
+  fehler 'Im Browser verhalten sich Assistent, Dokumente, der Eingang, die Neuigkeiten, der Stand des Einlesens, die Quellen, die Sprachen oder der Zugriff nicht wie erwartet.'
+echo 'Im Browser antwortet der Assistent Wort für Wort und nennt gespeicherte Nummern auch ohne LLM. Dokumente lassen sich suchen, öffnen, herunterladen und zurücklegen und unlesbare ergänzen, Vorschläge für ihren Ordner bestätigen und ändern, auch in Handybreite. Überwachte Ordner lassen sich hinzufügen und abschalten. Wer ein Dokument bekommt, erfährt das beim Öffnen der App genau einmal. Zwei Personen nutzen zugleich zwei Sprachen. Ein beschränktes Dokument gibt es für andere nicht.'
 [ "$(bestand_stand)" = "$bestand_vorher" ] || fehler 'Das Einlesen hat den Bestand verändert.'
 echo 'Vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, ihr Ordner bleibt unverändert.'
 
@@ -455,6 +460,36 @@ if compose logs modell-laden | grep -q 'geladen von'; then fehler 'Die Modelle w
 angemeldet -f "$adresse/api/personen" >/dev/null || fehler 'Der Neustart hat Geräte abgemeldet.'
 [ "$(sende POST /api/anmeldung/ersteinrichtung "$(konto "$code")")" = 409 ] || fehler 'Nach dem Neustart ist die Ersteinrichtung wieder offen.'
 echo 'Die Daten sind nach dem Neustart noch da, Geräte bleiben angemeldet.'
+
+# Beide Ordner hat der Browsertest unter „Quellen“ hinzugefügt. Der Scanner bleibt mitten in der Datei stehen.
+scanner=$(sql "SELECT pfad FROM quelle WHERE art = 'eingangsordner' AND aktiv LIMIT 1")
+[ -n "$scanner" ] || fehler 'Die Gegenprobe scheitert: Es gibt keinen Ordner für den Scanner.'
+scan=$(mktemp)
+{ cat ../backend/src/test/resources/dokumente/brief.pdf && echo '% vom Scanner'; } >"$scan"
+scanne() { compose exec -T backend bash -c 'cat >>"ablage/$0/Scan.pdf"' "$scanner"; }
+head -c 9000 "$scan" | scanne
+echo 'Erfundene Rechnung aus den Downloads' >"$WUEHLMAUS_QUELLEN/Downloads-PC/Rechnung.txt"
+aus_quelle() { # Art; so viele Dokumente kamen von dort
+  sql "SELECT count(DISTINCT dokument_id) FROM herkunft JOIN quelle ON quelle.id = quelle_id WHERE art = '$1'"
+}
+warte_auf_quelle() {
+  for _ in {1..120}; do
+    [ "$(aus_quelle "$1")" = 1 ] && return
+    sleep 1
+  done
+  fehler "$2"
+}
+warte_auf_quelle ordner 'Aus einem überwachten Ordner entsteht kein Dokument.'
+[ -e "$WUEHLMAUS_QUELLEN/Downloads-PC/Rechnung.txt" ] || fehler 'Die Datei im überwachten Ordner ist weg.'
+if compose exec -T backend bash -c 'echo x >quellen/Downloads-PC/neu.txt' 2>/dev/null; then
+  fehler 'Das Backend kann in überwachte Ordner schreiben.'
+fi
+sleep 20 # Eine vollständige Datei wäre jetzt sicher eingelesen.
+[ "$(aus_quelle eingangsordner)" = 0 ] || fehler 'Eine halb geschriebene Datei wird eingelesen.'
+tail -c +9001 "$scan" | scanne
+rm "$scan"
+warte_auf_quelle eingangsordner 'Was der Scanner in seinen Ordner schreibt, wird nicht eingelesen.'
+echo 'Überwachte Ordner liefern von selbst Dokumente, eine halb geschriebene Datei erst, wenn sie fertig ist.'
 
 # Die Prüfung hat das erste Konto angelegt, es steht deshalb in der Liste oben.
 sql "UPDATE person SET aktiv = false WHERE anmeldename = 'pruefung'"

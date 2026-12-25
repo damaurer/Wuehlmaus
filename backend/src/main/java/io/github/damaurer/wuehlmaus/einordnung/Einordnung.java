@@ -32,7 +32,8 @@ import org.springframework.stereotype.Component;
  * Ordnet jedes Dokument mit Text von selbst ein. Je Dokument ist das eine Frage an das LLM. Fehlt es lange,
  * beantwortet sie das Ersatzmodell, und das LLM prüft später nach, siehe {@link Nachpruefung}.
  *
- * <p>Dateiname, Ordner und Quelle spielen keine Rolle, das LLM erfährt sie nicht.
+ * <p>Dateiname, Ordner und Quelle erfährt das LLM nicht. Nur wem alles aus einer Quelle gehört, kann der Verwalter
+ * festlegen, dann entscheidet darüber nicht der Inhalt.
  */
 @Component
 class Einordnung implements Auftragsart {
@@ -177,8 +178,13 @@ class Einordnung implements Auftragsart {
         Haushalt haushalt = new Haushalt(jdbc.sql("select id, name from person order by id")
                 .query(Person.class)
                 .list());
-        Pruefung pruefung =
-                new Pruefung(auszug, haushalt, zuordnungen.arten(), kategorien.mitUmfang(), LocalDate.now(zeitzone));
+        Pruefung pruefung = new Pruefung(
+                auszug,
+                haushalt,
+                zuordnungen.arten(),
+                kategorien.mitUmfang(),
+                LocalDate.now(zeitzone),
+                zuordnungen.quellenbesitz(dokument).orElse(null));
         Angaben angaben = frage(pruefung, modell);
         if (!pruefung.brauchbar(angaben)) {
             if (versuch == 1) {

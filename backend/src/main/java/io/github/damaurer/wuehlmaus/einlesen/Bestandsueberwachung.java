@@ -2,17 +2,13 @@ package io.github.damaurer.wuehlmaus.einlesen;
 
 import io.github.damaurer.wuehlmaus.ablage.Ablagepfad;
 import io.github.damaurer.wuehlmaus.ablage.Bestandsordner;
-import io.github.damaurer.wuehlmaus.ablage.Dateiquelle;
 import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.auftraege.Auftraege;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
-import java.io.Closeable;
-import java.io.IOException;
+import io.github.damaurer.wuehlmaus.dokumente.Dokumentaufnahme;
+import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Quellenart;
 import java.time.Duration;
-import java.util.HashSet;
-import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -32,16 +28,16 @@ public class Bestandsueberwachung implements SmartLifecycle {
     private static final Logger LOG = LoggerFactory.getLogger(Bestandsueberwachung.class);
 
     private static final Duration GEDULD = Duration.ofSeconds(10);
-    private static final int EINZELN_HOECHSTENS = 50;
 
     private final Bestandsordner bestand;
     private final Durchsicht durchsicht;
     private final Auftraege auftraege;
+    private final Quellenverzeichnis verzeichnis;
+    private final Dokumentaufnahme aufnahme;
     private final Duration takt;
     private final Duration abstand;
 
-    private final Set<Ablagepfad> gemeldet = new HashSet<>();
-    private @Nullable Closeable beobachtung;
+    private final Ordnermeldungen meldungen = new Ordnermeldungen();
     private @Nullable Long letzteDurchsicht;
 
     private volatile @Nullable Text problem;
@@ -53,11 +49,15 @@ public class Bestandsueberwachung implements SmartLifecycle {
             Bestandsordner bestand,
             Durchsicht durchsicht,
             Auftraege auftraege,
+            Quellenverzeichnis verzeichnis,
+            Dokumentaufnahme aufnahme,
             @Value("${wuehlmaus.bestand.takt}") Duration takt,
             @Value("${wuehlmaus.bestand.durchsicht}") Duration abstand) {
         this.bestand = bestand;
         this.durchsicht = durchsicht;
         this.auftraege = auftraege;
+        this.verzeichnis = verzeichnis;
+        this.aufnahme = aufnahme;
         this.takt = takt;
         this.abstand = abstand;
     }
@@ -112,7 +112,7 @@ public class Bestandsueberwachung implements SmartLifecycle {
         } catch (InterruptedException e) {
             // Die Anwendung endet.
         } finally {
-            beendeBeobachtung();
+            meldungen.beende();
         }
     }
 
@@ -130,13 +130,19 @@ public class Bestandsueberwachung implements SmartLifecycle {
         }
         if (problem != null) {
             // Danach ist womöglich etwas anderes eingehängt, von dem die alte Beobachtung nichts erfährt.
-            beendeBeobachtung();
+            meldungen.beende();
             letzteDurchsicht = null;
             return;
         }
-        beobachte(bestand.quelle().orElseThrow());
         Zugriff.alsDienst(() -> {
-            veranlasse();
+            if (verzeichnis.aktiv(Quellenart.BESTAND)) {
+                meldungen.beobachte(bestand.quelle().orElseThrow());
+                veranlasse();
+                verzeichnis.vermerkeNachgesehen(aufnahme.bestandsquelle());
+            } else {
+                meldungen.beende();
+                letzteDurchsicht = null;
+            }
             return null;
         });
     }
@@ -145,53 +151,11 @@ public class Bestandsueberwachung implements SmartLifecycle {
         boolean faellig = letzteDurchsicht == null || System.nanoTime() - letzteDurchsicht > abstand.toNanos();
         // Dauert eine Durchsicht länger als der Abstand, stauen sich keine weiteren an.
         if (faellig && !auftraege.offen(Durchsicht.NAME)) {
-            holeGemeldete();
+            meldungen.hole();
             auftraege.stelleEin(Durchsicht.fuer(Ablagepfad.WURZEL));
             letzteDurchsicht = System.nanoTime();
             return;
         }
-        holeGemeldete().forEach(ordner -> auftraege.stelleEin(Durchsicht.fuer(ordner)));
-    }
-
-    private void beobachte(Dateiquelle quelle) {
-        if (beobachtung == null) {
-            try {
-                beobachtung = quelle.beobachte(this::melde).orElse(() -> {});
-            } catch (IOException e) {
-                LOG.warn("Der Bestandsordner lässt sich nicht beobachten, er wird nur regelmäßig durchgesehen", e);
-                beobachtung = () -> {};
-            }
-        }
-    }
-
-    private void beendeBeobachtung() {
-        if (beobachtung != null) {
-            try {
-                beobachtung.close();
-            } catch (IOException e) {
-                LOG.debug("Die Beobachtung ließ sich nicht beenden");
-            }
-            beobachtung = null;
-        }
-    }
-
-    private void melde(Ablagepfad ordner) {
-        synchronized (gemeldet) {
-            if (gemeldet.size() < EINZELN_HOECHSTENS) {
-                gemeldet.add(ordner);
-            } else {
-                gemeldet.clear();
-                gemeldet.add(Ablagepfad.WURZEL);
-            }
-        }
-    }
-
-    private List<Ablagepfad> holeGemeldete() {
-        synchronized (gemeldet) {
-            List<Ablagepfad> alle =
-                    gemeldet.contains(Ablagepfad.WURZEL) ? List.of(Ablagepfad.WURZEL) : List.copyOf(gemeldet);
-            gemeldet.clear();
-            return alle;
-        }
+        meldungen.hole().forEach(ordner -> auftraege.stelleEin(Durchsicht.fuer(ordner)));
     }
 }

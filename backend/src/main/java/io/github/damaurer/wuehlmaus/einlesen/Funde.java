@@ -5,15 +5,18 @@ import io.github.damaurer.wuehlmaus.ablage.Eintrag;
 import io.github.damaurer.wuehlmaus.auftraege.Auftraege;
 import io.github.damaurer.wuehlmaus.auftraege.NeuerAuftrag;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumentaufnahme;
+import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Quellenart;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -32,8 +35,22 @@ class Funde {
     /** Was der Verwalter oder jemand im Chat auslöst, soll nicht hinter tausend Dateien warten. */
     private static final int VORRANG = 2 * NeuerAuftrag.NORMALER_VORRANG;
 
-    /** @param imEingang der eigenen Ablage, sonst im Bestand */
-    record Fund(UUID id, UUID quelleId, boolean imEingang, boolean altbestand, Eintrag.Datei datei) {}
+    /** @param person wem die Quelle gehört, fehlt meistens */
+    record Herkunft(
+            UUID id,
+            Quellenart art,
+            @Nullable Ablagepfad pfad,
+            boolean aktiv,
+            @Nullable UUID person) {
+
+        /** Der eigenen Ablage. Sonst bleibt die Datei, wo sie ist. */
+        boolean imEingang() {
+            return art == Quellenart.EINGANG || art == Quellenart.EINGANGSORDNER;
+        }
+    }
+
+    /** @param unveraendertSeit so lange ist sie schon gleich groß und gleich alt */
+    record Fund(UUID id, Herkunft quelle, boolean altbestand, Instant unveraendertSeit, Eintrag.Datei datei) {}
 
     private final JdbcClient jdbc;
     private final Auftraege auftraege;
@@ -76,14 +93,24 @@ class Funde {
     }
 
     Optional<Fund> finde(UUID id) {
-        return jdbc.sql(
-                        "select f.*, q.art = 'eingang' as im_eingang from fund f join quelle q on q.id = f.quelle_id where f.id = ?")
+        return jdbc.sql("""
+                        select f.*, q.art, q.pfad as quellpfad, q.aktiv, q.person_id
+                          from fund f join quelle q on q.id = f.quelle_id where f.id = ?
+                        """)
                 .param(id)
                 .query((satz, zeile) -> new Fund(
                         id,
-                        satz.getObject("quelle_id", UUID.class),
-                        satz.getBoolean("im_eingang"),
+                        new Herkunft(
+                                satz.getObject("quelle_id", UUID.class),
+                                Quellenart.valueOf(satz.getString("art").toUpperCase(Locale.ROOT)),
+                                satz.getString("quellpfad") == null
+                                        ? null
+                                        : new Ablagepfad(satz.getString("quellpfad")),
+                                satz.getBoolean("aktiv"),
+                                satz.getObject("person_id", UUID.class)),
                         satz.getBoolean("altbestand"),
+                        satz.getObject("unveraendert_seit", OffsetDateTime.class)
+                                .toInstant(),
                         new Eintrag.Datei(
                                 new Ablagepfad(satz.getString("pfad")),
                                 satz.getLong("groesse"),
@@ -92,10 +119,17 @@ class Funde {
                 .optional();
     }
 
-    /** Die Datei ändert sich noch. Der nächste Auftrag vergleicht mit diesem Stand. */
+    /** Die Datei ändert sich noch, oder ihr fehlt das Ende. Der nächste Auftrag vergleicht mit diesem Stand. */
     void warteWeiter(Fund fund, Eintrag.Datei stand) {
-        jdbc.sql("update fund set groesse = ?, geaendert_am = ? where id = ?")
-                .params(stand.groesse(), zeit(stand), fund.id())
+        jdbc.sql("""
+                        update fund set groesse = :groesse, geaendert_am = :geaendertAm,
+                               unveraendert_seit = case when groesse = :groesse and geaendert_am = :geaendertAm
+                                                        then unveraendert_seit else now() end
+                         where id = :id
+                        """)
+                .param("groesse", stand.groesse())
+                .param("geaendertAm", zeit(stand))
+                .param("id", fund.id())
                 .update();
         stelleEin(fund.id(), fund.altbestand());
     }

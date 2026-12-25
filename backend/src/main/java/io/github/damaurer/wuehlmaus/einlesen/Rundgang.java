@@ -11,6 +11,7 @@ import java.nio.file.NoSuchFileException;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.slf4j.Logger;
@@ -33,11 +34,18 @@ final class Rundgang {
     private final Dateiquelle quelle;
     private final UUID quelleId;
     private final Funde funde;
+    private final Set<Ablagepfad> ausser;
     private final List<Eintrag.Datei> schub = new ArrayList<>(SCHUB);
     private int nichtLesbar;
     private boolean gefunden;
 
     Rundgang(Dateiquelle quelle, UUID quelleId, Funde funde) {
+        this(quelle, quelleId, funde, Set.of());
+    }
+
+    /** @param ausser Ordner, um die sich jemand anderes kümmert */
+    Rundgang(Dateiquelle quelle, UUID quelleId, Funde funde, Set<Ablagepfad> ausser) {
+        this.ausser = ausser;
         this.quelle = quelle;
         this.quelleId = quelleId;
         this.funde = funde;
@@ -61,7 +69,7 @@ final class Rundgang {
                     throw new InterruptedException();
                 }
                 Eintrag eintrag = eintraege.next();
-                if (Dateiname.uebergehen(eintrag.pfad())) {
+                if (Dateiname.uebergehen(eintrag.pfad()) || ausser.contains(eintrag.pfad())) {
                     continue;
                 }
                 switch (eintrag) {

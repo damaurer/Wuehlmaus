@@ -157,6 +157,50 @@ class AenderungImChatTest {
         assertThat(Deutsch.ausFehler(nimmZurueck(karte, erika, 409))).contains("zieht gerade um");
     }
 
+    @Test
+    void eineQuelleSchaltetNurDerVerwalterUndErstNachDerBestaetigung() throws Exception {
+        String name = "Scanner " + UUID.randomUUID();
+        UUID quelle = Zugriff.alsDienst(
+                () -> jdbc.sql("insert into quelle (art, name, pfad) values ('ordner', :name, :name) returning id")
+                        .param("name", name)
+                        .query(UUID.class)
+                        .single());
+        Nachricht abgelehnt = schreibe("Schalte die Quelle „" + name + "“ ab");
+        assertThat(abgelehnt.aktion()).isNull();
+        assertThat(Deutsch.von(abgelehnt.eigenerText())).contains("nur der Verwalter");
+        assertThat(Deutsch.von(schreibe("Schalte die Quelle Fernschreiber ab").eigenerText()))
+                .contains("kenne ich nicht")
+                .contains(name);
+
+        setzeRolle("verwalter");
+        Aktionskarte karte = schreibe("Schalte " + name + " ab").aktion();
+        assertThat(aktiv(quelle)).isTrue();
+        fuehreAus(karte, erika, 204);
+        assertThat(aktiv(quelle)).isFalse();
+        assertThat(Deutsch.von(schreibe("Schalte " + name + " aus").eigenerText()))
+                .contains("schon abgeschaltet");
+        assertThat(Deutsch.von(schreibe("Welche Quellen gibt es?").eigenerText()))
+                .contains("„" + name + "“ ist abgeschaltet.");
+        setzeRolle("nutzer");
+        nimmZurueck(karte, erika, 404);
+        setzeRolle("verwalter");
+        nimmZurueck(karte, erika, 204);
+        assertThat(aktiv(quelle)).isTrue();
+    }
+
+    private void setzeRolle(String rolle) {
+        Zugriff.alsDienst(() -> jdbc.sql("update person set rolle = ? where id = ?")
+                .params(rolle, erika)
+                .update());
+    }
+
+    private boolean aktiv(UUID quelle) {
+        return Zugriff.alsDienst(() -> jdbc.sql("select aktiv from quelle where id = ?")
+                .param(quelle)
+                .query(Boolean.class)
+                .single());
+    }
+
     private long rueckwege() {
         return Zugriff.alsDienst(() -> jdbc.sql(
                         "select count(*) from dateibewegung where von_pfad = 'Archiv/neu.pdf' and nach_pfad = 'Intern/alt.pdf'")

@@ -42,6 +42,8 @@ public class Zuordnungen {
         AEHNLICHE,
         /** Eine Regel zu diesem Absender verlangt es, siehe {@link Regeln} */
         REGEL,
+        /** Alles aus dieser Quelle gehört derselben Person oder allen gemeinsam */
+        QUELLE,
         /** Zur Wahl stand auch ein Ordner, den alle sehen */
         LIEBER_BESCHRAENKT,
         LLM_UNSICHER,
@@ -61,7 +63,7 @@ public class Zuordnungen {
         ANWEISUNG
     }
 
-    /** @param text nur etwas aus dem Dokument selbst oder ein Name aus dem Haushalt */
+    /** @param text nur etwas aus dem Dokument selbst, ein Name aus dem Haushalt oder der einer Quelle */
     public record Grund(Grundart art, @Nullable String text) {}
 
     /**
@@ -83,6 +85,13 @@ public class Zuordnungen {
             boolean unsicher,
             boolean teilweiseGelesen,
             List<Grund> gruende) {}
+
+    /**
+     * Wem alles aus einer Quelle gehört, egal was darin steht.
+     *
+     * @param person {@code null}, wenn es allen gemeinsam gehört
+     */
+    public record Quellenbesitz(String quelle, @Nullable UUID person) {}
 
     /** So lange kann man sich umentscheiden, danach gilt ein Vorschlag als angenommen. */
     static final Duration FRIST = Duration.ofDays(7);
@@ -126,6 +135,17 @@ public class Zuordnungen {
         return jdbc.sql("select name from dokumenttyp order by id")
                 .query(String.class)
                 .list();
+    }
+
+    /** Leer, wenn der Inhalt entscheidet. Kam ein Dokument auf mehreren Wegen, zählt der erste. */
+    public Optional<Quellenbesitz> quellenbesitz(UUID dokument) {
+        return jdbc.sql("""
+                        select quelle, person from (
+                          select q.name as quelle, q.person_id as person, q.besitz
+                            from herkunft h join quelle q on q.id = h.quelle_id
+                           where h.dokument_id = ? order by h.eingegangen_am, h.id limit 1)
+                         where besitz <> 'inhalt'
+                        """).param(dokument).query(Quellenbesitz.class).optional();
     }
 
     /**

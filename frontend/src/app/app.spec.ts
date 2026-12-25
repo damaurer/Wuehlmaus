@@ -85,6 +85,7 @@ describe('App', () => {
       'Dokumente',
       'Eingang',
       'Ablageorte',
+      'Quellen',
       'Einstellungen',
     ]);
     expect(namen('leiste')).toEqual(['Assistent', 'Dokumente', 'Eingang']);

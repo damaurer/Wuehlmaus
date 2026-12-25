@@ -1109,7 +1109,7 @@
     },
     "/api/gruppen" : {
       "get" : {
-        "operationId" : "alle_2",
+        "operationId" : "alle_3",
         "responses" : {
           "200" : {
             "content" : {
@@ -1128,7 +1128,7 @@
         "tags" : [ "gruppen-controller" ]
       },
       "post" : {
-        "operationId" : "legeAn_2",
+        "operationId" : "legeAn_3",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -1188,7 +1188,7 @@
         "tags" : [ "gruppen-controller" ]
       },
       "put" : {
-        "operationId" : "aendere_2",
+        "operationId" : "aendere_3",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -1383,7 +1383,7 @@
     },
     "/api/ordner" : {
       "get" : {
-        "operationId" : "ordner_1",
+        "operationId" : "ordner_2",
         "responses" : {
           "200" : {
             "content" : {
@@ -1471,7 +1471,7 @@
     },
     "/api/orte" : {
       "get" : {
-        "operationId" : "alle_1",
+        "operationId" : "alle_2",
         "responses" : {
           "200" : {
             "content" : {
@@ -1490,7 +1490,7 @@
         "tags" : [ "orte-controller" ]
       },
       "post" : {
-        "operationId" : "legeAn_1",
+        "operationId" : "legeAn_2",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -1511,7 +1511,7 @@
     },
     "/api/orte/{id}" : {
       "put" : {
-        "operationId" : "aendere_1",
+        "operationId" : "aendere_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -1571,7 +1571,7 @@
     },
     "/api/personen" : {
       "get" : {
-        "operationId" : "alle",
+        "operationId" : "alle_1",
         "responses" : {
           "200" : {
             "content" : {
@@ -1590,7 +1590,7 @@
         "tags" : [ "personen-controller" ]
       },
       "post" : {
-        "operationId" : "legeAn",
+        "operationId" : "legeAn_1",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -1698,9 +1698,136 @@
         "tags" : [ "personen-controller" ]
       }
     },
+    "/api/quellen" : {
+      "get" : {
+        "operationId" : "alle",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Quelle"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "quellen-controller" ]
+      },
+      "post" : {
+        "operationId" : "legeAn",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NeueQuelle"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "quellen-controller" ]
+      }
+    },
+    "/api/quellen/ordner" : {
+      "get" : {
+        "operationId" : "ordner_1",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "pfad",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : ""
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Ordnerwahl"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "quellen-controller" ]
+      }
+    },
+    "/api/quellen/{id}" : {
+      "put" : {
+        "operationId" : "aendere_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/GeaenderteQuelle"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "quellen-controller" ]
+      }
+    },
+    "/api/quellen/{id}/aktiv" : {
+      "put" : {
+        "operationId" : "schalte_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Schalterstellung"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "quellen-controller" ]
+      }
+    },
     "/api/regeln" : {
       "get" : {
-        "operationId" : "alle_3",
+        "operationId" : "alle_4",
         "responses" : {
           "200" : {
             "content" : {
@@ -2578,6 +2705,9 @@
           "pfad" : {
             "type" : "string"
           },
+          "quelle" : {
+            "type" : "string"
+          },
           "vermisstSeit" : {
             "type" : "string",
             "format" : "date-time"
@@ -2776,12 +2906,15 @@
             "type" : "string",
             "format" : "date-time"
           },
+          "name" : {
+            "type" : "string"
+          },
           "quelle" : {
             "type" : "string",
-            "enum" : [ "ORDNER", "BESTAND", "EINGANG" ]
+            "enum" : [ "ORDNER", "BESTAND", "EINGANG", "EINGANGSORDNER" ]
           }
         },
-        "required" : [ "am", "quelle" ]
+        "required" : [ "am", "name", "quelle" ]
       },
       "Einordnung" : {
         "type" : "object",
@@ -3139,6 +3272,23 @@
         },
         "required" : [ "name" ]
       },
+      "GeaenderteQuelle" : {
+        "type" : "object",
+        "properties" : {
+          "besitz" : {
+            "type" : "string",
+            "enum" : [ "INHALT", "PERSON", "GEMEINSAM" ]
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "person" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "besitz", "name" ]
+      },
       "GeaenderterOrt" : {
         "type" : "object",
         "properties" : {
@@ -3294,7 +3444,7 @@
         "properties" : {
           "art" : {
             "type" : "string",
-            "enum" : [ "TEXTSTELLE", "NENNT_PERSON", "AN_MEHRERE", "AEHNLICHE", "REGEL", "LIEBER_BESCHRAENKT", "LLM_UNSICHER", "ERSATZMODELL", "ANDERS_NACHGEPRUEFT", "OHNE_LLM", "PERSON_FEHLT", "DATUM_UNKLAR", "JAHR_UNKLAR", "ANWEISUNG" ]
+            "enum" : [ "TEXTSTELLE", "NENNT_PERSON", "AN_MEHRERE", "AEHNLICHE", "REGEL", "QUELLE", "LIEBER_BESCHRAENKT", "LLM_UNSICHER", "ERSATZMODELL", "ANDERS_NACHGEPRUEFT", "OHNE_LLM", "PERSON_FEHLT", "DATUM_UNKLAR", "JAHR_UNKLAR", "ANWEISUNG" ]
           },
           "text" : {
             "type" : "string"
@@ -3524,6 +3674,30 @@
         },
         "required" : [ "name" ]
       },
+      "NeueQuelle" : {
+        "type" : "object",
+        "properties" : {
+          "art" : {
+            "type" : "string",
+            "enum" : [ "ORDNER", "BESTAND", "EINGANG", "EINGANGSORDNER" ]
+          },
+          "besitz" : {
+            "type" : "string",
+            "enum" : [ "INHALT", "PERSON", "GEMEINSAM" ]
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "person" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "pfad" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "art", "besitz", "name" ]
+      },
       "NeuerOrt" : {
         "type" : "object",
         "properties" : {
@@ -3658,6 +3832,21 @@
         },
         "required" : [ "gesamt", "ordner" ]
       },
+      "Ordnerwahl" : {
+        "type" : "object",
+        "properties" : {
+          "eingestellt" : {
+            "type" : "boolean"
+          },
+          "unterordner" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Unterordner"
+            }
+          }
+        },
+        "required" : [ "eingestellt", "unterordner" ]
+      },
       "Ordnerzeile" : {
         "type" : "object",
         "properties" : {
@@ -3781,6 +3970,59 @@
         },
         "required" : [ "bisher", "neu" ]
       },
+      "Quelle" : {
+        "type" : "object",
+        "properties" : {
+          "aktiv" : {
+            "type" : "boolean"
+          },
+          "art" : {
+            "type" : "string",
+            "enum" : [ "ORDNER", "BESTAND", "EINGANG", "EINGANGSORDNER" ]
+          },
+          "besitz" : {
+            "type" : "string",
+            "enum" : [ "INHALT", "PERSON", "GEMEINSAM" ]
+          },
+          "dokumente" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "gescheitert" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "letztesDokumentAm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "nachgesehenAm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "neu" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "person" : {
+            "$ref" : "#/components/schemas/Mitglied"
+          },
+          "pfad" : {
+            "type" : "string"
+          },
+          "problem" : {
+            "$ref" : "#/components/schemas/Text"
+          }
+        },
+        "required" : [ "aktiv", "art", "besitz", "dokumente", "gescheitert", "id", "name", "neu" ]
+      },
       "Regelaenderung" : {
         "type" : "object",
         "properties" : {
@@ -3800,6 +4042,15 @@
         }
       },
       "Regelschalter" : {
+        "type" : "object",
+        "properties" : {
+          "aktiv" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "aktiv" ]
+      },
+      "Schalterstellung" : {
         "type" : "object",
         "properties" : {
           "aktiv" : {
@@ -4245,6 +4496,18 @@
           }
         },
         "required" : [ "dateien" ]
+      },
+      "Unterordner" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "pfad" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "name", "pfad" ]
       },
       "Verlaufseintrag" : {
         "type" : "object",

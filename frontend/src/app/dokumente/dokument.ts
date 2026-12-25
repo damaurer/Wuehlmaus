@@ -24,7 +24,15 @@ const QUELLEN: Record<Quellenart, Schluessel> = {
   BESTAND: 'dokument.quelle.bestand',
   ORDNER: 'dokument.quelle.ordner',
   EINGANG: 'dokument.quelle.eingang',
+  EINGANGSORDNER: 'dokument.quelle.ordner',
 };
+
+/** Überwachte Ordner haben einen eigenen Namen. */
+function herkunft({ quelle, name }: components['schemas']['Eingang']) {
+  return quelle === 'ORDNER' || quelle === 'EINGANGSORDNER'
+    ? angabe('dokument.quelle.name', { name })
+    : angabe(QUELLEN[quelle]);
+}
 
 const UNLESBAR: Record<
   Exclude<components['schemas']['Inhalt']['ergebnis'], 'GELESEN' | undefined>,
@@ -66,7 +74,7 @@ export class Dokumentseite {
   private readonly pfad = toSignal(this.weg.paramMap, { requireSync: true });
   private readonly angaben = toSignal(this.weg.queryParamMap, { requireSync: true });
 
-  protected readonly quellen = QUELLEN;
+  protected readonly herkunft = herkunft;
   protected readonly fehlertext = fehlertext;
   protected readonly teile = this.texte.teile;
   protected readonly kalendertag = this.texte.kalendertag;
@@ -160,10 +168,10 @@ export class Dokumentseite {
     return [
       ...eintraege.filter(({ art }) => art !== 'datei_verschoben'),
       ...[
-        ...eingaenge.map(({ am, quelle }, i) => ({
-          am,
+        ...eingaenge.map((eingang, i) => ({
+          am: eingang.am,
           text: i
-            ? angabe('dokument.nochEinmalGefunden', { quelle: angabe(QUELLEN[quelle]) })
+            ? angabe('dokument.nochEinmalGefunden', { quelle: herkunft(eingang) })
             : angabe('dokument.aufgenommen'),
         })),
         ...(gelesenAm ? [{ am: gelesenAm, text: angabe('dokument.inhaltGelesen') }] : []),

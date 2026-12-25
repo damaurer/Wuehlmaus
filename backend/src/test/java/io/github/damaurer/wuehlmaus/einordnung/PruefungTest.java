@@ -7,6 +7,7 @@ import io.github.damaurer.wuehlmaus.dokumente.Regeln.Besitzer;
 import io.github.damaurer.wuehlmaus.dokumente.Regeln.Vorgabe;
 import io.github.damaurer.wuehlmaus.dokumente.Zuordnungen.Grund;
 import io.github.damaurer.wuehlmaus.dokumente.Zuordnungen.Grundart;
+import io.github.damaurer.wuehlmaus.dokumente.Zuordnungen.Quellenbesitz;
 import io.github.damaurer.wuehlmaus.dokumente.Zuordnungen.Vorschlag;
 import io.github.damaurer.wuehlmaus.dokumente.Zuordnungen.Ziel;
 import io.github.damaurer.wuehlmaus.einordnung.Haushalt.Person;
@@ -14,6 +15,7 @@ import io.github.damaurer.wuehlmaus.suche.Bestaetigte.Aehnliches;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -48,6 +50,10 @@ class PruefungTest {
             true);
 
     private static Pruefung zu(String text) {
+        return zu(text, null);
+    }
+
+    private static Pruefung zu(String text, @Nullable Quellenbesitz quellenbesitz) {
         return new Pruefung(
                 Auszug.aus(List.of(text), false, 6000),
                 new Haushalt(List.of(JONAS, MIRA)),
@@ -56,7 +62,8 @@ class PruefungTest {
                         new Kategorie(STEUERN, "Steuern", "", true),
                         new Kategorie(WOHNEN, "Wohnen", "", false),
                         new Kategorie(SONSTIGES, "Sonstiges", "", false)),
-                LocalDate.of(2025, 9, 1));
+                LocalDate.of(2025, 9, 1),
+                quellenbesitz);
     }
 
     private static Vorschlag pruefe(String text, Angaben angaben, Aehnliches... aehnliche) {
@@ -83,6 +90,27 @@ class PruefungTest {
                         List.of(
                                 new Grund(Grundart.TEXTSTELLE, "Bescheid für 2023"),
                                 new Grund(Grundart.NENNT_PERSON, "Jonas"))));
+    }
+
+    @Test
+    void werDieQuelleBesitztDemGehoertAuchDasDokument() {
+        // Der Brief nennt nur Jonas, Ähnliches und eine Regel sprechen auch für ihn.
+        Vorschlag beiMira = zu(BESCHEID, new Quellenbesitz("Scanner von Mira", MIRA.id()))
+                .vorschlag(
+                        ANTWORT,
+                        List.of(new Aehnliches(JONAS.id(), WOHNEN, 0.95)),
+                        new Vorgabe(null, new Besitzer(JONAS.id())));
+        assertThat(beiMira.ziel().besitzer()).isEqualTo(MIRA.id());
+        assertThat(beiMira.alternativen())
+                .allSatisfy(ziel -> assertThat(ziel.besitzer()).isEqualTo(MIRA.id()));
+        assertThat(beiMira.gruende()).contains(new Grund(Grundart.QUELLE, "Scanner von Mira"));
+        assertThat(gruende(beiMira)).doesNotContain(Grundart.NENNT_PERSON, Grundart.REGEL);
+        assertThat(beiMira.unsicher()).isFalse();
+
+        Vorschlag gemeinsam = zu(BESCHEID, new Quellenbesitz("Fotos", null))
+                .vorschlag(ANTWORT, List.of(), new Vorgabe(WOHNEN, new Besitzer(JONAS.id())));
+        assertThat(gemeinsam.ziel()).isEqualTo(new Ziel(null, WOHNEN));
+        assertThat(gruende(gemeinsam)).contains(Grundart.QUELLE, Grundart.REGEL);
     }
 
     @Test

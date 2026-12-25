@@ -74,6 +74,12 @@ class RechteTest {
             "POST /api/orte",
             "PUT /api/orte/{id}",
             "POST /api/orte/{id}/entfernung",
+            // Dass sie nur sichtbare Dokumente zählen, zeigt QuellenTest.
+            "GET /api/quellen",
+            "GET /api/quellen/ordner",
+            "POST /api/quellen",
+            "PUT /api/quellen/{id}",
+            "PUT /api/quellen/{id}/aktiv",
             "GET /api/llm",
             "PUT /api/llm",
             "DELETE /api/llm",
@@ -361,7 +367,8 @@ class RechteTest {
     void inKeinerLesbarenTabelleStehtEtwasFuerUnbefugte() {
         Geheim geheim = imBeschraenktenOrdner();
         UUID ordner = daten.neu("select ordner_id from dokument where id = ?", geheim.id());
-        UUID quelle = daten.neu("insert into quelle (art, name) values ('ordner', 'Test') returning id");
+        UUID quelle = daten.neu(
+                "insert into quelle (art, name, pfad) select 'ordner', id, id from gen_random_uuid() id returning id");
         daten.aendere(
                 "insert into herkunft (dokument_id, quelle_id, externer_schluessel) values (?, ?, 'a.pdf')",
                 geheim.id(),
@@ -540,7 +547,8 @@ class RechteTest {
         daten.aendere(
                 "insert into faktinhaber (dokument_id, art, gelesen, wem) values (?, 'sonstiges', 'ZAUNK', 'besitzer')",
                 dokument);
-        UUID quelle = daten.neu("insert into quelle (art, name) values ('ordner', 'Test') returning id");
+        UUID quelle = daten.neu(
+                "insert into quelle (art, name, pfad) select 'ordner', id, id from gen_random_uuid() id returning id");
         daten.aendere("""
                 insert into datei (dokument_id, quelle_id, pfad, sha256, groesse, mime)
                 values (?, ?, ?, sha256('x'), 1, 'application/pdf')

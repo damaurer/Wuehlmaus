@@ -6,6 +6,7 @@ import io.github.damaurer.wuehlmaus.dokumente.Kategorien.Kategorie;
 import io.github.damaurer.wuehlmaus.dokumente.Regeln.Vorgabe;
 import io.github.damaurer.wuehlmaus.dokumente.Zuordnungen.Grund;
 import io.github.damaurer.wuehlmaus.dokumente.Zuordnungen.Grundart;
+import io.github.damaurer.wuehlmaus.dokumente.Zuordnungen.Quellenbesitz;
 import io.github.damaurer.wuehlmaus.dokumente.Zuordnungen.Vorschlag;
 import io.github.damaurer.wuehlmaus.dokumente.Zuordnungen.Ziel;
 import io.github.damaurer.wuehlmaus.einordnung.Haushalt.Person;
@@ -29,8 +30,15 @@ import org.jspecify.annotations.Nullable;
  *
  * @param auszug was das LLM gelesen hat
  * @param heute in der eingestellten Zeitzone
+ * @param quellenbesitz fehlt, wenn der Inhalt entscheidet, wem es gehört
  */
-record Pruefung(Auszug auszug, Haushalt haushalt, List<String> arten, List<Kategorie> kategorien, LocalDate heute) {
+record Pruefung(
+        Auszug auszug,
+        Haushalt haushalt,
+        List<String> arten,
+        List<Kategorie> kategorien,
+        LocalDate heute,
+        @Nullable Quellenbesitz quellenbesitz) {
 
     /** Manche Briefe tragen ein etwas späteres Datum. */
     private static final int TAGE_VORAUS = 31;
@@ -53,7 +61,7 @@ record Pruefung(Auszug auszug, Haushalt haushalt, List<String> arten, List<Kateg
     private static final Set<String> OHNE_AUSSAGE =
             Set.of("der", "die", "das", "und", "für", "von", "vom", "zur", "zum", "gmbh", "mbh");
 
-    private record Besitz(@Nullable Person person, @Nullable Person moeglich) {}
+    private record Besitz(@Nullable UUID person, @Nullable UUID moeglich) {}
 
     /** Ob mit den Angaben etwas anzufangen ist. Ohne Kategorie lohnt ein zweiter Versuch. */
     boolean brauchbar(Angaben angaben) {
@@ -79,14 +87,16 @@ record Pruefung(Auszug auszug, Haushalt haushalt, List<String> arten, List<Kateg
                 .orElseThrow(() -> new IllegalStateException("Es gibt keine Kategorie für den Rest"));
         stelle(angaben.stelle()).ifPresent(text -> gruende.addFirst(new Grund(Grundart.TEXTSTELLE, text)));
 
-        Ziel ziel = new Ziel(besitz.person() == null ? null : besitz.person().id(), kategorie);
+        Ziel ziel = new Ziel(besitz.person(), kategorie);
         List<Ziel> alternativen = new ArrayList<>();
-        Optional<Ziel> bestaetigt = bestaetigt(ziel, aehnliche);
+        Optional<Ziel> bestaetigt = bestaetigt(ziel, aehnliche).map(this::mitQuellenbesitz);
         if (bestaetigt.isPresent() && !bestaetigt.get().equals(ziel)) {
             alternativen.add(ziel);
             ziel = bestaetigt.get();
         }
-        Optional<Ziel> geregelt = geregelt(ziel, vorgabe);
+        Optional<Ziel> geregelt = geregelt(ziel, vorgabe)
+                .filter(ort -> quellenbesitz == null || vorgabe.kategorie() != null)
+                .map(this::mitQuellenbesitz);
         if (geregelt.isPresent()) {
             alternativen.addFirst(ziel);
             ziel = geregelt.get();
@@ -98,7 +108,7 @@ record Pruefung(Auszug auszug, Haushalt haushalt, List<String> arten, List<Kateg
         UUID besitzer = ziel.besitzer();
         kategorie(angaben.alternative()).ifPresent(andere -> alternativen.add(new Ziel(besitzer, andere)));
         if (besitz.moeglich() != null) {
-            alternativen.add(new Ziel(besitz.moeglich().id(), ziel.kategorie()));
+            alternativen.add(new Ziel(besitz.moeglich(), ziel.kategorie()));
         }
 
         LocalDate datum = datum(angaben.datum()).orElse(null);
@@ -126,6 +136,10 @@ record Pruefung(Auszug auszug, Haushalt haushalt, List<String> arten, List<Kateg
 
     /** Einer Person gehört nur, was sie auch nennt und was nicht an mehrere gerichtet ist. */
     private Besitz besitz(Angaben angaben, List<Grund> gruende, List<Grund> zweifel) {
+        if (quellenbesitz != null) {
+            gruende.add(new Grund(Grundart.QUELLE, quellenbesitz.quelle()));
+            return new Besitz(quellenbesitz.person(), null);
+        }
         List<Person> genannte = haushalt.genannte(auszug.text());
         Person einzige = genannte.size() == 1 ? genannte.getFirst() : null;
         Person gewaehlt = haushalt.person(angaben.besitzer()).orElse(null);
@@ -137,12 +151,21 @@ record Pruefung(Auszug auszug, Haushalt haushalt, List<String> arten, List<Kateg
         }
         if (haushalt.gemeinsamGenannt(auszug.text())) {
             gruende.add(new Grund(Grundart.AN_MEHRERE, null));
-            return new Besitz(null, gewaehlt);
+            return new Besitz(null, id(gewaehlt));
         }
         if (gewaehlt != null && gewaehlt.equals(einzige)) {
             gruende.add(new Grund(Grundart.NENNT_PERSON, gewaehlt.name()));
         }
-        return new Besitz(gewaehlt, gewaehlt == null ? einzige : null);
+        return new Besitz(id(gewaehlt), gewaehlt == null ? id(einzige) : null);
+    }
+
+    private static @Nullable UUID id(@Nullable Person person) {
+        return person == null ? null : person.id();
+    }
+
+    /** Dagegen kommt keine Regel an, nur ein Mensch. */
+    private Ziel mitQuellenbesitz(Ziel ziel) {
+        return quellenbesitz == null ? ziel : new Ziel(quellenbesitz.person(), ziel.kategorie());
     }
 
     /**

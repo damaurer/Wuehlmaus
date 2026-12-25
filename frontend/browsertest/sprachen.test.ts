@@ -128,6 +128,13 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
       await expect(page.locator('main li form')).toBeVisible();
       await istBenutzbar(page, code, richtung);
 
+      await page.goto('/quellen');
+      await expect(page.locator('main li h2').first()).toBeVisible();
+      await page.locator('main button').last().click();
+      await page.locator('main input[type=radio]').last().check();
+      await expect(page.locator('app-quellordner li button').first()).toBeVisible();
+      await istBenutzbar(page, code, richtung);
+
       await page.goto('/dokumente?wer=alle&frage=Laubbläser');
       await page
         .locator('main li')

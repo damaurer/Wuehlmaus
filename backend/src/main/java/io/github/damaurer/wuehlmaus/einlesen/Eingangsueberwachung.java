@@ -2,15 +2,24 @@ package io.github.damaurer.wuehlmaus.einlesen;
 
 import io.github.damaurer.wuehlmaus.ablage.Ablage;
 import io.github.damaurer.wuehlmaus.ablage.AblageNichtErreichbar;
+import io.github.damaurer.wuehlmaus.ablage.Ablagepfad;
 import io.github.damaurer.wuehlmaus.ablage.Dateiablage;
 import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumentaufnahme;
+import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Quellenart;
 import io.github.damaurer.wuehlmaus.dokumente.Ordnerschema;
+import io.github.damaurer.wuehlmaus.einlesen.Quellenverzeichnis.Ordner;
 import io.github.damaurer.wuehlmaus.personen.Konten;
 import java.io.IOException;
 import java.time.Duration;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -19,7 +28,8 @@ import org.springframework.context.SmartLifecycle;
 import org.springframework.stereotype.Component;
 
 /**
- * Sieht alle paar Sekunden nach, ob im Eingang der eigenen Ablage etwas Neues liegt.
+ * Sieht alle paar Sekunden nach, ob im Eingang der eigenen Ablage etwas Neues liegt, auch in den Ordnern darunter,
+ * die eigene Quellen sind.
  *
  * <p>Meldungen des Dateisystems braucht es dafür nicht: Der Eingang ist fast immer leer, und auf
  * Netzwerkfreigaben fehlen sie ohnehin. Ein eigener Thread, denn eine Freigabe ohne Gegenstelle kann jeden
@@ -37,7 +47,11 @@ public class Eingangsueberwachung implements SmartLifecycle {
     private final Funde funde;
     private final Dokumentaufnahme aufnahme;
     private final Konten konten;
+    private final Quellenverzeichnis verzeichnis;
     private final Duration takt;
+
+    /** Je Quelle, wie viele Ordner darin. */
+    private volatile Map<UUID, Integer> nichtLesbar = Map.of();
 
     private volatile @Nullable Text problem;
     private volatile @Nullable Thread thread;
@@ -47,17 +61,25 @@ public class Eingangsueberwachung implements SmartLifecycle {
             Funde funde,
             Dokumentaufnahme aufnahme,
             Konten konten,
+            Quellenverzeichnis verzeichnis,
             @Value("${wuehlmaus.eingang.takt}") Duration takt) {
         this.dateiablage = dateiablage;
         this.funde = funde;
         this.aufnahme = aufnahme;
         this.konten = konten;
+        this.verzeichnis = verzeichnis;
         this.takt = takt;
     }
 
     /** Warum aus dem Eingang nicht alles eingelesen wird. Fehlt die ganze Ablage, sagt das {@link Dateiablage}. */
     public Optional<Text> hinweis() {
         return Optional.ofNullable(problem);
+    }
+
+    /** Dasselbe für eine einzelne Quelle. */
+    Optional<Text> problem(UUID quelle) {
+        return Optional.ofNullable(nichtLesbar.get(quelle))
+                .map(anzahl -> Text.von("eingang.nichtLesbar", "anzahl", anzahl));
     }
 
     @Override
@@ -114,12 +136,32 @@ public class Eingangsueberwachung implements SmartLifecycle {
             if (konten.ersterVerwalter().isEmpty()) {
                 return;
             }
-            Rundgang rundgang = new Rundgang(ablage, aufnahme.eingangsquelle(), funde);
-            rundgang.sieDurch(Ordnerschema.EINGANG);
-            rundgang.speichere();
-            problem = rundgang.nichtLesbar() == 0
+            UUID eingang = aufnahme.eingangsquelle();
+            verzeichnis.uebergibFunde(eingang);
+            List<Ordner> eigene = verzeichnis.ordner(Quellenart.EINGANGSORDNER);
+            Map<UUID, Integer> gestoert = new HashMap<>();
+            if (verzeichnis.aktiv(Quellenart.EINGANG)) {
+                sieNach(
+                        ablage,
+                        eingang,
+                        Ordnerschema.EINGANG,
+                        eigene.stream().map(Ordner::pfad).collect(Collectors.toSet()),
+                        gestoert);
+            }
+            for (Ordner ordner : eigene) {
+                if (ordner.aktiv()) {
+                    sieNach(ablage, ordner.id(), ordner.pfad(), Set.of(), gestoert);
+                }
+            }
+            nichtLesbar = Map.copyOf(gestoert);
+            problem = gestoert.isEmpty()
                     ? null
-                    : Text.von("eingang.nichtLesbar", "anzahl", rundgang.nichtLesbar());
+                    : Text.von(
+                            "eingang.nichtLesbar",
+                            "anzahl",
+                            gestoert.values().stream()
+                                    .mapToInt(Integer::intValue)
+                                    .sum());
         } catch (AblageNichtErreichbar e) {
             problem = null;
         } catch (IOException e) {
@@ -128,5 +170,29 @@ public class Eingangsueberwachung implements SmartLifecycle {
             }
             problem = Text.von("eingang.nichtLesbar", "anzahl", 1);
         }
+    }
+
+    /** Ein Ordner, der sich nicht anlegen lässt, hält die übrigen nicht auf. */
+    private void sieNach(
+            Ablage ablage, UUID quelle, Ablagepfad ordner, Set<Ablagepfad> ausser, Map<UUID, Integer> gestoert)
+            throws AblageNichtErreichbar, InterruptedException {
+        try {
+            ablage.legeOrdnerAn(ordner);
+        } catch (AblageNichtErreichbar e) {
+            throw e;
+        } catch (IOException e) {
+            if (!nichtLesbar.containsKey(quelle)) {
+                LOG.warn("Ein Ordner im Eingang lässt sich nicht anlegen", e);
+            }
+            gestoert.put(quelle, 1);
+            return;
+        }
+        Rundgang rundgang = new Rundgang(ablage, quelle, funde, ausser);
+        rundgang.sieDurch(ordner);
+        rundgang.speichere();
+        if (rundgang.nichtLesbar() > 0) {
+            gestoert.put(quelle, rundgang.nichtLesbar());
+        }
+        verzeichnis.vermerkeNachgesehen(quelle);
     }
 }

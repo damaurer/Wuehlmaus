@@ -47,7 +47,8 @@ class ScanlesungTest {
         when(texte.aktuell(DOKUMENT)).thenReturn(true);
         when(texte.wartendeSeiten(DOKUMENT)).thenReturn(List.of(2, 3, 5));
         when(originale.zu(DOKUMENT))
-                .thenReturn(List.of(new Original(UUID.randomUUID(), new Ablagepfad("a/scan.pdf"), INHALT, 1, true)));
+                .thenReturn(
+                        List.of(new Original(UUID.randomUUID(), new Ablagepfad("a/scan.pdf"), INHALT, 1, true, null)));
         when(arbeitskopien.mit(any(), any(), any()))
                 .thenAnswer(aufruf -> aufruf.getArgument(2, Arbeit.class).erledige(Path.of("kopie"), "scan.pdf"));
         for (int nr : List.of(2, 3, 5)) {

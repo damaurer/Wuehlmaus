@@ -91,7 +91,7 @@ class BestandTest {
 
     @Test
     void erfasstDenGanzenOrdnerUndAendertDarinNichts() throws Exception {
-        schreibe("Steuer/2025/Bescheid für Erika.pdf", "%PDF-1.7 Bescheid");
+        schreibe("Steuer/2025/Bescheid für Erika.pdf", "%PDF-1.7 Bescheid %%EOF");
         schreibe("Energie/Rechnung.docx", "Rechnung");
         schreibe("ohne Endung", "ohne");
         schreibe("Energie/.DS_Store", "System");

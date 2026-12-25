@@ -37,6 +37,9 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 class DurchsichtTest {
 
     @Autowired
+    private Quellenverzeichnis verzeichnis;
+
+    @Autowired
     private Funde funde;
 
     @Autowired
@@ -115,7 +118,7 @@ class DurchsichtTest {
         when(bestand.quelle()).thenReturn(Optional.of(quelle));
         Konten konten = mock();
         when(konten.ersterVerwalter()).thenReturn(Optional.of(UUID.randomUUID()));
-        Durchsicht durchsicht = new Durchsicht(bestand, funde, aufnahme, auftraege, konten);
+        Durchsicht durchsicht = new Durchsicht(bestand, funde, aufnahme, auftraege, konten, verzeichnis);
         Zugriff.alsDienst(
                 () -> durchsicht.fuehreAus(new Auftrag(UUID.randomUUID(), Durchsicht.NAME, Map.of("ordner", ""), 1)));
         return durchsicht;

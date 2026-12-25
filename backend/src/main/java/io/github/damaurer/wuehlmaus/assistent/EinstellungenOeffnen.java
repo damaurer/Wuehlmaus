@@ -54,6 +54,10 @@ class EinstellungenOeffnen implements Springen {
     private static final String ABLAGEORTE =
             "(?:(?:die|alle|unsere|meine) )?(?:ablageorte|papierordner|schränke|räume)";
 
+    private static final String QUELLE =
+            "(?:(?:eine|die) (?:neue |weitere )?quelle|(?:einen|den|unseren|meinen) (?:neuen |weiteren )?"
+                    + "(?:überwachten ordner|(?:netzwerk|dokumenten)?scanner))(?: [\\p{L}\\d -]{1,60})?";
+
     private static final String AENDERUNG =
             "(?:(?:das|es|alles)|(?:die|deine|meine) (?:letzten? )?änderung(?:en)?|die letzte aktion)";
 
@@ -183,6 +187,17 @@ class EinstellungenOeffnen implements Springen {
                     false),
             new Weg(
                     Auftrag.muster(
+                            ANFANG + "(?:füge?|lege?|richte?|schließe?|binde?) (?:bitte )?" + QUELLE
+                                    + " (?:hinzu|an|ein)",
+                            ANFANG + QUELLE + " (?:hinzufügen|anlegen|einrichten|anschließen|anbinden)",
+                            ANFANG + "überwache (?:bitte )?(?:einen|den) (?:neuen |weiteren )?ordner"
+                                    + "(?: [\\p{L}\\d -]{1,60})?",
+                            ANFANG + "(?:einen|den) (?:neuen |weiteren )?ordner(?: [\\p{L}\\d -]{1,60})? überwachen"),
+                    Text.von("chat.weg.quellen"),
+                    Sprungziel.QUELLEN,
+                    true),
+            new Weg(
+                    Auftrag.muster(
                             "einstellungen",
                             ANFANG + "(?:öffne|zeige?)(?: mir)?(?: bitte)? (?:die |deine )?einstellungen(?: an)?",
                             ANFANG + "(?:die )?einstellungen (?:öffnen|zeigen|anzeigen|ändern)",
@@ -229,6 +244,9 @@ class EinstellungenOeffnen implements Springen {
                 "Zeig mir die Ablageorte",
                 "Lege einen neuen Schrank im Keller an",
                 "Wo kann ich die Ablageorte ändern?",
+                "Füge eine neue Quelle hinzu",
+                "Überwache einen neuen Ordner",
+                "Wie kann ich einen Scanner anschließen?",
                 "Öffne die Einrichtung",
                 "Setze die Einrichtung fort",
                 "Mach jetzt eine Sicherung",

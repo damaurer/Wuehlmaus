@@ -115,26 +115,32 @@ public class Dokumente {
 
     /** Auf welchem Weg ein Dokument kam. Steht kleingeschrieben in der Datenbank. */
     public enum Quellenart {
+        /** Ein überwachter Ordner, in dem die Dateien liegen bleiben */
         ORDNER,
         /** Der Ordner mit Dokumenten, die es schon vor der Wühlmaus gab */
         BESTAND,
         /** Der Ordner „Eingang“ in der eigenen Ablage */
-        EINGANG
+        EINGANG,
+        /** Ein überwachter Ordner unter dem Eingang */
+        EINGANGSORDNER
     }
 
     /**
      * @param eigene liegt in der eigenen Ablage, sonst dort, wo sie herkommt
      * @param duplikat denselben Inhalt gab es schon, als diese Datei ankam
      * @param vermisstSeit fehlt, solange die Datei an ihrem Platz ist
+     * @param quelle Name des überwachten Ordners, in dem sie liegt, sonst fehlt er
      */
     public record Dateiort(
             String pfad,
             boolean eigene,
             boolean duplikat,
             long groesse,
-            @Nullable Instant vermisstSeit) {}
+            @Nullable Instant vermisstSeit,
+            @Nullable String quelle) {}
 
-    public record Eingang(Quellenart quelle, Instant am) {}
+    /** @param name wie die Quelle heißt. Bei Bestand und Eingang steht das schon in der Art */
+    public record Eingang(Quellenart quelle, String name, Instant am) {}
 
     /**
      * Ein Umzug der Datei in der eigenen Ablage oder zwischen ihr und dem Ordner mit vorhandenen Dokumenten.
@@ -271,8 +277,11 @@ public class Dokumente {
                 .optional()
                 .orElse(null);
         List<Dateiort> dateien = jdbc.sql("""
-                        select pfad, ablage_id is not null as eigene, duplikat, groesse, vermisst_seit from datei
-                         where dokument_id = ? order by vermisst_seit is not null, duplikat, ablage_id is null, id
+                        select f.pfad, f.ablage_id is not null as eigene, f.duplikat, f.groesse, f.vermisst_seit,
+                               case when q.art = 'ordner' then q.name end as quelle
+                          from datei f left join quelle q on q.id = f.quelle_id
+                         where f.dokument_id = ?
+                         order by f.vermisst_seit is not null, f.duplikat, f.ablage_id is null, f.id
                         """)
                 .param(dokument.id())
                 .query((satz, zeile) -> new Dateiort(
@@ -280,15 +289,17 @@ public class Dokumente {
                         satz.getBoolean("eigene"),
                         satz.getBoolean("duplikat"),
                         satz.getLong("groesse"),
-                        zeitpunkt(satz, "vermisst_seit")))
+                        zeitpunkt(satz, "vermisst_seit"),
+                        satz.getString("quelle")))
                 .list();
         List<Eingang> eingaenge = jdbc.sql("""
-                        select q.art, h.eingegangen_am from herkunft h join quelle q on q.id = h.quelle_id
+                        select q.art, q.name, h.eingegangen_am from herkunft h join quelle q on q.id = h.quelle_id
                          where h.dokument_id = ? order by h.eingegangen_am, h.id
                         """)
                 .param(dokument.id())
                 .query((satz, zeile) -> new Eingang(
                         Quellenart.valueOf(satz.getString("art").toUpperCase(Locale.ROOT)),
+                        satz.getString("name"),
                         zeitpunkt(satz, "eingegangen_am")))
                 .list();
         String kategorie = jdbc.sql(

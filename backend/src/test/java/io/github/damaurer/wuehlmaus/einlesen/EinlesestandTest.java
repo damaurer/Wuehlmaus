@@ -41,6 +41,8 @@ import org.springframework.test.context.DynamicPropertySource;
             "wuehlmaus.bestand.takt=100ms",
             "wuehlmaus.bestand.durchsicht=500ms",
             "wuehlmaus.bestand.ruhe=200ms",
+            // Hier soll auch Beschädigtes gleich ankommen.
+            "wuehlmaus.bestand.unvollstaendig=0s",
             "wuehlmaus.auftraege.nachfrage=50ms"
         })
 @Import(Datenbankcontainer.class)
@@ -165,6 +167,11 @@ class EinlesestandTest {
         String name = UUID.randomUUID() + ".pdf";
         warteBis(() -> assertThat(anzahl("select count(*) from quelle where art = 'bestand'"))
                 .isOne());
+        // Die Tagesaufgabe läuft nach dem Start im Hintergrund und wiederholt selbst, was gescheitert ist.
+        warteBis(() -> assertThat(anzahl("""
+                                select count(*) from auftrag
+                                 where art = 'bestand_durchsehen' and zustand = 'fertig' and angaben ->> 'ordner' is null
+                                """)).isPositive());
         UUID fund = id("""
                 insert into fund (quelle_id, pfad, groesse, geaendert_am)
                 select id, ?, 1, now() from quelle where art = 'bestand' returning id
@@ -234,7 +241,8 @@ class EinlesestandTest {
     private UUID dokument(
             @Nullable String ergebnis, @Nullable String text, @Nullable String gewinnung, boolean vermisst) {
         UUID dokument = daten.dokument(null, andere);
-        UUID quelle = id("insert into quelle (art, name) values ('ordner', 'Test') returning id");
+        UUID quelle = id(
+                "insert into quelle (art, name, pfad) select 'ordner', id, id from gen_random_uuid() id returning id");
         aendere("""
                 insert into datei (dokument_id, quelle_id, pfad, sha256, groesse, mime, vermisst_seit)
                 values (?, ?, 'a.pdf', sha256('a'), 1, 'application/pdf', case when ? then now() end)

@@ -8,6 +8,7 @@ import io.github.damaurer.wuehlmaus.ablage.Dateiablage;
 import io.github.damaurer.wuehlmaus.ablage.Dateiquelle;
 import io.github.damaurer.wuehlmaus.ablage.Eintrag;
 import io.github.damaurer.wuehlmaus.ablage.Pruefsumme;
+import io.github.damaurer.wuehlmaus.ablage.Quellenordner;
 import io.github.damaurer.wuehlmaus.auftraege.Auftrag;
 import io.github.damaurer.wuehlmaus.auftraege.Auftragsart;
 import io.github.damaurer.wuehlmaus.dokumente.DateiGeaendert;
@@ -20,8 +21,10 @@ import io.github.damaurer.wuehlmaus.personen.Konten;
 import java.io.IOException;
 import java.nio.file.NoSuchFileException;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.MediaTypeFactory;
 import org.springframework.stereotype.Component;
@@ -30,8 +33,8 @@ import org.springframework.stereotype.Component;
  * Nimmt eine gefundene Datei auf, sobald sie vollständig ist.
  *
  * <p>Ob noch jemand an ihr schreibt, verrät das Dateisystem nicht. Als vollständig gilt sie, wenn
- * Größe und Zeitpunkt seit dem Fund und auch während des Lesens gleich geblieben sind. War das ein
- * Irrtum, fällt die nächste Änderung bei der Durchsicht auf.
+ * Größe und Zeitpunkt seit dem Fund und auch während des Lesens gleich geblieben sind und ihr nicht das Ende
+ * fehlt, siehe {@link Vollstaendigkeit}. War das ein Irrtum, fällt die nächste Änderung bei der Durchsicht auf.
  */
 @Component
 class Dateiaufnahme implements Auftragsart {
@@ -40,19 +43,25 @@ class Dateiaufnahme implements Auftragsart {
     static final String FUND = "fund";
 
     private final Bestandsordner bestand;
+    private final Quellenordner quellen;
     private final Funde funde;
     private final Dokumentaufnahme aufnahme;
     private final Konten konten;
     private final Dateiablage dateiablage;
     private final Dateibewegungen bewegungen;
+    private final Duration geduld;
 
     Dateiaufnahme(
             Bestandsordner bestand,
+            Quellenordner quellen,
             Funde funde,
             Dokumentaufnahme aufnahme,
             Konten konten,
             Dateiablage dateiablage,
-            Dateibewegungen bewegungen) {
+            Dateibewegungen bewegungen,
+            @Value("${wuehlmaus.bestand.unvollstaendig}") Duration geduld) {
+        this.geduld = geduld;
+        this.quellen = quellen;
         this.dateiablage = dateiablage;
         this.bewegungen = bewegungen;
         this.bestand = bestand;
@@ -83,12 +92,23 @@ class Dateiaufnahme implements Auftragsart {
         if (verwalter.isEmpty()) {
             return () -> funde.loesche(fund);
         }
-        return fund.imEingang() ? ausDemEingang(fund, verwalter.get()) : ausDemBestand(fund, verwalter.get());
+        UUID person = fund.quelle().person();
+        UUID einlieferer = person == null ? verwalter.get() : person;
+        if (!fund.quelle().imEingang()) {
+            return fund.quelle().aktiv() ? ausDerQuelle(fund, einlieferer) : () -> funde.loesche(fund);
+        }
+        // Was schon unterwegs ist, fände im Eingang niemand mehr.
+        return fund.quelle().aktiv() || bewegungen.offene(fund.datei().pfad()).isPresent()
+                ? ausDemEingang(fund, einlieferer)
+                : () -> funde.loesche(fund);
     }
 
-    private Abschluss ausDemBestand(Fund fund, UUID verwalter) throws IOException {
+    /** Die Datei bleibt, wo sie ist. */
+    private Abschluss ausDerQuelle(Fund fund, UUID einlieferer) throws IOException {
         Ablagepfad pfad = fund.datei().pfad();
-        Optional<Dateiquelle> quelle = bestand.quelle();
+        Optional<Dateiquelle> quelle = fund.quelle().pfad() == null
+                ? bestand.quelle()
+                : quellen.quelle(fund.quelle().pfad());
         if (quelle.isEmpty()) {
             return () -> funde.loesche(fund);
         }
@@ -97,13 +117,16 @@ class Dateiaufnahme implements Auftragsart {
             if (!stand.equals(fund.datei())) {
                 return () -> funde.warteWeiter(fund, stand);
             }
+            if (halbfertig(quelle.get(), fund)) {
+                return () -> funde.warteWeiter(fund, stand);
+            }
             Pruefsumme summe = quelle.get().pruefsumme(pfad);
             Eintrag.Datei danach = quelle.get().angaben(pfad);
             if (!danach.equals(stand)) {
                 return () -> funde.warteWeiter(fund, danach);
             }
             NeueDatei neu = new NeueDatei(
-                    fund.quelleId(),
+                    fund.quelle().id(),
                     stand,
                     null,
                     false,
@@ -111,7 +134,7 @@ class Dateiaufnahme implements Auftragsart {
                     mime(pfad),
                     Dateiname.titel(pfad),
                     fund.altbestand(),
-                    verwalter);
+                    einlieferer);
             return () -> {
                 aufnahme.nimmAuf(neu);
                 funde.loesche(fund);
@@ -126,7 +149,7 @@ class Dateiaufnahme implements Auftragsart {
      * Die Datei kommt zuerst in den internen Bereich und wird erst dort ein Dokument. Ist sie schon
      * unterwegs, weil ein früherer Versuch abgebrochen ist, geht es genau da weiter.
      */
-    private Abschluss ausDemEingang(Fund fund, UUID verwalter) throws IOException, InterruptedException {
+    private Abschluss ausDemEingang(Fund fund, UUID einlieferer) throws IOException, InterruptedException {
         Ablagepfad pfad = fund.datei().pfad();
         try {
             Ablage ablage = dateiablage.ablage();
@@ -140,6 +163,9 @@ class Dateiaufnahme implements Auftragsart {
                 if (!stand.equals(fund.datei())) {
                     return () -> funde.warteWeiter(fund, stand);
                 }
+                if (halbfertig(ablage, fund)) {
+                    return () -> funde.warteWeiter(fund, stand);
+                }
                 Pruefsumme summe = ablage.pruefsumme(pfad);
                 Eintrag.Datei danach = ablage.angaben(pfad);
                 if (!danach.equals(stand)) {
@@ -148,7 +174,7 @@ class Dateiaufnahme implements Auftragsart {
                 bewegung = bewegungen.holeHerein(pfad, summe);
             }
             NeueDatei neu = new NeueDatei(
-                    fund.quelleId(),
+                    fund.quelle().id(),
                     ablage.angaben(bewegung.nach()),
                     pfad,
                     Dateibewegungen.istDuplikat(bewegung),
@@ -156,7 +182,7 @@ class Dateiaufnahme implements Auftragsart {
                     mime(pfad),
                     Dateiname.titel(pfad),
                     fund.altbestand(),
-                    verwalter);
+                    einlieferer);
             return () -> {
                 bewegungen.schliesseAb(bewegung, aufnahme.nimmAuf(neu));
                 funde.loesche(fund);
@@ -178,6 +204,17 @@ class Dateiaufnahme implements Auftragsart {
             }
             return () -> funde.loesche(fund);
         }
+    }
+
+    /**
+     * Ob ihr das Ende fehlt und es noch kommen kann. Ändert sich lange nichts, ist sie wohl beschädigt und wird so
+     * aufgenommen, wie sie ist. Sonst erführe niemand davon.
+     */
+    private boolean halbfertig(Dateiquelle quelle, Fund fund) throws IOException {
+        Instant grenze = Instant.now().minus(geduld);
+        boolean langeSo = fund.unveraendertSeit().isBefore(grenze)
+                || fund.altbestand() && fund.datei().geaendertAm().isBefore(grenze);
+        return !langeSo && Vollstaendigkeit.fehltDasEnde(quelle, fund.datei());
     }
 
     /** Vorläufig nach der Endung, in den Inhalt sieht erst das Modul texte. */

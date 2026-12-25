@@ -99,7 +99,10 @@ class FunktionskatalogTest {
                 "Wie viele Dokumente habe ich von der Bank?",
                 "Zu welcher Gruppe gehört mein Tarif?",
                 "Zeig mir die Gruppenversicherung",
-                "Welche Dokumente brauche ich für die Steuer?"
+                "Welche Dokumente brauche ich für die Steuer?",
+                "Schalte das Licht aus",
+                "Zeig mir die Quellen",
+                "Woher kommen die Kosten?"
             })
     void imZweifelIstEsEineFrage(String nachricht) {
         assertThat(nimmAn(katalog, nachricht)).isNull();
@@ -149,6 +152,9 @@ class FunktionskatalogTest {
             Öffne die Einrichtung,            EINRICHTUNG
             Was muss noch eingerichtet werden?, EINRICHTUNG
             Mach bitte ein Backup,            SICHERUNG
+            Füge eine neue Quelle hinzu,      QUELLEN
+            Überwache den Ordner Downloads,   QUELLEN
+            Wie kann ich einen Scanner anschließen?, QUELLEN
             """)
     void woNurDerVerwalterEtwasDarfFuehrtDerWegNurIhnHin(String nachricht, Sprungziel ziel) {
         Ergebnis alsNutzerin = nimmAn(katalog, nachricht);
