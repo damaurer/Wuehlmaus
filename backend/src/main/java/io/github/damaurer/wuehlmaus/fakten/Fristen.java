@@ -1,14 +1,17 @@
 package io.github.damaurer.wuehlmaus.fakten;
 
 import static java.util.stream.Collectors.groupingBy;
+import static java.util.stream.Collectors.toList;
 import static java.util.stream.Collectors.toSet;
 
 import io.github.damaurer.wuehlmaus.api.NichtGefunden;
+import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Dokument;
 import io.github.damaurer.wuehlmaus.dokumente.Vorfilter;
 import io.github.damaurer.wuehlmaus.fakten.Faktenauskunft.Faktangabe;
 import io.github.damaurer.wuehlmaus.fakten.Faktenauskunft.Fund;
+import io.github.damaurer.wuehlmaus.fakten.Faktenauskunft.Pruefstand;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -18,6 +21,7 @@ import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -25,8 +29,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
@@ -58,8 +64,41 @@ public class Fristen {
         KUENDIGUNG,
         /** Bis dahin ist etwas zu bezahlen */
         ZAHLUNG,
+        /** Bis dahin lässt sich Einspruch gegen einen Steuerbescheid einlegen. Den Tag rechnet die App aus */
+        EINSPRUCH,
         SONSTIGE
     }
+
+    /** Warum eine ausgerechnete Frist nicht sicher ist. */
+    public enum Zweifel {
+        /** Das Bescheiddatum ist von einem Bild abgelesen */
+        UNGEPRUEFT,
+        /** Im Bescheid stehen mehrere Tage, die es sein könnten. Gerechnet ist mit dem frühesten */
+        MEHRERE_TAGE,
+        /** Wohl elektronisch bekommen, aber der Tag der Bereitstellung fehlt */
+        BEREITSTELLUNG_FEHLT,
+        /** Ohne Bundesland zählen nur Feiertage, die überall gelten */
+        BUNDESLAND_FEHLT
+    }
+
+    /**
+     * Wie die App auf das Ende einer Einspruchsfrist kommt, siehe {@link Einspruchsfrist}.
+     *
+     * @param bescheid Datum des Bescheids
+     * @param elektronisch zum Datenabruf bereitgestellt, nicht mit der Post geschickt
+     * @param bereitgestellt fehlt, solange es niemand gesagt hat
+     * @param bekanntgabe an diesem Tag gilt der Bescheid als bekannt gegeben
+     * @param kalendertag dann steht der Eintrag im Kalender, einige Tage vor dem Ende
+     * @param zweifel leer, wenn alles feststeht
+     */
+    public record Rechenweg(
+            LocalDate bescheid,
+            boolean elektronisch,
+            @Nullable LocalDate bereitgestellt,
+            LocalDate bekanntgabe,
+            LocalDate kalendertag,
+            List<Zweifel> zweifel,
+            LocalDate rechtsstand) {}
 
     /** @param person wer es gesagt hat. Fehlt, wenn es das Konto nicht mehr gibt */
     public record Erledigung(@Nullable String person, LocalDate am) {}
@@ -70,6 +109,7 @@ public class Fristen {
      * @param angabe die Frist, wie sie im Dokument steht, mit Fundstelle
      * @param betrag was zu bezahlen ist. Fehlt, wenn es sich nicht eindeutig sagen lässt
      * @param erledigt fehlt, solange sie offen ist
+     * @param rechenweg nur bei {@link Fristart#EINSPRUCH}. Die Angabe ist dann das Bescheiddatum
      */
     public record Frist(
             LocalDate tag,
@@ -78,7 +118,14 @@ public class Fristen {
             Dokument dokument,
             Faktangabe angabe,
             @Nullable Faktangabe betrag,
-            @Nullable Erledigung erledigt) {}
+            @Nullable Erledigung erledigt,
+            @Nullable Rechenweg rechenweg) {
+
+        /** Worum es geht. */
+        public Text was() {
+            return rechenweg == null ? angabe.was() : Text.von("frist.einspruch");
+        }
+    }
 
     /**
      * @param anzahl so viele sind es insgesamt
@@ -107,6 +154,12 @@ public class Fristen {
 
     private record Erledigt(UUID dokument, Fristart art, String gelesen) {}
 
+    /** So viele Tage vor dem Ende steht ein Einspruch im Kalender. */
+    private static final int TAGE_VOR_EINSPRUCH = 7;
+
+    /** Mehr liegt nie zwischen Bescheiddatum und Fristende, auch nicht mit Feiertagen. */
+    private static final int EINSPRUCH_HOECHSTENS_TAGE = 60;
+
     // Wie das Dokument oder das LLM eine Frist oder einen Betrag nennt.
     private static final Pattern KUENDIGUNG = muster("kündig");
     private static final Pattern ZAHLUNG = muster("(?<!an)zahl|anzahlung|fällig|überweis|begleich|skonto");
@@ -120,10 +173,20 @@ public class Fristen {
 
     private final Faktenauskunft fakten;
     private final Dokumente dokumente;
+    private final Bereitstellung bereitstellung;
+    private final Bundeslandwahl bundesland;
     private final JdbcClient jdbc;
     private final Clock uhr;
 
-    Fristen(Faktenauskunft fakten, Dokumente dokumente, JdbcClient jdbc, Clock uhr) {
+    Fristen(
+            Faktenauskunft fakten,
+            Dokumente dokumente,
+            Bereitstellung bereitstellung,
+            Bundeslandwahl bundesland,
+            JdbcClient jdbc,
+            Clock uhr) {
+        this.bereitstellung = bereitstellung;
+        this.bundesland = bundesland;
         this.fakten = fakten;
         this.dokumente = dokumente;
         this.jdbc = jdbc;
@@ -200,7 +263,10 @@ public class Fristen {
         List<Fund> funde = fakten.betraegeUndFristen(ich, Set.of(dokument)).stream()
                 .filter(fund -> fund.kennung().art() == Faktart.FRIST && hatTag(fund))
                 .toList();
-        return ausFunden(ich, funde).stream()
+        return Stream.concat(
+                        ausFunden(ich, funde).stream(),
+                        ausBescheiden(fakten.bescheiddaten(ich, Set.of(dokument)))
+                                .map(Berechnet::fund))
                 .filter(fund -> fund.frist().angabe().id().equals(angabe))
                 .findFirst()
                 .orElseThrow(NichtGefunden::new);
@@ -216,7 +282,115 @@ public class Fristen {
     }
 
     private Stream<Frist> zwischen(UUID ich, Vorfilter vorfilter, LocalDate von, LocalDate bis) {
-        return ausFunden(ich, fakten.fristen(ich, vorfilter, von, bis)).stream().map(Fristfund::frist);
+        Stream<Frist> einsprueche = ausBescheiden(
+                        fakten.bescheiddaten(ich, vorfilter, von.minusDays(EINSPRUCH_HOECHSTENS_TAGE), bis))
+                .filter(berechnet -> !berechnet.spaetestens().isBefore(von)
+                        && !berechnet.fund().frist().tag().isAfter(bis))
+                .map(berechnet -> berechnet.fund().frist());
+        return Stream.concat(
+                        ausFunden(ich, fakten.fristen(ich, vorfilter, von, bis)).stream()
+                                .map(Fristfund::frist),
+                        einsprueche)
+                .sorted(Comparator.comparing(Frist::tag));
+    }
+
+    /** @param spaetestens Ende mit dem spätesten Tag, der das Bescheiddatum sein könnte */
+    private record Berechnet(Fristfund fund, LocalDate spaetestens) {}
+
+    /** @param funde Bescheiddaten, das früheste zuerst */
+    private Stream<Berechnet> ausBescheiden(List<Fund> funde) {
+        if (funde.isEmpty()) {
+            return Stream.empty();
+        }
+        Bundesland land = bundesland.gewaehlt().orElse(null);
+        Map<UUID, LocalDate> bereitgestellt = bereitstellung.zu(List.of(ids(funde)));
+        Map<Erledigt, Erledigung> erledigt = erledigt(funde);
+        return funde.stream()
+                .collect(groupingBy(fund -> fund.dokument().id(), LinkedHashMap::new, toList()))
+                .entrySet()
+                .stream()
+                .flatMap(bescheid ->
+                        berechne(bescheid.getValue(), bereitgestellt.get(bescheid.getKey()), land, erledigt).stream());
+    }
+
+    private Optional<Berechnet> berechne(
+            List<Fund> alle,
+            @Nullable LocalDate bereitgestellt,
+            @Nullable Bundesland land,
+            Map<Erledigt, Erledigung> erledigt) {
+        List<Fund> geprueft = alle.stream()
+                .filter(fund -> fund.angabe().pruefung() == Pruefstand.MENSCH)
+                .toList();
+        List<Fund> moegliche = geprueft.isEmpty() ? alle : geprueft;
+        Fund erster = moegliche.getFirst();
+        LocalDate bescheid = LocalDate.parse(erster.vergleichswert());
+        LocalDate letzter = LocalDate.parse(moegliche.getLast().vergleichswert());
+        if (bescheid.isBefore(Einspruchsfrist.AB)) {
+            return Optional.empty();
+        }
+        // Was als Text in der Datei steht, kam nicht auf Papier.
+        boolean elektronisch = bereitgestellt != null || !erster.angabe().vomBild();
+        Function<LocalDate, Einspruchsfrist> rechnung = tag -> elektronisch
+                ? Einspruchsfrist.nachDatenabruf(bereitgestellt == null ? tag : bereitgestellt, land)
+                : Einspruchsfrist.nachBrief(tag, land);
+        Einspruchsfrist frist = rechnung.apply(bescheid);
+
+        List<Zweifel> zweifel = new ArrayList<>();
+        if (bereitgestellt == null) {
+            if (erster.angabe().pruefung() == Pruefstand.OFFEN) {
+                zweifel.add(Zweifel.UNGEPRUEFT);
+            }
+            if (!letzter.equals(bescheid)) {
+                zweifel.add(Zweifel.MEHRERE_TAGE);
+            }
+            if (elektronisch) {
+                zweifel.add(Zweifel.BEREITSTELLUNG_FEHLT);
+            }
+        }
+        if (land == null) {
+            zweifel.add(Zweifel.BUNDESLAND_FEHLT);
+        }
+
+        LocalDate heute = LocalDate.now(uhr);
+        LocalDate vorher = frist.ende().minusDays(TAGE_VOR_EINSPRUCH);
+        LocalDate kalendertag = !vorher.isBefore(heute) ? vorher : heute.isBefore(frist.ende()) ? heute : frist.ende();
+        UUID dokument = erster.dokument().id();
+        Merkmal merkmal = new Merkmal(
+                dokument,
+                Fristart.EINSPRUCH,
+                alle.stream()
+                        .map(fund -> fund.kennung().gelesen())
+                        .distinct()
+                        .sorted()
+                        .toList());
+        return Optional.of(new Berechnet(
+                new Fristfund(
+                        merkmal,
+                        new Frist(
+                                frist.ende(),
+                                (int) ChronoUnit.DAYS.between(heute, frist.ende()),
+                                Fristart.EINSPRUCH,
+                                erster.dokument(),
+                                erster.angabe(),
+                                null,
+                                erledigt(merkmal, erledigt),
+                                new Rechenweg(
+                                        bescheid,
+                                        elektronisch,
+                                        bereitgestellt,
+                                        frist.bekanntgabe(),
+                                        kalendertag,
+                                        List.copyOf(zweifel),
+                                        Einspruchsfrist.RECHTSSTAND))),
+                rechnung.apply(letzter).ende()));
+    }
+
+    private static @Nullable Erledigung erledigt(Merkmal merkmal, Map<Erledigt, Erledigung> erledigt) {
+        return merkmal.gelesen().stream()
+                .map(gelesen -> erledigt.get(new Erledigt(merkmal.dokument(), merkmal.art(), gelesen)))
+                .filter(Objects::nonNull)
+                .findFirst()
+                .orElse(null);
     }
 
     /** „2026-03“ ist nur ein Monat. */
@@ -274,11 +448,8 @@ public class Fristen {
                                 fund.dokument(),
                                 fund.angabe(),
                                 betrag == null ? null : betrag.angabe(),
-                                merkmal.gelesen().stream()
-                                        .map(gelesen -> erledigt.get(new Erledigt(stelle.dokument(), art, gelesen)))
-                                        .filter(Objects::nonNull)
-                                        .findFirst()
-                                        .orElse(null))));
+                                erledigt(merkmal, erledigt),
+                                null)));
             }
         }));
         return fristen;

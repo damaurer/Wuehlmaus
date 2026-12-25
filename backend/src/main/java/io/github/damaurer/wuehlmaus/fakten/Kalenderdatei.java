@@ -7,6 +7,7 @@ import io.github.damaurer.wuehlmaus.fakten.Fristen.Merkmal;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.Objects;
@@ -16,7 +17,8 @@ import java.util.stream.Stream;
 import org.springframework.stereotype.Component;
 
 /**
- * Eine Frist als Kalendereintrag nach RFC 5545: ein ganzer Tag mit einer Erinnerung einige Tage vorher. Er enthält nur
+ * Eine Frist als Kalendereintrag nach RFC 5545: ein ganzer Tag mit einer Erinnerung einige Tage vorher. Ein Einspruch
+ * steht schon einige Tage vor dem Ende im Kalender. Er enthält nur
  * Angaben aus dem Dokument und keine eigenen Sätze, denn die Sprache der Person kennt nur die Oberfläche.
  */
 @Component
@@ -34,6 +36,7 @@ class Kalenderdatei {
     private static final int BYTES_JE_ZEILE = 75;
 
     private static final DateTimeFormatter TAG = DateTimeFormatter.BASIC_ISO_DATE;
+    private static final DateTimeFormatter AUSGESCHRIEBEN = DateTimeFormatter.ofPattern("dd.MM.yyyy");
     private static final DateTimeFormatter ZEITPUNKT =
             DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC);
 
@@ -46,6 +49,7 @@ class Kalenderdatei {
     /** @param adresse unter der die Wühlmaus gerade geöffnet ist, zum Beispiel {@code https://wuehlmaus.local} */
     String schreibe(Fristfund fund, String adresse) {
         Frist frist = fund.frist();
+        LocalDate tag = kalendertag(frist);
         Instant jetzt = uhr.instant();
         String link = adresse + "/dokumente/" + frist.dokument().nummer();
         String beschreibung = Stream.of(
@@ -63,8 +67,8 @@ class Kalenderdatei {
                         // Nach einer Berichtigung soll der Kalender den Eintrag ändern statt behalten.
                         "SEQUENCE:" + jetzt.getEpochSecond() / 60,
                         "DTSTAMP:" + ZEITPUNKT.format(jetzt),
-                        "DTSTART;VALUE=DATE:" + TAG.format(frist.tag()),
-                        "DTEND;VALUE=DATE:" + TAG.format(frist.tag().plusDays(1)),
+                        "DTSTART;VALUE=DATE:" + TAG.format(tag),
+                        "DTEND;VALUE=DATE:" + TAG.format(tag.plusDays(1)),
                         "SUMMARY:" + text(titel(frist)),
                         "DESCRIPTION:" + text(beschreibung),
                         "URL:" + link,
@@ -80,7 +84,17 @@ class Kalenderdatei {
                 .collect(Collectors.joining("\r\n", "", "\r\n"));
     }
 
+    private static LocalDate kalendertag(Frist frist) {
+        return frist.rechenweg() == null ? frist.tag() : frist.rechenweg().kalendertag();
+    }
+
     private static String titel(Frist frist) {
+        if (frist.rechenweg() != null) {
+            // Der Eintrag steht einige Tage vorher, deshalb gehört das Ende in den Titel. So heißt der Rechtsbehelf in
+            // jeder Sprache.
+            return "Einspruch bis " + AUSGESCHRIEBEN.format(frist.tag()) + ": "
+                    + frist.dokument().titel();
+        }
         String was = frist.angabe().bezeichnung();
         String titel = frist.dokument().titel();
         return was == null ? titel : was + ": " + titel;
@@ -92,8 +106,11 @@ class Kalenderdatei {
         return UUID.nameUUIDFromBytes(alles.getBytes(StandardCharsets.UTF_8)) + "@wuehlmaus";
     }
 
-    /** Am Morgen einige Tage vorher, gerechnet vom Beginn des Tages. Ist es dafür zu spät, so bald wie möglich. */
+    /** Am Morgen einige Tage vorher, bei einem Einspruch am Tag des Eintrags, gerechnet vom Beginn des Tages. Ist es dafür zu spät, so bald wie möglich. */
     private static String erinnerung(Frist frist) {
+        if (frist.rechenweg() != null) {
+            return "PT" + UHRZEIT + "H";
+        }
         int tage = Math.clamp(
                 frist.tage() - 1L, 0, frist.art() == Fristart.KUENDIGUNG ? TAGE_VOR_KUENDIGUNG : TAGE_VORHER);
         return tage == 0 ? "PT" + UHRZEIT + "H" : "-PT" + (tage * 24 - UHRZEIT) + "H";

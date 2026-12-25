@@ -73,6 +73,9 @@ class RechteTest {
             "POST /api/gruppen",
             "PUT /api/gruppen/{id}",
             "DELETE /api/gruppen/{id}",
+            // Gilt für alle und hängt an keinem Dokument.
+            "GET /api/bundesland",
+            "PUT /api/bundesland",
             // Wer sie anlegt, sieht sie auch, siehe NotizenTest.
             "POST /api/notizen",
             // Dass Ablageorte nichts über verborgene Dokumente verraten, zeigt PapieroriginaleTest.
@@ -344,6 +347,13 @@ class RechteTest {
                             List.of(geheim -> get("/api/dokumente/" + geheim.nummer() + "/fristen/" + geheim.absender()
                                     + "/kalender"))),
                     Map.entry(
+                            "PUT /api/dokumente/{nummer}/bereitstellung",
+                            // Angegeben ist noch kein Tag, so ändert sich für die anderen Aufrufe nichts.
+                            List.of(geheim -> put("/api/dokumente/" + geheim.nummer() + "/bereitstellung")
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{}")
+                                    .with(csrf()))),
+                    Map.entry(
                             "GET /api/ueberblick",
                             List.of(
                                     geheim -> get("/api/ueberblick?alle=true"),
@@ -496,6 +506,7 @@ class RechteTest {
                 geheim.id());
 
         daten.aendere("insert into notiz (dokument_id, text) values (?, ?)", geheim.id(), INHALT);
+        daten.aendere("insert into bescheid_bereitstellung (dokument_id, tag) values (?, current_date)", geheim.id());
 
         UUID gespraech = Zugriff.alsPerson(
                 besitzerin,
@@ -608,7 +619,7 @@ class RechteTest {
                 });
     }
 
-    /** Solche Funktionen umgehen den Zeilenschutz und müssen die Rechte selbst prüfen. Das zeigen SucheTest, EinlesestandTest, GespraecheTest, NotizenImChatTest, PostfaecherTest und VerantwortlicheTest. */
+    /** Solche Funktionen umgehen den Zeilenschutz und müssen die Rechte selbst prüfen. Das zeigen SucheTest, EinlesestandTest, GespraecheTest, NotizenImChatTest, PostfaecherTest und VerantwortlicheTest. Nur bundesland() liest nichts, was jemand nicht sehen dürfte. */
     @Test
     void funktionenOhneZeilenschutzSindAufgenommen() {
         Set<String> geprueft = Set.of(
@@ -622,7 +633,8 @@ class RechteTest {
                 "nachgeholte_postfaecher",
                 "ordner_verantwortliche",
                 "typ_verantwortliche",
-                "beschraenkte_mit_verantwortlichen");
+                "beschraenkte_mit_verantwortlichen",
+                "bundesland");
         assertThat(Zugriff.alsDienst(() -> jdbc.sql("""
                                 select p.proname from pg_proc p
                                  where p.pronamespace = 'public'::regnamespace and p.prosecdef
@@ -687,6 +699,10 @@ class RechteTest {
                 insert into fakt (dokument_id, seite, anfang, ende, art, bezeichnung, wert, vergleichswert, pruefung)
                 select ?, 1, 0, 5, 'frist', 'Antwort bis', 'Zaunk', (current_date + tage)::text, 'text'
                   from unnest(array[30, 40]) tage
+                """, dokument);
+        daten.aendere("""
+                insert into fakt (dokument_id, seite, anfang, ende, art, wert, vergleichswert, pruefung)
+                select ?, 1, 0, 5, 'bescheiddatum', 'Zaunk', current_date::text, 'text'
                 """, dokument);
         daten.aendere("""
                 insert into frist_erledigt (dokument_id, art, gelesen) select ?, 'sonstige', (current_date + 40)::text

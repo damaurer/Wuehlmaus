@@ -59,7 +59,15 @@
             {{ t('frist.wiederOeffnen') }}
           </button>
         } @else {
-          @if (frist.angabe.pruefung === 'OFFEN' || berichtigt() === frist.angabe.id) {
+          @if (frist.rechenweg; as weg) {
+            <app-einspruch
+              [frist]="frist"
+              [weg]="weg"
+              [ausschnitt]="!zeigtKarte(frist)"
+              (geaendert)="geaendert.emit()"
+            />
+          }
+          @if (zeigtKarte(frist)) {
             <!-- Erst zu sehen, dann geladen: Jeder Ausschnitt braucht das Bild einer ganzen Seite. -->
             @defer (on viewport) {
               <app-faktkarte
@@ -84,7 +92,7 @@
                 app-knopf
                 target="_blank"
                 rel="noopener noreferrer"
-                [href]="google(frist, was(frist))"
+                [href]="google(frist, eintrag(frist))"
                 [attr.aria-label]="t('frist.google.von', namen(frist))"
                 >{{ t('frist.google') }}</a
               >

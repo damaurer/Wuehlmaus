@@ -1,6 +1,7 @@
 <!-- Die Ids nennt Sprungziel im Backend. -->
 <app-seite [titel]="t('bereich.einstellungen')">
   <app-mein-konto id="konto" />
+  <app-bundeslandwahl id="bundesland" />
 
   @if (anmeldung.person()?.rolle === 'VERWALTER') {
     <app-offene-punkte #offen id="einrichtung" />

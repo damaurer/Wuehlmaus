@@ -9,6 +9,7 @@ import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.dokumente.Testdokumente;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -84,6 +85,30 @@ class FristenZeigenTest {
         Ergebnis vertraege = frage("Welche Verträge kann ich bald kündigen?");
         assertThat(vertraege.gezeigt()).extracting(d -> d.id()).containsExactly(vertrag);
         assertThat(vertraege.sprung()).isEqualTo(Sprungziel.KUENDIGUNGEN);
+    }
+
+    @Test
+    void nenntDieEinspruchsfristMitRechenweg() {
+        assertThat(Deutsch.von(frage("Wann endet die Einspruchsfrist?").text()))
+                .startsWith("Zu deinen Dokumenten habe ich keine laufende Einspruchsfrist gefunden.");
+        UUID bescheid = dokument("Steuerbescheid 2025", "Antwort bis", heute.plusDays(90));
+        aendere("""
+                insert into fakt (dokument_id, seite, anfang, ende, art, wert, vergleichswert, pruefung)
+                values (?, 1, 0, 1, 'bescheiddatum', ?, ?, 'text')
+                """, bescheid, heute.toString(), heute.toString());
+
+        Ergebnis ergebnis = frage("Bis wann kann ich gegen den Steuerbescheid Einspruch einlegen?");
+        assertThat(Deutsch.von(ergebnis.text()))
+                .startsWith("Eine Einspruchsfrist habe ich ausgerechnet. Das ist die nächste:")
+                .contains("Dokument %d: „Steuerbescheid 2025“, Einspruch bis ".formatted(daten.nummer(bescheid)))
+                .contains("Der Bescheid ist vom " + tag(heute) + " und gilt ab " + tag(heute.plusDays(4)))
+                .contains("vorsichtig gerechnet")
+                .endsWith("Das ist keine Rechtsauskunft.");
+        assertThat(ergebnis.sprung()).isEqualTo(Sprungziel.FRISTEN);
+    }
+
+    private static String tag(LocalDate tag) {
+        return DateTimeFormatter.ofPattern("dd.MM.yyyy").format(tag);
     }
 
     private Ergebnis frage(String nachricht) {

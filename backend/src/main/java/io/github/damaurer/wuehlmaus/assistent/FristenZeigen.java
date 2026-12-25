@@ -8,22 +8,34 @@ import io.github.damaurer.wuehlmaus.fakten.Fristen;
 import io.github.damaurer.wuehlmaus.fakten.Fristen.Frist;
 import io.github.damaurer.wuehlmaus.fakten.Fristen.Fristart;
 import io.github.damaurer.wuehlmaus.fakten.Fristen.Fristenliste;
+import io.github.damaurer.wuehlmaus.fakten.Fristen.Rechenweg;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
-/** Nennt die nächsten Fristen aus den eigenen Dokumenten, auf Wunsch nur Rechnungen oder Kündigungstage. */
+/** Nennt die nächsten Fristen aus den eigenen Dokumenten, auf Wunsch nur Rechnungen, Kündigungstage oder Einspruchsfristen. */
 @Component
 class FristenZeigen implements Lesen {
 
     /** Die übrigen stehen im Überblick. */
     private static final int GENANNT_HOECHSTENS = 5;
 
+    /** Wie in den Dokumenten, neben denen er steht. */
+    private static final DateTimeFormatter TAG = DateTimeFormatter.ofPattern("dd.MM.yyyy");
+
     private static final String BALD =
             "(?: (?:denn|noch|alles|jetzt|gerade|heute|bald|demnächst|als nächstes|in nächster zeit|bei mir|so))*";
 
     private static final String ZEIGE = Auftrag.BITTE + "(?:öffne|zeige?|nenne?)(?: mir| uns)?(?: bitte)? ";
+
+    private static final String GEGEN_BESCHEID =
+            "(?:gegen|für|zu|von|beim) (?:(?:den|dem|meinen|meinem|unseren|unserem|letzten|neuen) )*"
+                    + "(?:einkommen)?(?:steuer)?bescheid";
+
+    private static final String EINSPRUCH =
+            "(?:" + GEGEN_BESCHEID + " )?(?:einen )?einspruch(?: " + GEGEN_BESCHEID + ")? (?:einlegen|erheben)";
 
     /**
      * @param art {@code null} für alle
@@ -62,7 +74,20 @@ class FristenZeigen implements Lesen {
                                     + "(?: an)?"),
                     Fristart.KUENDIGUNG,
                     Text.von("chat.fristen.keineKuendigung"),
-                    Sprungziel.KUENDIGUNGEN));
+                    Sprungziel.KUENDIGUNGEN),
+            new Wunsch(
+                    Auftrag.muster(
+                            "(?:bis wann|wie lange) (?:kann|muss|darf|können|müssen|dürfen) (?:ich|wir)" + BALD + " "
+                                    + EINSPRUCH,
+                            "(?:bis )?wann (?:endet|läuft|ist)(?: die| meine)? einspruchsfrist" + BALD + "(?: "
+                                    + GEGEN_BESCHEID + ")?(?: (?:ab|vorbei))?",
+                            "(?:läuft|laufen|gibt es|habe ich|haben wir)" + BALD
+                                    + " (?:eine |offene )?einspruchsfrist(?:en)?" + BALD,
+                            ZEIGE + "(?:(?:die|meine|alle) )?einspruchsfrist(?:en)?(?: " + GEGEN_BESCHEID
+                                    + ")?(?: an)?"),
+                    Fristart.EINSPRUCH,
+                    Text.von("chat.fristen.keinEinspruch"),
+                    Sprungziel.FRISTEN));
 
     private final Fristen fristen;
 
@@ -82,7 +107,10 @@ class FristenZeigen implements Lesen {
                 "Welche Rechnungen muss ich noch bezahlen?",
                 "Zeig mir die offenen Rechnungen",
                 "Welche Verträge kann ich bald kündigen?",
-                "Zeig mir die Kündigungsfristen");
+                "Zeig mir die Kündigungsfristen",
+                "Bis wann kann ich gegen den Steuerbescheid Einspruch einlegen?",
+                "Wann endet die Einspruchsfrist?",
+                "Zeig mir die Einspruchsfristen");
     }
 
     @Override
@@ -115,6 +143,25 @@ class FristenZeigen implements Lesen {
     }
 
     private static Text zeile(Frist frist) {
+        Rechenweg rechenweg = frist.rechenweg();
+        if (rechenweg != null) {
+            return Text.von(
+                    "chat.fristen.einspruch",
+                    "nummer",
+                    Long.toString(frist.dokument().nummer()),
+                    "titel",
+                    frist.dokument().titel(),
+                    "ende",
+                    TAG.format(frist.tag()),
+                    "bescheid",
+                    TAG.format(rechenweg.bescheid()),
+                    "bekanntgabe",
+                    TAG.format(rechenweg.bekanntgabe()),
+                    "vorbei",
+                    Boolean.toString(frist.tage() < 0),
+                    "unsicher",
+                    Boolean.toString(!rechenweg.zweifel().isEmpty()));
+        }
         return Text.von(
                 "chat.fristen.zeile",
                 "nummer",
@@ -122,7 +169,7 @@ class FristenZeigen implements Lesen {
                 "titel",
                 frist.dokument().titel(),
                 "was",
-                frist.angabe().was(),
+                frist.was(),
                 "wert",
                 frist.angabe().wert(),
                 "vorbei",

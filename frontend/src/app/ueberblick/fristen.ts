@@ -67,7 +67,7 @@ export class Fristen {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly angaben = toSignal(this.route.queryParamMap, { requireSync: true });
-  private readonly art = this.route.snapshot.data['art'] as Frist['art'] | undefined;
+  private readonly art = this.route.snapshot.data['art'] as keyof typeof TITEL | undefined;
 
   protected readonly fehlertext = fehlertext;
   protected readonly alle = ALLE;

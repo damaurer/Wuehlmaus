@@ -39,6 +39,9 @@ chmod -R u=rwX,go=rX "$WUEHLMAUS_BESTAND"
 cookies=$(mktemp)
 adresse="http://127.0.0.1:$WUEHLMAUS_PORT"
 
+# Statt grep -q, das nach dem ersten Treffer aufhört: Der Befehl davor scheitert dann manchmal am Schreiben, und mit
+# pipefail gilt der Treffer als Fehler.
+enthaelt() { grep "$@" >/dev/null; }
 compose() { docker compose --project-name wuehlmaus-pruefung "$@"; }
 sql() { compose exec -T datenbank psql -U wuehlmaus -d wuehlmaus -v ON_ERROR_STOP=1 -qtAc "$1"; }
 angemeldet() { curl -sS --cookie "$cookies" --cookie-jar "$cookies" "$@"; }
@@ -73,9 +76,9 @@ trap 'raeume_auf; leere_sicherung; leere_archiv; rm -rf "$archiv" "$zertifikat" 
 raeume_auf || true
 compose up --no-build --wait || fehler 'Die Container werden nicht bereit.'
 
-curl -fsS "$adresse/" | grep -q '<app-root>' || fehler 'Die Startseite fehlt.'
-curl -fsS "$adresse/api/zustand" | grep -q '"bereit":true' || fehler 'Der Zustand des Backends fehlt.'
-if curl -sS "$adresse/actuator/health" | grep -q '"status"'; then
+curl -fsS "$adresse/" | enthaelt '<app-root>' || fehler 'Die Startseite fehlt.'
+curl -fsS "$adresse/api/zustand" | enthaelt '"bereit":true' || fehler 'Der Zustand des Backends fehlt.'
+if curl -sS "$adresse/actuator/health" | enthaelt '"status"'; then
   fehler 'nginx leitet mehr als /api an das Backend weiter.'
 fi
 compose exec -T backend grep -qx 'docker ja' /opt/wuehlmaus/zugriff/stand || fehler 'Das Backend erfährt nicht, wer hineindarf.'
@@ -120,7 +123,7 @@ echo 'Eine leere Installation lässt sich im Browser einrichten, auch in Handybr
 
 [ "$(curl -sS -o /dev/null -w '%{http_code}' "$adresse/api/personen")" = 401 ] ||
   fehler 'Ohne Anmeldung ist mehr als die Anmeldung erreichbar.'
-curl -fsS "$adresse/api/zustand" | grep -q '"hinweise":\[\]' || fehler 'Hinweise erscheinen auch ohne Anmeldung.'
+curl -fsS "$adresse/api/zustand" | enthaelt '"hinweise":\[\]' || fehler 'Hinweise erscheinen auch ohne Anmeldung.'
 konto() { echo "{\"code\": \"$1\", \"name\": \"Prüfung\", \"anmeldename\": \"pruefung\", \"passwort\": \"nur-fuer-die-pruefung\"}"; }
 [ "$(sende POST /api/anmeldung/ersteinrichtung "$(konto egal)")" = 403 ] ||
   fehler 'Eine Änderung geht ohne Schutz gegen fremde Seiten.'
@@ -133,9 +136,9 @@ code=$(code_vom_geraet)
 [ "$(sql 'SELECT count(*) FROM person')" = 0 ] || fehler 'Ohne gültigen Einrichtungscode ist ein Konto entstanden.'
 [ "$(sende POST /api/anmeldung/ersteinrichtung "$(konto "$code")")" = 204 ] || fehler 'Das erste Konto lässt sich nicht anlegen.'
 [ "$(sende POST /api/anmeldung/ersteinrichtung "$(konto "$code")")" = 409 ] || fehler 'Die Ersteinrichtung geht mehrmals.'
-angemeldet -f "$adresse/api/personen" | grep -q '"rolle":"VERWALTER"' || fehler 'Die Anmeldung gilt nicht.'
-if code_vom_geraet | grep -q .; then fehler 'Nach der Ersteinrichtung gibt es noch einen Einrichtungscode.'; fi
-angemeldet -f "$adresse/api/anmeldung" | grep -q '"einrichtungLaeuft":true' || fehler 'Nach dem ersten Konto beginnt keine Einrichtung.'
+angemeldet -f "$adresse/api/personen" | enthaelt '"rolle":"VERWALTER"' || fehler 'Die Anmeldung gilt nicht.'
+if code_vom_geraet | enthaelt .; then fehler 'Nach der Ersteinrichtung gibt es noch einen Einrichtungscode.'; fi
+angemeldet -f "$adresse/api/anmeldung" | enthaelt '"einrichtungLaeuft":true' || fehler 'Nach dem ersten Konto beginnt keine Einrichtung.'
 # Bis nach dem Browsertest ist ein LLM eingestellt, das fehlt. Dann wartet das Einordnen auf das LLM des Browsertests.
 llm() { echo "{\"adresse\": \"$1\", \"modell\": \"probe\", \"ausserhalbBestaetigt\": false}"; }
 [ "$(sende PUT /api/llm "$(llm http://host.docker.internal:1)")" = 204 ] || fehler 'Das LLM lässt sich nicht einstellen.'
@@ -143,21 +146,21 @@ nur_llm_fehlt='"hinweise":\[(?=[^]]*"llm\.nichtZuGebrauchen")((?!\},\{).)*?\]' #
 [ "$(sende POST /api/einrichtung/abschluss '')" = 204 ] || fehler 'Die Einrichtung lässt sich nicht abschließen.'
 echo 'Ohne Anmeldung sind nur Anmeldung und Zustand erreichbar, das erste Konto entsteht einmal und nur mit dem Code vom Gerät.'
 
-angemeldet -f "$adresse/api/zustand" | grep -q '"zugang.hauptschluesselFehlt"' ||
+angemeldet -f "$adresse/api/zustand" | enthaelt '"zugang.hauptschluesselFehlt"' ||
   fehler 'Ohne Hauptschlüssel fehlt der Hinweis darauf.'
-angemeldet -f "$adresse/api/zustand" | grep -q '"sicherung.nichtEingerichtet"' ||
+angemeldet -f "$adresse/api/zustand" | enthaelt '"sicherung.nichtEingerichtet"' ||
   fehler 'Ohne Sicherung fehlt der Hinweis darauf.'
 lege_schluessel_an
 export WUEHLMAUS_SICHERUNG=$sicherung
 compose restart backend
 compose up --no-build --wait || fehler 'Mit Hauptschlüssel wird das Backend nicht bereit.'
-if angemeldet -f "$adresse/api/zustand" | grep -qi hauptschluessel; then fehler 'Der Hauptschlüssel wird nicht angenommen.'; fi
+if angemeldet -f "$adresse/api/zustand" | enthaelt -i hauptschluessel; then fehler 'Der Hauptschlüssel wird nicht angenommen.'; fi
 [ "$(sende PUT /api/sicherung/ziel '')" = 204 ] || fehler 'Die Sicherung lässt sich nicht einrichten.'
 echo 'Ohne Hauptschlüssel startet die Anwendung mit einem Hinweis, mit ihm ohne.'
 
 warte_auf_hinweise() { # Muster, Fehlertext, Sekunden; die Ablage wird alle 10 Sekunden geprüft
   for ((i = 0; i < ${3:-30}; i++)); do
-    if angemeldet -f "$adresse/api/zustand" | grep -qP "$1"; then return; fi
+    if angemeldet -f "$adresse/api/zustand" | enthaelt -P "$1"; then return; fi
     sleep 1
   done
   fehler "$2"
@@ -310,7 +313,7 @@ echo 'Ohne LLM ordnet das Ersatzmodell neue Dokumente ein, gekennzeichnet und zu
 umsortierung() { angemeldet -f "$adresse/api/umsortierung" | sed -n "s/$1/\\1/p"; }
 warte_auf_umsortierung() { # Muster, Fehlertext
   for _ in {1..60}; do
-    if umsortierung '\(.*\)' | grep -q "$1"; then return; fi
+    if umsortierung '\(.*\)' | enthaelt "$1"; then return; fi
     sleep 1
   done
   umsortierung '\(.*\)' >&2
@@ -346,17 +349,17 @@ warte_auf_umsortierung '"phase":"ZURUECKGENOMMEN"' 'Die vorhandenen Dokumente ko
 echo 'Vorhandene Dokumente ziehen erst mit Schreibrecht und Freigabe um und liegen nach dem Zurücknehmen Datei für Datei wie vorher.'
 
 kopfzeilen() { curl -fsS -o /dev/null -D - "$adresse$1" | tr -d '\r'; }
-kopfzeilen /api/zustand | grep -qix 'cache-control: no-store' || fehler 'Geräte dürfen API-Antworten aufheben.'
-kopfzeilen /manifest.webmanifest | grep -qi '^content-type: application/manifest+json' ||
+kopfzeilen /api/zustand | enthaelt -ix 'cache-control: no-store' || fehler 'Geräte dürfen API-Antworten aufheben.'
+kopfzeilen /manifest.webmanifest | enthaelt -i '^content-type: application/manifest+json' ||
   fehler 'Die Angaben zur Installation als App fehlen.'
-curl -fsS "$adresse/ngsw.json" | grep -q '"dataGroups": \[\]' || fehler 'Der Service Worker speichert Daten.'
+curl -fsS "$adresse/ngsw.json" | enthaelt '"dataGroups": \[\]' || fehler 'Der Service Worker speichert Daten.'
 stile=$(curl -fsS "$adresse/" | grep -o 'styles-[A-Za-z0-9_-]*\.css' | head -n 1)
 if curl -fsS "$adresse/" "$adresse/$stile" | grep -E '(src|href)="(https?:)?//|(url\(|@import )["'"'"']?(https?:)?//'; then
   fehler 'Die Oberfläche lädt etwas von fremden Servern.'
 fi
 echo 'Die Oberfläche lädt nichts von fremden Servern, Geräte speichern keine API-Antworten.'
 
-angemeldet "$adresse/api/gibt-es-nicht?suche=geheim-eins" | grep -q '"schluessel":"fehler.nichtGefunden"' ||
+angemeldet "$adresse/api/gibt-es-nicht?suche=geheim-eins" | enthaelt '"schluessel":"fehler.nichtGefunden"' ||
   fehler 'Eine unbekannte Adresse bekommt nicht die einheitliche Fehlerantwort.'
 [ "$(sende POST /api/anmeldung '{"anmeldename": "geheim-vier", "passwort": "geheim-fuenf"}')" = 400 ] ||
   fehler 'Eine falsche Anmeldung wird nicht abgelehnt.'
@@ -404,7 +407,7 @@ sichere() { # Muster für die Hinweise danach, Fehlertext
 }
 warte_auf_ruhe() {
   for _ in {1..60}; do
-    if angemeldet -f "$adresse/api/sicherung" | grep -q '"laeuft":false'; then return; fi
+    if angemeldet -f "$adresse/api/sicherung" | enthaelt '"laeuft":false'; then return; fi
     sleep 1
   done
   fehler 'Die Sicherung wird nicht fertig.'
@@ -414,7 +417,7 @@ gelungen=$(sql 'SELECT count(*) FROM sicherung WHERE gelungen')
 sichere '"hinweise":\[\]' 'Eine Sicherung im Betrieb scheitert.'
 [ "$(sql 'SELECT count(*) FROM sicherung WHERE gelungen')" -gt "$gelungen" ] || fehler 'Es entsteht keine neue Sicherung.'
 [ "$(sql 'SELECT dateien FROM sicherung ORDER BY beendet_am DESC LIMIT 1')" -ge 2 ] || fehler 'In der Sicherung fehlen Dateien.'
-in_sicherung find /sicherung -name '*.verzeichnis' | grep -q . || fehler 'Am Ziel liegt keine Sicherung.'
+in_sicherung find /sicherung -name '*.verzeichnis' | enthaelt . || fehler 'Am Ziel liegt keine Sicherung.'
 schluessel=$(cut -d : -f 2 "$WUEHLMAUS_SCHLUESSEL/hauptschluessel")
 if in_sicherung grep -raqF -e "$schluessel" -e PGDMP -e Laubbläser -e pruefung /sicherung ||
   in_sicherung find /sicherung | grep -E 'Archiv|Intern|Scan|Rechnung'; then
@@ -498,7 +501,7 @@ compose down
 compose up --no-build --wait || fehler 'Die Container werden nach dem Neustart nicht bereit.'
 [ "$(sql 'SELECT inhalt FROM neustart_pruefung')" = 'noch da' ] || fehler 'Der Neustart hat Daten verloren.'
 warte_auf_hinweise '"hinweise":\[\]' 'Nach dem Neustart fehlt die Dateiablage oder ein eingebautes Modell.' 60
-if compose logs modell-laden | grep -q 'geladen von'; then fehler 'Die Modelle werden bei jedem Start neu geladen.'; fi
+if compose logs modell-laden | enthaelt 'geladen von'; then fehler 'Die Modelle werden bei jedem Start neu geladen.'; fi
 angemeldet -f "$adresse/api/personen" >/dev/null || fehler 'Der Neustart hat Geräte abgemeldet.'
 [ "$(sende POST /api/anmeldung/ersteinrichtung "$(konto "$code")")" = 409 ] || fehler 'Nach dem Neustart ist die Ersteinrichtung wieder offen.'
 echo 'Die Daten sind nach dem Neustart noch da, Geräte bleiben angemeldet.'
@@ -605,10 +608,10 @@ sleep 15 # Der zweite Abruf ist jetzt sicher vorbei.
 [ "$(sql "SELECT string_agg(betreff, ',') FROM email WHERE ergebnis = 'aufgenommen'")" = 'Deine Rechnung' ] ||
   fehler 'Eine E-Mail fehlt oder kommt doppelt.'
 [ "$(aus_quelle postfach)" = 1 ] || fehler 'Eine E-Mail wird zweimal eingelesen.'
-angemeldet -f "$adresse/api/postfaecher" | grep -q '"aeltere":{[^}]*"fertig":true' ||
+angemeldet -f "$adresse/api/postfaecher" | enthaelt '"aeltere":{[^}]*"fertig":true' ||
   fehler 'Ältere E-Mails werden nicht fertig nachgeholt.'
 uebersprungen=/api/postfaecher/$(sql 'SELECT id FROM postfach')/uebersprungen
-angemeldet -f "$adresse$uebersprungen" | grep -q '"betreff":"Neues im Herbst".*"grund":"NEWSLETTER"' ||
+angemeldet -f "$adresse$uebersprungen" | enthaelt '"betreff":"Neues im Herbst".*"grund":"NEWSLETTER"' ||
   fehler 'Werbung steht nicht in der Liste der übersprungenen E-Mails.'
 [ "$(sende POST "$uebersprungen/$(sql 'SELECT id FROM email WHERE uid IS NOT NULL')/einlesen" '')" = 204 ] ||
   fehler 'Eine übersprungene E-Mail lässt sich nicht doch einlesen.'
@@ -623,7 +626,7 @@ if compose logs | grep -E 'nur-erfunden|Deine Rechnung|Neues im Herbst|erika@|ne
 export WUEHLMAUS_ABHOLER=0
 compose up --no-build --wait || fehler 'Ohne Abholer wird die Anwendung nicht bereit.'
 [ -z "$(compose ps --quiet abholer)" ] || fehler 'Der Abholer läuft, obwohl er abgeschaltet ist.'
-angemeldet -f "$adresse/api/postfaecher" | grep -q '"moeglich":false' || fehler 'Ohne Abholer erscheint kein Hinweis.'
+angemeldet -f "$adresse/api/postfaecher" | enthaelt '"moeglich":false' || fehler 'Ohne Abholer erscheint kein Hinweis.'
 export WUEHLMAUS_ABHOLER=1
 compose up --no-build --wait || fehler 'Mit Abholer wird die Anwendung nicht wieder bereit.'
 docker rm --force --volumes "$mailserver" >/dev/null
@@ -647,5 +650,5 @@ vorlaeufig=$(awk '/^Vorläufiges Passwort:/ { print $NF }' <<<"$ausgabe")
   fehler 'Nach dem Zurücksetzen am Gerät lässt sich kein eigenes Passwort festlegen.'
 angemeldet -f "$adresse/api/personen" >/dev/null || fehler 'Der Verwalter kommt nicht wieder hinein.'
 [ "$(sql "$uebrige")" = "$uebrige_vorher" ] || fehler 'Der Befehl hat andere Konten verändert.'
-if compose logs | grep -qF -- "$vorlaeufig"; then fehler 'Das vorläufige Passwort steht im Protokoll.'; fi
+if compose logs | enthaelt -F -- "$vorlaeufig"; then fehler 'Das vorläufige Passwort steht im Protokoll.'; fi
 echo 'Ein ausgesperrter Verwalter kommt mit dem Befehl am Gerät wieder hinein.'

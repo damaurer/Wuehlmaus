@@ -14,6 +14,8 @@ public enum Faktart {
     /** Bis zu diesem Tag ist etwas zu tun */
     FRIST,
     DATUM,
+    /** Tag eines Steuerbescheids, gegen den ein Einspruch möglich ist. Findet nur {@link Bescheiddatum} */
+    BESCHEIDDATUM,
     SONSTIGES;
 
     /** Solche Nummern finden feste Muster, nicht das LLM. */
@@ -41,6 +43,7 @@ public enum Faktart {
             case BETRAG -> Text.von("fakt.art.betrag");
             case FRIST -> Text.von("fakt.art.frist");
             case DATUM -> Text.von("fakt.art.datum");
+            case BESCHEIDDATUM -> Text.von("fakt.art.bescheiddatum");
             case SONSTIGES -> Text.von("fakt.art.sonstiges");
         };
     }

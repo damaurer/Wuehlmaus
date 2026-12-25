@@ -30,6 +30,7 @@ const ARTEN: Record<Fakt['art'], Schluessel> = {
   BETRAG: 'fakt.art.betrag',
   FRIST: 'fakt.art.frist',
   DATUM: 'fakt.art.datum',
+  BESCHEIDDATUM: 'fakt.art.bescheiddatum',
   SONSTIGES: 'fakt.art.sonstiges',
 };
 

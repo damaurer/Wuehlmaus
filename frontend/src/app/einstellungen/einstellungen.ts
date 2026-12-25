@@ -14,10 +14,12 @@ import { Sicherung } from './sicherung';
 import { Sprachmodell } from './sprachmodell';
 import { Ziele } from './ziele';
 import { Texte } from '../sprache/texte';
+import { Bundeslandwahl } from '../ueberblick/bundeslandwahl';
 
 @Component({
   selector: 'app-einstellungen',
   imports: [
+    Bundeslandwahl,
     Ersatzbetrieb,
     Gruppen,
     Knopf,

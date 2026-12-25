@@ -57,6 +57,8 @@ export class Eingabe {
   /** Unter diesem Namen bekommt `app-formular` den Wert. */
   readonly feld = input.required<string>();
   readonly passwort = input(false);
+  /** Ein Tag mit dem Kalender des Geräts, der Wert ist `2026-12-31`. */
+  readonly datum = input(false);
   /** Sagt dem Passwortmanager, was hier hineingehört. */
   readonly autocomplete = input('off');
   readonly mindestens = input(0);
@@ -73,6 +75,6 @@ export class Eingabe {
   protected readonly id = `eingabe-${++anzahl}`;
   protected readonly sichtbar = signal(false);
   protected readonly art = computed(() =>
-    this.passwort() && !this.sichtbar() ? 'password' : 'text',
+    this.datum() ? 'date' : this.passwort() && !this.sichtbar() ? 'password' : 'text',
   );
 }

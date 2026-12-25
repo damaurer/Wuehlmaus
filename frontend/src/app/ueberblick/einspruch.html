@@ -1,0 +1,80 @@
+@if (zweifel().length) {
+  <div class="hinweis">
+    <p>
+      <strong>{{ t('frist.einspruch.unsicher') }}</strong>
+    </p>
+    <ul>
+      @for (grund of zweifel(); track grund) {
+        <li>{{ t(grund) }}</li>
+      }
+    </ul>
+  </div>
+}
+<h3>{{ t('frist.einspruch.titel') }}</h3>
+<dl>
+  <div>
+    <dt>{{ t('frist.einspruch.bescheid') }}</dt>
+    <dd>{{ tag(weg().bescheid) }}</dd>
+  </div>
+  @if (weg().bereitgestellt; as bereitgestellt) {
+    <div>
+      <dt>{{ t('frist.einspruch.bereitgestellt') }}</dt>
+      <dd>{{ tag(bereitgestellt) }}</dd>
+    </div>
+  }
+  <div>
+    <dt>{{ t('frist.einspruch.bekanntgabe') }}</dt>
+    <dd>{{ tag(weg().bekanntgabe) }}</dd>
+  </div>
+  <div>
+    <dt>{{ t('frist.einspruch.ende') }}</dt>
+    <dd>
+      <strong>{{ tag(frist().tag) }}</strong>
+    </dd>
+  </div>
+</dl>
+@if (ausschnitt()) {
+  <!-- Erst zu sehen, dann geladen, wie in der Liste. -->
+  @defer (on viewport) {
+    <app-ausschnitt
+      [nummer]="frist().dokument.nummer"
+      [seite]="frist().angabe.seite"
+      [anfang]="frist().angabe.anfang"
+      [ende]="frist().angabe.ende"
+    />
+  } @placeholder {
+    <p class="neben">{{ frist().angabe.wert }}</p>
+  }
+}
+<p class="neben">
+  {{ t(weg().elektronisch ? 'frist.einspruch.elektronisch' : 'frist.einspruch.brief') }}
+  @if (frist().tage >= 0 && weg().kalendertag !== frist().tag) {
+    {{ t('frist.einspruch.kalender', { tag: tag(weg().kalendertag) }) }}
+  }
+</p>
+<p class="neben">{{ t('frist.einspruch.rechtsauskunft', { tag: tag(weg().rechtsstand) }) }}</p>
+@if (landFehlt()) {
+  <app-bundeslandwahl (geaendert)="geaendert.emit()" />
+}
+<button
+  type="button"
+  app-knopf
+  [attr.aria-label]="t('frist.einspruch.angeben.von', { titel: frist().dokument.titel })"
+  [attr.aria-expanded]="angeben()"
+  (click)="angeben.set(!angeben())"
+>
+  {{ t('frist.einspruch.angeben') }}
+</button>
+@if (angeben()) {
+  <form [app-formular]="setzeTag">
+    <app-eingabe
+      [titel]="t('frist.einspruch.tag')"
+      feld="tag"
+      [datum]="true"
+      [pflicht]="false"
+      [wert]="weg().bereitgestellt ?? ''"
+      [hilfe]="t('frist.einspruch.tag.hilfe')"
+    />
+    <button type="submit" app-knopf>{{ t('allgemein.speichern') }}</button>
+  </form>
+}
