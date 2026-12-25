@@ -21,6 +21,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/postfaecher")
 class PostfaecherController {
 
+    record Nachholen(boolean angehalten) {}
+
     private final Postfaecher postfaecher;
 
     PostfaecherController(Postfaecher postfaecher) {
@@ -49,6 +51,13 @@ class PostfaecherController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void trenne(@AuthenticationPrincipal Angemeldet ich, @PathVariable UUID id) {
         postfaecher.trenne(ich.id(), id);
+    }
+
+    /** Hält das Nachholen älterer E-Mails an oder setzt es fort. Neue kommen immer. */
+    @PutMapping("/{id}/aeltere")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void aeltere(@AuthenticationPrincipal Angemeldet ich, @PathVariable UUID id, @RequestBody Nachholen nachholen) {
+        postfaecher.halteAeltereAn(ich.id(), id, nachholen.angehalten());
     }
 
     /** Beginnt den nächsten Abruf sofort und wartet nicht auf ihn. */

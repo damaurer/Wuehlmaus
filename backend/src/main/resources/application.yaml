@@ -82,6 +82,8 @@ wuehlmaus:
     takt: 10s
     # So lange liegt zwischen zwei Abrufen desselben Postfachs.
     abstand: 5m
+    # So viel laden ältere E-Mails je Postfach und Tag. Gmail sperrt das Konto bei 2500 MB für bis zu einen Tag.
+    aeltere-je-tag: 1500MB
   # Wen nginx nicht zur App lässt, schreibt das Frontend in diese Datei. Leer: Es läuft keines davor.
   zugriff:
     stand: ''

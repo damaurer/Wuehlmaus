@@ -349,11 +349,17 @@ public class Dokumentaufnahme {
                           insert into dokument (titel, eingeliefert_von, altbestand) values (?, ?, ?)
                           returning id, eingeliefert_von),
                         betrifft as (
-                          insert into dokument_neu (dokument_id, person_id)
-                          select id, eingeliefert_von from neu where eingeliefert_von is not null)
+                          insert into dokument_neu (dokument_id, person_id, seit)
+                          select id, eingeliefert_von, case when ? then '-infinity' else clock_timestamp() end
+                            from neu where eingeliefert_von is not null)
                         select id from neu
                         """)
-                .params(neu.titel(), neu.eingeliefertVon(), neu.altbestand())
+                // Zu älteren Nachrichten gibt es eine einzige Meldung, wenn alle gelesen sind.
+                .params(
+                        neu.titel(),
+                        neu.eingeliefertVon(),
+                        neu.altbestand(),
+                        neu.altbestand() && neu.schluessel() != null)
                 .query(UUID.class)
                 .single();
     }

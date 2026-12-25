@@ -1,10 +1,13 @@
 package io.github.damaurer.wuehlmaus.postfaecher;
 
+import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Aelterestand;
+import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Antwort;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Auftrag;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Fehler;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Fehlerart;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Gewuenscht;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Kopf;
+import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Ordnername;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Ordnerstand;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Verschluesselung;
 import jakarta.mail.AuthenticationFailedException;
@@ -15,9 +18,11 @@ import jakarta.mail.Message;
 import jakarta.mail.MessagingException;
 import jakarta.mail.Session;
 import jakarta.mail.UIDFolder;
+import jakarta.mail.search.AndTerm;
 import jakarta.mail.search.ComparisonTerm;
 import jakarta.mail.search.MessageIDTerm;
 import jakarta.mail.search.ReceivedDateTerm;
+import jakarta.mail.search.SearchTerm;
 import java.io.BufferedOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
@@ -37,11 +42,14 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLException;
 import javax.net.ssl.SSLParameters;
@@ -63,6 +71,20 @@ final class Postfachleser {
     private static final int GEDULD_MILLIS = 60_000;
     private static final int NACHRICHT_ID_HOECHSTENS = 1000;
 
+    /** So viele Kopfzeilen kommen auf einmal. */
+    private static final int STAPEL = 100;
+
+    /** Danach endet ein Schub älterer Nachrichten, damit neue nicht lange warten. Bekannte zählen nicht mit. */
+    private static final int SCHUB_NACHRICHTEN = 200;
+
+    private static final long SCHUB_BYTES = 50L * 1024 * 1024;
+    private static final Duration SCHUB_DAUER = Duration.ofMinutes(2);
+
+    /** So weit zurück sucht ein Schub zuerst. Liegt dort wenig, sucht er danach weiter. */
+    private static final int TAGE_ZUERST = 30;
+
+    private static final int TAGE_HOECHSTENS = 3650;
+
     /** Manche Server nennen den Zweck eines Ordners nicht. Dann bleibt nur der Name, auch in den Sprachen der Anbieter. */
     private static final Pattern UNGELESEN = Pattern.compile(
             "spam.*|.*junk.*|unerwünscht.*|unbekannt|trash|deleted( items| messages)?|bin|papierkorb|gelöscht.*"
@@ -76,6 +98,14 @@ final class Postfachleser {
     private final DataInputStream ein;
     private final DataOutputStream aus;
     private boolean angemeldet;
+
+    /** Was dieser Schub älterer Nachrichten bisher gelesen hat. */
+    private int schubNachrichten;
+
+    private long schubBytes;
+
+    /** So viele Nachrichten lagen zuletzt in allen Ordnern. */
+    private long gesamt;
 
     Postfachleser(Auftrag auftrag, Socket leitung, DataInputStream ein, DataOutputStream aus) {
         this.auftrag = auftrag;
@@ -143,6 +173,9 @@ final class Postfachleser {
             holeGewuenschte(postfach);
             for (Folder einer : ordner) {
                 lies((IMAPFolder) einer);
+            }
+            if (auftrag.aeltereBis() != null) {
+                liesAeltere(ordner, auftrag.aeltereBis());
             }
         }
     }
@@ -235,8 +268,8 @@ final class Postfachleser {
                     if (gefunden != null && schluessel((IMAPMessage) gefunden).equals(gewuenscht.schluessel())) {
                         gibWeiter(
                                 (IMAPMessage) gefunden,
-                                new Ordnerstand(
-                                        ordner.getFullName(), ordner.getUIDValidity(), ordner.getUID(gefunden)));
+                                new Ordnerstand(ordner.getFullName(), ordner.getUIDValidity(), ordner.getUID(gefunden)),
+                                false);
                         offene.remove(gewuenscht);
                         break;
                     }
@@ -274,8 +307,19 @@ final class Postfachleser {
         }
     }
 
+    /** @return ob er offen ist. Sonst erfährt es auch das Backend */
+    private boolean oeffneOderMelde(IMAPFolder ordner) throws MessagingException, IOException {
+        if (oeffne(ordner)) {
+            return true;
+        }
+        aus.writeByte(Abrufsprache.ORDNER_FEHLT);
+        Abrufsprache.schreibe(aus, new Ordnername(ordner.getFullName()));
+        aus.flush();
+        return false;
+    }
+
     private void lies(IMAPFolder ordner) throws MessagingException, IOException {
-        if (!oeffne(ordner)) {
+        if (!oeffneOderMelde(ordner)) {
             return;
         }
         try {
@@ -286,11 +330,11 @@ final class Postfachleser {
                     .findFirst()
                     .orElse(-1);
             long letzte = Math.max(bisher, Math.max(ordner.getUIDNext() - 1, 0));
-            for (Message nachricht : neue(ordner, bisher)) {
-                long uid = ordner.getUID(nachricht);
-                letzte = Math.max(letzte, uid);
-                gibWeiter((IMAPMessage) nachricht, new Ordnerstand(ordner.getFullName(), gueltigkeit, uid));
+            List<Message> neue = neue(ordner, bisher);
+            for (Message nachricht : neue) {
+                letzte = Math.max(letzte, ordner.getUID(nachricht));
             }
+            gibWeiter(ordner, neue, false);
             if (letzte != bisher) {
                 aus.writeByte(Abrufsprache.STAND);
                 Abrufsprache.schreibe(aus, new Ordnerstand(ordner.getFullName(), gueltigkeit, letzte));
@@ -309,24 +353,14 @@ final class Postfachleser {
     private List<Message> neue(IMAPFolder ordner, long bisher) throws MessagingException {
         Message[] gefunden = bisher < 0
                 // Der Server vergleicht nur ganze Tage, und das in seiner Zeitzone.
-                ? ordner.search(new ReceivedDateTerm(
-                        ComparisonTerm.GE, Date.from(auftrag.ab().minus(Duration.ofDays(1)))))
+                ? ordner.search(new ReceivedDateTerm(ComparisonTerm.GE, tag(auftrag.ab(), -1)))
                 : ordner.getMessagesByUID(bisher + 1, UIDFolder.LASTUID);
-        var angaben = new FetchProfile();
-        angaben.add(FetchProfile.Item.ENVELOPE);
-        angaben.add(FetchProfile.Item.FLAGS);
-        angaben.add(FetchProfile.Item.SIZE);
-        angaben.add(UIDFolder.FetchProfileItem.UID);
-        angaben.add(IMAPFolder.FetchProfileItem.INTERNALDATE);
-        ordner.fetch(gefunden, angaben);
+        ladeAnkunft(ordner, gefunden);
         List<Message> neue = new ArrayList<>();
         for (Message nachricht : gefunden) {
-            if (nachricht != null
-                    && !nachricht.isExpunged()
+            if (gemeint(nachricht)
                     // Nach „letzte + 1 bis Ende“ nennt ein Server immer mindestens die letzte.
                     && ordner.getUID(nachricht) > bisher
-                    && !nachricht.isSet(Flags.Flag.DELETED)
-                    && !nachricht.isSet(Flags.Flag.DRAFT)
                     && !ankunft(nachricht).isBefore(auftrag.ab())) {
                 neue.add(nachricht);
             }
@@ -335,17 +369,177 @@ final class Postfachleser {
         return neue;
     }
 
+    /** Weder gelöscht noch ein Entwurf. */
+    private static boolean gemeint(@Nullable Message nachricht) throws MessagingException {
+        return nachricht != null
+                && !nachricht.isExpunged()
+                && !nachricht.isSet(Flags.Flag.DELETED)
+                && !nachricht.isSet(Flags.Flag.DRAFT);
+    }
+
+    private static void ladeAnkunft(IMAPFolder ordner, Message[] nachrichten) throws MessagingException {
+        var angaben = new FetchProfile();
+        angaben.add(FetchProfile.Item.FLAGS);
+        angaben.add(UIDFolder.FetchProfileItem.UID);
+        angaben.add(IMAPFolder.FetchProfileItem.INTERNALDATE);
+        ordner.fetch(nachrichten, angaben);
+    }
+
+    private static Date tag(Instant zeitpunkt, int tageDanach) {
+        return Date.from(zeitpunkt.plus(Duration.ofDays(tageDanach)));
+    }
+
+    /** @param uid gilt nur in diesem Ordner */
+    private record Fundort(IMAPFolder ordner, long uid, Instant ankunft) {}
+
+    /**
+     * Ein Schub älterer Nachrichten, die neuesten zuerst, aus allen Ordnern zugleich. Es zählt, wann der Server sie
+     * bekommen hat, denn das bleibt auch gleich, wenn jemand sie inzwischen verschiebt.
+     */
+    private void liesAeltere(List<Folder> ordner, Instant beginn) throws MessagingException, IOException {
+        Instant ende = Instant.now().plus(SCHUB_DAUER);
+        Instant bis = beginn;
+        int tage = TAGE_ZUERST;
+        while (true) {
+            Instant ab = tag(bis, -tage).toInstant();
+            List<Fundort> gefunden = suche(ordner, ab, bis);
+            if (gefunden.isEmpty()) {
+                List<Fundort> davor = suche(ordner, null, ab);
+                if (davor.isEmpty()) {
+                    melde(bis, 0, true);
+                    return;
+                }
+                bis = davor.getFirst().ankunft();
+                melde(bis, 0, false);
+                continue;
+            }
+            for (int nr = 0; nr < gefunden.size(); nr += STAPEL) {
+                List<Fundort> stapel = gefunden.subList(nr, Math.min(nr + STAPEL, gefunden.size()));
+                liesStapel(stapel);
+                // Was genau zu Beginn ankam, zählte schon im vorigen Schub.
+                long gesehen = stapel.stream()
+                        .filter(fund -> fund.ankunft().isBefore(beginn))
+                        .count();
+                bis = stapel.getLast().ankunft();
+                melde(bis, gesehen, false);
+                boolean genug = schubNachrichten >= SCHUB_NACHRICHTEN || schubBytes >= SCHUB_BYTES;
+                // Ohne den Vergleich mit dem Beginn käme der nächste Schub vielleicht auch nicht weiter.
+                if (genug || bis.isBefore(beginn) && Instant.now().isAfter(ende)) {
+                    return;
+                }
+            }
+            bis = ab;
+            melde(bis, 0, false);
+            if (gefunden.size() < SCHUB_NACHRICHTEN) {
+                tage = Math.min(2 * tage, TAGE_HOECHSTENS);
+            }
+        }
+    }
+
+    private void melde(Instant bis, long gesehen, boolean fertig) throws IOException {
+        aus.writeByte(Abrufsprache.AELTERE);
+        Abrufsprache.schreibe(aus, new Aelterestand(bis, gesehen, gesamt, fertig));
+        aus.flush();
+    }
+
+    /**
+     * Die neuesten zuerst.
+     *
+     * @param ab ausschließlich, {@code null} für alle davor
+     * @param bis einschließlich
+     */
+    private List<Fundort> suche(List<Folder> alle, @Nullable Instant ab, Instant bis)
+            throws MessagingException, IOException {
+        // Wieder nur ganze Tage in der Zeitzone des Servers
+        SearchTerm wann = new ReceivedDateTerm(ComparisonTerm.LT, tag(bis, 2));
+        if (ab != null) {
+            wann = new AndTerm(new ReceivedDateTerm(ComparisonTerm.GE, tag(ab, -1)), wann);
+        }
+        List<Fundort> funde = new ArrayList<>();
+        gesamt = 0;
+        for (Folder einer : alle) {
+            var ordner = (IMAPFolder) einer;
+            if (!oeffneOderMelde(ordner)) {
+                continue;
+            }
+            try {
+                gesamt += ordner.getMessageCount();
+                Message[] gefunden = ordner.search(wann);
+                ladeAnkunft(ordner, gefunden);
+                for (Message nachricht : gefunden) {
+                    if (gemeint(nachricht)) {
+                        Instant ankunft = ankunft(nachricht);
+                        if (!ankunft.isAfter(bis) && (ab == null || ankunft.isAfter(ab))) {
+                            funde.add(new Fundort(ordner, ordner.getUID(nachricht), ankunft));
+                        }
+                    }
+                }
+            } finally {
+                ordner.close(false);
+            }
+        }
+        funde.sort(Comparator.comparing(Fundort::ankunft).reversed());
+        return funde;
+    }
+
+    private void liesStapel(List<Fundort> stapel) throws MessagingException, IOException {
+        Map<IMAPFolder, List<Fundort>> jeOrdner = stapel.stream()
+                .collect(Collectors.groupingBy(Fundort::ordner, LinkedHashMap::new, Collectors.toList()));
+        for (var eintrag : jeOrdner.entrySet()) {
+            IMAPFolder ordner = eintrag.getKey();
+            if (!oeffneOderMelde(ordner)) {
+                continue;
+            }
+            try {
+                // Inzwischen verschobene fehlen hier. Sie kommen in ihrem neuen Ordner als neue dran.
+                List<Message> da = new ArrayList<>();
+                for (Message nachricht : ordner.getMessagesByUID(
+                        eintrag.getValue().stream().mapToLong(Fundort::uid).toArray())) {
+                    if (nachricht != null && !nachricht.isExpunged()) {
+                        da.add(nachricht);
+                    }
+                }
+                gibWeiter(ordner, da, true);
+            } finally {
+                ordner.close(false);
+            }
+        }
+    }
+
     private static Instant ankunft(Message nachricht) throws MessagingException {
         Date am = nachricht.getReceivedDate();
         return am == null ? Instant.MAX : am.toInstant();
     }
 
-    private void gibWeiter(IMAPMessage nachricht, Ordnerstand stand) throws MessagingException, IOException {
+    /** In dieser Reihenfolge. Von jeder steht schon fest, wann sie ankam. */
+    private void gibWeiter(IMAPFolder ordner, List<Message> nachrichten, boolean aelter)
+            throws MessagingException, IOException {
+        var angaben = new FetchProfile();
+        angaben.add(FetchProfile.Item.ENVELOPE);
+        angaben.add(FetchProfile.Item.SIZE);
+        angaben.add(IMAPFolder.FetchProfileItem.INTERNALDATE);
+        for (int nr = 0; nr < nachrichten.size(); nr += STAPEL) {
+            List<Message> stapel = nachrichten.subList(nr, Math.min(nr + STAPEL, nachrichten.size()));
+            ordner.fetch(stapel.toArray(Message[]::new), angaben);
+            for (Message eine : stapel) {
+                var nachricht = (IMAPMessage) eine;
+                gibWeiter(
+                        nachricht,
+                        new Ordnerstand(ordner.getFullName(), ordner.getUIDValidity(), ordner.getUID(nachricht)),
+                        aelter);
+                nachricht.invalidateHeaders(); // Sonst wächst der Speicher mit jeder weiteren.
+            }
+        }
+    }
+
+    private void gibWeiter(IMAPMessage nachricht, Ordnerstand stand, boolean aelter)
+            throws MessagingException, IOException {
         aus.writeByte(Abrufsprache.NACHRICHT);
         Date gesendet = nachricht.getSentDate();
         if (gesendet == null) {
             gesendet = nachricht.getReceivedDate();
         }
+        long groesse = nachricht.getSizeLong();
         Abrufsprache.schreibe(
                 aus,
                 new Kopf(
@@ -356,31 +550,72 @@ final class Postfachleser {
                         Nachrichtenteile.adresse(nachricht),
                         Nachrichtenteile.betreff(nachricht),
                         gesendet == null ? null : gesendet.toInstant(),
-                        nachricht.getSizeLong()));
+                        groesse,
+                        aelter));
         aus.flush();
-        if (!ein.readBoolean()) {
+        Antwort antwort = Antwort.values()[ein.readUnsignedByte()];
+        if (aelter && antwort != Antwort.BEKANNT) {
+            schubNachrichten++;
+        }
+        if (antwort != Antwort.HOLEN) {
             return;
+        }
+        if (aelter) {
+            schubBytes += Math.max(groesse, 0);
         }
         Path original = Files.createTempFile("nachricht", ".eml");
         try {
-            try (OutputStream datei = new BufferedOutputStream(Files.newOutputStream(original));
-                    InputStream inhalt = nachricht.getMimeStream()) {
-                inhalt.transferTo(datei);
-            }
-            try (var teile = Nachrichtenteile.aus(original)) {
-                Abrufsprache.schreibe(aus, teile.inhalt());
-                try (InputStream inhalt = Files.newInputStream(original)) {
-                    Abrufsprache.schreibeStuecke(aus, inhalt);
-                }
-                for (int nr = 0; nr < teile.inhalt().anhaenge().size(); nr++) {
-                    try (InputStream anhang = teile.oeffne(nr)) {
-                        Abrufsprache.schreibeStuecke(aus, anhang);
-                    }
-                }
+            boolean lesbar = lade(nachricht, original);
+            aus.writeBoolean(lesbar);
+            if (lesbar) {
+                schreibe(original);
             }
             aus.flush();
         } finally {
             Files.deleteIfExists(original);
+        }
+    }
+
+    /** @return ob der Mailserver sie herausgibt. Bei sehr alten Nachrichten kann er das manchmal nicht mehr */
+    private boolean lade(IMAPMessage nachricht, Path original) throws MessagingException, IOException {
+        try (OutputStream datei = new BufferedOutputStream(Files.newOutputStream(original));
+                InputStream inhalt = nachricht.getMimeStream()) {
+            byte[] stueck = new byte[64 * 1024];
+            boolean leer = true;
+            while (true) {
+                int gelesen;
+                try {
+                    gelesen = inhalt.read(stueck);
+                } catch (IOException e) {
+                    throw new MessagingException("Der Inhalt fehlt", e);
+                }
+                if (gelesen < 0) {
+                    return !leer; // Manche Server schicken dann einfach nichts.
+                }
+                leer &= gelesen == 0;
+                datei.write(stueck, 0, gelesen);
+            }
+        } catch (MessagingException e) {
+            // Ohne Verbindung liegt es nicht an der Nachricht.
+            if (nachricht.getFolder().isOpen()
+                    && nachricht.getFolder().getStore().isConnected()) {
+                return false;
+            }
+            throw e;
+        }
+    }
+
+    private void schreibe(Path original) throws IOException {
+        try (var teile = Nachrichtenteile.aus(original)) {
+            Abrufsprache.schreibe(aus, teile.inhalt());
+            try (InputStream inhalt = Files.newInputStream(original)) {
+                Abrufsprache.schreibeStuecke(aus, inhalt);
+            }
+            for (int nr = 0; nr < teile.inhalt().anhaenge().size(); nr++) {
+                try (InputStream anhang = teile.oeffne(nr)) {
+                    Abrufsprache.schreibeStuecke(aus, anhang);
+                }
+            }
         }
     }
 

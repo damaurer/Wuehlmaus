@@ -1,9 +1,12 @@
 package io.github.damaurer.wuehlmaus.postfaecher;
 
+import io.github.damaurer.wuehlmaus.auftraege.Chatvorrang;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.postfaecher.Abholung.Empfaenger;
 import io.github.damaurer.wuehlmaus.postfaecher.Abholung.Gescheitert;
 import io.github.damaurer.wuehlmaus.postfaecher.Abholung.Nachricht;
+import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Aelterestand;
+import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Antwort;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Auftrag;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Fehlerart;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Gewuenscht;
@@ -31,6 +34,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import org.springframework.util.unit.DataSize;
 
 /** Ruft alle eingeschalteten Postfächer regelmäßig ab, jedes höchstens einmal zugleich. */
 @Component
@@ -43,6 +47,9 @@ class Postfachabruf implements SmartLifecycle {
     /** Wer sich immer wieder mit einem falschen Passwort meldet, den sperren Anbieter aus. */
     private static final Duration NACH_FALSCHER_ANMELDUNG = Duration.ofHours(6);
 
+    /** So oft sieht das Nachholen nach, ob im Chat noch jemand wartet. */
+    private static final Duration CHAT_NACHFRAGE = Duration.ofMillis(200);
+
     /** Die Uhren von Mailserver und Gerät gehen nicht ganz gleich. */
     private static final Duration SPIELRAUM = Duration.ofMinutes(10);
 
@@ -52,7 +59,15 @@ class Postfachabruf implements SmartLifecycle {
             int port,
             Verschluesselung verschluesselung,
             String benutzer,
-            Instant verbundenAm) {}
+            Instant verbundenAm,
+            OffsetDateTime geplant,
+            Aeltere aeltere) {}
+
+    /**
+     * @param bis was danach ankam, ist gelesen
+     * @param dran ob mit diesem Abruf ein weiterer Schub kommt
+     */
+    private record Aeltere(Instant bis, boolean fertig, boolean dran) {}
 
     private final JdbcClient jdbc;
     private final Abholung abholung;
@@ -61,9 +76,11 @@ class Postfachabruf implements SmartLifecycle {
     private final boolean an;
     private final Duration takt;
     private final Duration abstand;
+    private final Chatvorrang chatvorrang;
+    private final DataSize aeltereJeTag;
 
     private final Map<UUID, Thread> laufende = new ConcurrentHashMap<>();
-    private final Semaphore plaetze = new Semaphore(GLEICHZEITIG);
+    private final Semaphore plaetze = new Semaphore(GLEICHZEITIG, true);
     private final Semaphore geaendert = new Semaphore(0);
 
     private volatile @Nullable Thread thread;
@@ -72,15 +89,20 @@ class Postfachabruf implements SmartLifecycle {
      * @param an ob es überhaupt einen Abholer gibt
      * @param takt so oft wird nachgesehen, ob ein Postfach an der Reihe ist
      * @param abstand so lange liegt zwischen zwei Abrufen desselben Postfachs
+     * @param aeltereJeTag so viel darf das Nachholen älterer Nachrichten aus einem Postfach laden
      */
     Postfachabruf(
             JdbcClient jdbc,
             Abholung abholung,
             Nachrichtenaufnahme aufnahme,
             Zugaenge zugaenge,
+            Chatvorrang chatvorrang,
             @Value("${wuehlmaus.abholer.an}") boolean an,
             @Value("${wuehlmaus.abholer.takt}") Duration takt,
-            @Value("${wuehlmaus.abholer.abstand}") Duration abstand) {
+            @Value("${wuehlmaus.abholer.abstand}") Duration abstand,
+            @Value("${wuehlmaus.abholer.aeltere-je-tag}") DataSize aeltereJeTag) {
+        this.chatvorrang = chatvorrang;
+        this.aeltereJeTag = aeltereJeTag;
         this.jdbc = jdbc;
         this.abholung = abholung;
         this.aufnahme = aufnahme;
@@ -144,7 +166,9 @@ class Postfachabruf implements SmartLifecycle {
             return List.of();
         }
         return jdbc.sql("""
-                        select p.*, q.person_id from postfach p join quelle q on q.id = p.id join person x on x.id = q.person_id
+                        select p.*, q.person_id, not p.aeltere_angehalten and p.aeltere_fertig_am is null
+                                                 and p.aeltere_weiter_am <= now() as aeltere_dran
+                          from postfach p join quelle q on q.id = p.id join person x on x.id = q.person_id
                          where q.aktiv and x.aktiv and p.zugang_id is not null and p.naechster_abruf_am <= now()
                          order by p.naechster_abruf_am
                         """)
@@ -158,7 +182,13 @@ class Postfachabruf implements SmartLifecycle {
                         Verschluesselung.valueOf(
                                 satz.getString("verschluesselung").toUpperCase(Locale.ROOT)),
                         satz.getString("benutzer"),
-                        satz.getObject("verbunden_am", OffsetDateTime.class).toInstant()))
+                        satz.getObject("verbunden_am", OffsetDateTime.class).toInstant(),
+                        satz.getObject("naechster_abruf_am", OffsetDateTime.class),
+                        new Aeltere(
+                                satz.getObject("aeltere_bis", OffsetDateTime.class)
+                                        .toInstant(),
+                                satz.getObject("aeltere_fertig_am") != null,
+                                satz.getBoolean("aeltere_dran"))))
                 .list();
     }
 
@@ -194,22 +224,24 @@ class Postfachabruf implements SmartLifecycle {
         try {
             passwort = zugaenge.lies(postfach.zugang()).klartext();
         } catch (IllegalStateException e) {
-            vermerke(postfach, Fehlerart.OHNE_SCHLUESSEL);
+            vermerke(faellig, Fehlerart.OHNE_SCHLUESSEL, 0);
             return;
         }
+        var empfang = new Empfang(postfach, faellig.aeltere().bis());
         var auftrag = new Auftrag(
                 faellig.rechner(),
                 faellig.port(),
                 faellig.verschluesselung(),
                 faellig.benutzer(),
                 passwort,
-                faellig.verbundenAm().minus(SPIELRAUM),
+                neuAb(faellig),
                 staende(postfach),
                 gewuenschte(postfach),
+                faellig.aeltere().dran() ? faellig.aeltere().bis() : null,
                 false);
         try {
-            abholung.rufeAb(auftrag, empfaenger(postfach));
-            vermerke(postfach, null);
+            abholung.rufeAb(auftrag, empfang);
+            vermerke(faellig, null, empfang.aeltereBytes);
         } catch (Gescheitert e) {
             if (e.getCause() instanceof NichtMehrGefragt) {
                 return;
@@ -220,32 +252,76 @@ class Postfachabruf implements SmartLifecycle {
                 // Die Ursache kann Angaben des Mailservers enthalten.
                 LOG.warn("Ein Postfach ließ sich nicht abrufen: {}", e.art());
             }
-            vermerke(postfach, e.art());
+            vermerke(faellig, e.art(), empfang.aeltereBytes);
         }
     }
 
-    private Empfaenger empfaenger(Postfach postfach) {
-        return new Empfaenger() {
-            @Override
-            public boolean will(Kopf kopf) {
-                return aufnahme.will(postfach, kopf);
-            }
+    /**
+     * Was neu in einen Ordner kommt und danach beim Server ankam, wird gleich gelesen. Dazu gehört, was jemand aus noch
+     * nicht nachgeholten Ordnern oder dem Papierkorb hierher verschiebt. Alles davor kommt mit den älteren.
+     */
+    private static Instant neuAb(Faellig faellig) {
+        if (faellig.aeltere().fertig()) {
+            return Instant.EPOCH.plus(Duration.ofDays(2));
+        }
+        Instant verbunden = faellig.verbundenAm().minus(SPIELRAUM);
+        Instant aeltere = faellig.aeltere().bis();
+        return aeltere.isBefore(verbunden) ? aeltere : verbunden;
+    }
 
-            @Override
-            public void nimm(Kopf kopf, Nachricht nachricht) throws IOException, InterruptedException {
-                aufnahme.nimm(postfach, kopf, nachricht);
-            }
+    private final class Empfang implements Empfaenger {
 
-            @Override
-            public void nichtGefunden(Gewuenscht gewuenscht) {
-                aufnahme.nichtGefunden(postfach, gewuenscht);
-            }
+        private final Postfach postfach;
+        private Instant aeltereBis;
+        private long aeltereBytes;
 
-            @Override
-            public void stand(Ordnerstand stand) {
-                aufnahme.stand(postfach, stand);
+        Empfang(Postfach postfach, Instant aeltereBis) {
+            this.postfach = postfach;
+            this.aeltereBis = aeltereBis;
+        }
+
+        @Override
+        public Antwort will(Kopf kopf) throws InterruptedException {
+            while (kopf.aelter() && chatvorrang.gilt()) {
+                Thread.sleep(CHAT_NACHFRAGE);
             }
-        };
+            Antwort antwort = aufnahme.will(postfach, kopf);
+            if (kopf.aelter() && antwort == Antwort.HOLEN) {
+                aeltereBytes += Math.max(kopf.groesse(), 0);
+            }
+            return antwort;
+        }
+
+        @Override
+        public void nimm(Kopf kopf, Nachricht nachricht) throws IOException, InterruptedException {
+            aufnahme.nimm(postfach, kopf, nachricht);
+        }
+
+        @Override
+        public void unlesbar(Kopf kopf) {
+            aufnahme.unlesbar(postfach, kopf);
+        }
+
+        @Override
+        public void nichtGefunden(Gewuenscht gewuenscht) {
+            aufnahme.nichtGefunden(postfach, gewuenscht);
+        }
+
+        @Override
+        public void stand(Ordnerstand stand) {
+            aufnahme.stand(postfach, stand);
+        }
+
+        @Override
+        public void ordnerFehlt(String name) {
+            aufnahme.ordnerFehlt(postfach, name);
+        }
+
+        @Override
+        public void aeltere(Aelterestand stand) {
+            aufnahme.aeltere(postfach, aeltereBis, stand);
+            aeltereBis = stand.bis();
+        }
     }
 
     private List<Ordnerstand> staende(Postfach postfach) {
@@ -266,19 +342,31 @@ class Postfachabruf implements SmartLifecycle {
                 .list();
     }
 
-    /** Kam während des Abrufs noch ein Wunsch dazu, folgt der nächste sofort. */
-    private void vermerke(Postfach postfach, @Nullable Fehlerart fehler) {
+    /**
+     * Wollte währenddessen jemand einen weiteren Abruf, folgt er sofort.
+     *
+     * @param aeltereBytes so viel hat ein Schub älterer Nachrichten geladen. Danach richtet sich die Pause bis zum
+     *     nächsten
+     */
+    private void vermerke(Faellig faellig, @Nullable Fehlerart fehler, long aeltereBytes) {
+        Postfach postfach = faellig.postfach();
         Duration pause = fehler == Fehlerart.ANMELDUNG ? NACH_FALSCHER_ANMELDUNG : abstand;
         jdbc.sql("""
                         update postfach
-                           set naechster_abruf_am = case when :fehler::text is null and exists (
-                                     select from email where postfach_id = :id and uid is not null and wunsch = 'offen')
-                                   then now() else now() + :sekunden * interval '1 second' end,
+                           set naechster_abruf_am = case
+                                 when naechster_abruf_am <> :geplant then naechster_abruf_am
+                                 when :fehler::text is null and aeltere_fertig_am is null and not aeltere_angehalten
+                                   then least(now() + :sekunden * interval '1 second',
+                                              greatest(aeltere_weiter_am, now() + :warten * interval '1 second'))
+                                 else now() + :sekunden * interval '1 second' end,
+                               aeltere_weiter_am = greatest(aeltere_weiter_am, now() + :warten * interval '1 second'),
                                fehler = :fehler,
                                fehler_seit = case when :fehler::text is not null then coalesce(fehler_seit, now()) end
                          where id = :id and zugang_id = :zugang
                         """)
+                .param("geplant", faellig.geplant())
                 .param("sekunden", pause.toSeconds())
+                .param("warten", aeltereBytes * Duration.ofDays(1).toSeconds() / aeltereJeTag.toBytes())
                 .param("fehler", fehler == null ? null : fehler.name().toLowerCase(Locale.ROOT))
                 .param("id", postfach.id())
                 .param("zugang", postfach.zugang())

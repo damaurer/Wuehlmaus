@@ -7,6 +7,25 @@
 
   <app-personenwahl [wer]="wer()" (gewaehlt)="waehlePerson($event)" />
 
+  @if (ordnerliste().length > 1) {
+    <label class="feld">
+      {{ t('eingang.ordner') }}
+      <select #ordnerfeld (change)="waehleOrdner(ordnerfeld.value)">
+        <option value="" [selected]="!ordner()">{{ t('eingang.ordner.alle') }}</option>
+        @for (einer of ordnerliste(); track einer.id) {
+          <option [value]="einer.id" [selected]="einer.id === ordner()">
+            {{
+              t('eingang.ordner.eintrag', {
+                ordner: ordnerpfad(einer.ordner, t),
+                offen: einer.offen,
+              })
+            }}
+          </option>
+        }
+      </select>
+    </label>
+  }
+
   <div class="ergebnis">
     <div #meldung class="meldung" tabindex="-1">
       <p role="status">

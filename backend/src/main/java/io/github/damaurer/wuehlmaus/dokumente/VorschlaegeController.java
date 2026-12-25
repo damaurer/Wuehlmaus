@@ -57,8 +57,9 @@ class VorschlaegeController {
             @AuthenticationPrincipal Angemeldet ich,
             @RequestParam(defaultValue = "false") boolean alle,
             @RequestParam(required = false) @Nullable UUID besitzer,
+            @RequestParam(required = false) @Nullable UUID ordner,
             @RequestParam(defaultValue = "0") int seite) {
-        return vorschlaege.liste(ich.id(), alle ? null : besitzer == null ? ich.id() : besitzer, seite);
+        return vorschlaege.liste(ich.id(), alle ? null : besitzer == null ? ich.id() : besitzer, ordner, seite);
     }
 
     /** Zu den eigenen Dokumenten, für den Zähler im Menü. */

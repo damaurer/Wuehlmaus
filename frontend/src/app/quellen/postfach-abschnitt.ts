@@ -1,9 +1,16 @@
-import { Component, inject, input, output, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Aenderung, fehlertext } from '../api/api';
 import { Knopf } from '../bausteine/knopf';
 import { type Angabe, Texte, angabe } from '../sprache/texte';
 import { type Postfach, PostfachFormular } from './postfach-formular';
+
+type Meldung =
+  | 'postfach.geaendert'
+  | 'postfach.abgerufen'
+  | 'postfach.getrennt'
+  | 'postfach.aeltere.haeltAn'
+  | 'postfach.aeltere.gehtWeiter';
 
 /** Was es unter „Quellen“ zu einem eigenen Postfach zu tun gibt. */
 @Component({
@@ -12,6 +19,10 @@ import { type Postfach, PostfachFormular } from './postfach-formular';
   template: `
     @if (postfach().laeuft) {
       <p class="neben">{{ t('postfach.laeuft') }}</p>
+    }
+    <p>{{ t(aeltere()) }}</p>
+    @if (postfach().aeltere.dokumente) {
+      <a routerLink="/eingang">{{ t('postfach.aeltere.durchsehen') }}</a>
     }
     @if (postfach().zuGross) {
       <p class="neben">{{ t('postfach.zuGross', { anzahl: postfach().zuGross }) }}</p>
@@ -55,6 +66,29 @@ import { type Postfach, PostfachFormular } from './postfach-formular';
           >
             {{ t('postfach.abrufen') }}
           </button>
+          @if (!postfach().aeltere.fertig) {
+            <button
+              type="button"
+              app-knopf
+              [attr.aria-label]="
+                t(
+                  postfach().aeltere.angehalten
+                    ? 'postfach.aeltere.fortsetzenVon'
+                    : 'postfach.aeltere.anhaltenVon',
+                  { name: postfach().adresse }
+                )
+              "
+              (click)="schalteAeltere()"
+            >
+              {{
+                t(
+                  postfach().aeltere.angehalten
+                    ? 'postfach.aeltere.fortsetzen'
+                    : 'postfach.aeltere.anhalten'
+                )
+              }}
+            </button>
+          }
         }
         <button
           type="button"
@@ -82,7 +116,8 @@ import { type Postfach, PostfachFormular } from './postfach-formular';
   styleUrl: './postfach-abschnitt.css',
 })
 export class PostfachAbschnitt {
-  protected readonly t = inject(Texte).t;
+  private readonly texte = inject(Texte);
+  protected readonly t = this.texte.t;
   private readonly aenderung = inject(Aenderung);
 
   readonly postfach = input.required<Postfach>();
@@ -92,6 +127,25 @@ export class PostfachAbschnitt {
 
   protected readonly offen = signal<'aendern' | 'trennen' | undefined>(undefined);
   protected readonly fehler = signal<Angabe | undefined>(undefined);
+
+  /** Wie weit E-Mails nachgeholt sind, die schon vor dem Verbinden da waren. */
+  protected readonly aeltere = computed((): Angabe => {
+    const { bis, fertig, angehalten, gesehen, gesamt, dokumente } = this.postfach().aeltere;
+    if (fertig) {
+      return angabe('postfach.aeltere.fertig', { dokumente });
+    }
+    if (gesamt === undefined) {
+      return angabe(angehalten ? 'postfach.aeltere.vorherAngehalten' : 'postfach.aeltere.beginnt');
+    }
+    // Was inzwischen gelöscht ist, zählt nur noch beim Gesehenen.
+    const werte = {
+      tag: this.texte.tag(bis),
+      gesehen,
+      gesamt: Math.max(gesamt, gesehen),
+      dokumente,
+    };
+    return angabe(angehalten ? 'postfach.aeltere.angehalten' : 'postfach.aeltere.stand', werte);
+  });
 
   protected oeffne(was: 'aendern' | 'trennen') {
     this.fehler.set(undefined);
@@ -106,21 +160,30 @@ export class PostfachAbschnitt {
     );
   }
 
+  protected schalteAeltere() {
+    const angehalten = !this.postfach().aeltere.angehalten;
+    return this.versuche(
+      angehalten ? 'postfach.aeltere.haeltAn' : 'postfach.aeltere.gehtWeiter',
+      () =>
+        this.aenderung.sende('put', '/api/postfaecher/{id}/aeltere', {
+          pfad: { id: this.postfach().id },
+          inhalt: { angehalten },
+        }),
+    );
+  }
+
   protected trenne() {
     return this.versuche('postfach.getrennt', () =>
       this.aenderung.sende('delete', '/api/postfaecher/{id}', { pfad: { id: this.postfach().id } }),
     );
   }
 
-  protected melde(text: 'postfach.geaendert' | 'postfach.abgerufen' | 'postfach.getrennt') {
+  protected melde(text: Meldung) {
     this.offen.set(undefined);
     this.fertig.emit(angabe(text, { name: this.postfach().adresse }));
   }
 
-  private async versuche(
-    text: 'postfach.abgerufen' | 'postfach.getrennt',
-    vorgang: () => Promise<void>,
-  ) {
+  private async versuche(text: Meldung, vorgang: () => Promise<void>) {
     this.fehler.set(undefined);
     try {
       await vorgang();

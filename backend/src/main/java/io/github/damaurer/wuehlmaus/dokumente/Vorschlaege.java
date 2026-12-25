@@ -41,13 +41,24 @@ public class Vorschlaege implements Auftragsart {
     static final String WELCHE = " from dokument d join zuordnung z on z.dokument_id = d.id where " + Dokumente.SICHTBAR
             + " and " + Dokumente.GEHOERT + " and " + Einordnungen.OFFEN;
 
+    private static final String IM_ORDNER = " and (cast(:ordner as uuid) is null or d.ordner_id = :ordner)";
+
     /** @param ordner Namen, der oberste zuerst */
     public record Vorschlag(Dokument dokument, List<String> ordner, Einordnung einordnung) {}
 
     /** @param unsicher so viele davon sind es */
     public record Anzahl(long offen, long unsicher) {}
 
-    public record Vorschlagsliste(Anzahl anzahl, List<Vorschlag> vorschlaege) {}
+    /**
+     * Ein Ordner, in dem es etwas durchzusehen gibt.
+     *
+     * @param ordner Namen, der oberste zuerst
+     * @param offen so viele Vorschläge liegen darin
+     */
+    public record Vorschlagsordner(UUID id, List<String> ordner, long offen) {}
+
+    /** @param ordner alle mit offenen Vorschlägen, auch wenn die Liste nur einen davon zeigt */
+    public record Vorschlagsliste(Anzahl anzahl, List<Vorschlagsordner> ordner, List<Vorschlag> vorschlaege) {}
 
     /**
      * Ein Dokument, wie die Person es gerade vor sich hat.
@@ -79,13 +90,15 @@ public class Vorschlaege implements Auftragsart {
      * Erst die unsicheren, sonst die mit der kürzesten Frist zuerst.
      *
      * @param besitzer nur Dokumente dieser Person samt den gemeinsamen, {@code null} für alle
+     * @param ordner nur, was darin liegt, {@code null} für alle
      * @param seite beginnt bei 0
      */
-    public Vorschlagsliste liste(UUID ich, @Nullable UUID besitzer, int seite) {
-        List<UUID> ids = jdbc.sql("select d.id" + WELCHE
+    public Vorschlagsliste liste(UUID ich, @Nullable UUID besitzer, @Nullable UUID ordner, int seite) {
+        List<UUID> ids = jdbc.sql("select d.id" + WELCHE + IM_ORDNER
                         + " order by z.unsicher desc, z.frist_bis, d.nummer limit :anzahl offset :ab")
                 .param("ich", ich)
                 .param("besitzer", besitzer)
+                .param("ordner", ordner)
                 .param("jetzt", einordnungen.jetzt())
                 .param("anzahl", JE_SEITE)
                 .param("ab", (long) Math.max(seite, 0) * JE_SEITE)
@@ -104,7 +117,8 @@ public class Vorschlaege implements Auftragsart {
                 dokumente.finde(ich, ids).stream().collect(Collectors.toMap(Dokument::id, Function.identity()));
         Map<UUID, Einordnung> jetzige = einordnungen.zu(ids);
         return new Vorschlagsliste(
-                anzahl(ich, besitzer),
+                anzahl(ich, besitzer, ordner),
+                ordner(ich, besitzer),
                 ids.stream()
                         .filter(id -> gefunden.containsKey(id) && jetzige.containsKey(id))
                         .map(id -> new Vorschlag(gefunden.get(id), orte.get(id), jetzige.get(id)))
@@ -113,9 +127,28 @@ public class Vorschlaege implements Auftragsart {
 
     /** @param besitzer wie bei {@link #liste} */
     public Anzahl anzahl(UUID ich, @Nullable UUID besitzer) {
-        return jdbc.sql("select count(*) as offen, count(*) filter (where z.unsicher) as unsicher" + WELCHE)
+        return anzahl(ich, besitzer, null);
+    }
+
+    private List<Vorschlagsordner> ordner(UUID ich, @Nullable UUID besitzer) {
+        return jdbc.sql(
+                        "select ordner_id, ordnerpfad(ordner_id) as ordner, offen from (select d.ordner_id, count(*) as offen"
+                                + WELCHE + " group by d.ordner_id) order by ordner")
                 .param("ich", ich)
                 .param("besitzer", besitzer)
+                .param("jetzt", einordnungen.jetzt())
+                .query((satz, nr) -> new Vorschlagsordner(
+                        satz.getObject("ordner_id", UUID.class),
+                        List.of((String[]) satz.getArray("ordner").getArray()),
+                        satz.getLong("offen")))
+                .list();
+    }
+
+    private Anzahl anzahl(UUID ich, @Nullable UUID besitzer, @Nullable UUID ordner) {
+        return jdbc.sql("select count(*) as offen, count(*) filter (where z.unsicher) as unsicher" + WELCHE + IM_ORDNER)
+                .param("ich", ich)
+                .param("besitzer", besitzer)
+                .param("ordner", ordner)
                 .param("jetzt", einordnungen.jetzt())
                 .query(Anzahl.class)
                 .single();

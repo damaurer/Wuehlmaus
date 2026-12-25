@@ -9,6 +9,8 @@ import io.github.damaurer.wuehlmaus.dokumente.Anlagenaufnahme.Anlage;
 import io.github.damaurer.wuehlmaus.dokumente.Ordnerschema;
 import io.github.damaurer.wuehlmaus.postfaecher.Abholung.Nachricht;
 import io.github.damaurer.wuehlmaus.postfaecher.Abholung.Teil;
+import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Aelterestand;
+import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Antwort;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Gewuenscht;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Kopf;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Ordnerstand;
@@ -17,6 +19,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
+import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.List;
@@ -38,7 +41,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Component
 class Nachrichtenaufnahme {
 
-    /** Jemand hat das Postfach mitten im Abruf getrennt, abgeschaltet oder neu verbunden. */
+    /** Jemand hat das Postfach mitten im Abruf getrennt, abgeschaltet, neu verbunden oder die älteren angehalten. */
     static final class NichtMehrGefragt extends RuntimeException {}
 
     /** @param zugang ändert sich, wenn das Postfach getrennt und wieder verbunden wird */
@@ -66,21 +69,25 @@ class Nachrichtenaufnahme {
     }
 
     /** Ob ihr Inhalt gebraucht wird. Sonst ist die Nachricht damit erledigt. */
-    boolean will(Postfach postfach, Kopf kopf) {
+    Antwort will(Postfach postfach, Kopf kopf) {
         Lage lage = lage(postfach, kopf);
         if (lage == Lage.ERLEDIGT) {
             // Der Stand des Ordners folgt am Ende. Bis dahin genügt es, wenn sie noch einmal vorbeikommt.
-            return false;
+            return Antwort.BEKANNT;
         }
         if (kopf.groesse() > Abrufsprache.NACHRICHT_HOECHSTENS) {
             ueberspringe(postfach, kopf, lage, Grund.ZU_GROSS);
-            return false;
+            return Antwort.UEBERSPRINGEN;
         }
         if (lage == Lage.NEU && Boolean.FALSE.equals(absenderEinlesen(postfach, kopf))) {
             ueberspringe(postfach, kopf, lage, Grund.ABSENDER);
-            return false;
+            return Antwort.UEBERSPRINGEN;
         }
-        return true;
+        return Antwort.HOLEN;
+    }
+
+    void unlesbar(Postfach postfach, Kopf kopf) {
+        ueberspringe(postfach, kopf, lage(postfach, kopf), Grund.UNLESBAR);
     }
 
     void nimm(Postfach postfach, Kopf kopf, Nachricht nachricht) throws IOException, InterruptedException {
@@ -124,7 +131,8 @@ class Nachrichtenaufnahme {
                         datei,
                         selbst ? betreff : ohneEndung(datei.name()),
                         postfach.person(),
-                        nurFuerSie));
+                        nurFuerSie,
+                        kopf.aelter()));
                 jdbc.sql("insert into email_dokument (email_id, dokument_id) values (?, ?) on conflict do nothing")
                         .params(email, dokument)
                         .update();
@@ -144,6 +152,40 @@ class Nachrichtenaufnahme {
         transaktion.executeWithoutResult(status -> {
             sperre(postfach);
             setzeStand(postfach, stand);
+        });
+    }
+
+    /** Beim nächsten Abruf beginnt er von vorn. Sonst fehlte, was ein Schub älterer Nachrichten hier übersehen hat. */
+    void ordnerFehlt(Postfach postfach, String name) {
+        transaktion.executeWithoutResult(status -> {
+            sperre(postfach);
+            jdbc.sql("delete from postfach_ordner where postfach_id = ? and name = ?")
+                    .params(postfach.id(), name)
+                    .update();
+        });
+    }
+
+    /** @param bisher von wo an der Abholer liest. Steht dort inzwischen etwas anderes, beginnt es woanders neu */
+    void aeltere(Postfach postfach, Instant bisher, Aelterestand stand) {
+        transaktion.executeWithoutResult(status -> {
+            sperre(postfach);
+            int gemerkt = jdbc.sql("""
+                            update postfach
+                               set aeltere_bis = :bis, aeltere_gesehen = aeltere_gesehen + :gesehen,
+                                   aeltere_gesamt = coalesce(aeltere_gesamt, :gesamt),
+                                   aeltere_fertig_am = case when :fertig then now() end
+                             where id = :id and aeltere_bis = :bisher and not aeltere_angehalten
+                            """)
+                    .param("bis", stand.bis().atOffset(ZoneOffset.UTC))
+                    .param("gesehen", stand.gesehen())
+                    .param("gesamt", stand.gesamt())
+                    .param("fertig", stand.fertig())
+                    .param("id", postfach.id())
+                    .param("bisher", bisher.atOffset(ZoneOffset.UTC))
+                    .update();
+            if (gemerkt == 0) {
+                throw new NichtMehrGefragt();
+            }
         });
     }
 
@@ -243,7 +285,8 @@ class Nachrichtenaufnahme {
     }
 
     private void setzeStand(Postfach postfach, Kopf kopf, Lage lage) {
-        if (lage != Lage.GEWUENSCHT) { // Die liegt weiter vorn. Ihr Ordner ist längst weiter gelesen.
+        // Beide liegen weiter vorn. Ihr Ordner ist längst weiter gelesen.
+        if (lage != Lage.GEWUENSCHT && !kopf.aelter()) {
             setzeStand(postfach, kopf.stand());
         }
     }

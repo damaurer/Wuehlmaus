@@ -51,7 +51,7 @@ class NeuesZeigen implements Lesen {
         if (!auftrag.passtZu(MUSTER)) {
             return null;
         }
-        Vorschlagsliste liste = vorschlaege.liste(auftrag.ich(), auftrag.ich(), 0);
+        Vorschlagsliste liste = vorschlaege.liste(auftrag.ich(), auftrag.ich(), null, 0);
         long offen = liste.anzahl().offen();
         if (offen == 0) {
             return new Auskunft(Text.von("chat.neu.nichts"), List.of(), List.of(), null);
