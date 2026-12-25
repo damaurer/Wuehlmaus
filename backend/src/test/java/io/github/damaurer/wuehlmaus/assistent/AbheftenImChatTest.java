@@ -29,6 +29,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -76,11 +77,17 @@ class AbheftenImChatTest {
         daten = new Testdokumente(jdbc);
         erika = daten.person("Erika " + UUID.randomUUID());
         ort = daten.ort("Haus " + UUID.randomUUID(), "Ordner Bank");
-        // Nur für sie, damit andere Tests davon nichts merken.
+        entferneRegeln();
         Zugriff.alsPerson(erika, () -> {
             regeln.legeAn(erika, new Papierwunsch(ort, "Bank", Regelbesitz.PERSON, erika, null), false);
             return true;
         });
+    }
+
+    /** Ohne Verantwortliche sehen alle auch, was andere Tests abzuheften haben. */
+    @AfterEach
+    void entferneRegeln() {
+        Zugriff.alsDienst(() -> jdbc.sql("delete from papierregel").update());
     }
 
     @ParameterizedTest

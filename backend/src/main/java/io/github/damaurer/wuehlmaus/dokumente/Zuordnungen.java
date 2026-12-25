@@ -8,8 +8,10 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -313,7 +315,10 @@ public class Zuordnungen {
                 .map(ziel -> new Ort(ziel, jahr(ziel, vorschlag)))
                 .filter(ort -> !ort.ziel().equals(jetzt.ziel()))
                 .toList();
+        // Mit der Art können sich auch die Verantwortlichen ändern.
+        Set<UUID> kannten = verantwortliche(dokument);
         speichereAngaben(dokument, vorschlag, true);
+        meldeNeuen(null, dokument, kannten);
         UUID zuordnung = bisherige;
         // Findet das LLM kein Jahr, ist das kein Grund, das vorhandene anzuzweifeln.
         if (besser.equals(jetzt) || besser.ziel().equals(jetzt.ziel()) && besser.jahr() == null) {
@@ -431,8 +436,8 @@ public class Zuordnungen {
     }
 
     /**
-     * Wem es gehört und wo es liegt. Den Ordner muss es schon geben. Wen es bisher nicht betraf, der erfährt beim
-     * nächsten Öffnen der App davon.
+     * Wem es gehört und wo es liegt. Den Ordner muss es schon geben. Um wessen Dokumente es sich bisher nicht handelte
+     * und wer sich bisher nicht darum kümmerte, erfährt beim nächsten Öffnen der App davon.
      *
      * @param ich wer das entscheidet, {@code null}, wenn es von selbst geschieht
      */
@@ -444,22 +449,20 @@ public class Zuordnungen {
             boolean gemeinsam,
             @Nullable UUID kategorie,
             @Nullable Integer jahr) {
-        jdbc.sql("""
-                        insert into dokument_neu (dokument_id, person_id)
-                        select d.id, p.id from dokument d cross join person p
+        Set<UUID> kannten = verantwortliche(dokument);
+        kannten.removeAll(jdbc.sql("""
+                        select p.id from dokument d cross join person p
                          where d.id = :dokument and (:gemeinsam or p.id = any (:besitzer))
-                           and p.id is distinct from cast(:ich as uuid)
                            and not d.gemeinsam
                            and not (d.ordner_id is null and d.eingeliefert_von is not distinct from p.id)
                            and not exists (select from dokument_besitzer b
                                             where b.dokument_id = d.id and b.person_id = p.id)
-                        on conflict do nothing
                         """)
                 .param("dokument", dokument)
                 .param("gemeinsam", gemeinsam)
                 .param("besitzer", besitzer.toArray(UUID[]::new))
-                .param("ich", ich)
-                .update();
+                .query(UUID.class)
+                .list());
         // Wer selbst entscheidet, kennt es schon.
         jdbc.sql("delete from dokument_neu where dokument_id = ? and person_id = cast(? as uuid)")
                 .params(dokument, ich)
@@ -482,6 +485,41 @@ public class Zuordnungen {
                 .param("kategorie", kategorie)
                 .param("jahr", jahr, Types.SMALLINT)
                 .param("dokument", dokument)
+                .update();
+        meldeNeuen(ich, dokument, kannten);
+    }
+
+    /** Wer sich um das Dokument kümmert, so wie es gerade gespeichert ist. */
+    private Set<UUID> verantwortliche(UUID dokument) {
+        return new HashSet<>(jdbc.sql("select p.id from dokument d cross join person p where d.id = :dokument and "
+                        + Verantwortliche.jePerson(Dokumente.SICHTBAR + " and " + Verantwortliche.VERANTWORTLICH))
+                .param("dokument", dokument)
+                .query(UUID.class)
+                .list());
+    }
+
+    /**
+     * Wer sich jetzt darum kümmert, erfährt davon, jede Person nur einmal. Zu älteren E-Mails gibt es stattdessen eine
+     * einzige Meldung, wenn alle gelesen sind, siehe {@link Dokumentaufnahme}.
+     *
+     * @param ich wer das entscheidet, {@code null}, wenn es von selbst geschieht
+     * @param kannten wer keine Meldung mehr braucht
+     */
+    private void meldeNeuen(@Nullable UUID ich, UUID dokument, Set<UUID> kannten) {
+        Set<UUID> neue = verantwortliche(dokument);
+        neue.removeAll(kannten);
+        neue.remove(ich);
+        jdbc.sql("""
+                        insert into dokument_neu (dokument_id, person_id, seit)
+                        select :dokument, person_id, case when :vonSelbst and exists (
+                                 select from dokument_neu n where n.dokument_id = :dokument and n.seit = '-infinity')
+                               then '-infinity' else clock_timestamp() end
+                          from unnest(:neue) person_id
+                        on conflict do nothing
+                        """)
+                .param("dokument", dokument)
+                .param("vonSelbst", ich == null)
+                .param("neue", neue.toArray(UUID[]::new))
                 .update();
     }
 

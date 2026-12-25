@@ -41,6 +41,10 @@ class EinstellungenOeffnen implements Springen {
 
     private static final String REGELN = "(?:(?:die|deine|meine) )?(?:gelernten? )?regeln";
 
+    private static final String VERANTWORTLICHE =
+            "(?:(?:die|den|alle) )?(?:verantwortlichen?|zuständigen?|verantwortung(?:en)?|zuständigkeit(?:en)?)"
+                    + "(?: für .{1,60})?";
+
     private static final String VERLAUF = "(?:(?:den|der|meinen) )?(?:(?:ganzen|gesamten) )?verlauf";
 
     private static final String BESTAND =
@@ -145,6 +149,25 @@ class EinstellungenOeffnen implements Springen {
                             "wo (?:sind|finde ich|stehen) " + REGELN),
                     Text.von("chat.weg.regeln"),
                     Sprungziel.REGELN,
+                    false),
+            new Weg(
+                    Auftrag.muster(
+                            "wer (?:ist|kümmert sich) (?:hier )?(?:für was|um was|wofür|worum)"
+                                    + "(?: verantwortlich| zuständig)?",
+                            "(?:wofür|für was) bin ich (?:verantwortlich|zuständig)",
+                            "(?:worum|um was) (?:muss|soll) ich mich kümmern",
+                            ANFANG + "(?:öffne|zeige?|ändere|lege?)(?: mir)?(?: bitte)? " + VERANTWORTLICHE
+                                    + "(?: (?:an|fest))?",
+                            ANFANG + VERANTWORTLICHE
+                                    + " (?:öffnen|zeigen|anzeigen|ändern|festlegen|einstellen|eintragen)",
+                            ANFANG + "festlegen,? wer (?:wofür|für was) (?:verantwortlich|zuständig) ist",
+                            ANFANG + "festlegen,? wer sich (?:um was|worum|um .{1,60}) kümmert",
+                            "(?:bitte )?(?:nur )?[\\p{L}-]+(?: und [\\p{L}-]+)? (?:soll|sollen) sich (?:bitte |künftig |ab jetzt )?"
+                                    + "um .{1,60} kümmern",
+                            "(?:bitte )?(?:nur )?[\\p{L}-]+(?: und [\\p{L}-]+)? (?:soll|sollen) (?:bitte |künftig |ab jetzt )?"
+                                    + "für .{1,60} (?:verantwortlich|zuständig) sein"),
+                    Text.von("chat.weg.verantwortliche"),
+                    Sprungziel.VERANTWORTLICHE,
                     false),
             new Weg(
                     Auftrag.muster(
@@ -300,6 +323,11 @@ class EinstellungenOeffnen implements Springen {
                 "Was hast du gelernt?",
                 "Zeig mir die Regeln",
                 "Wo kann ich die Regeln ändern?",
+                "Wofür bin ich verantwortlich?",
+                "Wer kümmert sich um was?",
+                "Zeig mir die Verantwortlichen",
+                "Wo kann ich die Verantwortlichen für Rechnungen festlegen?",
+                "Max soll sich um die Versicherungen kümmern",
                 "Zeig mir den Verlauf",
                 "Was hast du gemacht?",
                 "Mach die letzte Änderung rückgängig",

@@ -202,7 +202,7 @@
     },
     "/api/dokumente" : {
       "get" : {
-        "operationId" : "liste_6",
+        "operationId" : "liste_7",
         "parameters" : [ {
           "in" : "query",
           "name" : "alle",
@@ -553,7 +553,7 @@
     },
     "/api/dokumente/{nummer}/fakten" : {
       "get" : {
-        "operationId" : "liste_7",
+        "operationId" : "liste_8",
         "parameters" : [ {
           "in" : "path",
           "name" : "nummer",
@@ -1596,7 +1596,7 @@
     },
     "/api/neuigkeiten" : {
       "get" : {
-        "operationId" : "liste_5",
+        "operationId" : "liste_6",
         "responses" : {
           "200" : {
             "content" : {
@@ -2418,7 +2418,7 @@
     },
     "/api/postfaecher/{id}/uebersprungen" : {
       "get" : {
-        "operationId" : "liste_4",
+        "operationId" : "liste_5",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -3072,6 +3072,84 @@
         "tags" : [ "umsortierung-controller" ]
       }
     },
+    "/api/verantwortliche" : {
+      "get" : {
+        "operationId" : "liste_4",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Verantwortungsliste"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "verantwortliche-controller" ]
+      }
+    },
+    "/api/verantwortliche/arten/{id}" : {
+      "put" : {
+        "operationId" : "legeFuerArtFest",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Verantwortungswunsch"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "verantwortliche-controller" ]
+      }
+    },
+    "/api/verantwortliche/ordner/{id}" : {
+      "put" : {
+        "operationId" : "legeFuerOrdnerFest",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Verantwortungswunsch"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "verantwortliche-controller" ]
+      }
+    },
     "/api/verlauf" : {
       "get" : {
         "operationId" : "liste_3",
@@ -3484,6 +3562,28 @@
           }
         },
         "required" : [ "offen", "unsicher" ]
+      },
+      "Artverantwortung" : {
+        "type" : "object",
+        "properties" : {
+          "art" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "ohneZugriff" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "regel" : {
+            "$ref" : "#/components/schemas/Verantwortungsregel"
+          }
+        },
+        "required" : [ "art", "id", "ohneZugriff", "regel" ]
       },
       "Aussenziel" : {
         "type" : "object",
@@ -3933,6 +4033,12 @@
           "unlesbar" : {
             "type" : "boolean"
           },
+          "verantwortlich" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
           "vermutlichDasselbe" : {
             "type" : "array",
             "items" : {
@@ -3940,7 +4046,7 @@
             }
           }
         },
-        "required" : [ "bewegungen", "dateien", "dokument", "eingaenge", "ordner", "unlesbar", "vermutlichDasselbe" ]
+        "required" : [ "bewegungen", "dateien", "dokument", "eingaenge", "ordner", "unlesbar", "verantwortlich", "vermutlichDasselbe" ]
       },
       "Email" : {
         "type" : "object",
@@ -4937,6 +5043,31 @@
         },
         "required" : [ "gesamt", "ordner" ]
       },
+      "Ordnerverantwortung" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "ohneZugriff" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "pfad" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "regel" : {
+            "$ref" : "#/components/schemas/Verantwortungsregel"
+          }
+        },
+        "required" : [ "id", "ohneZugriff", "pfad", "regel" ]
+      },
       "Ordnerwahl" : {
         "type" : "object",
         "properties" : {
@@ -5828,6 +5959,59 @@
           }
         },
         "required" : [ "name", "pfad" ]
+      },
+      "Verantwortungsliste" : {
+        "type" : "object",
+        "properties" : {
+          "arten" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Artverantwortung"
+            }
+          },
+          "ordner" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Ordnerverantwortung"
+            }
+          }
+        },
+        "required" : [ "arten", "ordner" ]
+      },
+      "Verantwortungsregel" : {
+        "type" : "object",
+        "properties" : {
+          "gruppen" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          "personen" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          }
+        },
+        "required" : [ "gruppen", "personen" ]
+      },
+      "Verantwortungswunsch" : {
+        "type" : "object",
+        "properties" : {
+          "bestaetigt" : {
+            "type" : "boolean"
+          },
+          "nachher" : {
+            "$ref" : "#/components/schemas/Verantwortungsregel"
+          },
+          "vorher" : {
+            "$ref" : "#/components/schemas/Verantwortungsregel"
+          }
+        },
+        "required" : [ "nachher", "vorher" ]
       },
       "Verlaufseintrag" : {
         "type" : "object",

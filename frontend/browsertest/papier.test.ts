@@ -1,6 +1,6 @@
 import { type Page, expect, test } from '@playwright/test';
 
-/** Eingeordnet sind die Dokumente seit `eingang.test.ts`, seit `neuigkeiten.test.ts` gehören sie jemand anderem. */
+/** Eingeordnet sind die Dokumente seit `eingang.test.ts`. */
 test.beforeEach(async ({ page }) => {
   await page.goto('/ablageorte');
   await page.getByLabel('Anmeldename').fill('pruefung');

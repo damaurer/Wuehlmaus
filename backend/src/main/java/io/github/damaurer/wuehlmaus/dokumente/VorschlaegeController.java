@@ -51,7 +51,7 @@ class VorschlaegeController {
         this.kategorien = kategorien;
     }
 
-    /** Ohne Angabe nur zu den eigenen Dokumenten. {@code alle} geht vor {@code besitzer}. */
+    /** Ohne Angabe nur zu Dokumenten, um die sich die Person kümmert. {@code alle} geht vor {@code besitzer}. */
     @GetMapping("/vorschlaege")
     Vorschlagsliste liste(
             @AuthenticationPrincipal Angemeldet ich,
@@ -59,13 +59,13 @@ class VorschlaegeController {
             @RequestParam(required = false) @Nullable UUID besitzer,
             @RequestParam(required = false) @Nullable UUID ordner,
             @RequestParam(defaultValue = "0") int seite) {
-        return vorschlaege.liste(ich.id(), alle ? null : besitzer == null ? ich.id() : besitzer, ordner, seite);
+        return vorschlaege.liste(ich.id(), Vorfilter.fuerHinweise(alle, besitzer), ordner, seite);
     }
 
-    /** Zu den eigenen Dokumenten, für den Zähler im Menü. */
+    /** Zu Dokumenten, um die sich die Person kümmert, für den Zähler im Menü. */
     @GetMapping("/vorschlaege/anzahl")
     Anzahl anzahl(@AuthenticationPrincipal Angemeldet ich) {
-        return vorschlaege.anzahl(ich.id(), ich.id());
+        return vorschlaege.anzahl(ich.id(), Vorfilter.FUER_MICH);
     }
 
     @PostMapping("/vorschlaege/bestaetigung")

@@ -187,6 +187,7 @@ public class Dokumente {
      * @param kategorie fehlt, solange keine feststeht
      * @param ordner Namen der Ordner in der Wühlmaus, der oberste zuerst, leer im Eingang. Die Datei selbst
      *     kann noch woanders liegen
+     * @param verantwortlich Namen aller, die sich darum kümmern. Leer, wenn es alle sind, die es sehen
      * @param einordnung fehlt, solange es keine gibt
      * @param unlesbar das Lesen ergab keinen Text
      * @param dateien alle mit demselben Inhalt, die für {@link Dokument#pfad} maßgebliche zuerst
@@ -199,6 +200,7 @@ public class Dokumente {
             @Nullable String art,
             @Nullable String kategorie,
             List<String> ordner,
+            List<String> verantwortlich,
             @Nullable Einordnung einordnung,
             boolean unlesbar,
             @Nullable String eingeliefertVon,
@@ -219,6 +221,7 @@ public class Dokumente {
     private final Protokoll protokoll;
     private final Bestandsordner bestand;
     private final Papieroriginale papieroriginale;
+    private final Verantwortliche verantwortliche;
 
     Dokumente(
             JdbcClient jdbc,
@@ -229,7 +232,9 @@ public class Dokumente {
             Aehnliche aehnliche,
             Protokoll protokoll,
             Bestandsordner bestand,
-            Papieroriginale papieroriginale) {
+            Papieroriginale papieroriginale,
+            Verantwortliche verantwortliche) {
+        this.verantwortliche = verantwortliche;
         this.papieroriginale = papieroriginale;
         this.bestand = bestand;
         this.protokoll = protokoll;
@@ -244,26 +249,24 @@ public class Dokumente {
     /**
      * Neueste zuerst, ohne die unlesbaren, zu denen noch niemand etwas ergänzt hat.
      *
-     * @param besitzer nur Dokumente dieser Person samt den gemeinsamen, {@code null} für alle
      * @param verzeichnis nur Dokumente, deren Datei in diesem Ordner oder darunter liegt, {@code null} für alle.
      *     Geschrieben wie der Anfang von {@link Dokument#pfad}, ohne Schrägstrich am Ende
      * @param neuSeit nur Dokumente, die für {@code ich} nach diesem Zeitpunkt dazukamen, {@code null} für alle
      * @param seite beginnt bei 0
      */
     public Dokumentliste liste(
-            UUID ich, @Nullable UUID besitzer, @Nullable String verzeichnis, @Nullable Instant neuSeit, int seite) {
-        String auswahl = " from dokument d where " + String.join(" and ", SICHTBAR, BRAUCHBAR, GEHOERT, LIEGT_IN, NEU);
+            UUID ich, Vorfilter vorfilter, @Nullable String verzeichnis, @Nullable Instant neuSeit, int seite) {
+        String auswahl =
+                " from dokument d where " + String.join(" and ", Vorfilter.BEDINGUNG, BRAUCHBAR, LIEGT_IN, NEU);
         OffsetDateTime seit = neuSeit == null ? null : neuSeit.atOffset(ZoneOffset.UTC);
-        long gesamt = jdbc.sql("select count(*)" + auswahl)
-                .param("ich", ich)
-                .param("besitzer", besitzer)
+        long gesamt = vorfilter
+                .setze(jdbc.sql("select count(*)" + auswahl), ich)
                 .param("verzeichnis", verzeichnis)
                 .param("neuSeit", seit, Types.TIMESTAMP_WITH_TIMEZONE)
                 .query(Long.class)
                 .single();
-        List<Dokument> dokumente = jdbc.sql(SPALTEN + auswahl + " order by d.nummer desc limit :anzahl offset :ab")
-                .param("ich", ich)
-                .param("besitzer", besitzer)
+        List<Dokument> dokumente = vorfilter
+                .setze(jdbc.sql(SPALTEN + auswahl + " order by d.nummer desc limit :anzahl offset :ab"), ich)
                 .param("verzeichnis", verzeichnis)
                 .param("neuSeit", seit, Types.TIMESTAMP_WITH_TIMEZONE)
                 .param("anzahl", JE_SEITE)
@@ -346,6 +349,7 @@ public class Dokumente {
                 art,
                 kategorie,
                 ordner(dokument.id()),
+                verantwortliche.fuer(dokument.id()),
                 einordnungen.zu(List.of(dokument.id())).get(dokument.id()),
                 unlesbar,
                 eingeliefertVon,

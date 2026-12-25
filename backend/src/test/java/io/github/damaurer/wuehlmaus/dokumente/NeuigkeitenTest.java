@@ -88,17 +88,15 @@ class NeuigkeitenTest {
     }
 
     @Test
-    void jedePersonErfaehrtNurVonDokumentenDieSieBetreffen() throws Exception {
+    void ohneRegelnErfahrenAlleVonJedemDokument() throws Exception {
         vorgeschlagen(erika, false);
         vorgeschlagen(erika, true);
         vorgeschlagen(max, false);
-        assertThat(zahlen(erika)).isEqualTo(Map.of("anzahl", 2, "unsicher", 1));
-        assertThat(zahlen(max)).isEqualTo(Map.of("anzahl", 1, "unsicher", 0));
-        assertThat(neuigkeiten(verwalter)).isEmpty();
-
         vorgeschlagen(null, false);
-        assertThat(zahlen(erika)).containsEntry("anzahl", 3);
-        assertThat(zahlen(max)).containsEntry("anzahl", 2);
+        for (UUID person : List.of(erika, max, verwalter)) {
+            assertThat(zahlen(person)).isEqualTo(Map.of("anzahl", 4, "unsicher", 1));
+            assertThat(nummern(person, einzige(person).adresse())).hasSize(4);
+        }
     }
 
     @Test
@@ -157,16 +155,39 @@ class NeuigkeitenTest {
     }
 
     @Test
-    void werEinDokumentNachtraeglichBekommtErfaehrtDavon() throws Exception {
+    void werSichErstNachDemVerschiebenKuemmertErfaehrtDavon() throws Exception {
         UUID dokument = vorgeschlagen(erika, false);
+        kuemmert(ordner(dokument), erika);
+        merke(max, new Gesehen(DOKUMENTE, einzigeOderJetzt(max)));
+        UUID zweites = vorgeschlagen(erika, false);
+        assertThat(neuigkeiten(max)).as("darum kümmert sich Erika").isEmpty();
+        assertThat(zahlen(erika)).containsEntry("anzahl", 2);
+
+        // Für den Ordner danach gibt es keine Regel. Wer verschiebt, weiß es schon.
+        verschiebe(verwalter, zweites, new Besitz(max), null);
+        assertThat(zahlen(max)).containsEntry("anzahl", 1);
+        verschiebe(max, zweites, new Besitz(null), null);
+        assertThat(neuigkeiten(max)).isEmpty();
+    }
+
+    @Test
+    void werEinAlteresDokumentBekommtErfaehrtDavon() throws Exception {
+        UUID dokument = vorgeschlagen(erika, false);
+        // Wie vor dieser Meldung oder vor dem Konto
+        daten.aendere("delete from dokument_neu where dokument_id = ?", dokument);
         verschiebe(erika, dokument, new Besitz(max), null);
         assertThat(zahlen(max)).containsEntry("anzahl", 1);
-        assertThat(neuigkeiten(erika)).as("gehört ihr nicht mehr").isEmpty();
-
-        // Der Verwalter macht es selbst zu einem gemeinsamen, für ihn ist das keine Neuigkeit.
-        verschiebe(verwalter, dokument, new Besitz(null), null);
         assertThat(neuigkeiten(verwalter)).isEmpty();
-        assertThat(zahlen(max)).containsEntry("anzahl", 1);
+    }
+
+    @Test
+    void vonAelterenEmailsErfaehrtNiemandEinzeln() throws Exception {
+        UUID dokument = daten.dokument(null, erika);
+        daten.aendere("update dokument_neu set seit = '-infinity' where dokument_id = ?", dokument);
+        ordneZu(dokument, null, false);
+        uhr.vor = Zuordnungen.FRIST.minusHours(1);
+        assertThat(neuigkeiten(erika)).isEmpty();
+        assertThat(neuigkeiten(max)).isEmpty();
     }
 
     @Test
@@ -236,6 +257,19 @@ class NeuigkeitenTest {
         UUID dokument = daten.dokument(null, verwalter);
         ordneZu(dokument, besitzer, unsicher);
         return dokument;
+    }
+
+    private UUID ordner(UUID dokument) {
+        return daten.neu("select ordner_id from dokument where id = ?", dokument);
+    }
+
+    private void kuemmert(UUID ordner, UUID person) {
+        daten.aendere("insert into verantwortung (ordner_id, person_id) values (?, ?)", ordner, person);
+    }
+
+    private Instant einzigeOderJetzt(UUID wer) throws Exception {
+        List<Neuigkeit> alle = neuigkeiten(wer);
+        return alle.isEmpty() ? Instant.now() : alle.getFirst().bis();
     }
 
     private void ordneZu(UUID dokument, @Nullable UUID besitzer, boolean unsicher) {

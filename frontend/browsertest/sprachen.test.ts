@@ -243,6 +243,12 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
       await expect(page.locator('main li select')).toBeVisible();
       await istBenutzbar(page, code, richtung);
 
+      await page.goto('/eingang/verantwortliche');
+      await expect(page.locator('main section select')).toHaveCount(2);
+      await page.locator('main section select').first().selectOption({ index: 1 });
+      await expect(page.locator('app-verantwortliche-formular input').first()).toBeVisible();
+      await istBenutzbar(page, code, richtung);
+
       // Hier steht, was die Texterkennung an Nummern gefunden hat, erst noch ohne Person.
       await page.goto('/dokumente?wer=alle&frage=Einkommensteuer');
       await page

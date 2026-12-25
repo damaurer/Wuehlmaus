@@ -9,6 +9,7 @@ enum Sprungziel {
     EINGANG(Text.von("sprung.eingang"), "/eingang", null),
     ABHEFTEN(Text.von("sprung.abheften"), "/eingang/abheften", null),
     REGELN(Text.von("sprung.regeln"), "/eingang/regeln", null),
+    VERANTWORTLICHE(Text.von("sprung.verantwortliche"), "/eingang/verantwortliche", null),
     VERLAUF(Text.von("sprung.verlauf"), "/dokumente/verlauf", null),
     UMSORTIEREN(Text.von("sprung.umsortieren"), "/dokumente/umsortieren", null),
     EINLESESTAND(Text.von("sprung.einlesestand"), "/dokumente/einlesen", null),

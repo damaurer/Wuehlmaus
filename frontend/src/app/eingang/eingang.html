@@ -1,6 +1,7 @@
 <app-seite [titel]="t('bereich.eingang')">
   <a aktionen app-knopf routerLink="/eingang/abheften">{{ t('eingang.abheften') }}</a>
   <a aktionen app-knopf routerLink="/eingang/regeln">{{ t('eingang.regeln') }}</a>
+  <a aktionen app-knopf routerLink="/eingang/verantwortliche">{{ t('eingang.verantwortliche') }}</a>
 
   <p>{{ t('eingang.erklaerung') }}</p>
 
@@ -9,7 +10,7 @@
 
   <app-ersatzbetrieb class="neben" [stand]="ersatzbetrieb()" />
 
-  <app-personenwahl [wer]="wer()" (gewaehlt)="waehlePerson($event)" />
+  <app-personenwahl [fuerMich]="true" [wer]="wer()" (gewaehlt)="waehlePerson($event)" />
 
   @if (ordnerliste().length > 1) {
     <label class="feld">

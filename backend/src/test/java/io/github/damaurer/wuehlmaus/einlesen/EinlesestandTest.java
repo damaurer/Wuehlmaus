@@ -14,6 +14,7 @@ import io.github.damaurer.wuehlmaus.dokumente.Dokumente;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Dokument;
 import io.github.damaurer.wuehlmaus.dokumente.Kategorien;
 import io.github.damaurer.wuehlmaus.dokumente.Testdokumente;
+import io.github.damaurer.wuehlmaus.dokumente.Vorfilter;
 import io.github.damaurer.wuehlmaus.einlesen.Einlesestand.Gescheitert;
 import io.github.damaurer.wuehlmaus.einlesen.Einlesestand.Grund;
 import io.github.damaurer.wuehlmaus.einlesen.Einlesestand.Stand;
@@ -315,7 +316,9 @@ class EinlesestandTest {
     }
 
     private List<String> titel(UUID person) {
-        return Zugriff.alsPerson(person, () -> dokumente.liste(person, null, null, null, 0)).dokumente().stream()
+        return Zugriff.alsPerson(person, () -> dokumente.liste(person, Vorfilter.ALLE, null, null, 0))
+                .dokumente()
+                .stream()
                 .map(Dokument::titel)
                 .toList();
     }

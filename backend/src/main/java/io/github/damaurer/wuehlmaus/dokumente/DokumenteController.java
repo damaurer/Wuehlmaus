@@ -56,8 +56,8 @@ class DokumenteController {
     }
 
     /**
-     * Ohne Angabe nur die eigenen Dokumente. {@code alle} geht vor {@code besitzer}, {@code neuSeit} schränkt
-     * weiter ein.
+     * Ohne Angabe nur die eigenen Dokumente, mit {@code neuSeit} stattdessen die neuen, um die sich die Person
+     * kümmert. {@code alle} geht vor {@code besitzer}.
      */
     @GetMapping
     Dokumentliste liste(
@@ -67,7 +67,9 @@ class DokumenteController {
             @RequestParam(required = false) @Nullable String verzeichnis,
             @RequestParam(required = false) @Nullable Instant neuSeit,
             @RequestParam(defaultValue = "0") int seite) {
-        UUID vonWem = alle ? null : besitzer == null ? ich.id() : besitzer;
+        Vorfilter vonWem = neuSeit != null
+                ? Vorfilter.fuerHinweise(alle, besitzer)
+                : alle ? Vorfilter.ALLE : Vorfilter.von(besitzer == null ? ich.id() : besitzer);
         return dokumente.liste(ich.id(), vonWem, verzeichnis, neuSeit, seite);
     }
 

@@ -37,9 +37,9 @@ public class Vorschlaege implements Auftragsart {
     /** Mehr lässt sich in der Oberfläche nicht auf einmal wählen. */
     private static final int HOECHSTENS = 2 * JE_SEITE;
 
-    /** Für Abfragen mit den Parametern {@code ich}, {@code besitzer} und {@code jetzt}. */
-    static final String WELCHE = " from dokument d join zuordnung z on z.dokument_id = d.id where " + Dokumente.SICHTBAR
-            + " and " + Dokumente.GEHOERT + " and " + Einordnungen.OFFEN;
+    /** Für Abfragen mit einem {@link Vorfilter} und dem Parameter {@code jetzt}. */
+    static final String WELCHE = " from dokument d join zuordnung z on z.dokument_id = d.id where "
+            + Vorfilter.BEDINGUNG + " and " + Einordnungen.OFFEN;
 
     private static final String IM_ORDNER = " and (cast(:ordner as uuid) is null or d.ordner_id = :ordner)";
 
@@ -89,15 +89,15 @@ public class Vorschlaege implements Auftragsart {
     /**
      * Erst die unsicheren, sonst die mit der kürzesten Frist zuerst.
      *
-     * @param besitzer nur Dokumente dieser Person samt den gemeinsamen, {@code null} für alle
      * @param ordner nur, was darin liegt, {@code null} für alle
      * @param seite beginnt bei 0
      */
-    public Vorschlagsliste liste(UUID ich, @Nullable UUID besitzer, @Nullable UUID ordner, int seite) {
-        List<UUID> ids = jdbc.sql("select d.id" + WELCHE + IM_ORDNER
-                        + " order by z.unsicher desc, z.frist_bis, d.nummer limit :anzahl offset :ab")
-                .param("ich", ich)
-                .param("besitzer", besitzer)
+    public Vorschlagsliste liste(UUID ich, Vorfilter vorfilter, @Nullable UUID ordner, int seite) {
+        List<UUID> ids = vorfilter
+                .setze(
+                        jdbc.sql("select d.id" + WELCHE + IM_ORDNER
+                                + " order by z.unsicher desc, z.frist_bis, d.nummer limit :anzahl offset :ab"),
+                        ich)
                 .param("ordner", ordner)
                 .param("jetzt", einordnungen.jetzt())
                 .param("anzahl", JE_SEITE)
@@ -117,25 +117,25 @@ public class Vorschlaege implements Auftragsart {
                 dokumente.finde(ich, ids).stream().collect(Collectors.toMap(Dokument::id, Function.identity()));
         Map<UUID, Einordnung> jetzige = einordnungen.zu(ids);
         return new Vorschlagsliste(
-                anzahl(ich, besitzer, ordner),
-                ordner(ich, besitzer),
+                anzahl(ich, vorfilter, ordner),
+                ordner(ich, vorfilter),
                 ids.stream()
                         .filter(id -> gefunden.containsKey(id) && jetzige.containsKey(id))
                         .map(id -> new Vorschlag(gefunden.get(id), orte.get(id), jetzige.get(id)))
                         .toList());
     }
 
-    /** @param besitzer wie bei {@link #liste} */
-    public Anzahl anzahl(UUID ich, @Nullable UUID besitzer) {
-        return anzahl(ich, besitzer, null);
+    public Anzahl anzahl(UUID ich, Vorfilter vorfilter) {
+        return anzahl(ich, vorfilter, null);
     }
 
-    private List<Vorschlagsordner> ordner(UUID ich, @Nullable UUID besitzer) {
-        return jdbc.sql(
-                        "select ordner_id, ordnerpfad(ordner_id) as ordner, offen from (select d.ordner_id, count(*) as offen"
-                                + WELCHE + " group by d.ordner_id) order by ordner")
-                .param("ich", ich)
-                .param("besitzer", besitzer)
+    private List<Vorschlagsordner> ordner(UUID ich, Vorfilter vorfilter) {
+        return vorfilter
+                .setze(
+                        jdbc.sql(
+                                "select ordner_id, ordnerpfad(ordner_id) as ordner, offen from (select d.ordner_id, count(*) as offen"
+                                        + WELCHE + " group by d.ordner_id) order by ordner"),
+                        ich)
                 .param("jetzt", einordnungen.jetzt())
                 .query((satz, nr) -> new Vorschlagsordner(
                         satz.getObject("ordner_id", UUID.class),
@@ -144,10 +144,12 @@ public class Vorschlaege implements Auftragsart {
                 .list();
     }
 
-    private Anzahl anzahl(UUID ich, @Nullable UUID besitzer, @Nullable UUID ordner) {
-        return jdbc.sql("select count(*) as offen, count(*) filter (where z.unsicher) as unsicher" + WELCHE + IM_ORDNER)
-                .param("ich", ich)
-                .param("besitzer", besitzer)
+    private Anzahl anzahl(UUID ich, Vorfilter vorfilter, @Nullable UUID ordner) {
+        return vorfilter
+                .setze(
+                        jdbc.sql("select count(*) as offen, count(*) filter (where z.unsicher) as unsicher" + WELCHE
+                                + IM_ORDNER),
+                        ich)
                 .param("ordner", ordner)
                 .param("jetzt", einordnungen.jetzt())
                 .query(Anzahl.class)

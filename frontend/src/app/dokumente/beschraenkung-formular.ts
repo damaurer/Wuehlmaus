@@ -11,14 +11,14 @@ import {
   untracked,
 } from '@angular/core';
 import { Anmeldung } from '../anmeldung/anmeldung';
-import { Aenderung, fehlertext, lies } from '../api/api';
+import { Aenderung, fehlertext } from '../api/api';
 import type { components } from '../api/beschreibung';
 import { Formular } from '../bausteine/formular';
 import { Knopf } from '../bausteine/knopf';
 import { type Angabe, Texte } from '../sprache/texte';
+import { Personenauswahl } from './personenauswahl';
 
 type Sichtregel = components['schemas']['Sichtregel'];
-type Gruppe = components['schemas']['Gruppe'];
 
 /** Ein Dokument nach seiner Nummer oder ein Ordner nach seiner Id. */
 export type Sichtziel = { readonly nummer: number } | { readonly ordner: string };
@@ -31,7 +31,7 @@ let anzahl = 0;
  */
 @Component({
   selector: 'app-beschraenkung-formular',
-  imports: [Formular, Knopf],
+  imports: [Formular, Knopf, Personenauswahl],
   template: `
     <form [app-formular]="speichere">
       <fieldset>
@@ -56,34 +56,7 @@ let anzahl = 0;
         >
       </fieldset>
       @if (beschraenkt()) {
-        <fieldset>
-          <legend>{{ t('beschraenkung.personen') }}</legend>
-          @for (person of personen.hasValue() ? personen.value() : []; track person.id) {
-            <label
-              ><input
-                type="checkbox"
-                [checked]="entwurf().personen.includes(person.id)"
-                (change)="waehle({ personen: umgeschaltet(entwurf().personen, person.id) })"
-              />
-              <bdi>{{ person.name }}</bdi></label
-            >
-          }
-        </fieldset>
-        @if (gruppen.hasValue() && gruppen.value().length) {
-          <fieldset>
-            <legend>{{ t('beschraenkung.gruppen') }}</legend>
-            @for (gruppe of gruppen.value(); track gruppe.id) {
-              <label
-                ><input
-                  type="checkbox"
-                  [checked]="entwurf().gruppen.includes(gruppe.id)"
-                  (change)="waehle({ gruppen: umgeschaltet(entwurf().gruppen, gruppe.id) })"
-                />
-                <span>{{ mitMitgliedern(gruppe) }}</span></label
-              >
-            }
-          </fieldset>
-        }
+        <app-personenauswahl [auswahl]="entwurf()" (geaendert)="waehle($event)" />
       }
       <div class="vorschau" role="status">
         @if (hinderung(); as grund) {
@@ -118,7 +91,7 @@ let anzahl = 0;
       </button>
     </form>
   `,
-  styleUrl: './beschraenkung-formular.css',
+  styleUrls: ['./auswahlfelder.css', './beschraenkung-formular.css'],
 })
 export class BeschraenkungFormular {
   private readonly texte = inject(Texte);
@@ -135,9 +108,6 @@ export class BeschraenkungFormular {
   readonly veraltet = output<Angabe>();
 
   protected readonly id = `beschraenkung-${++anzahl}`;
-  protected readonly personen = lies('/api/personen/namen');
-  protected readonly gruppen = lies('/api/gruppen/namen');
-
   protected readonly entwurf = linkedSignal<Sichtregel>(() => this.regel());
   protected readonly beschraenkt = computed(() => this.entwurf().beschraenkt);
   protected readonly istOrdner = computed(() => 'ordner' in this.ziel());
@@ -157,19 +127,6 @@ export class BeschraenkungFormular {
       this.regel();
       untracked(() => this.vergiss());
     });
-  }
-
-  protected umgeschaltet(ids: readonly string[], id: string) {
-    return ids.includes(id) ? ids.filter((eine) => eine !== id) : [...ids, id];
-  }
-
-  protected mitMitgliedern({ name, mitglieder }: Gruppe) {
-    return mitglieder.length
-      ? this.t('beschraenkung.gruppeMit', {
-          name,
-          mitglieder: this.aufzaehlung(mitglieder.map((eines) => eines.name)),
-        })
-      : this.t('beschraenkung.gruppeLeer', { name });
   }
 
   protected waehle(wahl: Partial<Sichtregel>) {

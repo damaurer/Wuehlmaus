@@ -109,6 +109,7 @@ describe('Beschränkung', () => {
     feld('Nur bestimmte Personen und Gruppen').click();
     const erste = await beantworte(`${DOKUMENT}/vorschau`, vorschau);
     expect(erste.body).toEqual({ vorher: OFFEN, nachher: NUR_ERIKA });
+    await beantworteNamen();
     expect(text()).toContain('Sichtbar nur für: Erika');
     expect(text()).toContain('Sieht es nicht mehr: Max');
 

@@ -63,7 +63,7 @@ class Ortsinhalte {
         List<Dokument> gefunden = dokumente.finde(ich, ids).stream()
                 .sorted(Comparator.comparingLong(Dokument::nummer).reversed())
                 .toList();
-        Abheftliste offen = abheften.liste(ich, besitzer, ort.id());
+        Abheftliste offen = abheften.liste(ich, Vorfilter.von(besitzer), ort.id());
         long weitere = besitzer == null
                 ? 0
                 : anzahl(ich, ort.id(), null) - anzahl + abheften.offenAn(ich, ort.id()) - offen.anzahl();

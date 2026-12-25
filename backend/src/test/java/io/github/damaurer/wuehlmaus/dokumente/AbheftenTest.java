@@ -281,10 +281,15 @@ class AbheftenTest {
         UUID offen = scan(erika, "Bank", 2025);
         daten.beschraenkeDokument(geheim, erika);
         assertThat(nummern(erika, "")).containsExactly(daten.nummer(geheim), daten.nummer(offen));
-        assertThat(nummern(max, "")).isEmpty();
+        assertThat(nummern(max, "")).as("ohne Regel kümmern sich alle").containsExactly(daten.nummer(offen));
         assertThat(nummern(max, "?besitzer=" + erika)).containsExactly(daten.nummer(offen));
         assertThat(nummern(max, "?alle=true")).contains(daten.nummer(offen)).doesNotContain(daten.nummer(geheim));
         hefteAb(max, "BESTAETIGT", 404, blatt(geheim, ort));
+        daten.aendere(
+                "insert into verantwortung (ordner_id, person_id) select ordner_id, ? from dokument where id = ?",
+                erika,
+                offen);
+        assertThat(nummern(max, "")).isEmpty();
         assertThat(nummern(erika, "")).contains(daten.nummer(geheim));
     }
 
@@ -300,7 +305,9 @@ class AbheftenTest {
         Neuigkeit gemeldet = meldung(erika);
         assertThat(gemeldet.text().werte()).isEqualTo(Map.of("anzahl", 2));
         assertThat(gemeldet.adresse()).isEqualTo("/eingang/abheften");
-        assertThat(meldung(max)).isNull();
+        assertThat(meldung(max).text().werte())
+                .as("ohne Regel kümmern sich alle")
+                .isEqualTo(Map.of("anzahl", 2));
         sende(erika, "POST", "/api/neuigkeiten/gesehen", List.of(new Gesehen(gemeldet.art(), gemeldet.bis())), 204);
         assertThat(meldung(erika)).isNull();
 
@@ -312,6 +319,7 @@ class AbheftenTest {
         assertThat(meldung(erika).text().werte()).isEqualTo(Map.of("anzahl", 1));
         hefteAb(erika, "BESTAETIGT", 204, blatt(anderes, ort));
         assertThat(meldung(erika)).isNull();
+        assertThat(meldung(max)).isNull();
     }
 
     private UUID platz(String name) {
