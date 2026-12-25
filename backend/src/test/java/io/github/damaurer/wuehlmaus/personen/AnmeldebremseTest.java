@@ -8,6 +8,12 @@ import io.github.damaurer.wuehlmaus.api.Abgelehnt;
 import io.github.damaurer.wuehlmaus.api.Deutsch;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.InstantSource;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.junit.jupiter.api.Test;
 
 class AnmeldebremseTest {
@@ -59,5 +65,22 @@ class AnmeldebremseTest {
     private String abgelehnt(String konto) {
         return Deutsch.von(catchThrowableOfType(Abgelehnt.class, () -> bremse.versuch(konto))
                 .text());
+    }
+
+    /** Wer die Uhr zuerst liest, muss nicht zuerst gezählt werden. */
+    @Test
+    void gleichzeitigeVersucheBremsenSichNichtVorDemFuenften() throws InterruptedException {
+        var echte = new Anmeldebremse(InstantSource.system());
+        try (var arbeiter = Executors.newFixedThreadPool(4)) {
+            for (int runde = 0; runde < 5_000; runde++) {
+                String konto = "konto-" + runde;
+                List<Callable<Boolean>> versuche = Collections.nCopies(4, () -> {
+                    echte.versuch(konto);
+                    return true;
+                });
+                assertThat(arbeiter.invokeAll(versuche)).allMatch(einer -> einer.state() == Future.State.SUCCESS);
+                echte.erfolg(konto);
+            }
+        }
     }
 }
