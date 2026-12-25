@@ -51,6 +51,14 @@ describe('Quellen', () => {
     laeuft: false,
     zuGross: 0,
     uebersprungen: 3,
+    aeltere: {
+      bis: '2024-03-09T10:00:00Z',
+      fertig: false,
+      angehalten: false,
+      gesehen: 3400,
+      gesamt: 10000,
+      dokumente: 12,
+    },
   };
 
   async function starte(
@@ -200,6 +208,32 @@ describe('Quellen', () => {
     );
   });
 
+  it('zeigen, wie weit ältere E-Mails gelesen sind, und halten das an', async () => {
+    const { ansicht, seite, http, klicke, zeilen } = await starte('MITGLIED', 'e', {
+      moeglich: true,
+      postfaecher: [angaben],
+    });
+    expect(zeilen()[3]).toContain(
+      'gelesen zurück bis 9. März 2024, 3.400 von etwa 10.000. Bisher kamen daraus 12 Dokumente.',
+    );
+    await klicke('Ältere E-Mails anhalten für erika@example.org');
+    const anfrage = http.expectOne({ method: 'PUT', url: '/api/postfaecher/q4/aeltere' });
+    expect(anfrage.request.body).toEqual({ angehalten: true });
+    anfrage.flush(null);
+    const neu = await vi.waitFor(() => {
+      ansicht.detectChanges();
+      return http.expectOne('/api/postfaecher');
+    });
+    neu.flush({
+      moeglich: true,
+      postfaecher: [{ ...angaben, aeltere: { ...angaben.aeltere, angehalten: true } }],
+    });
+    http.expectOne('/api/quellen').flush([postfach]);
+    await ansicht.whenStable();
+    expect(seite.querySelector('[role=status]')?.textContent).toContain('sind angehalten');
+    expect(zeilen()[0]).toContain('Ältere fortsetzen');
+  });
+
   it('lassen jeder Person ihr Postfach abrufen, abschalten und trennen', async () => {
     const { ansicht, seite, http, klicke, zeilen } = await starte('MITGLIED', 'e', {
       moeglich: true,
@@ -207,9 +241,9 @@ describe('Quellen', () => {
     });
     expect(zeilen()[3]).toContain('Dokumente daraus siehst nur du.');
     expect(zeilen()[3]).toContain('3 E-Mails übersprungen');
-    expect(seite.querySelector('app-postfach-abschnitt a')?.getAttribute('href')).toBe(
-      '/quellen/uebersprungen?postfach=q4',
-    );
+    expect(
+      [...seite.querySelectorAll('app-postfach-abschnitt a')].map((a) => a.getAttribute('href')),
+    ).toEqual(['/eingang', '/quellen/uebersprungen?postfach=q4']);
     expect(seite.querySelectorAll('[role=switch]')).toHaveLength(1);
     await klicke('erika@example.org jetzt abrufen');
     http.expectOne({ method: 'POST', url: '/api/postfaecher/q4/abruf' }).flush(null);

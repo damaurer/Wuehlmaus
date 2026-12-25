@@ -9,6 +9,8 @@ import io.github.damaurer.wuehlmaus.einlesen.Quellen;
 import io.github.damaurer.wuehlmaus.postfaecher.Abholung.Empfaenger;
 import io.github.damaurer.wuehlmaus.postfaecher.Abholung.Gescheitert;
 import io.github.damaurer.wuehlmaus.postfaecher.Abholung.Nachricht;
+import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Aelterestand;
+import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Antwort;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Auftrag;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Fehlerart;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Gewuenscht;
@@ -66,7 +68,25 @@ class Postfaecher implements Quellen.Auskunft {
             Instant verbundenAm,
             boolean laeuft,
             long zuGross,
-            long uebersprungen) {}
+            long uebersprungen,
+            AeltereEmails aeltere) {}
+
+    /**
+     * Wie weit E-Mails nachgeholt sind, die schon vor dem Verbinden im Postfach lagen.
+     *
+     * @param bis alles, was danach ankam, ist gelesen
+     * @param fertig es gibt keine älteren mehr
+     * @param gesehen so viele Nachrichten sind durchgesehen
+     * @param gesamt von ungefähr so vielen. Fehlt, bevor es losgeht
+     * @param dokumente so viele kamen daraus ins Archiv
+     */
+    record AeltereEmails(
+            Instant bis,
+            boolean fertig,
+            boolean angehalten,
+            long gesehen,
+            @Nullable Long gesamt,
+            long dokumente) {}
 
     /** @param moeglich ob der Abholer eingeschaltet ist. Sonst ruht auch, was schon verbunden ist */
     record Postfachuebersicht(boolean moeglich, List<Postfach> postfaecher) {}
@@ -130,7 +150,10 @@ class Postfaecher implements Quellen.Auskunft {
                                (select count(*) from email e where e.postfach_id = p.id and e.ergebnis = 'zu_gross'
                                                                and e.gelesen_am >= p.verbunden_am) as zu_gross,
                                (select count(*) from email e
-                                 where e.postfach_id = p.id and e.uid is not null) as uebersprungen
+                                 where e.postfach_id = p.id and e.uid is not null) as uebersprungen,
+                               (select count(distinct h.dokument_id)
+                                  from herkunft h join dokument d on d.id = h.dokument_id
+                                 where h.quelle_id = p.id and d.altbestand) as aeltere_dokumente
                           from postfach p join quelle q on q.id = p.id
                          where q.person_id = ? and q.getrennt_am is null order by lower(q.name)
                         """)
@@ -148,7 +171,15 @@ class Postfaecher implements Quellen.Auskunft {
                                         .toInstant(),
                                 abruf.laeuft(satz.getObject("id", UUID.class)),
                                 satz.getLong("zu_gross"),
-                                satz.getLong("uebersprungen")))
+                                satz.getLong("uebersprungen"),
+                                new AeltereEmails(
+                                        satz.getObject("aeltere_bis", OffsetDateTime.class)
+                                                .toInstant(),
+                                        satz.getObject("aeltere_fertig_am") != null,
+                                        satz.getBoolean("aeltere_angehalten"),
+                                        satz.getLong("aeltere_gesehen"),
+                                        satz.getObject("aeltere_gesamt", Long.class),
+                                        satz.getLong("aeltere_dokumente"))))
                         .list()));
     }
 
@@ -178,7 +209,9 @@ class Postfaecher implements Quellen.Auskunft {
                               set rechner = excluded.rechner, port = excluded.port, benutzer = excluded.benutzer,
                                   verschluesselung = excluded.verschluesselung, zugang_id = excluded.zugang_id,
                                   nur_fuer_mich = excluded.nur_fuer_mich, verbunden_am = now(),
-                                  naechster_abruf_am = now(), fehler = null, fehler_seit = null
+                                  naechster_abruf_am = now(), fehler = null, fehler_seit = null,
+                                  aeltere_bis = now(), aeltere_fertig_am = null, aeltere_angehalten = false,
+                                  aeltere_gesehen = 0, aeltere_gesamt = null
                             """)
                     .param("id", neu)
                     .param("rechner", server.rechner())
@@ -243,6 +276,11 @@ class Postfaecher implements Quellen.Auskunft {
                 jdbc.sql("delete from postfach_ordner where postfach_id = ?")
                         .param(id)
                         .update();
+                jdbc.sql("""
+                                update postfach set aeltere_bis = verbunden_am, aeltere_fertig_am = null,
+                                       aeltere_gesehen = 0, aeltere_gesamt = null
+                                 where id = ?
+                                """).param(id).update();
             }
             protokolliere(ich, "postfach_geaendert", id, nurFuerMich);
             return null;
@@ -283,6 +321,25 @@ class Postfaecher implements Quellen.Auskunft {
             jdbc.sql("update postfach set naechster_abruf_am = now() where id = ?")
                     .param(id)
                     .update();
+            return null;
+        }));
+        abruf.siehNach();
+    }
+
+    /** Hält das Nachholen älterer E-Mails an oder setzt es fort, wo es stehen geblieben ist. */
+    void halteAeltereAn(UUID ich, UUID id, boolean angehalten) {
+        Zugriff.alsDienst(() -> transaktion.execute(status -> {
+            bisheriges(ich, id);
+            int geaendert = jdbc.sql("""
+                            update postfach set aeltere_angehalten = :angehalten, naechster_abruf_am = now()
+                             where id = :id and aeltere_angehalten <> :angehalten
+                            """)
+                    .param("angehalten", angehalten)
+                    .param("id", id)
+                    .update();
+            if (geaendert > 0) {
+                protokolliere(ich, "postfach_geaendert", id, null);
+            }
             return null;
         }));
         abruf.siehNach();
@@ -336,6 +393,7 @@ class Postfaecher implements Quellen.Auskunft {
                             Instant.now(),
                             List.of(),
                             List.of(),
+                            null,
                             true),
                     NICHTS);
         } catch (Gescheitert e) {
@@ -352,8 +410,8 @@ class Postfaecher implements Quellen.Auskunft {
     /** Beim Prüfen kommt nichts an. */
     private static final Empfaenger NICHTS = new Empfaenger() {
         @Override
-        public boolean will(Kopf kopf) {
-            return false;
+        public Antwort will(Kopf kopf) {
+            return Antwort.BEKANNT;
         }
 
         @Override
@@ -363,7 +421,16 @@ class Postfaecher implements Quellen.Auskunft {
         public void nichtGefunden(Gewuenscht gewuenscht) {}
 
         @Override
+        public void unlesbar(Kopf kopf) {}
+
+        @Override
         public void stand(Ordnerstand stand) {}
+
+        @Override
+        public void ordnerFehlt(String name) {}
+
+        @Override
+        public void aeltere(Aelterestand stand) {}
     };
 
     /** Wer das Postfach schon einmal verbunden hatte, bekommt dieselbe Quelle wieder. So kommt nichts doppelt. */

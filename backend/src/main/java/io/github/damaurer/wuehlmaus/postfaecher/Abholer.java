@@ -71,6 +71,7 @@ final class Abholer implements AutoCloseable {
     private void bediene(Socket backend) {
         try {
             backend.setSoTimeout(GEDULD_SEKUNDEN * 1000);
+            backend.setTcpNoDelay(true); // Es sind viele kurze Fragen und Antworten.
             // Ohne Puffer: Was hinter der Kennung kommt, gehört bei einer Leitung schon dem Mailserver.
             var ein = new DataInputStream(backend.getInputStream());
             int art = ein.readUnsignedByte();

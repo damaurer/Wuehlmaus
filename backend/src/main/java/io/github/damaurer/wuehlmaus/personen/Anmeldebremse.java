@@ -34,9 +34,11 @@ class Anmeldebremse {
 
     /** Zählt schon vor der Prüfung, sonst kämen viele gleichzeitige Versuche durch. */
     void versuch(String konto) {
-        Instant jetzt = uhr.instant();
-        staende.values().removeIf(stand -> stand.letzter().isBefore(jetzt.minus(VERGESSEN)));
+        Instant vergessen = uhr.instant().minus(VERGESSEN);
+        staende.values().removeIf(stand -> stand.letzter().isBefore(vergessen));
         staende.compute(konto, (name, bisher) -> {
+            // Erst hier, der Reihe nach. Sonst läge ein gleichzeitiger Versuch scheinbar vor dem bisherigen.
+            Instant jetzt = uhr.instant();
             if (bisher != null && jetzt.isBefore(bisher.frei())) {
                 throw zuViele(Duration.between(jetzt, bisher.frei()));
             }

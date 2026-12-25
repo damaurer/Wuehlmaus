@@ -16,7 +16,9 @@ import io.github.damaurer.wuehlmaus.dokumente.Einordnungen.Zustand;
 import io.github.damaurer.wuehlmaus.dokumente.Verlauf.Verlaufseintrag;
 import io.github.damaurer.wuehlmaus.dokumente.Verlauf.Verlaufsseite;
 import io.github.damaurer.wuehlmaus.dokumente.Vorschlaege.Anzahl;
+import io.github.damaurer.wuehlmaus.dokumente.Vorschlaege.Vorschlag;
 import io.github.damaurer.wuehlmaus.dokumente.Vorschlaege.Vorschlagsliste;
+import io.github.damaurer.wuehlmaus.dokumente.Vorschlaege.Vorschlagsordner;
 import io.github.damaurer.wuehlmaus.dokumente.Zuordnungen.Ziel;
 import io.github.damaurer.wuehlmaus.personen.Person;
 import java.nio.charset.StandardCharsets;
@@ -312,6 +314,39 @@ class VorschlaegeTest {
     }
 
     @Test
+    void ordnerweiseStehtNurDaWasDarinLiegt() throws Exception {
+        UUID bank = vorgeschlagen(erika, "Bank", false);
+        vorgeschlagen(erika, "Bank", true);
+        UUID energie = vorgeschlagen(erika, "Energie", false);
+
+        var alle = liste(erika, "").ordner().stream()
+                .filter(ordner -> ordner.ordner().size() > 1)
+                .toList();
+        var ihrer = alle.stream()
+                .filter(ordner -> ordner.id().equals(ordner(energie)))
+                .findFirst()
+                .orElseThrow();
+        assertThat(ihrer.offen()).isOne();
+        assertThat(ihrer.ordner()).contains("Energie");
+        assertThat(alle).extracting(Vorschlagsordner::id).contains(ordner(bank));
+
+        var gefiltert = liste(erika, "?ordner=" + ordner(bank));
+        assertThat(gefiltert.vorschlaege())
+                .hasSize(2)
+                .extracting(Vorschlag::ordner)
+                .allSatisfy(ordner -> assertThat(ordner).contains("Bank"));
+        assertThat(gefiltert.anzahl()).isEqualTo(new Anzahl(2, 1));
+        assertThat(gefiltert.ordner()).isEqualTo(liste(erika, "").ordner());
+        // Was in einem Ordner liegt, den nur andere sehen, verrät auch der Filter nicht.
+        daten.beschraenkeDokument(energie, erika);
+        assertThat(liste(max, "?alle=true&ordner=" + ordner(energie)).vorschlaege())
+                .isEmpty();
+        assertThat(liste(max, "?alle=true").ordner())
+                .extracting(Vorschlagsordner::id)
+                .doesNotContain(ordner(energie));
+    }
+
+    @Test
     void sehenEsDanachMehrSagtDieAppDasVorher() throws Exception {
         UUID dokument = vorgeschlagen(erika, "Gesundheit", false);
         beschraenkeKategorie(dokument, erika);
@@ -390,6 +425,10 @@ class VorschlaegeTest {
         UUID dokument = daten.dokument(null, erika);
         schlageVor(dokument, besitzer, kategorie, unsicher);
         return dokument;
+    }
+
+    private UUID ordner(UUID dokument) {
+        return daten.neu("select ordner_id from dokument where id = ?", dokument);
     }
 
     private void schlageVor(UUID dokument, @Nullable UUID besitzer, String kategorie, boolean unsicher) {

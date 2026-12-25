@@ -30,6 +30,7 @@ const GRUENDE: Record<Email['grund'], Schluessel> = {
   WERBUNG: 'uebersprungen.grund.werbung',
   ABSENDER: 'uebersprungen.grund.absender',
   ZU_GROSS: 'uebersprungen.grund.zuGross',
+  UNLESBAR: 'uebersprungen.grund.unlesbar',
 };
 
 /**

@@ -15,6 +15,7 @@ import com.icegreen.greenmail.user.GreenMailUser;
 import com.sun.net.httpserver.HttpServer;
 import io.github.damaurer.wuehlmaus.Datenbankcontainer;
 import io.github.damaurer.wuehlmaus.api.Deutsch;
+import io.github.damaurer.wuehlmaus.auftraege.Chatvorrang;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Eingang;
@@ -23,11 +24,14 @@ import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Quellenart;
 import io.github.damaurer.wuehlmaus.dokumente.Testdokumente;
 import io.github.damaurer.wuehlmaus.dokumente.Zuordnungen;
 import io.github.damaurer.wuehlmaus.dokumente.Zuordnungen.Quellenbesitz;
+import io.github.damaurer.wuehlmaus.dokumente.Zuordnungen.Vorschlag;
+import io.github.damaurer.wuehlmaus.dokumente.Zuordnungen.Ziel;
 import io.github.damaurer.wuehlmaus.einlesen.Quellen;
 import io.github.damaurer.wuehlmaus.einlesen.Quellen.Quelle;
 import io.github.damaurer.wuehlmaus.personen.Person.Rolle;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Verschluesselung;
 import io.github.damaurer.wuehlmaus.postfaecher.EmailsController.Email;
+import io.github.damaurer.wuehlmaus.postfaecher.Postfaecher.AeltereEmails;
 import io.github.damaurer.wuehlmaus.postfaecher.Postfaecher.Postfach;
 import io.github.damaurer.wuehlmaus.postfaecher.Postfaecher.Postfachangaben;
 import io.github.damaurer.wuehlmaus.postfaecher.Postfaecher.Postfachuebersicht;
@@ -45,12 +49,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
+import java.util.stream.IntStream;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -67,10 +73,16 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Vom Verbinden bis zum Dokument, mit einem echten Mailserver, dem Abholer und dem Weg über den Ausgang. */
-@SpringBootTest(properties = {"wuehlmaus.abholer.takt=100ms", "wuehlmaus.auftraege.nachfrage=50ms"})
+@SpringBootTest(
+        properties = {
+            "wuehlmaus.abholer.takt=100ms",
+            "wuehlmaus.abholer.aeltere-je-tag=1000GB",
+            "wuehlmaus.auftraege.nachfrage=50ms"
+        })
 @AutoConfigureMockMvc
 @Import(Datenbankcontainer.class)
 class PostfaecherTest {
@@ -122,6 +134,15 @@ class PostfaecherTest {
     @Autowired
     private Uebersprungene uebersprungene;
 
+    @Autowired
+    private Postfachabruf abruf;
+
+    @Autowired
+    private Chatvorrang chatvorrang;
+
+    @Autowired
+    private TransactionTemplate transaktion;
+
     private Testdokumente daten;
     private UUID erika;
     private UUID max;
@@ -151,8 +172,6 @@ class PostfaecherTest {
         MailFolder papierkorb = server.ordner(konto, "Papierkorb");
         Testmailserver.lege(posteingang, mitAnhang("Deine Rechnung", "Rechnung.txt", "Strom " + marke));
         Testmailserver.lege(archiv, mitAnhang("Einsortiert", "Brief.txt", "Brief " + marke), Instant.now(), gelesen());
-        Testmailserver.lege(
-                posteingang, mitAnhang("Alt", "Alt.txt", "Alt " + marke), vor(Duration.ofDays(3)), gelesen());
         Testmailserver.lege(posteingang, einfach("Hallo", "Kommst du am Freitag? " + marke));
         Testmailserver.lege(spam, mitAnhang("Gewonnen", "Spam.txt", "Spam " + marke));
         Testmailserver.lege(papierkorb, mitAnhang("Weg", "Weg.txt", "Weg " + marke));
@@ -504,6 +523,7 @@ class PostfaecherTest {
         verbinde(erika, angaben(true), 204);
         UUID id = postfach(erika).id();
         warteBis(() -> assertThat(uebersprungene(erika, id)).hasSize(1));
+        warteBis(() -> assertThat(postfach(erika).laeuft()).isFalse());
         posteingang.deleteAllMessages();
         UUID email = uebersprungene(erika, id).getFirst().id();
         sende(erika, put("/api/quellen/{id}/aktiv", id), Map.of("aktiv", false), 204);
@@ -635,6 +655,212 @@ class PostfaecherTest {
                         select count(*) from email where postfach_id = ?
                            and num_nonnulls(absender, adresse, betreff, gesendet_am, nachricht_id, ordner, uid) > 0
                         """, id)).isZero();
+    }
+
+    @Test
+    void zehntausendAeltereWerdenTrotzUnterbrechungenOhneLueckenFertig() throws Exception {
+        int anzahl = 10_000;
+        // Viele Ordner, denn der Testserver braucht für jede Abfrage quadratisch so lange, wie ein Ordner groß ist.
+        List<MailFolder> alle = new ArrayList<>(List.of(posteingang));
+        for (int nr = 1; nr < 25; nr++) {
+            alle.add(server.ordner(konto, "Ordner " + nr));
+        }
+        Instant jetzt = Instant.now();
+        for (int nr = 0; nr < anzahl; nr++) {
+            // Quer durch alle Ordner und nicht in der Reihenfolge, in der sie dort liegen. Je zehn kamen gleichzeitig
+            // an.
+            int alter = (int) (nr * 7919L % anzahl);
+            Instant ankunft = jetzt.minus(Duration.ofHours(1 + alter / 10));
+            String nachricht = alter % 500 == 0
+                    ? mitAnhang("Rechnung " + alter, alter + ".txt", "Rechnung " + alter + " " + marke)
+                    : einfach("Nr. " + alter, "Hallo");
+            Testmailserver.lege(alle.get(nr % alle.size()), nachricht, ankunft, gelesen());
+        }
+        verbinde(erika, angaben(true), 204);
+        UUID id = postfach(erika).id();
+        for (long bis : List.of(150L, 1_030L, 5_555L)) {
+            warteBis(Duration.ofMinutes(1), () -> assertThat(eingelesen(id)).isGreaterThan(bis));
+            abruf.stop();
+            warteBis(() -> assertThat(abruf.laeuft(id)).isFalse());
+            server.trenneAlle();
+            abruf.start();
+            rufeAb(erika, id, 204);
+        }
+        warteBis(Duration.ofMinutes(3), () -> assertThat(aeltere(id).fertig()).isTrue());
+
+        assertThat(eingelesen(id)).isEqualTo(anzahl);
+        assertThat(aeltere(id).gesamt()).isEqualTo(anzahl);
+        assertThat(aeltere(id).gesehen()).isBetween(anzahl - 1_000L, (long) anzahl);
+        assertThat(aeltere(id).dokumente()).isEqualTo(20);
+        assertThat(texte(
+                        "select betreff from email where postfach_id = ? and ergebnis = 'aufgenommen' order by gelesen_am, id",
+                        id))
+                .containsExactlyElementsOf(IntStream.range(0, 20)
+                        .mapToObj(nr -> "Rechnung " + 500 * nr)
+                        .toList());
+    }
+
+    @Test
+    void aeltereKommenNachDenNeuenUndRuhenBeiEinerFrageUndWennJemandSieAnhaelt() throws Exception {
+        for (int jahre = 1; jahre <= 3; jahre++) {
+            alt("Rechnung " + jahre, jahre + ".txt", Duration.ofDays(365L * jahre));
+        }
+        Testmailserver.lege(posteingang, mitAnhang("Neu", "Neu.txt", "Neu " + marke));
+        chatvorrang.beginne();
+        UUID id;
+        try {
+            verbinde(erika, angaben(true), 204);
+            id = postfach(erika).id();
+            warteBis(() -> assertThat(titel(id)).containsExactly("Neu"));
+            Thread.sleep(500);
+            assertThat(titel(id)).containsExactly("Neu");
+            assertThat(aeltere(id).fertig()).isFalse();
+            halteAn(erika, id, true, 204);
+        } finally {
+            chatvorrang.beende();
+        }
+        warteBis(() -> assertThat(postfach(erika).laeuft()).isFalse());
+        long bisher = eingelesen(id);
+        // Neues kommt trotzdem.
+        Testmailserver.lege(posteingang, mitAnhang("Neuer", "Neuer.txt", "Neuer " + marke));
+        abgerufen(id);
+        assertThat(titel(id)).contains("Neuer");
+        assertThat(eingelesen(id)).isEqualTo(bisher + 1);
+        assertThat(aeltere(id).angehalten()).isTrue();
+
+        halteAn(max, id, false, 404);
+        halteAn(erika, id, false, 204);
+        warteBis(() -> assertThat(aeltere(id).fertig()).isTrue());
+        assertThat(titel(id)).containsExactlyInAnyOrder("Neu", "Neuer", "1", "2", "3");
+        assertThat(texte(
+                        "select d.titel from herkunft h join dokument d on d.id = h.dokument_id where h.quelle_id = ? and d.altbestand",
+                        id))
+                .containsExactlyInAnyOrder("1", "2", "3");
+    }
+
+    @Test
+    void wasJemandInzwischenVerschiebtGehtNichtVerloren() throws Exception {
+        String eine = mitAnhang("Eine", "Eine.txt", "Eine " + marke);
+        long uid = Testmailserver.lege(posteingang, eine, vor(Duration.ofDays(700)), gelesen());
+        chatvorrang.beginne();
+        UUID id;
+        try {
+            verbinde(erika, angaben(true), 204);
+            id = postfach(erika).id();
+            warteBis(() -> assertThat(anzahl("select count(*) from postfach_ordner where postfach_id = ?", id))
+                    .isOne());
+            halteAn(erika, id, true, 204);
+        } finally {
+            chatvorrang.beende();
+        }
+        warteBis(() -> assertThat(postfach(erika).laeuft()).isFalse());
+        aendere("delete from email where postfach_id = ? and ergebnis <> 'aufgenommen'", id);
+        Testmailserver.loesche(posteingang, uid);
+        MailFolder archiv = server.ordner(konto, "Archiv");
+        Testmailserver.lege(archiv, eine, vor(Duration.ofDays(700)), gelesen());
+        abgerufen(id);
+        halteAn(erika, id, false, 204);
+        warteBis(() -> assertThat(aeltere(id).fertig()).isTrue());
+        assertThat(titel(id)).containsExactly("Eine");
+
+        // Aus dem Papierkorb zurückgeholt, nachdem alle älteren gelesen sind
+        Testmailserver.lege(
+                archiv, mitAnhang("Zurück", "Zurück.txt", "Zurück " + marke), vor(Duration.ofDays(900)), gelesen());
+        abgerufen(id);
+        assertThat(eingelesen(id)).isEqualTo(2);
+    }
+
+    @Test
+    void zuDenAelterenGibtEsEineMeldungUndJederVorschlagHatSiebenTage() throws Exception {
+        for (int nr = 1; nr <= 3; nr++) {
+            alt("Rechnung", nr + ".txt", Duration.ofDays(400L * nr));
+        }
+        verbinde(erika, angaben(true), 204);
+        UUID id = postfach(erika).id();
+        warteBis(() -> assertThat(aeltere(id).fertig()).isTrue());
+        // Verbunden ist es schon lange, eingeordnet wird erst jetzt.
+        aendere("update postfach set verbunden_am = now() - interval '30 days' where id = ?", id);
+        UUID dokument = dokument("1.txt " + marke);
+        ordneZu(dokument);
+        assertThat(anzahl(
+                        "select count(*) from zuordnung where dokument_id = ? and frist_bis > now() + interval '167 hours'",
+                        dokument))
+                .isOne();
+        aendere("update zuordnung set frist_bis = now() + interval '1 day' where dokument_id = ?", dokument);
+
+        assertThat(neuigkeiten(erika))
+                .contains("neuigkeit.aeltereEmails", adresse, "\"anzahl\":3")
+                .doesNotContain("neuigkeit.dokumente", "neuigkeit.vorschlagsfrist");
+        assertThat(neuigkeiten(max)).doesNotContain("neuigkeit.aeltereEmails");
+        sende(
+                erika,
+                post("/api/neuigkeiten/gesehen"),
+                List.of(Map.of("art", "aeltere_emails", "bis", Instant.now().toString())),
+                204);
+        assertThat(neuigkeiten(erika)).doesNotContain("neuigkeit.aeltereEmails");
+    }
+
+    @Test
+    void uebersprungeneAeltereStehenHinterDenNeuen() throws Exception {
+        Testmailserver.lege(
+                posteingang,
+                einfach("Damals", "Hallo").replace("20 Dec 2026", "20 Dec 2020"),
+                vor(Duration.ofDays(2000)),
+                gelesen());
+        Testmailserver.lege(posteingang, einfach("Heute", "Hallo"));
+        verbinde(erika, angaben(true), 204);
+        UUID id = postfach(erika).id();
+        warteBis(() -> assertThat(aeltere(id).fertig()).isTrue());
+        assertThat(uebersprungene(erika, id)).extracting(Uebersprungen::betreff).containsExactly("Heute", "Damals");
+    }
+
+    @Test
+    void eineNachrichtDieDerServerNichtHerausgibtHaeltDieUebrigenNichtAuf() throws Exception {
+        Testmailserver.legeKaputte(posteingang, einfach("Kaputt", "Hallo"), vor(Duration.ofDays(20)));
+        alt("Rechnung", "a.txt", Duration.ofDays(30));
+        verbinde(erika, angaben(true), 204);
+        UUID id = postfach(erika).id();
+        warteBis(() -> assertThat(aeltere(id).fertig()).isTrue());
+        assertThat(titel(id)).containsExactly("a");
+        assertThat(uebersprungene(erika, id))
+                .extracting(Uebersprungen::betreff, Uebersprungen::grund)
+                .containsExactly(tuple("Kaputt", Grund.UNLESBAR));
+        assertThat(quelle(erika).problem()).isNull();
+    }
+
+    /** Liegt schon so lange im Posteingang. */
+    private void alt(String betreff, String name, Duration alter) throws Exception {
+        Testmailserver.lege(posteingang, mitAnhang(betreff, name, name + " " + marke), vor(alter), gelesen());
+    }
+
+    private AeltereEmails aeltere(UUID postfach) throws Exception {
+        assertThat(postfach(erika).id()).isEqualTo(postfach);
+        return postfach(erika).aeltere();
+    }
+
+    private void halteAn(UUID person, UUID postfach, boolean angehalten, int erwartet) throws Exception {
+        sende(person, put("/api/postfaecher/{id}/aeltere", postfach), Map.of("angehalten", angehalten), erwartet);
+    }
+
+    /** Wie die Einordnung es tut. */
+    private void ordneZu(UUID dokument) {
+        UUID kategorie = neu("select id from kategorie order by name limit 1");
+        alsDienst(() -> transaktion.execute(status -> {
+            zuordnungen.ordneZu(
+                    dokument,
+                    new Vorschlag(
+                            null,
+                            null,
+                            null,
+                            null,
+                            null,
+                            new Ziel(erika, kategorie),
+                            List.of(),
+                            false,
+                            false,
+                            List.of()));
+            return null;
+        }));
     }
 
     private List<Uebersprungen> uebersprungene(UUID person, UUID postfach) throws Exception {
@@ -790,6 +1016,11 @@ class PostfaecherTest {
         return neu("select dokument_id from datei where sha256 = sha256(convert_to(?, 'UTF8')) limit 1", inhalt);
     }
 
+    private List<String> texte(String abfrage, Object... werte) {
+        return alsDienst(
+                () -> jdbc.sql(abfrage).params(werte).query(String.class).list());
+    }
+
     private long anzahl(String abfrage, Object... werte) {
         return alsDienst(() -> jdbc.sql(abfrage).params(werte).query(Long.class).single());
     }
@@ -871,7 +1102,11 @@ class PostfaecherTest {
     }
 
     private static void warteBis(Pruefung pruefung) throws Exception {
-        long ende = System.nanoTime() + Duration.ofSeconds(20).toNanos();
+        warteBis(Duration.ofSeconds(20), pruefung);
+    }
+
+    private static void warteBis(Duration hoechstens, Pruefung pruefung) throws Exception {
+        long ende = System.nanoTime() + hoechstens.toNanos();
         while (true) {
             try {
                 pruefung.pruefe();

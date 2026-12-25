@@ -36,11 +36,14 @@ const unsicher = vorschlag(7, 'Police', {
   gruende: [{ art: 'LLM_UNSICHER' }],
   alternativen: [{ besitzerId: 'p2', besitzer: 'Max', kategorie: 'Versicherung' }],
 });
+const bank = { id: 'o1', ordner: ['Erika', 'Bank', '2025'], offen: 2 };
+const steuern = { id: 'o2', ordner: ['Erika', 'Steuern', '2024'], offen: 1 };
 const liste = {
   anzahl: { offen: 2, unsicher: 1 },
+  ordner: [bank],
   vorschlaege: [unsicher, vorschlag(8, 'Kontoauszug')],
 };
-const leer = { anzahl: { offen: 0, unsicher: 0 }, vorschlaege: [] };
+const leer = { anzahl: { offen: 0, unsicher: 0 }, ordner: [], vorschlaege: [] };
 
 @Component({ imports: [RouterOutlet], template: '<router-outlet />' })
 class Rahmen {}
@@ -98,6 +101,35 @@ describe('Eingang', () => {
     expect(text('li .hinweis')[0]).toContain('Das LLM war sich');
   });
 
+  it('lässt sich Ordner für Ordner durchsehen', async () => {
+    await oeffne('/eingang');
+    await beantworte('/api/vorschlaege?seite=0', { ...liste, ordner: [bank, steuern] });
+    const wahl = () => seite().querySelector('select')!;
+    expect([...wahl().options].map((o) => o.textContent.trim())).toEqual([
+      'Alle Ordner',
+      'Erika / Bank / 2025 (2)',
+      'Erika / Steuern / 2024 (1)',
+    ]);
+    wahl().value = 'o2';
+    wahl().dispatchEvent(new Event('change'));
+    await beantworte('/api/vorschlaege?ordner=o2&seite=0', {
+      anzahl: { offen: 1, unsicher: 0 },
+      ordner: [bank, steuern],
+      vorschlaege: [vorschlag(9, 'Bescheid')],
+    });
+    expect(wahl().value).toBe('o2');
+    expect(text('h2')).toEqual(['Bescheid']);
+
+    // Ist der Ordner durchgesehen, stehen wieder alle da.
+    knopf('Passt so: Bescheid').click();
+    await beantworte('/api/vorschlaege/bestaetigung', null);
+    await beantworte('/api/vorschlaege?ordner=o2&seite=0', { ...leer, ordner: [bank] });
+    await beantworte('/api/vorschlaege?seite=0', liste);
+    expect(TestBed.inject(Router).url).toBe('/eingang');
+    expect(text('h2')).toHaveLength(2);
+    expect(seite().querySelector('select')).toBeNull();
+  });
+
   it('sagt, wohin das LLM ein Dokument des Ersatzmodells legen würde, und verschiebt es dorthin', async () => {
     await oeffne('/eingang');
     await beantworte('/api/zustand', {
@@ -119,6 +151,7 @@ describe('Eingang', () => {
     });
     await beantworte('/api/vorschlaege?seite=0', {
       anzahl: { offen: 1, unsicher: 1 },
+      ordner: [bank],
       vorschlaege: [nachgeprueft],
     });
     const [stand] = text('app-ersatzbetrieb');

@@ -33,9 +33,17 @@ public class Anlagenaufnahme {
      * @param titel vorläufig, den richtigen bestimmt der Inhalt
      * @param person die sie bekommen hat
      * @param nurFuerSie niemand sonst sieht das Dokument
+     * @param altbestand lag schon dort, als die Quelle dazukam. Es kommt nach allem Neuen an die Reihe und nicht unter
+     *     die Neuigkeiten
      */
     public record Anlage(
-            UUID quelle, String schluessel, Abgelegt datei, String titel, UUID person, boolean nurFuerSie) {}
+            UUID quelle,
+            String schluessel,
+            Abgelegt datei,
+            String titel,
+            UUID person,
+            boolean nurFuerSie,
+            boolean altbestand) {}
 
     private final JdbcClient jdbc;
     private final Dokumentaufnahme aufnahme;
@@ -106,7 +114,7 @@ public class Anlagenaufnahme {
                         .orElse(MediaType.APPLICATION_OCTET_STREAM)
                         .toString(),
                 anlage.titel(),
-                false,
+                anlage.altbestand(),
                 anlage.person(),
                 anlage.schluessel()));
         return jdbc.sql("select dokument_id from datei where id = ?")

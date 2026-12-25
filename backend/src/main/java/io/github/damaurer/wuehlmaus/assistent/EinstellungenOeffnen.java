@@ -61,6 +61,8 @@ class EinstellungenOeffnen implements Springen {
     private static final String POSTFACH = "(?:(?:ein|das|mein|unser)e? )?(?:neues |neuen |weiteres |weiteren )?"
             + "(?:(?:e-?mail-?)?(?:postfach|postfächer)|e-?mail-?konto)(?: (?:bei|von) [\\p{L}\\d. -]{1,40})?";
 
+    private static final String ALTE_MAILS = "(?:(?:die|der|meine[rn]?|den) )?(?:alten|älteren|früheren) e-?mails";
+
     private static final String MAILS = "(?:e-?mails?|mails?|newsletter|werbung|werbemails?)";
 
     private static final String AENDERUNG =
@@ -207,7 +209,12 @@ class EinstellungenOeffnen implements Springen {
                                     + "(?: (?:hinzu|ein|an))?",
                             ANFANG + POSTFACH + " (?:verbinden|hinzufügen|einrichten|anbinden|trennen|entfernen)",
                             ANFANG + "(?:lies|lese?|rufe?) (?:bitte )?meine e-?mails(?: (?:ein|ab))?",
-                            ANFANG + "meine e-?mails (?:einlesen|abrufen|lesen lassen)"),
+                            ANFANG + "meine e-?mails (?:einlesen|abrufen|lesen lassen)",
+                            ANFANG + "(?:lies|lese?|hole?) (?:bitte )?(?:auch )?" + ALTE_MAILS + "(?: (?:ein|nach))?",
+                            ANFANG + "(?:halte?|stoppe?|setze?) (?:bitte )?das (?:ein)?lesen " + ALTE_MAILS
+                                    + "(?: (?:an|fort))?",
+                            ANFANG + "das (?:ein)?lesen " + ALTE_MAILS + " (?:anhalten|stoppen|fortsetzen)",
+                            "wie weit (?:bist du|ist die wühlmaus) mit " + ALTE_MAILS),
                     Text.von("chat.weg.postfach"),
                     Sprungziel.QUELLEN,
                     false),
@@ -280,6 +287,9 @@ class EinstellungenOeffnen implements Springen {
                 "Wie kann ich ein neues E-Mail-Postfach verbinden?",
                 "Trenne mein Postfach bei GMX",
                 "Kannst du meine E-Mails einlesen?",
+                "Lies auch meine alten E-Mails ein",
+                "Halte das Einlesen der alten E-Mails an",
+                "Wie weit bist du mit meinen alten E-Mails?",
                 "Welche E-Mails hast du übersprungen?",
                 "Zeig mir die übersprungenen E-Mails",
                 "Überspringe Newsletter von Stadtwerke",

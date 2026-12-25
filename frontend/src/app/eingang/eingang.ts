@@ -55,14 +55,23 @@ export class Eingang {
   protected readonly alle = ALLE;
   protected readonly auswahl = AUSWAHL;
   protected readonly wer = computed(() => this.angaben().get('wer') ?? undefined);
+  protected readonly ordner = computed(() => this.angaben().get('ordner') ?? undefined);
   protected readonly teil = computed(() => Math.max(1, Number(this.angaben().get('teil')) || 1));
 
   protected readonly liste = lies('/api/vorschlaege', () => ({
-    suche: { ...vorfilter(this.wer()), seite: this.teil() - 1 },
+    suche: { ...vorfilter(this.wer()), ordner: this.ordner(), seite: this.teil() - 1 },
   }));
   protected readonly vorschlaege = computed(() =>
     this.liste.hasValue() ? this.liste.value().vorschlaege : [],
   );
+  /** Ordner mit offenen Vorschlägen. Beim Laden bleiben die bisherigen stehen. */
+  protected readonly ordnerliste = linkedSignal<
+    components['schemas']['Vorschlagsordner'][] | undefined,
+    components['schemas']['Vorschlagsordner'][]
+  >({
+    source: () => (this.liste.hasValue() ? this.liste.value().ordner : undefined),
+    computation: (ordner, vorher) => ordner ?? vorher?.value ?? [],
+  });
   protected readonly teile = computed(() =>
     this.liste.hasValue() ? Math.max(1, Math.ceil(this.liste.value().anzahl.offen / JE_TEIL)) : 1,
   );
@@ -104,6 +113,20 @@ export class Eingang {
   });
 
   constructor() {
+    // Ist ein Ordner durchgesehen, geht es mit allen weiter.
+    effect(() => {
+      if (
+        this.liste.hasValue() &&
+        this.ordner() &&
+        !this.liste.value().ordner.some(({ id }) => id === this.ordner())
+      ) {
+        void this.router.navigate([], {
+          queryParams: { ordner: null, teil: null },
+          queryParamsHandling: 'merge',
+          replaceUrl: true,
+        });
+      }
+    });
     // Ist der letzte Teil erledigt, geht es vorn weiter.
     effect(() => {
       if (this.liste.hasValue() && this.teil() > this.teile()) {
@@ -127,7 +150,15 @@ export class Eingang {
   protected waehlePerson(wer: string | null) {
     this.vergiss();
     void this.router.navigate([], {
-      queryParams: { wer, teil: null },
+      queryParams: { wer, ordner: null, teil: null },
+      queryParamsHandling: 'merge',
+    });
+  }
+
+  protected waehleOrdner(ordner: string) {
+    this.vergiss();
+    void this.router.navigate([], {
+      queryParams: { ordner: ordner || null, teil: null },
       queryParamsHandling: 'merge',
     });
   }

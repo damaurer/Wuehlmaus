@@ -18,10 +18,13 @@ import tools.jackson.databind.json.JsonMapper;
  * die andere ({@link #AUFTRAG}) schickt es einen {@link Auftrag} und bekommt der Reihe nach:
  *
  * <ul>
- *   <li>{@link #NACHRICHT} mit einem {@link Kopf}. Das Backend antwortet, ob es sie will. Dann folgen {@link Inhalt},
- *       die Originalnachricht und jeder Anhang, jeweils in Stücken
+ *   <li>{@link #NACHRICHT} mit einem {@link Kopf}. Das Backend sagt mit einer {@link Antwort}, ob es sie will. Dann
+ *       folgt, ob der Mailserver sie herausgibt, und wenn ja {@link Inhalt}, die Originalnachricht und jeder Anhang,
+ *       jeweils in Stücken
  *   <li>{@link #NICHT_GEFUNDEN}: Eine {@link Gewuenscht gewünschte} Nachricht liegt in keinem Ordner mehr
  *   <li>{@link #STAND}: Bis hierhin ist ein Ordner gelesen
+ *   <li>{@link #ORDNER_FEHLT}: Ein Ordner ließ sich nicht öffnen
+ *   <li>{@link #AELTERE}: So weit zurück sind ältere Nachrichten gelesen
  *   <li>zuletzt {@link #FERTIG} oder {@link #FEHLER}
  * </ul>
  */
@@ -33,6 +36,8 @@ final class Abrufsprache {
     static final int NACHRICHT = 'N';
     static final int NICHT_GEFUNDEN = 'G';
     static final int STAND = 'S';
+    static final int ORDNER_FEHLT = 'O';
+    static final int AELTERE = 'A';
     static final int FERTIG = 'F';
     static final int FEHLER = 'X';
 
@@ -69,10 +74,22 @@ final class Abrufsprache {
         OHNE_SCHLUESSEL
     }
 
+    /** Was mit einer Nachricht geschehen soll. */
+    enum Antwort {
+        /** Das Backend braucht den Inhalt */
+        HOLEN,
+        /** Übersprungen, ohne den Inhalt zu kennen */
+        UEBERSPRINGEN,
+        /** Die gab es schon */
+        BEKANNT
+    }
+
     /**
-     * @param ab was der Server davor bekommen hat, bleibt außen vor
+     * @param ab was der Server davor bekommen hat, ist nicht neu
      * @param ordner wie weit sie schon gelesen sind
      * @param gewuenschte kommen zuerst, auch wenn ihr Ordner schon weiter gelesen ist
+     * @param aeltereBis nach allem anderen kommt ein Schub älterer Nachrichten, von hier an zurück. Fehlt, wenn keine
+     *     gebraucht werden
      * @param nurPruefen nur anmelden und nichts lesen
      */
     record Auftrag(
@@ -84,6 +101,7 @@ final class Abrufsprache {
             Instant ab,
             List<Ordnerstand> ordner,
             List<Gewuenscht> gewuenschte,
+            @Nullable Instant aeltereBis,
             boolean nurPruefen) {
 
         /** Ohne die Anmeldung. */
@@ -98,6 +116,16 @@ final class Abrufsprache {
      * @param letzteUid bis hierhin ist alles gelesen
      */
     record Ordnerstand(String name, long gueltigkeit, long letzteUid) {}
+
+    record Ordnername(String name) {}
+
+    /**
+     * @param bis alles, was danach ankam, ist gelesen. Was genau dann ankam, vielleicht nicht
+     * @param gesehen so viele kamen seit der letzten Meldung dazu
+     * @param gesamt so viele Nachrichten liegen in allen Ordnern
+     * @param fertig es gibt keine älteren mehr
+     */
+    record Aelterestand(Instant bis, long gesehen, long gesamt, boolean fertig) {}
 
     /**
      * Eine übersprungene Nachricht, die doch eingelesen werden soll.
@@ -114,8 +142,9 @@ final class Abrufsprache {
      * @param schluessel für dieselbe Nachricht immer gleich, auch in einem anderen Ordner
      * @param nachrichtId die Message-ID. Eindeutig ist sie nicht immer
      * @param adresse die des Absenders, klein geschrieben
-     * @param stand gilt, sobald diese Nachricht verarbeitet ist
+     * @param stand gilt, sobald diese Nachricht verarbeitet ist. Bei gewünschten und älteren ist es nur der Fundort
      * @param groesse in Byte, wie sie der Server nennt
+     * @param aelter gehört zu einem Schub älterer Nachrichten
      */
     record Kopf(
             String schluessel,
@@ -125,7 +154,8 @@ final class Abrufsprache {
             @Nullable String adresse,
             @Nullable String betreff,
             @Nullable Instant gesendetAm,
-            long groesse) {}
+            long groesse,
+            boolean aelter) {}
 
     /**
      * @param text was man beim Öffnen liest, ohne Gestaltung und höchstens der Anfang

@@ -1,3 +1,22 @@
+.feld {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  font-weight: 500;
+}
+
+select {
+  width: 100%;
+  min-height: var(--bedienhoehe);
+  padding: 0 10px;
+  color: inherit;
+  background: var(--farbe-grund);
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--rundung);
+  font: inherit;
+}
+
 .ergebnis {
   display: flex;
   flex-direction: column;

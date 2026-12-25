@@ -157,7 +157,11 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
         route.fulfill({
           json: {
             moeglich: true,
-            postfaecher: ['q1', 'q2'].map((id) => ({ id, adresse: `${id}@example.org` })),
+            postfaecher: ['q1', 'q2'].map((id) => ({
+              id,
+              adresse: `${id}@example.org`,
+              aeltere: { bis: '2024-03-09T10:00:00Z', gesehen: 3400, gesamt: 10000, dokumente: 12 },
+            })),
           },
         }),
       );

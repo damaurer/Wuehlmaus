@@ -2081,6 +2081,36 @@
         "tags" : [ "uebersprungene-controller" ]
       }
     },
+    "/api/postfaecher/{id}/aeltere" : {
+      "put" : {
+        "operationId" : "aeltere",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Nachholen"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "postfaecher-controller" ]
+      }
+    },
     "/api/postfaecher/{id}/uebersprungen" : {
       "get" : {
         "operationId" : "liste_3",
@@ -2817,6 +2847,14 @@
           }
         }, {
           "in" : "query",
+          "name" : "ordner",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
           "name" : "seite",
           "required" : false,
           "schema" : {
@@ -2949,6 +2987,34 @@
           }
         },
         "required" : [ "nummer", "titel" ]
+      },
+      "AeltereEmails" : {
+        "type" : "object",
+        "properties" : {
+          "angehalten" : {
+            "type" : "boolean"
+          },
+          "bis" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "dokumente" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "fertig" : {
+            "type" : "boolean"
+          },
+          "gesamt" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "gesehen" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "angehalten", "bis", "dokumente", "fertig", "gesehen" ]
       },
       "Aenderung" : {
         "type" : "object",
@@ -4100,6 +4166,15 @@
         },
         "required" : [ "id", "name" ]
       },
+      "Nachholen" : {
+        "type" : "object",
+        "properties" : {
+          "angehalten" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "angehalten" ]
+      },
       "Nachricht" : {
         "type" : "object",
         "properties" : {
@@ -4531,6 +4606,9 @@
           "adresse" : {
             "type" : "string"
           },
+          "aeltere" : {
+            "$ref" : "#/components/schemas/AeltereEmails"
+          },
           "benutzer" : {
             "type" : "string"
           },
@@ -4568,7 +4646,7 @@
             "format" : "int64"
           }
         },
-        "required" : [ "adresse", "benutzer", "id", "laeuft", "nurFuerMich", "port", "rechner", "uebersprungen", "verbundenAm", "verschluesselung", "zuGross" ]
+        "required" : [ "adresse", "aeltere", "benutzer", "id", "laeuft", "nurFuerMich", "port", "rechner", "uebersprungen", "verbundenAm", "verschluesselung", "zuGross" ]
       },
       "Postfachangaben" : {
         "type" : "object",
@@ -5069,7 +5147,7 @@
           },
           "grund" : {
             "type" : "string",
-            "enum" : [ "KEIN_BELEG", "NEWSLETTER", "WERBUNG", "ABSENDER", "ZU_GROSS" ]
+            "enum" : [ "KEIN_BELEG", "NEWSLETTER", "WERBUNG", "ABSENDER", "ZU_GROSS", "UNLESBAR" ]
           },
           "id" : {
             "type" : "string",
@@ -5366,6 +5444,12 @@
           "anzahl" : {
             "$ref" : "#/components/schemas/Anzahl"
           },
+          "ordner" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Vorschlagsordner"
+            }
+          },
           "vorschlaege" : {
             "type" : "array",
             "items" : {
@@ -5373,7 +5457,27 @@
             }
           }
         },
-        "required" : [ "anzahl", "vorschlaege" ]
+        "required" : [ "anzahl", "ordner", "vorschlaege" ]
+      },
+      "Vorschlagsordner" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "offen" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "ordner" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [ "id", "offen", "ordner" ]
       },
       "Widerspruch" : {
         "type" : "object",

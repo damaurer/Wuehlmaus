@@ -181,6 +181,9 @@ final class Ausgangsproxy implements AutoCloseable {
         backend.setSoTimeout(0);
         backend.setKeepAlive(true);
         ziel.setKeepAlive(true);
+        // Kurze Fragen und Antworten im Wechsel, wie bei Postfächern, warteten sonst jedes Mal aufeinander.
+        backend.setTcpNoDelay(true);
+        ziel.setTcpNoDelay(true);
         Thread zurueck = Thread.ofVirtual().name("ausgang-zurueck").start(() -> {
             try {
                 ziel.getInputStream().transferTo(backend.getOutputStream());

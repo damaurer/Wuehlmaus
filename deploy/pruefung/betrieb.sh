@@ -572,6 +572,8 @@ sleep 15 # Der zweite Abruf ist jetzt sicher vorbei.
 [ "$(sql "SELECT string_agg(betreff, ',') FROM email WHERE ergebnis = 'aufgenommen'")" = 'Deine Rechnung' ] ||
   fehler 'Eine E-Mail fehlt oder kommt doppelt.'
 [ "$(aus_quelle postfach)" = 1 ] || fehler 'Eine E-Mail wird zweimal eingelesen.'
+angemeldet -f "$adresse/api/postfaecher" | grep -q '"aeltere":{[^}]*"fertig":true' ||
+  fehler 'Ältere E-Mails werden nicht fertig nachgeholt.'
 uebersprungen=/api/postfaecher/$(sql 'SELECT id FROM postfach')/uebersprungen
 angemeldet -f "$adresse$uebersprungen" | grep -q '"betreff":"Neues im Herbst".*"grund":"NEWSLETTER"' ||
   fehler 'Werbung steht nicht in der Liste der übersprungenen E-Mails.'

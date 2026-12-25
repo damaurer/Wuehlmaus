@@ -50,7 +50,9 @@ class Uebersprungene implements Auftragsart {
         WERBUNG,
         /** Die Person hat es für diesen Absender so festgelegt */
         ABSENDER,
-        ZU_GROSS;
+        ZU_GROSS,
+        /** Der Mailserver gab ihren Inhalt nicht heraus */
+        UNLESBAR;
 
         String gespeichert() {
             return name().toLowerCase(Locale.ROOT);
@@ -100,7 +102,7 @@ class Uebersprungene implements Auftragsart {
     }
 
     /**
-     * Die zuletzt gelesenen zuerst.
+     * Die neuesten zuerst. Ein Datum in der Zukunft hat sich der Absender ausgedacht, dann zählt der Tag des Lesens.
      *
      * @param vor Id einer Nachricht, dann kommen nur ältere
      */
@@ -108,8 +110,10 @@ class Uebersprungene implements Auftragsart {
         return imPostfach(ich, postfach, () -> {
             List<Uebersprungen> emails = jdbc.sql("""
                             select * from email
-                             where postfach_id = :postfach and uid is not null and (:vor::uuid is null or id < :vor::uuid)
-                             order by id desc limit :anzahl
+                             where postfach_id = :postfach and uid is not null and (:vor::uuid is null
+                                 or (least(gesendet_am, gelesen_am), id)
+                                  < (select least(gesendet_am, gelesen_am), id from email where id = :vor::uuid))
+                             order by least(gesendet_am, gelesen_am) desc, id desc limit :anzahl
                             """)
                     .param("postfach", postfach)
                     .param("vor", vor)

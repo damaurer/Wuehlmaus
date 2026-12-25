@@ -1,13 +1,16 @@
 package io.github.damaurer.wuehlmaus.postfaecher;
 
 import io.github.damaurer.wuehlmaus.ablage.Pruefsumme;
+import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Aelterestand;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Anhang;
+import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Antwort;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Auftrag;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Fehler;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Fehlerart;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Gewuenscht;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Inhalt;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Kopf;
+import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Ordnername;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Ordnerstand;
 import io.github.damaurer.wuehlmaus.zugaenge.Ausgang;
 import java.io.BufferedInputStream;
@@ -50,15 +53,23 @@ class Abholung implements DisposableBean {
     interface Empfaenger {
 
         /** Ob die ganze Nachricht gebraucht wird. */
-        boolean will(Kopf kopf);
+        Antwort will(Kopf kopf) throws InterruptedException;
 
         void nimm(Kopf kopf, Nachricht nachricht) throws IOException, InterruptedException;
+
+        /** Der Mailserver nennt die Nachricht, gibt ihren Inhalt aber nicht heraus. */
+        void unlesbar(Kopf kopf);
 
         /** Eine gewünschte Nachricht liegt in keinem Ordner mehr. */
         void nichtGefunden(Gewuenscht gewuenscht);
 
         /** Der Ordner ist bis hierhin gelesen. */
         void stand(Ordnerstand stand);
+
+        /** Den Ordner gibt es, oder es gab ihn gerade noch, aber er ließ sich nicht öffnen. */
+        void ordnerFehlt(String name);
+
+        void aeltere(Aelterestand stand);
     }
 
     /** Eine Datei, die nur während {@link Empfaenger#nimm} da ist. */
@@ -130,6 +141,7 @@ class Abholung implements DisposableBean {
         var mail = new Socket(ausgang.proxy());
         try {
             // Den Namen löst der Ausgang auf.
+            mail.setTcpNoDelay(true);
             mail.connect(InetSocketAddress.createUnresolved(auftrag.rechner(), auftrag.port()), GEDULD_MILLIS);
             return mail;
         } catch (IOException e) {
@@ -141,6 +153,7 @@ class Abholung implements DisposableBean {
     private Socket verbindeAbholer(int art, String kennung) throws Gescheitert {
         var abholer = new Socket(Proxy.NO_PROXY);
         try {
+            abholer.setTcpNoDelay(true);
             abholer.connect(new InetSocketAddress(rechner, port), GEDULD_MILLIS);
             var aus = new DataOutputStream(abholer.getOutputStream());
             aus.writeByte(art);
@@ -160,11 +173,19 @@ class Abholung implements DisposableBean {
             switch (was) {
                 case Abrufsprache.NACHRICHT -> {
                     Kopf kopf = Abrufsprache.lies(ein, Kopf.class);
-                    boolean will = gespeichert(() -> empfaenger.will(kopf));
-                    aus.writeBoolean(will);
+                    Antwort antwort = gespeichert(() -> empfaenger.will(kopf));
+                    aus.writeByte(antwort.ordinal());
                     aus.flush();
-                    if (will) {
+                    if (antwort != Antwort.HOLEN) {
+                        continue;
+                    }
+                    if (ein.readBoolean()) {
                         nimm(kopf, ein, empfaenger);
+                    } else {
+                        gespeichert(() -> {
+                            empfaenger.unlesbar(kopf);
+                            return null;
+                        });
                     }
                 }
                 case Abrufsprache.NICHT_GEFUNDEN -> {
@@ -178,6 +199,20 @@ class Abholung implements DisposableBean {
                     Ordnerstand stand = Abrufsprache.lies(ein, Ordnerstand.class);
                     gespeichert(() -> {
                         empfaenger.stand(stand);
+                        return null;
+                    });
+                }
+                case Abrufsprache.ORDNER_FEHLT -> {
+                    Ordnername ordner = Abrufsprache.lies(ein, Ordnername.class);
+                    gespeichert(() -> {
+                        empfaenger.ordnerFehlt(ordner.name());
+                        return null;
+                    });
+                }
+                case Abrufsprache.AELTERE -> {
+                    Aelterestand stand = Abrufsprache.lies(ein, Aelterestand.class);
+                    gespeichert(() -> {
+                        empfaenger.aeltere(stand);
                         return null;
                     });
                 }

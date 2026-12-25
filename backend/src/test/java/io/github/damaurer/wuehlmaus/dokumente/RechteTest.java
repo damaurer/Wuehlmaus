@@ -88,6 +88,7 @@ class RechteTest {
             "POST /api/postfaecher",
             "PUT /api/postfaecher/{id}",
             "DELETE /api/postfaecher/{id}",
+            "PUT /api/postfaecher/{id}/aeltere",
             "POST /api/postfaecher/{id}/abruf",
             "GET /api/postfaecher/{id}/uebersprungen",
             "POST /api/postfaecher/{id}/uebersprungen/{email}/einlesen",
@@ -544,7 +545,8 @@ class RechteTest {
                 "merke_belege",
                 "nachrichtentext",
                 "selbst_geloescht",
-                "gestoerte_postfaecher");
+                "gestoerte_postfaecher",
+                "nachgeholte_postfaecher");
         assertThat(Zugriff.alsDienst(() -> jdbc.sql("""
                                 select p.proname from pg_proc p
                                  where p.pronamespace = 'public'::regnamespace and p.prosecdef
