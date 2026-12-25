@@ -20,6 +20,8 @@ import { Seite } from '../bausteine/seite';
 import { wessen } from '../dokumente/besitzer';
 import { Dokumentkarte } from '../dokumente/dokumentkarte';
 import { Faktkarte } from '../dokumente/faktkarte';
+import { Hochladeknoepfe } from '../hochladen/hochladeknoepfe';
+import { Hochladestand } from '../hochladen/hochladestand';
 import { Heimnetz } from '../rahmen/heimnetz';
 import { Aktionskarte } from './aktionskarte';
 import { Antworttext } from './antworttext';
@@ -51,7 +53,17 @@ const NICHTS_GEFUNDEN = 'Dazu habe ich nichts gefunden.';
 /** Gespräche mit dem Assistenten. Welches offen ist, steht als `gespraech` in der Adresse. */
 @Component({
   selector: 'app-assistent',
-  imports: [Aktionskarte, Antworttext, Dokumentkarte, Faktkarte, Knopf, RouterLink, Seite],
+  imports: [
+    Aktionskarte,
+    Antworttext,
+    Dokumentkarte,
+    Faktkarte,
+    Hochladeknoepfe,
+    Hochladestand,
+    Knopf,
+    RouterLink,
+    Seite,
+  ],
   templateUrl: './assistent.html',
   styleUrl: './assistent.css',
   host: { '(window:scroll)': 'merkeStelle()' },

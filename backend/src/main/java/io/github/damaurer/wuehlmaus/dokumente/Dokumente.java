@@ -138,7 +138,9 @@ public class Dokumente {
         /** Ein überwachter Ordner unter dem Eingang */
         EINGANGSORDNER,
         /** Ein Postfach, dessen Nachrichten die Wühlmaus selbst abruft */
-        POSTFACH
+        POSTFACH,
+        /** Aus dem Browser, von einer angemeldeten Person */
+        HOCHGELADEN
     }
 
     /**
@@ -156,7 +158,7 @@ public class Dokumente {
             @Nullable String quelle) {}
 
     /**
-     * @param name wie die Quelle heißt. Bei Bestand und Eingang steht das schon in der Art. Die Adresse eines
+     * @param name wie die Quelle heißt. Bei Bestand, Eingang und Hochgeladenem steht das schon in der Art. Die Adresse eines
      *     Postfachs erfährt nur, wem es gehört
      */
     public record Eingang(Quellenart quelle, @Nullable String name, Instant am) {}

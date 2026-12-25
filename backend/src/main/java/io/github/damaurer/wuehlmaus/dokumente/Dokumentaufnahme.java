@@ -103,6 +103,17 @@ public class Dokumentaufnahme {
                 .single();
     }
 
+    /** Die Quelle für alles, was jemand im Browser hochlädt. */
+    public UUID hochladequelle() {
+        jdbc.sql("""
+                        insert into quelle (art, name, erfasst_am) values ('hochgeladen', 'Hochgeladen', now())
+                        on conflict do nothing
+                        """).update();
+        return jdbc.sql("select id from quelle where art = 'hochgeladen'")
+                .query(UUID.class)
+                .single();
+    }
+
     /** Ob die Quelle schon einmal ganz durchgesehen ist. Bis dahin gehört alles darin zum Altbestand. */
     public boolean erfasst(UUID quelle) {
         return jdbc.sql("select erfasst_am is not null from quelle where id = ?")

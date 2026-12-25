@@ -126,13 +126,14 @@ class Nachrichtenaufnahme {
             UUID email = vermerke(postfach, kopf, nurFuerSie, pfad, original, nachricht.ausgelassen());
             abgelegte.forEach((inhalt, datei) -> {
                 UUID dokument = anlagen.nimmAuf(new Anlage(
-                        postfach.id(),
-                        kopf.schluessel() + ":" + inhalt,
-                        datei,
-                        selbst ? betreff : ohneEndung(datei.name()),
-                        postfach.person(),
-                        nurFuerSie,
-                        kopf.aelter()));
+                                postfach.id(),
+                                kopf.schluessel() + ":" + inhalt,
+                                datei,
+                                selbst ? betreff : ohneEndung(datei.name()),
+                                postfach.person(),
+                                nurFuerSie,
+                                kopf.aelter()))
+                        .dokument();
                 jdbc.sql("insert into email_dokument (email_id, dokument_id) values (?, ?) on conflict do nothing")
                         .params(email, dokument)
                         .update();

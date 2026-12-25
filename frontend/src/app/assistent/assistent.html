@@ -247,8 +247,10 @@
           @if (fehler()) {
             <p role="alert" class="hinweis">{{ t(fehler()) }}</p>
           }
+          <app-hochladestand />
           <label for="assistent-frage" class="unsichtbar">{{ t('chat.nachrichtAn') }}</label>
           <div class="zeile">
+            <app-hochladeknoepfe [knapp]="true" />
             <textarea
               #feld
               id="assistent-frage"

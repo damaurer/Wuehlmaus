@@ -912,7 +912,7 @@
     },
     "/api/einlesen/stand" : {
       "get" : {
-        "operationId" : "stand_1",
+        "operationId" : "stand_2",
         "responses" : {
           "200" : {
             "content" : {
@@ -1039,7 +1039,7 @@
         "tags" : [ "gespraeche-controller" ]
       },
       "post" : {
-        "operationId" : "beginne_2",
+        "operationId" : "beginne_3",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -1310,6 +1310,114 @@
           }
         },
         "tags" : [ "gruppen-controller" ]
+      }
+    },
+    "/api/hochladungen" : {
+      "post" : {
+        "operationId" : "beginne_2",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NeueHochladung"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Hochladebeginn"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "hochladungen-controller" ]
+      }
+    },
+    "/api/hochladungen/stapel/{stapel}" : {
+      "delete" : {
+        "operationId" : "brichAb_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "stapel",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "hochladungen-controller" ]
+      },
+      "get" : {
+        "operationId" : "stand_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "stapel",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Hochladestand"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "hochladungen-controller" ]
+      }
+    },
+    "/api/hochladungen/{id}/inhalt" : {
+      "put" : {
+        "operationId" : "nimmStueck",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "ab",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Hochladefortschritt"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "hochladungen-controller" ]
       }
     },
     "/api/ich/passwort" : {
@@ -3452,7 +3560,7 @@
           },
           "quelle" : {
             "type" : "string",
-            "enum" : [ "ORDNER", "BESTAND", "EINGANG", "EINGANGSORDNER", "POSTFACH" ]
+            "enum" : [ "ORDNER", "BESTAND", "EINGANG", "EINGANGSORDNER", "POSTFACH", "HOCHGELADEN" ]
           }
         },
         "required" : [ "am", "quelle" ]
@@ -4049,6 +4157,82 @@
         },
         "required" : [ "id", "mitglieder", "name" ]
       },
+      "Hochladebeginn" : {
+        "type" : "object",
+        "properties" : {
+          "empfangen" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "stueck" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "empfangen", "stueck" ]
+      },
+      "Hochladefortschritt" : {
+        "type" : "object",
+        "properties" : {
+          "empfangen" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "empfangen" ]
+      },
+      "Hochladeproblem" : {
+        "type" : "object",
+        "properties" : {
+          "grund" : {
+            "$ref" : "#/components/schemas/Text"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "grund", "name" ]
+      },
+      "Hochladestand" : {
+        "type" : "object",
+        "properties" : {
+          "anzahlProbleme" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "hilfsdateien" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "inArbeit" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "neu" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "offen" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "probleme" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Hochladeproblem"
+            }
+          },
+          "schonDa" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "anzahlProbleme", "hilfsdateien", "inArbeit", "neu", "offen", "probleme", "schonDa" ]
+      },
       "Inhaberwahl" : {
         "type" : "object",
         "properties" : {
@@ -4276,6 +4460,26 @@
         },
         "required" : [ "name" ]
       },
+      "NeueHochladung" : {
+        "type" : "object",
+        "properties" : {
+          "groesse" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "kennung" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "stapel" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "groesse", "kennung", "name", "stapel" ]
+      },
       "NeueNotiz" : {
         "type" : "object",
         "properties" : {
@@ -4297,7 +4501,7 @@
         "properties" : {
           "art" : {
             "type" : "string",
-            "enum" : [ "ORDNER", "BESTAND", "EINGANG", "EINGANGSORDNER", "POSTFACH" ]
+            "enum" : [ "ORDNER", "BESTAND", "EINGANG", "EINGANGSORDNER", "POSTFACH", "HOCHGELADEN" ]
           },
           "besitz" : {
             "type" : "string",
@@ -4699,7 +4903,7 @@
           },
           "art" : {
             "type" : "string",
-            "enum" : [ "ORDNER", "BESTAND", "EINGANG", "EINGANGSORDNER", "POSTFACH" ]
+            "enum" : [ "ORDNER", "BESTAND", "EINGANG", "EINGANGSORDNER", "POSTFACH", "HOCHGELADEN" ]
           },
           "besitz" : {
             "type" : "string",

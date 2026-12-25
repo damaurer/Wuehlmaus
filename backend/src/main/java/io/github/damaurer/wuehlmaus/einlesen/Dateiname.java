@@ -5,7 +5,7 @@ import java.util.Locale;
 import java.util.Set;
 
 /** Was der Name einer Datei oder eines Ordners verrät. */
-final class Dateiname {
+public final class Dateiname {
 
     private static final Set<String> VON_SYSTEMEN = Set.of(
             "thumbs.db",
@@ -36,10 +36,19 @@ final class Dateiname {
 
     /** Verstecktes, Papierkörbe und Hilfsdateien von Systemen, Sperrdateien von Office und halbe Downloads. */
     static boolean uebergehen(Ablagepfad pfad) {
-        String name = von(pfad).toLowerCase(Locale.ROOT);
-        return name.startsWith(".")
+        return uebergehen(von(pfad));
+    }
+
+    /** Dasselbe für einen Namen, der von woanders kommt. */
+    public static boolean uebergehen(String dateiname) {
+        String name = dateiname.toLowerCase(Locale.ROOT);
+        return ordnerUebergehen(dateiname)
                 || name.startsWith("~$")
-                || VON_SYSTEMEN.contains(name)
                 || UNFERTIG.contains(name.substring(name.lastIndexOf('.') + 1));
+    }
+
+    /** Ein Ordner namens „tmp“ ist dagegen keine halbe Datei. */
+    public static boolean ordnerUebergehen(String ordnername) {
+        return ordnername.startsWith(".") || VON_SYSTEMEN.contains(ordnername.toLowerCase(Locale.ROOT));
     }
 }

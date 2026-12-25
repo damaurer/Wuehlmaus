@@ -58,6 +58,9 @@ class EinstellungenOeffnen implements Springen {
             "(?:(?:eine|die) (?:neue |weitere )?quelle|(?:einen|den|unseren|meinen) (?:neuen |weiteren )?"
                     + "(?:überwachten ordner|(?:netzwerk|dokumenten)?scanner))(?: [\\p{L}\\d -]{1,60})?";
 
+    private static final String DATEI = "(?:(?:eine?n?|die|meine|mehrere|einige|neue) )?(?:ganzen? )?"
+            + "(?:dateien?|dokumente?|pdfs?|fotos?|bilder?|bild|scans?|ordner|zip(?:-(?:datei|archiv)e?n?)?)";
+
     private static final String POSTFACH = "(?:(?:ein|das|mein|unser)e? )?(?:neues |neuen |weiteres |weiteren )?"
             + "(?:(?:e-?mail-?)?(?:postfach|postfächer)|e-?mail-?konto)(?: (?:bei|von) [\\p{L}\\d. -]{1,40})?";
 
@@ -205,6 +208,14 @@ class EinstellungenOeffnen implements Springen {
                     true),
             new Weg(
                     Auftrag.muster(
+                            ANFANG + "lade? (?:bitte )?" + DATEI + " (?:hoch|rauf)",
+                            ANFANG + DATEI + " (?:hochladen|hinzufügen|einlesen lassen)",
+                            "ich (?:möchte|will|würde gerne?) " + DATEI + " hochladen"),
+                    Text.von("chat.weg.hochladen"),
+                    Sprungziel.EINGANG,
+                    false),
+            new Weg(
+                    Auftrag.muster(
                             ANFANG + "(?:verbinde?|füge?|richte?|binde?|trenne?|entferne?) (?:bitte )?" + POSTFACH
                                     + "(?: (?:hinzu|ein|an))?",
                             ANFANG + POSTFACH + " (?:verbinden|hinzufügen|einrichten|anbinden|trennen|entfernen)",
@@ -283,6 +294,9 @@ class EinstellungenOeffnen implements Springen {
                 "Füge eine neue Quelle hinzu",
                 "Überwache einen neuen Ordner",
                 "Wie kann ich einen Scanner anschließen?",
+                "Wie kann ich Dateien hochladen?",
+                "Ich möchte ein Dokument hochladen",
+                "Wo kann ich einen ganzen Ordner hochladen?",
                 "Verbinde mein Postfach",
                 "Wie kann ich ein neues E-Mail-Postfach verbinden?",
                 "Trenne mein Postfach bei GMX",

@@ -32,6 +32,17 @@ const TAKT = 20_000;
 const FESTE: Partial<Record<Quelle['art'], Schluessel>> = {
   EINGANG: 'dokument.quelle.eingang',
   BESTAND: 'dokument.quelle.bestand',
+  HOCHGELADEN: 'dokument.quelle.hochgeladen',
+};
+
+/** Was der Schalter tut, wo es kein Überwachen ist. */
+const SCHALTER: Partial<Record<Quelle['art'], Schluessel>> = {
+  POSTFACH: 'postfach.aktiv',
+  HOCHGELADEN: 'quellen.hochladen.aktiv',
+};
+const ABGESCHALTET: Partial<Record<Quelle['art'], Schluessel>> = {
+  POSTFACH: 'postfach.abgeschaltet',
+  HOCHGELADEN: 'quellen.hochladen.abgeschaltet',
 };
 
 /** Woher Dokumente kommen und ob dort alles läuft. Ordner richtet nur der Verwalter ein, Postfächer jede Person selbst. */
@@ -98,6 +109,10 @@ export class Quellen {
     return fest ? this.t(fest) : name;
   }
 
+  protected schaltertext({ art }: Quelle) {
+    return SCHALTER[art] ?? 'quellen.aktiv';
+  }
+
   protected istFest({ art }: Quelle) {
     return !!FESTE[art];
   }
@@ -145,9 +160,7 @@ export class Quellen {
       this.meldung.set(
         aktiv
           ? angabe('quellen.eingeschaltet', { name })
-          : angabe(quelle.art === 'POSTFACH' ? 'postfach.abgeschaltet' : 'quellen.abgeschaltet', {
-              name,
-            }),
+          : angabe(ABGESCHALTET[quelle.art] ?? 'quellen.abgeschaltet', { name }),
       );
     } catch (fehler) {
       schalter.checked = quelle.aktiv;

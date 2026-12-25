@@ -30,7 +30,7 @@
                   [checked]="quelle.aktiv"
                   (change)="schalte(quelle, schalter)"
                 />
-                {{ t(quelle.art === 'POSTFACH' ? 'postfach.aktiv' : 'quellen.aktiv') }}
+                {{ t(schaltertext(quelle)) }}
               </label>
             }
           </div>
@@ -66,11 +66,13 @@
             @if (quelle.letztesDokumentAm; as am) {
               <span>{{ t('quellen.letztesDokument', { zeitpunkt: zeitpunkt(am) }) }}</span>
             }
-            <span>{{
-              quelle.nachgesehenAm
-                ? t('quellen.nachgesehen', { zeitpunkt: zeitpunkt(quelle.nachgesehenAm) })
-                : t('quellen.nochNie')
-            }}</span>
+            @if (quelle.art !== 'HOCHGELADEN') {
+              <span>{{
+                quelle.nachgesehenAm
+                  ? t('quellen.nachgesehen', { zeitpunkt: zeitpunkt(quelle.nachgesehenAm) })
+                  : t('quellen.nochNie')
+              }}</span>
+            }
           </p>
           @if (quelle.art === 'POSTFACH') {
             @if (postfach(quelle); as postfach) {

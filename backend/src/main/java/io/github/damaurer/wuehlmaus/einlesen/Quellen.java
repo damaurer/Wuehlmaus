@@ -41,7 +41,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Woher Dokumente kommen: der Eingang, der Bestand und beliebig viele überwachte Ordner. Einrichten darf sie nur der
+ * Woher Dokumente kommen: der Eingang, der Browser, der Bestand und beliebig viele überwachte Ordner. Einrichten darf sie nur der
  * Verwalter. Wechselt selbst zu {@code Zugriff.alsDienst}.
  */
 @Component
@@ -74,7 +74,7 @@ public class Quellen {
     /**
      * Gezählt sind nur Dokumente, die die Person sehen darf.
      *
-     * @param pfad unter der Ablage oder unter dem Ordner für Quellen, fehlt bei Eingang und Bestand
+     * @param pfad unter der Ablage oder unter dem Ordner für Quellen, fehlt bei Eingang, Hochgeladenem und Bestand
      * @param person nur bei {@link Besitz#PERSON}
      * @param nachgesehenAm zuletzt ohne Fehler, auf die Minute genau. Fehlt vor dem ersten Mal
      * @param neu in den letzten 30 Tagen, ohne das, was beim ersten Durchsehen schon da war
@@ -166,7 +166,7 @@ public class Quellen {
                                      select from person where id = :ich and rolle = 'verwalter'))
                                and q.getrennt_am is null
                                and (q.art <> 'bestand' or :bestand)
-                             order by array_position(array['eingang', 'bestand'], q.art) nulls last, lower(q.name)
+                             order by array_position(array['eingang', 'hochgeladen', 'bestand'], q.art) nulls last, lower(q.name)
                             """)
                     .param("ich", ich)
                     .param("bestand", bestand.quelle().isPresent())
@@ -208,6 +208,7 @@ public class Quellen {
                         .filter(auskunft -> auskunft.art() == art)
                         .findFirst()
                         .flatMap(auskunft -> auskunft.problem(id));
+            case HOCHGELADEN -> dateiablage.hinweis();
             case EINGANG, EINGANGSORDNER -> dateiablage.hinweis().or(() -> eingangsueberwachung.problem(id));
         };
     }
@@ -358,9 +359,10 @@ public class Quellen {
         }));
     }
 
-    /** Eingang und Bestand gibt es schon, bevor dort zum ersten Mal etwas ankommt. */
+    /** Diese gibt es schon, bevor dort zum ersten Mal etwas ankommt. */
     private void legeFesteAn() {
         aufnahme.eingangsquelle();
+        aufnahme.hochladequelle();
         aufnahme.bestandsquelle();
     }
 

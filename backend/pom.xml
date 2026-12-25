@@ -22,6 +22,7 @@
         <spring-ai.version>2.1.1</spring-ai.version>
         <bouncycastle.version>1.87</bouncycastle.version>
         <tika.version>4.3.0</tika.version>
+        <commons-compress.version>1.28.0</commons-compress.version>
         <jsoup.version>1.24.1</jsoup.version>
         <jbig2.version>3.0.5</jbig2.version>
         <twelvemonkeys.version>3.15.3</twelvemonkeys.version>
@@ -145,6 +146,12 @@
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
             <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <!-- Entpackt hochgeladene ZIP-Archive. Tika bringt es ohnehin mit -->
+            <groupId>org.apache.commons</groupId>
+            <artifactId>commons-compress</artifactId>
+            <version>${commons-compress.version}</version>
         </dependency>
         <dependency>
             <!-- Rechnet Argon2 für Spring Security -->
