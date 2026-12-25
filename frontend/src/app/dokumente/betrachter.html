@@ -34,7 +34,7 @@
       </button>
     </div>
   }
-  @if (alsBild()) {
+  @if (alsBild() && !istRechnung()) {
     @if (!nurText()) {
       <div class="gruppe">
         <button
@@ -106,7 +106,7 @@
 }
 <p role="status" class="neben">{{ t(meldung()) }}</p>
 
-@if (nurText()) {
+@if (alsText()) {
   @if (textfehler()) {
     <p role="alert">{{ t('betrachter.textNichtGeladen') }}</p>
   } @else if (text(); as inhalt) {
@@ -118,9 +118,16 @@
       @if (inhalt.unsicher) {
         <p class="neben">{{ t('betrachter.unsicher') }}</p>
       }
-      <div #flaeche class="nur-text" dir="auto">
-        <app-markierter-text [text]="inhalt.text" [marken]="marken()" />
-      </div>
+      @if (istRechnung()) {
+        <p class="neben">{{ t('betrachter.rechnungsdaten') }}</p>
+        <div #flaeche>
+          <app-rechnungsansicht [text]="inhalt.text" [marken]="marken()" />
+        </div>
+      } @else {
+        <div #flaeche class="nur-text" dir="auto">
+          <app-markierter-text [text]="inhalt.text" [marken]="marken()" />
+        </div>
+      }
     }
   }
 } @else {

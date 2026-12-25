@@ -28,12 +28,20 @@ class SprachschluesselTest {
     /** Protokoll und Ausnahmen sieht nur, wer den Betrieb betreut. Beispiele sind Aufträge, die der Chat versteht. */
     private static final Pattern NICHT_IN_DER_OBERFLAECHE = Pattern.compile(
             "\\bLOG\\.|System\\.(?:out|err)|\\bthrow |Exception\\(|NichtErreichbar\\(|super\\(|BEISPIEL =|beispiele\\(\\) \\{");
-    /** Hier geht deutscher Text an das LLM oder ist seine Antwort, oder er beschreibt eine Bibliothek. */
-    private static final Set<String> FUER_DAS_LLM = Set.of(
+    /**
+     * Hier geht deutscher Text an das LLM oder ist seine Antwort, er beschreibt eine Bibliothek oder gehört zum Text
+     * eines Dokuments.
+     */
+    private static final Set<String> BLEIBT_DEUTSCH = Set.of(
             "Antworten.java",
             "Ersatzantwort.java",
             "Antwortpruefung.java",
             "Grundlagen.java",
+            "CiiRechnung.java",
+            "ERechnungLeser.java",
+            "Rechnungsansicht.java",
+            "Rechnungsfakten.java",
+            "UblRechnung.java",
             "Textlaenge.java",
             "Umwandler.java",
             "Verbindungstest.java");
@@ -83,7 +91,7 @@ class SprachschluesselTest {
     @Test
     void keinFertigerSatzStehtImQuelltext() {
         jedeQuelle((datei, quelltext) -> {
-            if (!FUER_DAS_LLM.contains(datei)) {
+            if (!BLEIBT_DEUTSCH.contains(datei)) {
                 assertThat(saetze(quelltext))
                         .as("%s: Der Satz gehört in frontend/src/sprachen/de.json, hierher Text.von(…)", datei)
                         .isEmpty();

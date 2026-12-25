@@ -14,6 +14,10 @@ import io.github.damaurer.wuehlmaus.modelle.Llm;
 import io.github.damaurer.wuehlmaus.modelle.LlmAttrappe;
 import io.github.damaurer.wuehlmaus.personen.Person;
 import io.github.damaurer.wuehlmaus.personen.Testanmeldung;
+import io.github.damaurer.wuehlmaus.texte.ERechnung;
+import io.github.damaurer.wuehlmaus.texte.ERechnungen;
+import io.github.damaurer.wuehlmaus.texte.Testrechnungen;
+import io.github.damaurer.wuehlmaus.texte.Testrechnungen.Gelesen;
 import io.github.damaurer.wuehlmaus.texte.TextGelesen;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -52,6 +56,9 @@ class FaktenTest {
 
     @Autowired
     private JdbcClient jdbc;
+
+    @Autowired
+    private ERechnungen rechnungen;
 
     @Autowired
     private TransactionTemplate transaktion;
@@ -176,6 +183,51 @@ class FaktenTest {
                 .containsExactly(tuple(false, erika, List.of(erika)));
     }
 
+    /** Der Aussteller ist fremd, und das LLM könnte höchstens etwas verfälschen. */
+    @Test
+    void eineXmlRechnungBrauchtKeinLlm() throws Exception {
+        Gelesen gelesen = Testrechnungen.lies(Testrechnungen.beispiel("xrechnung-ubl-discount.xml"));
+        server.fakten = antwort(angabe("betrag", "Falsch", "1.680,00 EUR", "", ""));
+        UUID dokument = daten.dokument(null, erika);
+        liesErneut(dokument, "struktur", gelesen.rechnung(), gelesen.seiten().toArray(String[]::new));
+
+        assertThat(fakten(dokument))
+                .extracting(Zeile::art, Zeile::bezeichnung, Zeile::wert, Zeile::pruefung, Zeile::fremd)
+                .contains(
+                        tuple("nummer", "Rechnungsnummer", "2026-000144", "text", false),
+                        tuple("betrag", "Zahlbetrag", "1.680,00 EUR", "text", false),
+                        tuple("frist", "Zahlbar bis", "08.09.2026", "text", false),
+                        tuple("iban", null, "DE02 1203 0000 0000 2020 51", "pruefziffer", true))
+                .doesNotHaveDuplicates();
+        assertThat(fakten(dokument)).extracting(Zeile::bezeichnung).doesNotContain("Falsch");
+        assertThat(Zugriff.alsDienst(() -> anzahl("""
+                        select count(*) from auftrag where art = 'fakten_auslesen' and angaben ->> 'dokument' = ?::text
+                        """, dokument))).isZero();
+    }
+
+    @Test
+    void beiZugferdLiestDasLlmNurDieSichtbarenSeiten() throws Exception {
+        Gelesen gelesen = Testrechnungen.lies(Testrechnungen.beispiel("xrechnung-ubl-discount.xml"));
+        ERechnung rechnung =
+                new ERechnung(2, "ZUGFeRD", false, gelesen.rechnung().angaben());
+        server.fakten = antwort(
+                angabe("betrag", "Summe", "1.680,00 EUR", "", ""), angabe("nummer", "Kundennummer", "4711-A", "", ""));
+        UUID dokument = daten.dokument(null, erika);
+        liesErneut(
+                dokument,
+                "textebene",
+                rechnung,
+                "Kundennummer 4711-A, Summe 1.680,00 EUR",
+                gelesen.seiten().getFirst());
+
+        assertThat(fakten(dokument))
+                .filteredOn(fakt -> fakt.seite() == 1)
+                .extracting(Zeile::bezeichnung)
+                .as("Den Betrag nennen die Daten schon, und zwar genauer")
+                .containsExactly("Kundennummer");
+        assertThat(server.faktenAnfragen.toString()).contains("4711-A").doesNotContain("Musterlieferant");
+    }
+
     @Test
     void aeltereWerteBleibenAlsVerlauf() throws Exception {
         server.fakten = antwort(angabe("betrag", "Miete", "900,00 EUR", "", ""));
@@ -231,6 +283,11 @@ class FaktenTest {
     }
 
     private void liesErneut(UUID dokument, String gewinnung, String... seiten) throws InterruptedException {
+        liesErneut(dokument, gewinnung, null, seiten);
+    }
+
+    private void liesErneut(UUID dokument, String gewinnung, @Nullable ERechnung rechnung, String... seiten)
+            throws InterruptedException {
         Zugriff.alsDienst(() -> transaktion.execute(status -> {
             jdbc.sql("delete from seite where dokument_id = ?").param(dokument).update();
             jdbc.sql("delete from textstand where dokument_id = ?")
@@ -245,6 +302,9 @@ class FaktenTest {
                             insert into textstand (dokument_id, sha256, ergebnis, unvollstaendig)
                             values (?, sha256('x'), 'gelesen', false)
                             """).param(dokument).update();
+            if (rechnung != null) {
+                Testrechnungen.speichere(rechnungen, dokument, rechnung);
+            }
             ereignisse.publishEvent(new TextGelesen(dokument));
             return true;
         }));

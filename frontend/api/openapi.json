@@ -766,6 +766,36 @@
         "tags" : [ "seitenansicht-controller" ]
       }
     },
+    "/api/dokumente/{nummer}/widersprueche" : {
+      "get" : {
+        "operationId" : "widersprueche",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Widerspruch"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "rechnungsvergleich-controller" ]
+      }
+    },
     "/api/einlesen/gescheitert" : {
       "get" : {
         "operationId" : "gescheiterte",
@@ -3504,6 +3534,10 @@
             "type" : "string",
             "format" : "date-time"
           },
+          "rechnungsseite" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "seiten" : {
             "type" : "integer",
             "format" : "int32"
@@ -4162,6 +4196,27 @@
         },
         "required" : [ "befehle", "dateien", "einrichtbar", "laeuft", "selberDatentraeger", "text", "zustand" ]
       },
+      "Sichtbar" : {
+        "type" : "object",
+        "properties" : {
+          "anfang" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "ende" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "seite" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "wert" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "anfang", "ende", "seite", "wert" ]
+      },
       "Sichtbarkeit" : {
         "type" : "object",
         "properties" : {
@@ -4664,6 +4719,34 @@
           }
         },
         "required" : [ "anzahl", "vorschlaege" ]
+      },
+      "Widerspruch" : {
+        "type" : "object",
+        "properties" : {
+          "anfang" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "aufSeite" : {
+            "$ref" : "#/components/schemas/Sichtbar"
+          },
+          "ende" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "feld" : {
+            "type" : "string",
+            "enum" : [ "RECHNUNGSNUMMER", "RECHNUNGSDATUM", "AUSSTELLER", "EMPFAENGER", "ZAHLBETRAG", "RECHNUNGSBETRAG", "NETTOBETRAG", "UMSATZSTEUER", "FAELLIG", "ABBUCHUNG", "IBAN", "IBAN_ABBUCHUNG", "VERWENDUNGSZWECK", "MANDATSREFERENZ", "GLAEUBIGER_ID", "STEUERNUMMER", "UMSATZSTEUER_ID", "KUNDENNUMMER", "VERTRAGSNUMMER", "BESTELLNUMMER", "ABRECHNUNGSOBJEKT" ]
+          },
+          "inDaten" : {
+            "type" : "string"
+          },
+          "seite" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "anfang", "ende", "feld", "inDaten", "seite" ]
       },
       "Zuruecksetzung" : {
         "type" : "object",

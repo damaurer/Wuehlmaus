@@ -510,6 +510,45 @@ describe('Dokumente', () => {
     });
   });
 
+  it('zeigen bei E-Rechnungen die Daten und was ihnen auf den Seiten widerspricht', async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    await oeffne('/dokumente/7');
+    await beantworte('/api/dokumente/7', einzelheiten);
+    await beantworte('/api/dokumente/7/inhalt', { ...inhalt, seiten: 2, rechnungsseite: 2 });
+    const daten = 'Rechnung\nIBAN: DE02 1203';
+    await beantworte('/api/dokumente/7/widersprueche', [
+      {
+        feld: 'IBAN',
+        inDaten: 'DE02 1203',
+        seite: 2,
+        anfang: 15,
+        ende: 24,
+        aufSeite: { wert: 'DE89 3704', seite: 1, anfang: 5, ende: 14 },
+      },
+      { feld: 'RECHNUNGSBETRAG', inDaten: '9,50 EUR', seite: 2, anfang: 0, ende: 8 },
+    ]);
+    await zeichne();
+    expect(text('app-rechnungsabgleich li')).toEqual([
+      'IBAN In den Daten: DE02 1203 Auf Seite 1: DE89 3704',
+      'Rechnungsbetrag In den Daten: 9,50 EUR Auf den Seiten steht dieser Wert nicht.',
+    ]);
+    expect(seite().querySelector('app-betrachter img')).not.toBeNull();
+
+    seite().querySelector<HTMLElement>('app-rechnungsabgleich li a')!.click();
+    await beantworte('/api/dokumente/7/seiten/2', {
+      text: daten,
+      wartet: false,
+      unsicher: false,
+      woerter: [],
+    });
+    await zeichne();
+    expect(text('app-rechnungsansicht mark')).toEqual(['DE02 1203']);
+    // Zu dieser Seite gibt es kein Bild, also auch nichts zu vergrößern.
+    expect(seite().querySelector('app-betrachter img')).toBeNull();
+    expect(knopf('Größer')).toBeUndefined();
+    expect(knopf('Nur Text')).toBeUndefined();
+  });
+
   it('nennen den Grund, wenn sich ein Dokument nicht lesen lässt', async () => {
     await oeffne('/dokumente/7');
     await beantworte('/api/dokumente/7', einzelheiten);

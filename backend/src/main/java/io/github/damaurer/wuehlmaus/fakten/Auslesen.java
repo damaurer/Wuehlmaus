@@ -58,13 +58,21 @@ class Auslesen implements Auftragsart {
     private static final int NUMMERN_HOECHSTENS = 10;
 
     private final Fakten fakten;
+    private final Rechnungsfakten rechnungsfakten;
     private final JdbcClient jdbc;
     private final Llm llm;
     private final Dokumentaufnahme aufnahme;
     private final Auftraege auftraege;
 
-    Auslesen(Fakten fakten, JdbcClient jdbc, Llm llm, Dokumentaufnahme aufnahme, Auftraege auftraege) {
+    Auslesen(
+            Fakten fakten,
+            Rechnungsfakten rechnungsfakten,
+            JdbcClient jdbc,
+            Llm llm,
+            Dokumentaufnahme aufnahme,
+            Auftraege auftraege) {
         this.fakten = fakten;
+        this.rechnungsfakten = rechnungsfakten;
         this.jdbc = jdbc;
         this.llm = llm;
         this.aufnahme = aufnahme;
@@ -109,11 +117,11 @@ class Auslesen implements Auftragsart {
         String fassung = angaben.get(FASSUNG);
         List<Seite> seiten = fakten.seiten(dokument, fassung).orElse(List.of());
         Stelle beginn = new Stelle(Integer.parseInt(angaben.get(SEITE)), Integer.parseInt(angaben.get(ZEICHEN)));
-        Textteil teil = Textteil.ab(beginn, seiten, zeichen());
+        Textteil teil = Textteil.ab(beginn, rechnungsfakten.ohneAnsicht(dokument, seiten), zeichen());
         if (teil.stuecke().isEmpty()) {
             return Abschluss.NICHTS;
         }
-        Ergebnis ergebnis = lies(teil, seiten, dokument, auftrag.versuch());
+        Ergebnis ergebnis = rechnungsfakten.ohneBekanntes(dokument, lies(teil, seiten, dokument, auftrag.versuch()));
         int nr = Integer.parseInt(angaben.get(TEIL));
         boolean altbestand = aufnahme.altbestand(dokument);
         return () -> {

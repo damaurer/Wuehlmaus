@@ -39,11 +39,15 @@
               {{ t('dokument.unvollstaendig') }}
             </p>
           }
+          @if (inhalt.value().rechnungsseite; as seite) {
+            <app-rechnungsabgleich [nummer]="nummer()!" [seite]="seite" (gezeigt)="zeigeStelle()" />
+          }
           @if (inhalt.value().seiten) {
             <app-betrachter
               [nummer]="nummer()!"
               [seiten]="inhalt.value().seiten"
               [alsBild]="inhalt.value().alsBild"
+              [rechnungsseite]="inhalt.value().rechnungsseite"
               [frage]="frage()"
               [startseite]="startseite()"
               [markiert]="markiert()"

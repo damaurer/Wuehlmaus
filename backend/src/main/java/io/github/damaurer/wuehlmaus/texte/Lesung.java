@@ -1,5 +1,7 @@
 package io.github.damaurer.wuehlmaus.texte;
 
+import io.github.damaurer.wuehlmaus.texte.ERechnung.Angabe;
+import io.github.damaurer.wuehlmaus.texte.ERechnung.Feld;
 import io.github.damaurer.wuehlmaus.texte.Erkennung.Wortlage;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
@@ -14,6 +16,7 @@ import org.jspecify.annotations.Nullable;
  *
  * @param mime am Inhalt erkannt, fehlt, wenn niemand hineingesehen hat
  * @param unvollstaendig eine Grenze war erreicht, oder ein Anhang ließ sich nicht lesen
+ * @param rechnung fehlt, wenn es keine E-Rechnung ist
  * @param vorschau erste Seite als JPEG, wenn das Format feste Seiten hat
  */
 record Lesung(
@@ -21,6 +24,7 @@ record Lesung(
         @Nullable String mime,
         boolean unvollstaendig,
         List<Seite> seiten,
+        @Nullable ERechnung rechnung,
         byte @Nullable [] vorschau) {
 
     /** Steht kleingeschrieben in der Datenbank. */
@@ -61,7 +65,7 @@ record Lesung(
     }
 
     static Lesung ohneText(Ergebnis ergebnis, @Nullable String mime) {
-        return new Lesung(ergebnis, mime, false, List.of(), null);
+        return new Lesung(ergebnis, mime, false, List.of(), null, null);
     }
 
     void schreibe(DataOutputStream ziel) throws IOException {
@@ -74,6 +78,7 @@ record Lesung(
             schreibe(ziel, seite.text().getBytes(StandardCharsets.UTF_8));
             Erkennung.schreibe(ziel, seite.woerter());
         }
+        schreibe(ziel, rechnung);
         schreibe(ziel, vorschau);
         ziel.flush();
     }
@@ -95,7 +100,45 @@ record Lesung(
                 mime == null ? null : new String(mime, StandardCharsets.UTF_8),
                 unvollstaendig,
                 seiten,
+                liesRechnung(quelle),
                 liesBytes(quelle));
+    }
+
+    private static void schreibe(DataOutputStream ziel, @Nullable ERechnung rechnung) throws IOException {
+        ziel.writeInt(rechnung == null ? 0 : rechnung.seite());
+        if (rechnung == null) {
+            return;
+        }
+        ziel.writeUTF(rechnung.format());
+        ziel.writeBoolean(rechnung.gutschrift());
+        ziel.writeInt(rechnung.angaben().size());
+        for (Angabe angabe : rechnung.angaben()) {
+            ziel.writeByte(angabe.feld().ordinal());
+            schreibe(ziel, angabe.wert().getBytes(StandardCharsets.UTF_8));
+            schreibe(ziel, angabe.vergleichswert().getBytes(StandardCharsets.UTF_8));
+            ziel.writeInt(angabe.anfang());
+            ziel.writeInt(angabe.ende());
+        }
+    }
+
+    private static @Nullable ERechnung liesRechnung(DataInputStream quelle) throws IOException {
+        int seite = quelle.readInt();
+        if (seite == 0) {
+            return null;
+        }
+        String format = quelle.readUTF();
+        boolean gutschrift = quelle.readBoolean();
+        int anzahl = quelle.readInt();
+        List<Angabe> angaben = new ArrayList<>();
+        for (int i = 0; i < anzahl; i++) {
+            angaben.add(new Angabe(
+                    Feld.values()[quelle.readByte()],
+                    new String(liesBytes(quelle), StandardCharsets.UTF_8),
+                    new String(liesBytes(quelle), StandardCharsets.UTF_8),
+                    quelle.readInt(),
+                    quelle.readInt()));
+        }
+        return new ERechnung(seite, format, gutschrift, angaben);
     }
 
     private static void schreibe(DataOutputStream ziel, byte @Nullable [] inhalt) throws IOException {

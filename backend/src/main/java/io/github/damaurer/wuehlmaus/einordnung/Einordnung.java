@@ -14,6 +14,9 @@ import io.github.damaurer.wuehlmaus.modelle.Ersatzbetrieb;
 import io.github.damaurer.wuehlmaus.modelle.Ersatzbetrieb.Modellwahl;
 import io.github.damaurer.wuehlmaus.modelle.LlmNichtBereit;
 import io.github.damaurer.wuehlmaus.suche.Bestaetigte;
+import io.github.damaurer.wuehlmaus.texte.ERechnung.Angabe;
+import io.github.damaurer.wuehlmaus.texte.ERechnung.Feld;
+import io.github.damaurer.wuehlmaus.texte.ERechnungen;
 import io.github.damaurer.wuehlmaus.texte.TextGelesen;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -65,9 +68,13 @@ class Einordnung implements Auftragsart {
     /** Deutsche Texte mit vielen Zahlen brauchen je Token nur so viele Zeichen. */
     private static final double ZEICHEN_JE_TOKEN = 2.5;
 
+    /** Steht auch in V24__einordnung.sql. */
+    private static final String ART_RECHNUNG = "Rechnung";
+
     private record Seite(String text, boolean vollstaendig) {}
 
     private final JdbcClient jdbc;
+    private final ERechnungen rechnungen;
     private final Zuordnungen zuordnungen;
     private final Kategorien kategorien;
     private final Bestaetigte bestaetigte;
@@ -79,6 +86,7 @@ class Einordnung implements Auftragsart {
 
     Einordnung(
             JdbcClient jdbc,
+            ERechnungen rechnungen,
             Zuordnungen zuordnungen,
             Kategorien kategorien,
             Bestaetigte bestaetigte,
@@ -88,6 +96,7 @@ class Einordnung implements Auftragsart {
             Auftraege auftraege,
             @Value("${wuehlmaus.zeitzone}") ZoneId zeitzone) {
         this.jdbc = jdbc;
+        this.rechnungen = rechnungen;
         this.zuordnungen = zuordnungen;
         this.kategorien = kategorien;
         this.bestaetigte = bestaetigte;
@@ -185,7 +194,7 @@ class Einordnung implements Auftragsart {
                 kategorien.mitUmfang(),
                 LocalDate.now(zeitzone),
                 zuordnungen.quellenbesitz(dokument).orElse(null));
-        Angaben angaben = frage(pruefung, modell);
+        Angaben angaben = mitRechnung(dokument, frage(pruefung, modell));
         if (!pruefung.brauchbar(angaben)) {
             if (versuch == 1) {
                 throw new IllegalStateException("Das LLM hat keine brauchbare Antwort gegeben");
@@ -207,10 +216,25 @@ class Einordnung implements Auftragsart {
                 .orElse(Angaben.KEINE);
     }
 
+    private Angaben mitRechnung(UUID dokument, Angaben angaben) {
+        return rechnungen
+                .zu(dokument)
+                .map(rechnung -> angaben.mitRechnung(
+                        ART_RECHNUNG,
+                        rechnung.erste(Feld.AUSSTELLER).map(Angabe::wert).orElse(""),
+                        rechnung.erste(Feld.RECHNUNGSDATUM)
+                                .map(Angabe::vergleichswert)
+                                .orElse(null)))
+                .orElse(angaben);
+    }
+
+    /** Die lesbare Ansicht einer E-Rechnung zuerst, denn sie sagt das Wichtigste gleich am Anfang. */
     private List<Seite> seiten(UUID dokument) {
         return jdbc.sql("""
-                        select left(text, :zeichen) as text, length(text) <= :zeichen as vollstaendig from seite
-                         where dokument_id = :dokument and text <> '' and nr <= :seiten order by nr
+                        select left(s.text, :zeichen) as text, length(s.text) <= :zeichen as vollstaendig
+                          from seite s left join erechnung r on r.dokument_id = s.dokument_id and r.seite = s.nr
+                         where s.dokument_id = :dokument and s.text <> '' and (s.nr <= :seiten or r.seite is not null)
+                         order by r.seite is null, s.nr
                         """)
                 .param("zeichen", ZEICHEN_JE_SEITE)
                 .param("dokument", dokument)

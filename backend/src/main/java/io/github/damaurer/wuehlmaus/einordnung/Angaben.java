@@ -1,6 +1,7 @@
 package io.github.damaurer.wuehlmaus.einordnung;
 
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -21,6 +22,25 @@ record Angaben(
     static final Angaben KEINE = new Angaben("", "", "", "", "", "", "", "", "", false);
 
     private static final JsonMapper JSON = new JsonMapper();
+
+    /**
+     * Bei einer E-Rechnung stehen Aussteller und Datum in ihren Daten. Dagegen zählt die Antwort des LLM nicht.
+     *
+     * @param datum fehlt, wenn es sich nicht lesen ließ
+     */
+    Angaben mitRechnung(String art, String aussteller, @Nullable String datum) {
+        return new Angaben(
+                art,
+                aussteller.isEmpty() ? absender : aussteller,
+                datum == null ? this.datum : datum,
+                titel,
+                besitzer,
+                stelle,
+                kategorie,
+                alternative,
+                jahr,
+                sicher);
+    }
 
     /** Manche Server erzwingen kein Format. Dann steht oft noch etwas um das JSON herum. */
     static Optional<Angaben> lies(String antwort) {

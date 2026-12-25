@@ -193,6 +193,9 @@ class RechteTest {
                             "GET /api/dokumente/{nummer}/fakten",
                             List.of(geheim -> get("/api/dokumente/" + geheim.nummer() + "/fakten"))),
                     Map.entry(
+                            "GET /api/dokumente/{nummer}/widersprueche",
+                            List.of(geheim -> get("/api/dokumente/" + geheim.nummer() + "/widersprueche"))),
+                    Map.entry(
                             "PUT /api/dokumente/{nummer}/fakten/{id}/pruefung",
                             // Der Fakt hat die Id des Dokuments.
                             List.of(geheim -> put("/api/dokumente/" + geheim.nummer() + "/fakten/" + geheim.id()
@@ -536,6 +539,11 @@ class RechteTest {
         daten.aendere(
                 "insert into seite (dokument_id, nr, text, gewinnung) values (?, 1, ?, 'struktur')", dokument, INHALT);
         daten.aendere("insert into abschnitt (dokument_id, seite, nr, text) values (?, 1, 1, ?)", dokument, INHALT);
+        // Auf der ersten Seite gäbe es sonst kein Bild mehr.
+        daten.aendere("insert into seite (dokument_id, nr, text, gewinnung) values (?, 2, 'x', 'struktur')", dokument);
+        daten.aendere(
+                "insert into erechnung (dokument_id, seite, format, gutschrift, angaben) values (?, 2, 'x', false, '[]')",
+                dokument);
         daten.aendere("""
                 insert into fakt (id, dokument_id, seite, anfang, ende, art, bezeichnung, wert, vergleichswert, pruefung)
                 values (?, ?, 1, 0, 5, 'sonstiges', 'Tier', 'Zaunk', 'ZAUNK', 'text')
