@@ -61,6 +61,8 @@ class EinstellungenOeffnen implements Springen {
     private static final String POSTFACH = "(?:(?:ein|das|mein|unser)e? )?(?:neues |neuen |weiteres |weiteren )?"
             + "(?:(?:e-?mail-?)?(?:postfach|postfächer)|e-?mail-?konto)(?: (?:bei|von) [\\p{L}\\d. -]{1,40})?";
 
+    private static final String MAILS = "(?:e-?mails?|mails?|newsletter|werbung|werbemails?)";
+
     private static final String AENDERUNG =
             "(?:(?:das|es|alles)|(?:die|deine|meine) (?:letzten? )?änderung(?:en)?|die letzte aktion)";
 
@@ -211,6 +213,20 @@ class EinstellungenOeffnen implements Springen {
                     false),
             new Weg(
                     Auftrag.muster(
+                            "welche " + MAILS + " hast du (?:nicht eingelesen|(?:heute |zuletzt )?übersprungen)",
+                            ANFANG + "(?:öffne|zeige?)(?: mir)?(?: bitte)? (?:die |alle )?übersprungenen? " + MAILS
+                                    + "(?: an)?",
+                            ANFANG + "(?:die |alle )?übersprungenen? " + MAILS + " (?:öffnen|zeigen|anzeigen|ansehen)",
+                            "wo (?:sind|finde ich|stehen) (?:die )?übersprungenen? " + MAILS,
+                            ANFANG + "(?:überspringe?|ignoriere?) (?:bitte )?(?:immer |künftig )?(?:alle |die )?"
+                                    + MAILS + "(?: (?:von|vom) .{1,60})?",
+                            ANFANG + "(?:alle |die )?" + MAILS + "(?: (?:von|vom) .{1,60})? (?:immer |künftig )?"
+                                    + "(?:überspringen|ignorieren)"),
+                    Text.von("chat.weg.uebersprungen"),
+                    Sprungziel.UEBERSPRUNGEN,
+                    false),
+            new Weg(
+                    Auftrag.muster(
                             "einstellungen",
                             ANFANG + "(?:öffne|zeige?)(?: mir)?(?: bitte)? (?:die |deine )?einstellungen(?: an)?",
                             ANFANG + "(?:die )?einstellungen (?:öffnen|zeigen|anzeigen|ändern)",
@@ -264,6 +280,9 @@ class EinstellungenOeffnen implements Springen {
                 "Wie kann ich ein neues E-Mail-Postfach verbinden?",
                 "Trenne mein Postfach bei GMX",
                 "Kannst du meine E-Mails einlesen?",
+                "Welche E-Mails hast du übersprungen?",
+                "Zeig mir die übersprungenen E-Mails",
+                "Überspringe Newsletter von Stadtwerke",
                 "Öffne die Einrichtung",
                 "Setze die Einrichtung fort",
                 "Mach jetzt eine Sicherung",

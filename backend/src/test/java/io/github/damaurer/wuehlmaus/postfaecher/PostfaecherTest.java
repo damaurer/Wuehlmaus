@@ -2,6 +2,7 @@ package io.github.damaurer.wuehlmaus.postfaecher;
 
 import static io.github.damaurer.wuehlmaus.personen.Testanmeldung.angemeldet;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -30,6 +31,12 @@ import io.github.damaurer.wuehlmaus.postfaecher.EmailsController.Email;
 import io.github.damaurer.wuehlmaus.postfaecher.Postfaecher.Postfach;
 import io.github.damaurer.wuehlmaus.postfaecher.Postfaecher.Postfachangaben;
 import io.github.damaurer.wuehlmaus.postfaecher.Postfaecher.Postfachuebersicht;
+import io.github.damaurer.wuehlmaus.postfaecher.Uebersprungene.Absenderregel;
+import io.github.damaurer.wuehlmaus.postfaecher.Uebersprungene.Grund;
+import io.github.damaurer.wuehlmaus.postfaecher.Uebersprungene.NeueAbsenderregel;
+import io.github.damaurer.wuehlmaus.postfaecher.Uebersprungene.Uebersprungen;
+import io.github.damaurer.wuehlmaus.postfaecher.Uebersprungene.Uebersprungenseite;
+import io.github.damaurer.wuehlmaus.postfaecher.Uebersprungene.Wunsch;
 import jakarta.mail.Flags;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -112,6 +119,9 @@ class PostfaecherTest {
     @Autowired
     private Quellen quellen;
 
+    @Autowired
+    private Uebersprungene uebersprungene;
+
     private Testdokumente daten;
     private UUID erika;
     private UUID max;
@@ -155,11 +165,11 @@ class PostfaecherTest {
 
         assertThat(titel(id)).containsExactlyInAnyOrder("Rechnung", "Brief");
         assertThat(Testmailserver.abbild(alle)).isEqualTo(vorher);
-        // Von der Nachricht ohne Beleg bleibt nichts übrig, woran man sie erkennt.
-        assertThat(anzahl(
-                        "select count(*) from email where postfach_id = ? and num_nonnulls(absender, betreff, pfad) = 0",
-                        id))
-                .isOne();
+        // Von der Nachricht ohne Beleg merkt sich die Wühlmaus nur, was in der Liste steht.
+        assertThat(uebersprungene(erika, id))
+                .extracting(Uebersprungen::betreff, Uebersprungen::absender, Uebersprungen::grund)
+                .containsExactly(tuple("Hallo", "Lina <lina@example.com>", Grund.KEIN_BELEG));
+        assertThat(postfach(erika).uebersprungen()).isOne();
 
         UUID dokument = dokument("Strom " + marke);
         Einzelheiten einzelheiten = einzelheiten(erika, dokument);
@@ -447,6 +457,213 @@ class PostfaecherTest {
         warteBis(() -> assertThat(quelle(erika).problem()).isNull());
     }
 
+    @Test
+    void werbungStehtMitGrundInDerListeUndLaesstSichDochEinlesen() throws Exception {
+        String katalog = alsNewsletter(mitAnhang("Unser Katalog", "Katalog.txt", "Katalog " + marke));
+        Testmailserver.lege(posteingang, alsNewsletter(einfach("Neues im Herbst", "Bunte Blätter " + marke)));
+        long uid = Testmailserver.lege(posteingang, katalog);
+        // Auch Rechnungen tragen oft einen Abmeldelink.
+        Testmailserver.lege(posteingang, alsNewsletter(mitAnhang("Deine Rechnung", "a.txt", "Strom " + marke)));
+        verbinde(erika, angaben(true), 204);
+        UUID id = postfach(erika).id();
+        warteBis(() -> assertThat(eingelesen(id)).isEqualTo(3));
+        assertThat(titel(id)).containsExactly("a");
+        assertThat(uebersprungene(erika, id))
+                .extracting(Uebersprungen::betreff, Uebersprungen::adresse, Uebersprungen::grund)
+                .containsExactly(
+                        tuple("Unser Katalog", "rechnung@example.com", Grund.NEWSLETTER),
+                        tuple("Neues im Herbst", "lina@example.com", Grund.NEWSLETTER));
+
+        // Der Katalog liegt inzwischen im Papierkorb. Der Newsletter ist noch dort, wo er war.
+        List<Uebersprungen> liste = uebersprungene(erika, id);
+        String stand =
+                "select string_agg(name || letzte_uid, ',' order by name) from postfach_ordner where postfach_id = ?";
+        String vorher = text(stand, id);
+        Testmailserver.loesche(posteingang, uid);
+        Testmailserver.lege(server.ordner(konto, "Papierkorb"), katalog);
+        for (Uebersprungen eine : liste) {
+            liesDochEin(erika, id, eine.id(), 204);
+        }
+        warteBis(() -> assertThat(uebersprungene(erika, id)).isEmpty());
+        assertThat(titel(id)).containsExactlyInAnyOrder("a", "Katalog", "Neues im Herbst");
+        assertThat(emails(erika, dokument("Katalog " + marke), 200))
+                .singleElement()
+                .satisfies(email -> {
+                    assertThat(email.postfach()).isEqualTo(id);
+                    assertThat(email.adresse()).isEqualTo("rechnung@example.com");
+                });
+        assertThat(text(stand, id)).isEqualTo(vorher);
+        liesDochEin(erika, id, liste.getFirst().id(), 404);
+        abgerufen(id);
+        assertThat(titel(id)).hasSize(3);
+    }
+
+    @Test
+    void wasNichtMehrImPostfachLiegtSagtDieListe() throws Exception {
+        Testmailserver.lege(posteingang, einfach("Hallo", "Bis Freitag " + marke));
+        verbinde(erika, angaben(true), 204);
+        UUID id = postfach(erika).id();
+        warteBis(() -> assertThat(uebersprungene(erika, id)).hasSize(1));
+        posteingang.deleteAllMessages();
+        UUID email = uebersprungene(erika, id).getFirst().id();
+        sende(erika, put("/api/quellen/{id}/aktiv", id), Map.of("aktiv", false), 204);
+        assertThat(fehler(liesDochEin(erika, id, email, 409))).contains("abgeschaltet");
+        assertThat(uebersprungene(erika, id).getFirst().wunsch()).isNull();
+        sende(erika, put("/api/quellen/{id}/aktiv", id), Map.of("aktiv", true), 204);
+        liesDochEin(erika, id, email, 204);
+        warteBis(() -> assertThat(uebersprungene(erika, id))
+                .singleElement()
+                .extracting(Uebersprungen::wunsch)
+                .isEqualTo(Wunsch.NICHT_GEFUNDEN));
+        assertThat(quelle(erika).problem()).isNull();
+    }
+
+    @Test
+    void absenderLassenSichDauerhaftZulassenUndUeberspringen() throws Exception {
+        verbinde(erika, angaben(true), 204);
+        UUID id = postfach(erika).id();
+        merke(erika, id, "Lina@Example.com", true, 204);
+        merke(erika, id, "rechnung@example.com", false, 204);
+        Testmailserver.lege(posteingang, alsNewsletter(einfach("Neues", "Vom Hof " + marke)));
+        Testmailserver.lege(posteingang, mitAnhang("Rechnung", "Rechnung.txt", "Strom " + marke));
+        abgerufen(id);
+        assertThat(titel(id)).containsExactly("Neues");
+        assertThat(uebersprungene(erika, id))
+                .extracting(Uebersprungen::betreff, Uebersprungen::grund)
+                .containsExactly(tuple("Rechnung", Grund.ABSENDER));
+
+        // Ein Wunsch zählt mehr als die Regel. Vergessen gilt für alles, was danach kommt.
+        liesDochEin(erika, id, uebersprungene(erika, id).getFirst().id(), 204);
+        warteBis(() -> assertThat(titel(id)).contains("Rechnung"));
+        assertThat(emails(erika, dokument("Strom " + marke), 200))
+                .singleElement()
+                .extracting(Email::absenderEinlesen)
+                .isEqualTo(false);
+        Absenderregel regel = absender(erika, id).getLast();
+        assertThat(regel.adresse()).isEqualTo("rechnung@example.com");
+        sende(erika, delete("/api/postfaecher/{id}/absender/{regel}", id, regel.id()), null, 204);
+        Testmailserver.lege(posteingang, mitAnhang("Rechnung", "Gas.txt", "Gas " + marke));
+        abgerufen(id);
+        assertThat(titel(id)).contains("Gas");
+        merke(erika, id, "keine Adresse", true, 400);
+        assertThat(anzahl("select count(*) from protokoll where vorgang_id = ? and nachher::text like '%example%'", id))
+                .isZero();
+    }
+
+    @Test
+    void dieListeSiehtNurWemDasPostfachGehoert() throws Exception {
+        Testmailserver.lege(posteingang, einfach("Vertraulich", "Bis Freitag " + marke));
+        // Auch wenn alle die Dokumente sehen
+        verbinde(erika, angaben(false), 204);
+        UUID id = postfach(erika).id();
+        warteBis(() -> assertThat(uebersprungene(erika, id)).hasSize(1));
+        merke(erika, id, "lina@example.com", false, 204);
+        UUID email = uebersprungene(erika, id).getFirst().id();
+        UUID regel = absender(erika, id).getFirst().id();
+        for (Rolle rolle : Rolle.values()) {
+            sende(max, rolle, get("/api/postfaecher/{id}/uebersprungen", id), null, 404);
+            sende(max, rolle, post("/api/postfaecher/{id}/uebersprungen/{email}/einlesen", id, email), null, 404);
+            sende(max, rolle, get("/api/postfaecher/{id}/absender", id), null, 404);
+            sende(
+                    max,
+                    rolle,
+                    put("/api/postfaecher/{id}/absender", id),
+                    new NeueAbsenderregel("x@example.com", true),
+                    404);
+            sende(max, rolle, delete("/api/postfaecher/{id}/absender/{regel}", id, regel), null, 404);
+        }
+        for (String abfrage : List.of(
+                "select count(*) from email where postfach_id = ?",
+                "select count(*) from absenderregel where postfach_id = ?")) {
+            assertThat(Zugriff.alsPerson(
+                            max,
+                            () -> jdbc.sql(abfrage).param(id).query(Long.class).single()))
+                    .isZero();
+        }
+
+        // Ein eigenes Postfach öffnet kein fremdes.
+        String vonMax = "max-" + marke + "@example.org";
+        server.konto(vonMax);
+        verbinde(max, angaben(vonMax, Testmailserver.PASSWORT, true, server.port(), Verschluesselung.TLS), 204);
+        UUID seins = postfach(max).id();
+        liesDochEin(max, seins, email, 404);
+        sende(max, delete("/api/postfaecher/{id}/absender/{regel}", seins, regel), null, 404);
+        assertThat(uebersprungene(erika, id).getFirst().wunsch()).isNull();
+        assertThat(absender(erika, id)).hasSize(1);
+    }
+
+    @Test
+    void nachNeunzigTagenUndNachDemTrennenBleibtNurDerSchluessel() throws Exception {
+        for (int nr = 0; nr < 52; nr++) {
+            Testmailserver.lege(posteingang, einfach("Nr. " + nr, "Hallo " + marke));
+        }
+        verbinde(erika, angaben(true), 204);
+        UUID id = postfach(erika).id();
+        warteBis(() -> assertThat(postfach(erika).uebersprungen()).isEqualTo(52));
+        List<Uebersprungen> neueste = uebersprungene(erika, id);
+        assertThat(neueste)
+                .hasSize(50)
+                .first()
+                .extracting(Uebersprungen::betreff)
+                .isEqualTo("Nr. 51");
+        Uebersprungenseite aeltere = json.readValue(
+                sende(
+                        erika,
+                        get("/api/postfaecher/{id}/uebersprungen", id)
+                                .param("vor", neueste.getLast().id().toString()),
+                        null,
+                        200),
+                Uebersprungenseite.class);
+        assertThat(aeltere.weitere()).isFalse();
+        assertThat(aeltere.emails()).extracting(Uebersprungen::betreff).containsExactly("Nr. 1", "Nr. 0");
+
+        aendere(
+                "update email set gelesen_am = now() - interval '91 days' where postfach_id = ? and betreff <> 'Nr. 7'",
+                id);
+        alsDienst(() -> {
+            uebersprungene.fuehreAus(null).speichere();
+            return null;
+        });
+        assertThat(uebersprungene(erika, id)).extracting(Uebersprungen::betreff).containsExactly("Nr. 7");
+        abgerufen(id);
+        assertThat(postfach(erika).uebersprungen()).isOne();
+
+        sende(erika, delete("/api/postfaecher/{id}", id), null, 204);
+        assertThat(anzahl("select count(*) from email where postfach_id = ?", id))
+                .isEqualTo(52);
+        assertThat(anzahl("""
+                        select count(*) from email where postfach_id = ?
+                           and num_nonnulls(absender, adresse, betreff, gesendet_am, nachricht_id, ordner, uid) > 0
+                        """, id)).isZero();
+    }
+
+    private List<Uebersprungen> uebersprungene(UUID person, UUID postfach) throws Exception {
+        String antwort = sende(person, get("/api/postfaecher/{id}/uebersprungen", postfach), null, 200);
+        return json.readValue(antwort, Uebersprungenseite.class).emails();
+    }
+
+    private String liesDochEin(UUID person, UUID postfach, UUID email, int erwartet) throws Exception {
+        return sende(
+                person, post("/api/postfaecher/{id}/uebersprungen/{email}/einlesen", postfach, email), null, erwartet);
+    }
+
+    private List<Absenderregel> absender(UUID person, UUID postfach) throws Exception {
+        String antwort = sende(person, get("/api/postfaecher/{id}/absender", postfach), null, 200);
+        return List.of(json.readValue(antwort, Absenderregel[].class));
+    }
+
+    private void merke(UUID person, UUID postfach, String adresse, boolean einlesen, int erwartet) throws Exception {
+        sende(
+                person,
+                put("/api/postfaecher/{id}/absender", postfach),
+                new NeueAbsenderregel(adresse, einlesen),
+                erwartet);
+    }
+
+    private static String alsNewsletter(String nachricht) {
+        return "List-Unsubscribe: <https://example.com/abmelden>\n" + nachricht;
+    }
+
     private String neuigkeiten(UUID person) throws Exception {
         return mockMvc.perform(get("/api/neuigkeiten").with(angemeldet(person, Rolle.NUTZER)))
                 .andReturn()
@@ -575,6 +792,11 @@ class PostfaecherTest {
 
     private long anzahl(String abfrage, Object... werte) {
         return alsDienst(() -> jdbc.sql(abfrage).params(werte).query(Long.class).single());
+    }
+
+    private String text(String abfrage, Object... werte) {
+        return alsDienst(
+                () -> jdbc.sql(abfrage).params(werte).query(String.class).single());
     }
 
     private void aendere(String befehl, Object... werte) {

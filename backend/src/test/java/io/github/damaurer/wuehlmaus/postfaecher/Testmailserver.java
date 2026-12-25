@@ -131,6 +131,11 @@ final class Testmailserver implements AutoCloseable {
         return ordner.appendMessage(nachricht(nachricht), kennzeichen, Date.from(ankunft));
     }
 
+    static void loesche(MailFolder ordner, long uid) throws Exception {
+        ordner.setFlags(new Flags(Flags.Flag.DELETED), true, uid, null, true);
+        ordner.expunge();
+    }
+
     static MimeMessage nachricht(String text) throws MessagingException {
         return new MimeMessage(
                 Session.getInstance(new Properties()),

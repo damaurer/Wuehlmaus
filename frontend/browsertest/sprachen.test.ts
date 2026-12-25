@@ -153,6 +153,35 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
       await expect(page.locator('app-postfach-formular select')).toBeVisible();
       await istBenutzbar(page, code, richtung);
 
+      await page.route('**/api/postfaecher', (route) =>
+        route.fulfill({
+          json: {
+            moeglich: true,
+            postfaecher: ['q1', 'q2'].map((id) => ({ id, adresse: `${id}@example.org` })),
+          },
+        }),
+      );
+      await page.route('**/api/postfaecher/q1/*', (route) => {
+        const adresse = 'neues@example.com';
+        const email = { absender: `Laden <${adresse}>`, betreff: 'Nur heute', grund: 'NEWSLETTER' };
+        return route.fulfill({
+          json: route.request().url().endsWith('/absender')
+            ? [{ id: 'r', adresse: 'bank@example.com', einlesen: true }]
+            : {
+                emails: [
+                  { ...email, id: 'a', adresse },
+                  { ...email, id: 'b', wunsch: 'NICHT_GEFUNDEN' },
+                ],
+                weitere: true,
+              },
+        });
+      });
+      await page.goto('/quellen/uebersprungen');
+      await page.locator('main li button').nth(1).click();
+      await expect(page.locator('main li [role=group]')).toBeVisible();
+      await istBenutzbar(page, code, richtung);
+      await page.unrouteAll();
+
       await page.goto('/dokumente?wer=alle&frage=Laubbläser');
       await page
         .locator('main li')

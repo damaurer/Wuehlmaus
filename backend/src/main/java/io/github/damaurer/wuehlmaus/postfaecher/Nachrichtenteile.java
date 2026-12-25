@@ -75,6 +75,8 @@ final class Nachrichtenteile implements AutoCloseable {
     private static final Set<String> BILDER =
             Set.of("jpg", "jpeg", "png", "tif", "tiff", "heic", "heif", "webp", "bmp", "gif", "jp2");
 
+    private static final Set<String> MASSENSENDUNG = Set.of("bulk", "list");
+
     /** Kleiner sind nur Logos und Zählpixel. */
     private static final int BILD_MINDESTENS = 5 * 1024;
 
@@ -120,8 +122,10 @@ final class Nachrichtenteile implements AutoCloseable {
         datei = new SharedFileInputStream(original.toFile());
         String text = "";
         int ausgelassen = 0;
+        boolean newsletter = false;
         try {
             var nachricht = new MimeMessage(Session.getInstance(new Properties()), datei);
+            newsletter = newsletter(nachricht);
             text = zerlege(nachricht, false, 0);
         } catch (MessagingException | IOException | RuntimeException e) {
             // Was sich nicht zerlegen lässt, bleibt als Ganzes erhalten.
@@ -145,7 +149,7 @@ final class Nachrichtenteile implements AutoCloseable {
             anhaenge.add(fund.teil());
             namen.add(new Anhang(fund.name()));
         }
-        inhalt = new Inhalt(gekuerzt(heil(text), TEXT_HOECHSTENS), namen, ausgelassen);
+        inhalt = new Inhalt(gekuerzt(heil(text), TEXT_HOECHSTENS), namen, ausgelassen, newsletter);
     }
 
     static Nachrichtenteile aus(Path original) throws IOException {
@@ -186,6 +190,30 @@ final class Nachrichtenteile implements AutoCloseable {
         }
         String lesbar = sauber(entschluesselt(roh), ANGABE_HOECHSTENS);
         return lesbar.isEmpty() ? null : lesbar;
+    }
+
+    /** Nur die Adresse, klein geschrieben. Fehlt, wenn dort keine richtige steht. */
+    static @Nullable String adresse(MimeMessage nachricht) throws MessagingException {
+        try {
+            Address[] von = nachricht.getFrom();
+            if (von == null || von.length == 0 || !(von[0] instanceof InternetAddress adresse)) {
+                return null;
+            }
+            String lesbar = adresse.getAddress() == null
+                    ? ""
+                    : sauber(adresse.getAddress(), ANGABE_HOECHSTENS).toLowerCase(Locale.ROOT);
+            return Postfaecher.istAdresse(lesbar) ? lesbar : null;
+        } catch (jakarta.mail.internet.AddressException e) {
+            return null;
+        }
+    }
+
+    /** Ein Abmeldelink (RFC 2369), der Name eines Verteilers (RFC 2919) oder der Hinweis auf eine Massensendung. */
+    private static boolean newsletter(MimeMessage nachricht) throws MessagingException {
+        String[] vorrang = nachricht.getHeader("Precedence");
+        return nachricht.getHeader("List-Unsubscribe") != null
+                || nachricht.getHeader("List-Id") != null
+                || vorrang != null && MASSENSENDUNG.contains(vorrang[0].strip().toLowerCase(Locale.ROOT));
     }
 
     static @Nullable String betreff(MimeMessage nachricht) throws MessagingException {

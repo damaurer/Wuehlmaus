@@ -14,6 +14,7 @@ class BelegerkennungTest {
             Buchungsbestätigung          | Buchungscode: X7K9Q2, gute Reise!                      | true
             Your receipt from Example    | Total: $ 9.99                                          | true
             Zahlungsbestätigung          | Betrag: 1.234,56 €                                     | true
+            Nachricht für dich           | Gesamtbetrag: 1.234,56 €, wir buchen ihn ab.           | true
             Nur heute: Schuhe ab 19,99 € | Jetzt zugreifen! Schuhe 19,99 €, Taschen 29,99 €       | false
             Deine Rechnung ist online    | Melde dich in deinem Kundenkonto an.                   | false
             Neues vom Rechnungshof       | Der Bericht nennt 12,50 €.                             | false

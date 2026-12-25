@@ -1,0 +1,90 @@
+.neben {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  color: var(--farbe-nebentext);
+  font-size: 0.9375rem;
+}
+
+[role='status']:focus {
+  outline: none;
+}
+
+[role='status']:empty,
+[role='alert']:empty {
+  display: none;
+}
+
+.meldung {
+  padding: 10px 12px;
+  color: var(--farbe-haupt);
+  background: var(--farbe-auswahl);
+  border-radius: var(--rundung);
+}
+
+.hinweis {
+  padding: 10px 12px;
+  color: var(--farbe-warnung);
+  background: var(--farbe-warnung-flaeche);
+  border-radius: var(--rundung);
+}
+
+section,
+ul {
+  width: 100%;
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 14px 0;
+  border-top: 1px solid var(--farbe-linie);
+  overflow-wrap: anywhere;
+}
+
+h2 {
+  font-size: 1.0625rem;
+}
+
+section h2 {
+  margin-bottom: 8px;
+}
+
+.knoepfe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+[role='group'] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.feld {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  font-weight: 500;
+}
+
+select {
+  width: 100%;
+  min-height: var(--bedienhoehe);
+  padding: 0 10px;
+  color: inherit;
+  background: var(--farbe-grund);
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--rundung);
+  font: inherit;
+}

@@ -167,6 +167,8 @@ describe('Dokumente', () => {
         gesendetAm: '2026-01-02T09:00:00Z',
         ausgelassen: 1,
         original: true,
+        postfach: 'q4',
+        adresse: 'rechnung@example.com',
       },
     ]);
     const seite = rahmen.nativeElement as HTMLElement;
@@ -178,6 +180,11 @@ describe('Dokumente', () => {
     expect(seite.querySelector('app-email-abschnitt a')?.getAttribute('href')).toBe(
       '/api/dokumente/7/emails/m1/datei?ngsw-bypass',
     );
+    seite.querySelector<HTMLButtonElement>('app-email-abschnitt button')!.click();
+    expect(http.expectOne('/api/postfaecher/q4/absender').request.body).toEqual({
+      adresse: 'rechnung@example.com',
+      einlesen: false,
+    });
   });
 
   it('springen in der Ansicht von Fundstelle zu Fundstelle', async () => {

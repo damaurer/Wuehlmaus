@@ -1,4 +1,5 @@
 import { Component, inject, input, output, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { Aenderung, fehlertext } from '../api/api';
 import { Knopf } from '../bausteine/knopf';
 import { type Angabe, Texte, angabe } from '../sprache/texte';
@@ -7,13 +8,26 @@ import { type Postfach, PostfachFormular } from './postfach-formular';
 /** Was es unter „Quellen“ zu einem eigenen Postfach zu tun gibt. */
 @Component({
   selector: 'app-postfach-abschnitt',
-  imports: [Knopf, PostfachFormular],
+  imports: [Knopf, PostfachFormular, RouterLink],
   template: `
     @if (postfach().laeuft) {
       <p class="neben">{{ t('postfach.laeuft') }}</p>
     }
     @if (postfach().zuGross) {
       <p class="neben">{{ t('postfach.zuGross', { anzahl: postfach().zuGross }) }}</p>
+    }
+    @if (postfach().uebersprungen) {
+      <a
+        routerLink="/quellen/uebersprungen"
+        [queryParams]="{ postfach: postfach().id }"
+        [attr.aria-label]="
+          t('postfach.uebersprungenVon', {
+            anzahl: postfach().uebersprungen,
+            name: postfach().adresse,
+          })
+        "
+        >{{ t('postfach.uebersprungen', { anzahl: postfach().uebersprungen }) }}</a
+      >
     }
     <div role="alert">
       @if (fehler()) {

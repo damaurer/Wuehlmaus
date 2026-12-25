@@ -1,13 +1,19 @@
-import { Component, inject, input } from '@angular/core';
-import { lies } from '../api/api';
+import { Component, inject, input, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { Aenderung, fehlertext, lies } from '../api/api';
 import { Knopf } from '../bausteine/knopf';
-import { Texte } from '../sprache/texte';
+import { type Angabe, Texte } from '../sprache/texte';
 
 /** Mit welchen E-Mails das Dokument kam. Bleibt leer, wenn die Person davon nichts wissen darf. */
 @Component({
   selector: 'app-email-abschnitt',
-  imports: [Knopf],
+  imports: [Knopf, RouterLink],
   template: `
+    <div role="alert">
+      @if (fehler()) {
+        <p>{{ t(fehler()) }}</p>
+      }
+    </div>
     @if (emails.hasValue()) {
       @for (email of emails.value(); track email.id) {
         <section>
@@ -45,6 +51,22 @@ import { Texte } from '../sprache/texte';
               >{{ t('email.herunterladen') }}</a
             >
           }
+          @if (email.postfach && email.adresse) {
+            @if (email.absenderEinlesen === false) {
+              <p class="neben" role="status">
+                {{ t('absender.gemerkt.ueberspringen', { adresse: email.adresse }) }}
+                <a
+                  routerLink="/quellen/uebersprungen"
+                  [queryParams]="{ postfach: email.postfach }"
+                  >{{ t('absender.verwalten') }}</a
+                >
+              </p>
+            } @else {
+              <button type="button" app-knopf (click)="ueberspringe(email.postfach, email.adresse)">
+                {{ t('absender.kuenftigUeberspringen') }}
+              </button>
+            }
+          }
         </section>
       }
     }
@@ -60,4 +82,20 @@ export class EmailAbschnitt {
   protected readonly emails = lies('/api/dokumente/{nummer}/emails', () => ({
     pfad: { nummer: this.nummer() },
   }));
+  protected readonly fehler = signal<Angabe | undefined>(undefined);
+  private readonly aenderung = inject(Aenderung);
+
+  /** Dieses Dokument bleibt, es geht nur um neue E-Mails. */
+  protected async ueberspringe(id: string, adresse: string) {
+    this.fehler.set(undefined);
+    try {
+      await this.aenderung.sende('put', '/api/postfaecher/{id}/absender', {
+        pfad: { id },
+        inhalt: { adresse, einlesen: false },
+      });
+      this.emails.reload();
+    } catch (fehler) {
+      this.fehler.set(fehlertext(fehler));
+    }
+  }
 }

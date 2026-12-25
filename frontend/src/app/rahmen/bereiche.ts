@@ -94,6 +94,13 @@ export const BEREICHE: readonly Bereich[] = [
     menue: true,
     leiste: false,
     laden: () => import('../quellen/quellen').then((m) => m.Quellen),
+    unterseiten: [
+      {
+        path: 'uebersprungen',
+        title: 'uebersprungen.titel' satisfies Schluessel,
+        loadComponent: () => import('../quellen/uebersprungen').then((m) => m.Uebersprungen),
+      },
+    ],
   },
   {
     adresse: 'einstellungen',

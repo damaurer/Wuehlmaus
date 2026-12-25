@@ -11,6 +11,7 @@ import io.github.damaurer.wuehlmaus.postfaecher.Abholung.Gescheitert;
 import io.github.damaurer.wuehlmaus.postfaecher.Abholung.Nachricht;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Auftrag;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Fehlerart;
+import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Gewuenscht;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Kopf;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Ordnerstand;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Verschluesselung;
@@ -52,6 +53,7 @@ class Postfaecher implements Quellen.Auskunft {
      * @param benutzer nur, wenn er anders heißt als die Adresse
      * @param laeuft wird gerade abgerufen
      * @param zuGross so viele Nachrichten waren zu groß zum Einlesen
+     * @param uebersprungen so viele stehen in der Liste der {@link Uebersprungene übersprungenen}
      */
     record Postfach(
             UUID id,
@@ -63,7 +65,8 @@ class Postfaecher implements Quellen.Auskunft {
             boolean nurFuerMich,
             Instant verbundenAm,
             boolean laeuft,
-            long zuGross) {}
+            long zuGross,
+            long uebersprungen) {}
 
     /** @param moeglich ob der Abholer eingeschaltet ist. Sonst ruht auch, was schon verbunden ist */
     record Postfachuebersicht(boolean moeglich, List<Postfach> postfaecher) {}
@@ -125,7 +128,9 @@ class Postfaecher implements Quellen.Auskunft {
                 Zugriff.alsDienst(() -> jdbc.sql("""
                         select p.*, q.name,
                                (select count(*) from email e where e.postfach_id = p.id and e.ergebnis = 'zu_gross'
-                                                               and e.gelesen_am >= p.verbunden_am) as zu_gross
+                                                               and e.gelesen_am >= p.verbunden_am) as zu_gross,
+                               (select count(*) from email e
+                                 where e.postfach_id = p.id and e.uid is not null) as uebersprungen
                           from postfach p join quelle q on q.id = p.id
                          where q.person_id = ? and q.getrennt_am is null order by lower(q.name)
                         """)
@@ -142,7 +147,8 @@ class Postfaecher implements Quellen.Auskunft {
                                 satz.getObject("verbunden_am", OffsetDateTime.class)
                                         .toInstant(),
                                 abruf.laeuft(satz.getObject("id", UUID.class)),
-                                satz.getLong("zu_gross")))
+                                satz.getLong("zu_gross"),
+                                satz.getLong("uebersprungen")))
                         .list()));
     }
 
@@ -255,6 +261,8 @@ class Postfaecher implements Quellen.Auskunft {
             jdbc.sql("update quelle set getrennt_am = now(), aktiv = false where id = ?")
                     .param(id)
                     .update();
+            // Ohne Anmeldung lässt sich auch nichts davon mehr nachholen.
+            jdbc.sql(Uebersprungene.VERGISS + " and postfach_id = ?").param(id).update();
             zugaenge.loesche(bisher.zugang());
             protokolliere(ich, "postfach_getrennt", id, null);
             return null;
@@ -327,6 +335,7 @@ class Postfaecher implements Quellen.Auskunft {
                             passwort,
                             Instant.now(),
                             List.of(),
+                            List.of(),
                             true),
                     NICHTS);
         } catch (Gescheitert e) {
@@ -349,6 +358,9 @@ class Postfaecher implements Quellen.Auskunft {
 
         @Override
         public void nimm(Kopf kopf, Nachricht nachricht) {}
+
+        @Override
+        public void nichtGefunden(Gewuenscht gewuenscht) {}
 
         @Override
         public void stand(Ordnerstand stand) {}
@@ -431,10 +443,15 @@ class Postfaecher implements Quellen.Auskunft {
 
     private static String adresse(@Nullable String eingabe) {
         String adresse = eingabe == null ? "" : eingabe.strip();
-        if (adresse.length() > ADRESSE_HOECHSTENS || !ADRESSE.matcher(adresse).matches()) {
+        if (!istAdresse(adresse)) {
             throw passtNicht(Text.von("postfach.fehler.adresse"));
         }
         return adresse;
+    }
+
+    static boolean istAdresse(String eingabe) {
+        return eingabe.length() <= ADRESSE_HOECHSTENS
+                && ADRESSE.matcher(eingabe).matches();
     }
 
     private static boolean sicht(Postfachangaben angaben) {

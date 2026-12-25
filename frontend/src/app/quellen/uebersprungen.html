@@ -1,0 +1,153 @@
+<app-seite [titel]="t('uebersprungen.titel')">
+  <a aktionen app-knopf routerLink="/quellen">{{ t('uebersprungen.zuQuellen') }}</a>
+
+  <p>{{ t('uebersprungen.erklaerung') }}</p>
+
+  @if (postfaecher.hasValue() && postfaecher.value().postfaecher.length > 1) {
+    <label class="feld">
+      {{ t('uebersprungen.postfach') }}
+      <select #wahl (change)="waehle(wahl.value)">
+        @for (eines of postfaecher.value().postfaecher; track eines.id) {
+          <option [value]="eines.id" [selected]="eines.id === postfach()">
+            {{ eines.adresse }}
+          </option>
+        }
+      </select>
+    </label>
+  }
+
+  <p #status role="status" tabindex="-1" [class.meldung]="meldung()">{{ t(meldung()) }}</p>
+  <div role="alert">
+    @if (
+      fehler() ??
+        (emails.error() || postfaecher.error()
+          ? fehlertext(emails.error() ?? postfaecher.error())
+          : undefined);
+      as text
+    ) {
+      <p class="hinweis">{{ t(text) }}</p>
+    }
+  </div>
+  @if (leer(); as text) {
+    <p class="neben">{{ t(text) }}</p>
+  }
+
+  @if (emails.hasValue() && emails.value().emails.length) {
+    <ul [attr.aria-label]="t('uebersprungen.liste')">
+      @for (email of emails.value().emails; track email.id) {
+        <li>
+          <h2>
+            <bdi>{{ betreff(email) }}</bdi>
+          </h2>
+          <p class="neben">
+            <span
+              ><bdi>{{
+                t('uebersprungen.von', { absender: email.absender ?? t('email.ohneAbsender') })
+              }}</bdi></span
+            >
+            @if (email.gesendetAm; as am) {
+              <span>{{ zeitpunkt(am) }}</span>
+            }
+          </p>
+          <p>{{ t(grund(email)) }}</p>
+          @if (email.wunsch === 'OFFEN') {
+            <p class="meldung">{{ t('uebersprungen.laeuft') }}</p>
+          } @else if (email.wunsch === 'NICHT_GEFUNDEN') {
+            <p class="hinweis">{{ t('uebersprungen.nichtGefunden') }}</p>
+          }
+          @if (email.wunsch !== 'OFFEN') {
+            <div class="knoepfe">
+              @if (email.grund !== 'ZU_GROSS') {
+                <button
+                  type="button"
+                  app-knopf
+                  [attr.aria-label]="t('uebersprungen.einlesenVon', { betreff: betreff(email) })"
+                  (click)="liesEin(email)"
+                >
+                  {{ t('uebersprungen.einlesen') }}
+                </button>
+              }
+              @if (email.adresse && absender.hasValue() && !regel(email)) {
+                <button
+                  type="button"
+                  app-knopf
+                  [attr.aria-label]="t('absender.festlegenVon', { adresse: email.adresse })"
+                  [attr.aria-expanded]="offen() === email.id"
+                  (click)="oeffne(email.id)"
+                >
+                  {{ t('absender.festlegen') }}
+                </button>
+              }
+            </div>
+          }
+          @if (regel(email); as regel) {
+            @if (regel.einlesen || email.grund !== 'ABSENDER') {
+              <p class="neben">
+                {{ t(regel.einlesen ? 'absender.wirdEingelesen' : 'absender.wirdUebersprungen') }}
+              </p>
+            }
+          } @else if (offen() === email.id && email.adresse) {
+            <div role="group" [attr.aria-labelledby]="'absender-' + email.id">
+              <p [id]="'absender-' + email.id">
+                {{ t('absender.frage', { adresse: email.adresse }) }}
+              </p>
+              <p class="neben">{{ t('absender.folge') }}</p>
+              <div class="knoepfe">
+                <button type="button" app-knopf (click)="merke(email.adresse, true)">
+                  {{ t('absender.immerEinlesen') }}
+                </button>
+                <button type="button" app-knopf (click)="merke(email.adresse, false)">
+                  {{ t('absender.immerUeberspringen') }}
+                </button>
+              </div>
+            </div>
+          }
+        </li>
+      }
+    </ul>
+  }
+  @if (emails.hasValue() && (vor() || emails.value().weitere)) {
+    <nav class="knoepfe" [attr.aria-label]="t('allgemein.teileDerListe')">
+      @if (vor()) {
+        <a app-knopf routerLink="." queryParamsHandling="merge" [queryParams]="{ vor: null }">{{
+          t('verlauf.neueste')
+        }}</a>
+      }
+      @if (emails.value().weitere) {
+        <a
+          app-knopf
+          routerLink="."
+          queryParamsHandling="merge"
+          [queryParams]="{ vor: emails.value().emails.at(-1)?.id }"
+          >{{ t('allgemein.aeltere') }}</a
+        >
+      }
+    </nav>
+  }
+
+  @if (absender.hasValue() && absender.value().length) {
+    <section aria-labelledby="gemerkte-absender">
+      <h2 id="gemerkte-absender">{{ t('absender.liste') }}</h2>
+      <ul>
+        @for (regel of absender.value(); track regel.id) {
+          <li>
+            <p>
+              <bdi>{{ regel.adresse }}</bdi>
+            </p>
+            <p class="neben">
+              {{ t(regel.einlesen ? 'absender.wirdEingelesen' : 'absender.wirdUebersprungen') }}
+            </p>
+            <button
+              type="button"
+              app-knopf
+              [attr.aria-label]="t('absender.vergessenVon', { adresse: regel.adresse })"
+              (click)="vergiss(regel)"
+            >
+              {{ t('absender.vergessen') }}
+            </button>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+</app-seite>

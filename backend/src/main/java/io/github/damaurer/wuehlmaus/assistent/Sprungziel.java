@@ -13,6 +13,7 @@ enum Sprungziel {
     EINLESESTAND(Text.von("sprung.einlesestand"), "/dokumente/einlesen", null),
     ABLAGEORTE(Text.von("sprung.ablageorte"), "/ablageorte", null),
     QUELLEN(Text.von("sprung.quellen"), "/quellen", null),
+    UEBERSPRUNGEN(Text.von("sprung.uebersprungen"), "/quellen/uebersprungen", null),
     EINSTELLUNGEN(Text.von("sprung.einstellungen"), "/einstellungen", null),
     KONTO(Text.von("sprung.konto"), "/einstellungen", "konto"),
     PERSONEN(Text.von("sprung.personen"), "/einstellungen", "personen"),

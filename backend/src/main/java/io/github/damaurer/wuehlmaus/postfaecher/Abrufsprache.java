@@ -20,6 +20,7 @@ import tools.jackson.databind.json.JsonMapper;
  * <ul>
  *   <li>{@link #NACHRICHT} mit einem {@link Kopf}. Das Backend antwortet, ob es sie will. Dann folgen {@link Inhalt},
  *       die Originalnachricht und jeder Anhang, jeweils in Stücken
+ *   <li>{@link #NICHT_GEFUNDEN}: Eine {@link Gewuenscht gewünschte} Nachricht liegt in keinem Ordner mehr
  *   <li>{@link #STAND}: Bis hierhin ist ein Ordner gelesen
  *   <li>zuletzt {@link #FERTIG} oder {@link #FEHLER}
  * </ul>
@@ -30,6 +31,7 @@ final class Abrufsprache {
     static final int LEITUNG = 2;
 
     static final int NACHRICHT = 'N';
+    static final int NICHT_GEFUNDEN = 'G';
     static final int STAND = 'S';
     static final int FERTIG = 'F';
     static final int FEHLER = 'X';
@@ -70,6 +72,7 @@ final class Abrufsprache {
     /**
      * @param ab was der Server davor bekommen hat, bleibt außen vor
      * @param ordner wie weit sie schon gelesen sind
+     * @param gewuenschte kommen zuerst, auch wenn ihr Ordner schon weiter gelesen ist
      * @param nurPruefen nur anmelden und nichts lesen
      */
     record Auftrag(
@@ -80,6 +83,7 @@ final class Abrufsprache {
             String passwort,
             Instant ab,
             List<Ordnerstand> ordner,
+            List<Gewuenscht> gewuenschte,
             boolean nurPruefen) {
 
         /** Ohne die Anmeldung. */
@@ -96,14 +100,29 @@ final class Abrufsprache {
     record Ordnerstand(String name, long gueltigkeit, long letzteUid) {}
 
     /**
+     * Eine übersprungene Nachricht, die doch eingelesen werden soll.
+     *
+     * @param fundort wo sie zuletzt lag, mit ihrer eigenen UID
+     * @param nachrichtId findet sie wieder, wenn sie dort nicht mehr liegt
+     */
+    record Gewuenscht(
+            String schluessel,
+            Ordnerstand fundort,
+            @Nullable String nachrichtId) {}
+
+    /**
      * @param schluessel für dieselbe Nachricht immer gleich, auch in einem anderen Ordner
+     * @param nachrichtId die Message-ID. Eindeutig ist sie nicht immer
+     * @param adresse die des Absenders, klein geschrieben
      * @param stand gilt, sobald diese Nachricht verarbeitet ist
      * @param groesse in Byte, wie sie der Server nennt
      */
     record Kopf(
             String schluessel,
+            @Nullable String nachrichtId,
             Ordnerstand stand,
             @Nullable String absender,
+            @Nullable String adresse,
             @Nullable String betreff,
             @Nullable Instant gesendetAm,
             long groesse) {}
@@ -112,8 +131,9 @@ final class Abrufsprache {
      * @param text was man beim Öffnen liest, ohne Gestaltung und höchstens der Anfang
      * @param anhaenge die sich lesen lassen, ohne Bilder, die zur Gestaltung gehören
      * @param ausgelassen so viele weitere, deren Format die Wühlmaus nicht liest
+     * @param newsletter trägt Kennzeichen, die Newsletter und Verteiler setzen. Rechnungen tragen sie manchmal auch
      */
-    record Inhalt(String text, List<Anhang> anhaenge, int ausgelassen) {}
+    record Inhalt(String text, List<Anhang> anhaenge, int ausgelassen, boolean newsletter) {}
 
     record Anhang(String name) {}
 

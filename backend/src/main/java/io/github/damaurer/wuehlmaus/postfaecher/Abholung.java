@@ -5,6 +5,7 @@ import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Anhang;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Auftrag;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Fehler;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Fehlerart;
+import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Gewuenscht;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Inhalt;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Kopf;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Ordnerstand;
@@ -53,6 +54,9 @@ class Abholung implements DisposableBean {
 
         void nimm(Kopf kopf, Nachricht nachricht) throws IOException, InterruptedException;
 
+        /** Eine gewünschte Nachricht liegt in keinem Ordner mehr. */
+        void nichtGefunden(Gewuenscht gewuenscht);
+
         /** Der Ordner ist bis hierhin gelesen. */
         void stand(Ordnerstand stand);
     }
@@ -60,7 +64,7 @@ class Abholung implements DisposableBean {
     /** Eine Datei, die nur während {@link Empfaenger#nimm} da ist. */
     record Teil(String name, Path datei, Pruefsumme inhalt, long groesse) {}
 
-    record Nachricht(String text, int ausgelassen, Teil original, List<Teil> anhaenge) {}
+    record Nachricht(String text, int ausgelassen, boolean newsletter, Teil original, List<Teil> anhaenge) {}
 
     static final class Gescheitert extends Exception {
 
@@ -163,6 +167,13 @@ class Abholung implements DisposableBean {
                         nimm(kopf, ein, empfaenger);
                     }
                 }
+                case Abrufsprache.NICHT_GEFUNDEN -> {
+                    Gewuenscht gewuenscht = Abrufsprache.lies(ein, Gewuenscht.class);
+                    gespeichert(() -> {
+                        empfaenger.nichtGefunden(gewuenscht);
+                        return null;
+                    });
+                }
                 case Abrufsprache.STAND -> {
                     Ordnerstand stand = Abrufsprache.lies(ein, Ordnerstand.class);
                     gespeichert(() -> {
@@ -198,7 +209,9 @@ class Abholung implements DisposableBean {
                 anhaenge.add(teil);
             }
             gespeichert(() -> {
-                empfaenger.nimm(kopf, new Nachricht(inhalt.text(), inhalt.ausgelassen(), original, anhaenge));
+                empfaenger.nimm(
+                        kopf,
+                        new Nachricht(inhalt.text(), inhalt.ausgelassen(), inhalt.newsletter(), original, anhaenge));
                 return null;
             });
         } finally {
