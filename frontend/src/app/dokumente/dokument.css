@@ -5,6 +5,10 @@
   width: 100%;
 }
 
+.spalten[hidden] {
+  display: none;
+}
+
 .ansicht {
   display: flex;
   flex: 999 1 32rem;

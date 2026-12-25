@@ -202,7 +202,7 @@
     },
     "/api/dokumente" : {
       "get" : {
-        "operationId" : "liste_8",
+        "operationId" : "liste_9",
         "parameters" : [ {
           "in" : "query",
           "name" : "alle",
@@ -281,6 +281,24 @@
       }
     },
     "/api/dokumente/{nummer}" : {
+      "delete" : {
+        "operationId" : "loesche_2",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "dokumente-controller" ]
+      },
       "get" : {
         "operationId" : "finde",
         "parameters" : [ {
@@ -553,7 +571,7 @@
     },
     "/api/dokumente/{nummer}/fakten" : {
       "get" : {
-        "operationId" : "liste_9",
+        "operationId" : "liste_10",
         "parameters" : [ {
           "in" : "path",
           "name" : "nummer",
@@ -1074,7 +1092,7 @@
     },
     "/api/fristen" : {
       "get" : {
-        "operationId" : "liste_7",
+        "operationId" : "liste_8",
         "parameters" : [ {
           "in" : "query",
           "name" : "art",
@@ -1172,7 +1190,7 @@
     },
     "/api/gespraeche/{id}" : {
       "delete" : {
-        "operationId" : "loesche_2",
+        "operationId" : "loesche_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -1371,7 +1389,7 @@
     },
     "/api/gruppen/{id}" : {
       "delete" : {
-        "operationId" : "loesche_1",
+        "operationId" : "loesche",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -1647,7 +1665,7 @@
     },
     "/api/neuigkeiten" : {
       "get" : {
-        "operationId" : "liste_6",
+        "operationId" : "liste_7",
         "responses" : {
           "200" : {
             "content" : {
@@ -1719,24 +1737,6 @@
       }
     },
     "/api/notizen/{nummer}" : {
-      "delete" : {
-        "operationId" : "loesche",
-        "parameters" : [ {
-          "in" : "path",
-          "name" : "nummer",
-          "required" : true,
-          "schema" : {
-            "type" : "integer",
-            "format" : "int64"
-          }
-        } ],
-        "responses" : {
-          "204" : {
-            "description" : "No Content"
-          }
-        },
-        "tags" : [ "notizen-controller" ]
-      },
       "put" : {
         "operationId" : "aendere_4",
         "parameters" : [ {
@@ -1758,26 +1758,6 @@
           },
           "required" : true
         },
-        "responses" : {
-          "204" : {
-            "description" : "No Content"
-          }
-        },
-        "tags" : [ "notizen-controller" ]
-      }
-    },
-    "/api/notizen/{nummer}/wiederherstellung" : {
-      "post" : {
-        "operationId" : "stelleWiederHer",
-        "parameters" : [ {
-          "in" : "path",
-          "name" : "nummer",
-          "required" : true,
-          "schema" : {
-            "type" : "integer",
-            "format" : "int64"
-          }
-        } ],
         "responses" : {
           "204" : {
             "description" : "No Content"
@@ -2055,6 +2035,67 @@
           }
         },
         "tags" : [ "orte-controller" ]
+      }
+    },
+    "/api/papierkorb" : {
+      "get" : {
+        "operationId" : "liste_6",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Geloeschtes"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "papierkorb-controller" ]
+      }
+    },
+    "/api/papierkorb/{nummer}" : {
+      "delete" : {
+        "operationId" : "entferne_3",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "papierkorb-controller" ]
+      }
+    },
+    "/api/papierkorb/{nummer}/wiederherstellung" : {
+      "post" : {
+        "operationId" : "stelleWiederHer",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "papierkorb-controller" ]
       }
     },
     "/api/papierregeln" : {
@@ -4132,6 +4173,9 @@
           "kategorie" : {
             "type" : "string"
           },
+          "loeschbar" : {
+            "type" : "boolean"
+          },
           "ordner" : {
             "type" : "array",
             "items" : {
@@ -4154,7 +4198,7 @@
             }
           }
         },
-        "required" : [ "bewegungen", "dateien", "dokument", "eingaenge", "ordner", "unlesbar", "verantwortlich", "vermutlichDasselbe" ]
+        "required" : [ "bewegungen", "dateien", "dokument", "eingaenge", "loeschbar", "ordner", "unlesbar", "verantwortlich", "vermutlichDasselbe" ]
       },
       "Email" : {
         "type" : "object",
@@ -4487,6 +4531,39 @@
           }
         },
         "required" : [ "art", "name" ]
+      },
+      "Geloeschtes" : {
+        "type" : "object",
+        "properties" : {
+          "bleibt" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "entferntAm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "geloeschtAm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "geloeschtVon" : {
+            "type" : "string"
+          },
+          "notiz" : {
+            "type" : "boolean"
+          },
+          "nummer" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "titel" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "bleibt", "entferntAm", "geloeschtAm", "geloeschtVon", "notiz", "nummer", "titel" ]
       },
       "GepruefterFakt" : {
         "type" : "object",

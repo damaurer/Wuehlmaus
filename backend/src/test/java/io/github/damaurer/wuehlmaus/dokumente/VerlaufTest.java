@@ -85,9 +85,10 @@ class VerlaufTest {
             // Was für einen Ordner gilt, steht am Dokument, siehe BeschraenkungenTest.
             "PUT /api/ordner/{id}/beschraenkung",
             "PUT /api/verantwortliche/ordner/{id}",
-            // Danach gibt es das Dokument und damit seinen Verlauf erst einmal nicht mehr, siehe NotizenTest.
-            "DELETE /api/notizen/{nummer}",
-            "POST /api/notizen/{nummer}/wiederherstellung",
+            // Danach gibt es das Dokument und damit seinen Verlauf erst einmal nicht mehr, siehe PapierkorbTest.
+            "DELETE /api/dokumente/{nummer}",
+            "POST /api/papierkorb/{nummer}/wiederherstellung",
+            "DELETE /api/papierkorb/{nummer}",
             // Liest die Datei nur noch einmal. Was dabei herauskommt, hat seine eigenen Einträge.
             "POST /api/einlesen/gescheitert/{id}/versuch");
 
@@ -201,8 +202,8 @@ class VerlaufTest {
                 () -> abheften.plane(List.of(kopf(dokument())), Originalzustand.VERNICHTET));
         assertThat(aktionsarten)
                 .extracting(Aktionsart::name)
-                // Betrifft kein Dokument, oder es gibt davor oder danach keines. Zu Notizen siehe NotizenTest.
-                .filteredOn(art -> !Set.of("quelle_schalten", "notiz_anlegen", "notiz_loeschen")
+                // Betrifft kein Dokument, oder es gibt davor oder danach keines. Siehe NotizenTest und PapierkorbTest.
+                .filteredOn(art -> !Set.of("quelle_schalten", "notiz_anlegen", "notiz_loeschen", "dokument_loeschen")
                         .contains(art))
                 .containsExactlyInAnyOrderElementsOf(beispiele.keySet());
 

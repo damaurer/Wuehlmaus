@@ -11,7 +11,6 @@ import io.github.damaurer.wuehlmaus.dokumente.Verlaufsarten.Notizstand;
 import io.github.damaurer.wuehlmaus.dokumente.Verschieben.Besitz;
 import java.text.Normalizer;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
@@ -26,8 +25,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  * Notizen: Wissen, zu dem es keine Datei gibt. Eine Notiz ist ein Dokument mit einer Zeile in {@code notiz}. Wem sie
  * gehört, wer sie sieht und wie sie gefunden wird, regelt deshalb dasselbe wie bei allen Dokumenten.
  *
- * <p>Ändern darf sie, wer sie sieht. Löschen darf nur, wem sie gehört oder wer sie geschrieben hat. Gelöschte sieht
- * niemand mehr, die Person selbst kann sie noch 30 Tage zurückholen.
+ * <p>Ändern darf sie, wer sie sieht. Löschen darf nur, wem sie gehört oder wer sie geschrieben hat, siehe {@link
+ * Papierkorb}.
  */
 @Component
 public class Notizen {
@@ -47,6 +46,7 @@ public class Notizen {
     private final Kategorien kategorien;
     private final Ordnerschema schema;
     private final Zuordnungen zuordnungen;
+    private final Papierkorb papierkorb;
     private final Protokoll protokoll;
     private final ApplicationEventPublisher ereignisse;
 
@@ -57,6 +57,7 @@ public class Notizen {
             Kategorien kategorien,
             Ordnerschema schema,
             Zuordnungen zuordnungen,
+            Papierkorb papierkorb,
             Protokoll protokoll,
             ApplicationEventPublisher ereignisse) {
         this.jdbc = jdbc;
@@ -65,6 +66,7 @@ public class Notizen {
         this.kategorien = kategorien;
         this.schema = schema;
         this.zuordnungen = zuordnungen;
+        this.papierkorb = papierkorb;
         this.protokoll = protokoll;
         this.ereignisse = ereignisse;
     }
@@ -84,31 +86,6 @@ public class Notizen {
         String neu = pruefe(text);
         Zugriff.alsDienst(() -> transaktion.execute(status -> {
             aendere(ich, notiz, bisher == null ? "" : bisher, neu, null);
-            return null;
-        }));
-    }
-
-    public void loesche(UUID ich, long nummer) {
-        UUID notiz = finde(ich, nummer).id();
-        Zugriff.alsDienst(() -> transaktion.execute(status -> {
-            loesche(ich, notiz, null);
-            return null;
-        }));
-    }
-
-    /** Holt zurück, was die Person selbst gelöscht hat. Alles andere Gelöschte gibt es für sie nicht. */
-    public void stelleWiederHer(UUID ich, long nummer) {
-        Optional<UUID> geloescht =
-                Zugriff.alsDienst(() -> jdbc.sql("select id from dokument where nummer = ? and geloescht_von = ?")
-                        .params(nummer, ich)
-                        .query(UUID.class)
-                        .optional());
-        if (geloescht.isEmpty()) {
-            dokumente.finde(ich, nummer);
-            throw nichtGeloescht();
-        }
-        Zugriff.alsDienst(() -> transaktion.execute(status -> {
-            stelleWiederHer(ich, geloescht.get());
             return null;
         }));
     }
@@ -190,44 +167,13 @@ public class Notizen {
         ereignisse.publishEvent(new NotizGespeichert(notiz, neu));
     }
 
-    /** @param text so muss sie noch lauten, {@code null}, wenn es darauf nicht ankommt */
+    /** @param text so muss sie noch lauten */
     @Transactional(propagation = Propagation.MANDATORY)
-    void loesche(UUID ich, UUID notiz, @Nullable String text) {
-        Stand stand = sperre(ich, notiz);
-        if (text != null && !text.equals(stand.text())) {
+    void loesche(UUID ich, UUID notiz, String text) {
+        if (!text.equals(sperre(ich, notiz).text())) {
             throw inzwischenGeaendert();
         }
-        if (!darfLoeschen(ich, notiz)) {
-            throw new Abgelehnt(HttpStatus.CONFLICT, Text.von("notiz.fehler.fremde"));
-        }
-        protokolliere(ich, Verlaufsarten.NOTIZ_GELOESCHT, notiz);
-        jdbc.sql("update dokument set geloescht_am = now(), geloescht_von = ? where id = ?")
-                .params(ich, notiz)
-                .update();
-    }
-
-    @Transactional(propagation = Propagation.MANDATORY)
-    void stelleWiederHer(UUID ich, UUID notiz) {
-        int zurueck = jdbc.sql("""
-                        update dokument set geloescht_am = null, geloescht_von = null
-                         where id = ? and geloescht_von = ?
-                        """).params(notiz, ich).update();
-        if (zurueck == 0) {
-            throw nichtGeloescht();
-        }
-        protokolliere(ich, Verlaufsarten.NOTIZ_WIEDERHERGESTELLT, notiz);
-    }
-
-    boolean darfLoeschen(UUID ich, UUID notiz) {
-        return jdbc.sql("""
-                        select d.gemeinsam or d.eingeliefert_von = :ich or exists (
-                                 select from dokument_besitzer b where b.dokument_id = d.id and b.person_id = :ich)
-                          from dokument d where d.id = :notiz
-                        """)
-                .param("ich", ich)
-                .param("notiz", notiz)
-                .query(Boolean.class)
-                .single();
+        papierkorb.loesche(ich, notiz);
     }
 
     boolean lautetNoch(UUID notiz, String text) {
@@ -255,10 +201,6 @@ public class Notizen {
 
     private static Abgelehnt inzwischenGeaendert() {
         return new Abgelehnt(HttpStatus.CONFLICT, Text.von("notiz.fehler.inzwischenGeaendert"));
-    }
-
-    private static Abgelehnt nichtGeloescht() {
-        return new Abgelehnt(HttpStatus.CONFLICT, Text.von("notiz.fehler.nichtGeloescht"));
     }
 
     /** Der Text ohne Steuerzeichen und ohne Leerraum an den Enden, Absätze bleiben. */

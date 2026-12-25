@@ -131,6 +131,10 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
       await notiz.locator('button').last().click();
       await expect(notiz.locator('button')).toHaveCount(1);
       await istBenutzbar(page, code, richtung);
+      await page.goto('/dokumente/papierkorb');
+      await page.locator('main li button').last().click();
+      await expect(page.locator('main li [role=group]')).toBeVisible();
+      await istBenutzbar(page, code, richtung);
 
       await page.goto('/ablageorte');
       await page.locator('main button:not(header button)').last().click();

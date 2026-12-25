@@ -66,7 +66,7 @@ class Sicherungslauf {
     /** So oft kann eine Datei umziehen, während nach ihr gesucht wird. */
     private static final int VERSUCHE = 3;
 
-    /** @param fehlende so viele Dateien nennt die Datenbank, zu denen es keinen Inhalt mehr gibt */
+    /** @param fehlende so viele Dateien nennt die Datenbank, zu denen es keinen Inhalt mehr gibt, obwohl niemand sie gelöscht hat */
     record Ergebnis(long dateien, long fehlende) {}
 
     /**
@@ -169,6 +169,7 @@ class Sicherungslauf {
         List<Datei> dateien = new ArrayList<>();
         Set<String> bekannte = new HashSet<>();
         List<String> fehlende = new ArrayList<>();
+        int geloeschte = 0;
         for (Gesucht datei : gesuchte) {
             Optional<Pruefsumme> inhalt = sichere(datei, ablage, speicher, vorhandene);
             if (inhalt.isPresent()) {
@@ -176,17 +177,19 @@ class Sicherungslauf {
                 bekannte.add(inhalt.get().sha256());
             } else if (datei.id() != null) {
                 fehlende.add(datei.pfad());
+                geloeschte += inzwischenGeloescht(datei.id()) ? 1 : 0;
             }
         }
         // Zwischen Durchsicht und Augenblick aufgenommen: Zurückgespielt käme die Datei sonst noch einmal herein.
         imEingang.stream().filter(datei -> !bekannte.contains(datei.sha256())).forEach(dateien::add);
-        if (!fehlende.isEmpty()) {
-            LOG.warn("In der Ablage fehlen Dateien, die Sicherung enthält sie nicht: {}", fehlende.size());
+        int verlorene = fehlende.size() - geloeschte;
+        if (verlorene > 0) {
+            LOG.warn("In der Ablage fehlen Dateien, die Sicherung enthält sie nicht: {}", verlorene);
         }
         speicher.schliesseAb(
                 new Verzeichnis(Sicherungsspeicher.FASSUNG, zeit, kennung, dateien, fehlende, stand.zeilen()));
         raeumeAuf(speicher);
-        return new Ergebnis(dateien.size(), fehlende.size());
+        return new Ergebnis(dateien.size(), verlorene);
     }
 
     private void verlangeZiel(UUID kennung) throws SicherungGescheitert, InterruptedException {
@@ -330,6 +333,14 @@ class Sicherungslauf {
         }
         // Jemand hat die Datei an der Wühlmaus vorbei geändert. Dann ist das der einzige Inhalt, den es gibt.
         return Optional.ofNullable(anderer);
+    }
+
+    /** Dann fehlt nichts: Jemand hat das Dokument endgültig gelöscht, während die Sicherung lief. */
+    private boolean inzwischenGeloescht(UUID datei) {
+        return !jdbc.sql("""
+                        select exists (select from datei where id = :id)
+                            or exists (select from email where id = :id and pfad is not null)
+                        """).param("id", datei).query(Boolean.class).single();
     }
 
     /** Wo die Datei jetzt liegen kann, sie zieht vielleicht gerade um. */

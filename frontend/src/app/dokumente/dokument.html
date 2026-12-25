@@ -6,7 +6,7 @@
     [queryParams]="{ frage: frage() || null, wer: wer(), neuSeit: neuSeit() }"
     >{{ t('dokument.zurueckZurListe') }}</a
   >
-  @if (einzelheiten.hasValue() && einzelheiten.value().dokument.pfad) {
+  @if (einzelheiten.hasValue() && einzelheiten.value().dokument.pfad && !geloescht()) {
     <a
       aktionen
       app-knopf
@@ -22,12 +22,17 @@
   } @else if (einzelheiten.error()) {
     <p role="alert">{{ t(fehlertext(einzelheiten.error())) }}</p>
   } @else if (einzelheiten.hasValue()) {
-    <div class="spalten">
+    <!-- Ein gelöschtes Dokument ist nicht mehr zu sehen. Bei einer Notiz steht das in ihrem eigenen Abschnitt. -->
+    <div
+      class="spalten"
+      [hidden]="geloescht() && einzelheiten.value().dokument.notiz === undefined"
+    >
       <section class="ansicht" [attr.aria-label]="t('dokument.inhalt')">
         @if (einzelheiten.value().dokument.notiz; as notiz) {
           <app-notiz-abschnitt
             [nummer]="nummer()!"
             [text]="notiz"
+            [loeschbar]="einzelheiten.value().loeschbar"
             (veraltet)="ladeNeu()"
             (entfernt)="geloescht.set($event)"
           />
@@ -271,5 +276,13 @@
         </div>
       }
     </div>
+    @if (einzelheiten.value().loeschbar && einzelheiten.value().dokument.notiz === undefined) {
+      <app-loesch-abschnitt
+        [nummer]="nummer()!"
+        [bleibt]="bleibt()"
+        [(geloescht)]="geloescht"
+        (veraltet)="ladeNeu()"
+      />
+    }
   }
 </app-seite>

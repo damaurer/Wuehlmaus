@@ -1,0 +1,94 @@
+<app-seite [titel]="t('papierkorb.titel')">
+  <a aktionen app-knopf routerLink="/dokumente">{{ t('verlauf.zuDenDokumenten') }}</a>
+
+  <p>{{ t('papierkorb.erklaerung') }} {{ t('papierkorb.sicherungen') }}</p>
+
+  <div #meldung class="meldung" tabindex="-1">
+    <p role="status">
+      @if (ergebnis(); as text) {
+        <strong>{{ t(text) }}</strong>
+      }
+      @if (papierkorb.hasValue()) {
+        @if (!papierkorb.value().length) {
+          {{ t('papierkorb.leer') }}
+        }
+      } @else if (papierkorb.isLoading()) {
+        {{ t('suche.wirdGeladen') }}
+      }
+    </p>
+    <div role="alert">
+      @if (fehler() ?? (papierkorb.error() ? fehlertext(papierkorb.error()) : undefined); as text) {
+        <p class="hinweis">{{ t(text) }}</p>
+      }
+    </div>
+  </div>
+
+  @if (papierkorb.hasValue() && papierkorb.value().length) {
+    <ul [attr.aria-label]="t('papierkorb.liste')">
+      @for (eintrag of papierkorb.value(); track eintrag.nummer) {
+        <li>
+          <h2>
+            <bdi>{{ eintrag.titel }}</bdi>
+          </h2>
+          <p class="neben">
+            @if (eintrag.notiz) {
+              {{ t('notiz.notiz') }}.
+            }
+            {{
+              t('papierkorb.geloeschtVon', {
+                tag: tag(eintrag.geloeschtAm),
+                name: eintrag.geloeschtVon,
+              })
+            }}
+          </p>
+          <p class="neben">
+            {{ t('papierkorb.verschwindetAm', { tag: tag(eintrag.entferntAm) }) }}
+          </p>
+          @if (gefragt() === eintrag.nummer) {
+            <div
+              #rueckfrage
+              class="frage"
+              tabindex="-1"
+              role="group"
+              [attr.aria-label]="t('papierkorb.endgueltig')"
+            >
+              <p>
+                <strong>{{ t('papierkorb.frage', { titel: eintrag.titel }) }}</strong>
+              </p>
+              <p>{{ t('papierkorb.sicherungen') }}</p>
+              <app-bleibende-dateien [pfade]="eintrag.bleibt" />
+              <div class="knoepfe">
+                <button type="button" app-knopf [disabled]="laeuft()" (click)="entferne(eintrag)">
+                  {{ t('papierkorb.endgueltig') }}
+                </button>
+                <button type="button" app-knopf (click)="brichAb()">
+                  {{ t('allgemein.abbrechen') }}
+                </button>
+              </div>
+            </div>
+          } @else {
+            <div class="knoepfe">
+              <button
+                type="button"
+                app-knopf
+                [disabled]="laeuft()"
+                [attr.aria-label]="t('papierkorb.zurueckholenWas', { titel: eintrag.titel })"
+                (click)="holeZurueck(eintrag)"
+              >
+                {{ t('papierkorb.zurueckholen') }}
+              </button>
+              <button
+                type="button"
+                app-knopf
+                [attr.aria-label]="t('papierkorb.endgueltigWas', { titel: eintrag.titel })"
+                (click)="frage(eintrag.nummer)"
+              >
+                {{ t('papierkorb.endgueltig') }}
+              </button>
+            </div>
+          }
+        </li>
+      }
+    </ul>
+  }
+</app-seite>

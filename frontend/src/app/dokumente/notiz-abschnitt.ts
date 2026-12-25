@@ -42,7 +42,9 @@ import { Notizfeld } from './notizfeld';
       <p class="text" dir="auto">{{ text() }}</p>
       <div class="knoepfe">
         <button type="button" app-knopf (click)="bearbeite()">{{ t('notiz.aendern') }}</button>
-        <button type="button" app-knopf (click)="loesche()">{{ t('notiz.loeschen') }}</button>
+        @if (loeschbar()) {
+          <button type="button" app-knopf (click)="loesche()">{{ t('notiz.loeschen') }}</button>
+        }
       </div>
     }
   `,
@@ -78,6 +80,7 @@ export class NotizAbschnitt {
 
   readonly nummer = input.required<number>();
   readonly text = input.required<string>();
+  readonly loeschbar = input.required<boolean>();
   /** Es gibt etwas Neues zu laden. */
   readonly veraltet = output();
   /** Solange sie gelöscht ist, gibt es sonst nichts zu zeigen. */
@@ -121,7 +124,7 @@ export class NotizAbschnitt {
 
   protected loesche() {
     return this.fuehreAus(async () => {
-      await this.aenderung.sende('delete', '/api/notizen/{nummer}', {
+      await this.aenderung.sende('delete', '/api/dokumente/{nummer}', {
         pfad: { nummer: this.nummer() },
       });
       this.geloescht.set(true);
@@ -132,7 +135,7 @@ export class NotizAbschnitt {
 
   protected stelleWiederHer() {
     return this.fuehreAus(async () => {
-      await this.aenderung.sende('post', '/api/notizen/{nummer}/wiederherstellung', {
+      await this.aenderung.sende('post', '/api/papierkorb/{nummer}/wiederherstellung', {
         pfad: { nummer: this.nummer() },
       });
       this.geloescht.set(false);

@@ -190,6 +190,7 @@ public class Dokumente {
      * @param verantwortlich Namen aller, die sich darum kümmern. Leer, wenn es alle sind, die es sehen
      * @param einordnung fehlt, solange es keine gibt
      * @param unlesbar das Lesen ergab keinen Text
+     * @param loeschbar ob die Person es in den Papierkorb legen darf
      * @param dateien alle mit demselben Inhalt, die für {@link Dokument#pfad} maßgebliche zuerst
      * @param eingaenge der erste zuerst, mehrere, wenn derselbe Inhalt öfter kam
      * @param bewegungen die neueste zuerst
@@ -203,6 +204,7 @@ public class Dokumente {
             List<String> verantwortlich,
             @Nullable Einordnung einordnung,
             boolean unlesbar,
+            boolean loeschbar,
             @Nullable String eingeliefertVon,
             List<Dateiort> dateien,
             List<Eingang> eingaenge,
@@ -352,11 +354,20 @@ public class Dokumente {
                 verantwortliche.fuer(dokument.id()),
                 einordnungen.zu(List.of(dokument.id())).get(dokument.id()),
                 unlesbar,
+                darfLoeschen(ich, dokument.id()),
                 eingeliefertVon,
                 dateien,
                 eingaenge,
                 bewegungen,
                 aehnliche.zu(ich, dokument.id()));
+    }
+
+    /** Setzt voraus, dass die Person es sehen darf. */
+    boolean darfLoeschen(UUID ich, UUID dokument) {
+        return jdbc.sql("select darf_loeschen(?, ?)")
+                .params(dokument, ich)
+                .query(Boolean.class)
+                .single();
     }
 
     private List<String> ordner(UUID dokument) {

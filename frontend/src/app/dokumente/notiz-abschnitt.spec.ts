@@ -13,6 +13,7 @@ describe('NotizAbschnitt', () => {
     const ansicht = TestBed.createComponent(NotizAbschnitt, {
       bindings: [
         inputBinding('nummer', () => 7),
+        inputBinding('loeschbar', () => true),
         inputBinding('text', () => 'Der Brief liegt im Tresor.'),
         outputBinding<boolean>('entfernt', (wert) => entfernt.push(wert)),
       ],
@@ -48,12 +49,12 @@ describe('NotizAbschnitt', () => {
   it('holt eine gelöschte Notiz wieder zurück', async () => {
     const { ansicht, seite, entfernt, http, klicke } = await starte();
     await klicke('Notiz löschen');
-    http.expectOne({ method: 'DELETE', url: '/api/notizen/7' }).flush(null);
+    http.expectOne({ method: 'DELETE', url: '/api/dokumente/7' }).flush(null);
     await new Promise((weiter) => setTimeout(weiter));
     await ansicht.whenStable();
     expect(seite.textContent).not.toContain('Tresor');
     await klicke('Rückgängig machen');
-    http.expectOne({ method: 'POST', url: '/api/notizen/7/wiederherstellung' }).flush(null);
+    http.expectOne({ method: 'POST', url: '/api/papierkorb/7/wiederherstellung' }).flush(null);
     await new Promise((weiter) => setTimeout(weiter));
     await ansicht.whenStable();
     expect(seite.textContent).toContain('Tresor');

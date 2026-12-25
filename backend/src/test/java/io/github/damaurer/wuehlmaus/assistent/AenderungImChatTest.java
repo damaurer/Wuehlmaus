@@ -129,6 +129,42 @@ class AenderungImChatTest {
     }
 
     @Test
+    void geloeschtWirdErstNachDerBestaetigungUndDieKarteHoltEsZurueck() throws Exception {
+        Nachricht unbekannt = schreibe("Lösche Dokument 999999999");
+        assertThat(unbekannt.aktion()).isNull();
+        assertThat(Deutsch.von(unbekannt.eigenerText())).startsWith("Ich weiß nicht, welches Dokument du meinst.");
+
+        Gespraech gespraech = beginne("Lösche Dokument " + nummer);
+        Aktionskarte karte = gespraech.nachrichten().getLast().aktion();
+        assertThat(karte.vorschau().aenderungen())
+                .containsExactly(new Aenderung(Text.von("dokument.titel"), "Scan 004", null));
+        assertThat(Deutsch.von(karte.vorschau().hinweis())).contains("30 Tage");
+        rufe(get("/api/dokumente/" + nummer), erika, 200);
+
+        fuehreAus(karte, erika, 204);
+        rufe(get("/api/dokumente/" + nummer), erika, 404);
+        assertThat(rufe(get("/api/papierkorb"), erika, 200)).contains("Scan 004");
+        // Sonst ließe sich hier nichts mehr zurücknehmen.
+        assertThat(lies(gespraech.id()).nachrichten().getLast().aktion().zustand())
+                .isEqualTo(Aktionen.Zustand.AUSGEFUEHRT);
+
+        nimmZurueck(karte, erika, 204);
+        rufe(get("/api/dokumente/" + nummer), erika, 200);
+    }
+
+    @Test
+    void fremdesLoeschtAuchDerChatNicht() throws Exception {
+        UUID ordner = daten.ordner(null);
+        UUID fremd = dokument("Brief von Max", daten.person("Max"));
+        Zugriff.alsDienst(() -> jdbc.sql("update dokument set ordner_id = ? where id = ?")
+                .params(ordner, fremd)
+                .update());
+        Nachricht antwort = schreibe("Lösche Dokument " + daten.nummer(fremd));
+        assertThat(antwort.aktion()).isNull();
+        assertThat(Deutsch.von(antwort.eigenerText())).isEqualTo("Löschen kann ein Dokument nur, wem es gehört.");
+    }
+
+    @Test
     void dieDateiKommtErstNachDerBestaetigungZurueck() throws Exception {
         assertThat(Deutsch.von(schreibe("Leg die Datei von Dokument " + nummer + " zurück")
                         .eigenerText()))

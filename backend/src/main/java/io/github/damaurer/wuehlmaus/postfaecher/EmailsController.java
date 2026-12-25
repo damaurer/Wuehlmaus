@@ -40,7 +40,7 @@ class EmailsController {
      * @param absender so, wie er in der Nachricht steht. Ob das stimmt, prüft niemand
      * @param ausgelassen Anhänge, deren Format die Wühlmaus nicht liest. Sie stecken noch in der Originalnachricht
      * @param original ob die Person die Originalnachricht herunterladen darf. Das darf nur, wem das Postfach gehört,
-     *     denn darin können noch andere Anhänge stecken
+     *     denn darin können noch andere Anhänge stecken. Fehlt auch, wenn einer davon gelöscht ist
      * @param postfach das eigene Postfach, solange es verbunden ist
      * @param adresse die des Absenders. Fehlt wie {@code postfach}, wenn die Person dazu keine Regel festlegen kann
      * @param absenderEinlesen welche Regel sie für den Absender festgelegt hat
@@ -73,7 +73,7 @@ class EmailsController {
     @GetMapping
     List<Email> alle(@AuthenticationPrincipal Angemeldet ich, @PathVariable long nummer) {
         return jdbc.sql("""
-                        select e.*, e.person_id = :ich as original, q.id as postfach, r.einlesen as regel from email e
+                        select e.*, e.person_id = :ich and e.pfad is not null as original, q.id as postfach, r.einlesen as regel from email e
                           left join quelle q on q.id = e.postfach_id and q.person_id = :ich and q.getrennt_am is null
                                                 and e.adresse is not null
                           left join absenderregel r on r.postfach_id = q.id and r.adresse = e.adresse
@@ -107,7 +107,7 @@ class EmailsController {
             throws IOException {
         Datei datei = jdbc.sql("""
                         select pfad, groesse, betreff from email e
-                         where id = ? and person_id = ?
+                         where id = ? and person_id = ? and pfad is not null
                            and exists (select from email_dokument where email_id = e.id and dokument_id = ?)
                         """)
                 .params(id, ich.id(), dokumente.finde(ich.id(), nummer).id())

@@ -163,7 +163,7 @@ class NotizenImChatTest {
         assertThat(notiz.gemeinsam()).isTrue();
         Gespraech gespraech = beginne("Lösche Notiz " + notiz.nummer());
         Aktionskarte karte = gespraech.nachrichten().getLast().aktion();
-        rufe(delete("/api/notizen/" + notiz.nummer()), daten.person("Max"), 204);
+        rufe(delete("/api/dokumente/" + notiz.nummer()), daten.person("Max"), 204);
         fuehreAus(karte, erika, 404);
         assertThat(lies(gespraech.id()).nachrichten().getLast().aktion()).isNull();
     }
@@ -178,8 +178,10 @@ class NotizenImChatTest {
         Zugriff.alsDienst(() -> jdbc.sql("update dokument set geloescht_am = now() - interval '31 days' where id = ?")
                 .param(notiz)
                 .update());
-        Zugriff.alsDienst(() ->
-                jdbc.sql("select entferne_geloeschte()").query(Integer.class).single());
+        Zugriff.alsDienst(() -> jdbc.sql("select entferne_dokument(?)")
+                .param(notiz)
+                .query(Boolean.class)
+                .single());
         assertThat(lies(gespraech.id()).nachrichten().getLast().aktion()).isNull();
     }
 

@@ -6,7 +6,6 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -15,7 +14,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Lesen lassen sie sich wie jedes Dokument, siehe {@link DokumenteController}. */
+/** Lesen und löschen lassen sie sich wie jedes Dokument, siehe {@link DokumenteController}. */
 @RestController
 @RequestMapping("/notizen")
 class NotizenController {
@@ -51,18 +50,5 @@ class NotizenController {
     void aendere(
             @AuthenticationPrincipal Angemeldet ich, @PathVariable long nummer, @RequestBody Notizaenderung notiz) {
         notizen.aendere(ich.id(), nummer, notiz.bisher(), notiz.text());
-    }
-
-    @DeleteMapping("/{nummer}")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    void loesche(@AuthenticationPrincipal Angemeldet ich, @PathVariable long nummer) {
-        notizen.loesche(ich.id(), nummer);
-    }
-
-    /** Nur für die Person, die sie gelöscht hat, höchstens 30 Tage lang. */
-    @PostMapping("/{nummer}/wiederherstellung")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    void stelleWiederHer(@AuthenticationPrincipal Angemeldet ich, @PathVariable long nummer) {
-        notizen.stelleWiederHer(ich.id(), nummer);
     }
 }

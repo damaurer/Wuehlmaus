@@ -130,16 +130,16 @@ public final class Notizaktionen {
         record Angaben(UUID dokument, String text) {}
 
         private final Notizen notizen;
+        private final Papierkorb papierkorb;
 
-        Loeschen(Notizen notizen) {
+        Loeschen(Notizen notizen, Papierkorb papierkorb) {
             this.notizen = notizen;
+            this.papierkorb = papierkorb;
         }
 
         /** Wirft {@link Abgelehnt}, wenn die Person sie nicht löschen darf. */
         public Plan<?> plane(UUID ich, Dokument notiz) {
-            if (!notizen.darfLoeschen(ich, notiz.id())) {
-                throw new Abgelehnt(HttpStatus.CONFLICT, Text.von("notiz.fehler.fremde"));
-            }
+            papierkorb.verlangeRecht(ich, notiz);
             String text = Objects.requireNonNull(notiz.notiz());
             return new Plan<>(
                     this,
@@ -165,7 +165,7 @@ public final class Notizaktionen {
 
         @Override
         public void nimmZurueck(UUID ich, Angaben angaben) {
-            notizen.stelleWiederHer(ich, angaben.dokument());
+            papierkorb.stelleWiederHer(ich, angaben.dokument());
         }
     }
 }

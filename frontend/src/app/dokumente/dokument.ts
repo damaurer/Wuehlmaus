@@ -14,6 +14,7 @@ import { Betrachter } from './betrachter';
 import { Faktkarte } from './faktkarte';
 import { EinordnungAbschnitt } from './einordnung-abschnitt';
 import { EmailAbschnitt } from './email-abschnitt';
+import { LoeschAbschnitt } from './loesch-abschnitt';
 import { NotizAbschnitt } from './notiz-abschnitt';
 import { OriginalAbschnitt } from './original-abschnitt';
 import { Rechnungsabgleich } from './rechnungsabgleich';
@@ -67,6 +68,7 @@ const FAKTEN_ZUERST = 6;
     EmailAbschnitt,
     Faktkarte,
     Knopf,
+    LoeschAbschnitt,
     NotizAbschnitt,
     OriginalAbschnitt,
     Rechnungsabgleich,
@@ -122,7 +124,7 @@ export class Dokumentseite {
     return this.alleFakten() ? fakten : fakten.slice(0, FAKTEN_ZUERST);
   });
 
-  /** Eine Notiz, die gerade gelöscht wurde. Bis zum Verlassen der Seite lässt sie sich hier zurückholen. */
+  /** Gerade in den Papierkorb gelegt. Bis zum Verlassen der Seite lässt es sich hier zurückholen. */
   protected readonly geloescht = linkedSignal({ source: this.nummer, computation: () => false });
 
   private readonly betrachter = viewChild(Betrachter);
@@ -144,6 +146,16 @@ export class Dokumentseite {
       : this.einzelheiten.hasValue()
         ? this.einzelheiten.value().dokument.titel
         : this.t('dokument.dokument'),
+  );
+
+  /** Dateien außerhalb der eigenen Ablage. Löscht jemand das Dokument, bleiben sie liegen. */
+  protected readonly bleibt = computed(() =>
+    this.einzelheiten.hasValue()
+      ? this.einzelheiten
+          .value()
+          .dateien.filter(({ eigene, vermisstSeit }) => !eigene && !vermisstSeit)
+          .map(({ pfad }) => pfad)
+      : [],
   );
 
   protected readonly besitzer = computed(() =>
