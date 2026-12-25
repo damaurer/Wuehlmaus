@@ -7,7 +7,7 @@ import { Formular } from '../bausteine/formular';
 import { Knopf } from '../bausteine/knopf';
 import { OffeneVorschlaege } from '../eingang/offene-vorschlaege';
 import { type Angabe, Texte } from '../sprache/texte';
-import { ordnerpfad } from './einordnung';
+import { alternativerOrdner } from './einordnung';
 
 type Alternative = components['schemas']['Alternative'];
 
@@ -28,7 +28,7 @@ let anzahl = 0;
           <p>{{ t('vorschlag.auchMoeglich') }}</p>
           @for (alternative of alternativen(); track $index) {
             <button type="button" app-knopf (click)="uebernimm(alternative, besitzer, kategorie)">
-              <bdi>{{ ordnerpfad([alternative.besitzer, alternative.kategorie], t) }}</bdi>
+              <bdi>{{ alternativerOrdner(alternative, t) }}</bdi>
             </button>
           }
         </div>
@@ -85,7 +85,7 @@ export class Ordnerwahl {
   /** Jemand war schneller. Was zu sehen ist, stimmt nicht mehr. */
   readonly veraltet = output<Angabe>();
 
-  protected readonly ordnerpfad = ordnerpfad;
+  protected readonly alternativerOrdner = alternativerOrdner;
   protected readonly gemeinsam = GEMEINSAM;
   protected readonly id = `ordnerwahl-${++anzahl}`;
   protected readonly personen = lies('/api/personen/namen');
@@ -95,12 +95,13 @@ export class Ordnerwahl {
 
   /** Füllt das Formular aus und schickt es ab, damit auch hier erst die Nachfrage kommt. */
   protected uebernimm(
-    { besitzerId, kategorie: name }: Alternative,
+    { besitzerId, kategorie: name, jahr }: Alternative,
     besitzer: HTMLSelectElement,
     kategorie: HTMLSelectElement,
   ) {
     besitzer.value = besitzerId ?? GEMEINSAM;
     kategorie.value = name;
+    this.element.querySelector<HTMLInputElement>('input[name=jahr]')!.value = String(jahr ?? '');
     this.nachgefragt.set(false);
     this.element.querySelector('form')?.requestSubmit();
   }

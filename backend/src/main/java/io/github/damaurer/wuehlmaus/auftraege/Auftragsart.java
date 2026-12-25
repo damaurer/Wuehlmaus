@@ -42,6 +42,14 @@ public interface Auftragsart {
     }
 
     /**
+     * Von den Aufträgen, die ein LLM brauchen, kann diese auch das Ersatzmodell erledigen, wenn das LLM lange
+     * fehlt. Die Art fragt dann selbst, welches Modell gerade da ist, und bleibt bis zum Ende dabei.
+     */
+    default boolean gehtMitErsatzmodell() {
+        return false;
+    }
+
+    /**
      * Für Arbeit, die viel rechnet: Solange jemand im Chat auf eine Antwort wartet, beginnt sie nicht, und
      * laufende wird unterbrochen. Sie kommt danach von vorn an die Reihe, ohne dass es als Versuch zählt.
      * Wer beim Unterbrechen schon etwas hat, gibt dafür einen {@link Abschluss} zurück, er gilt noch.

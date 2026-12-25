@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Das kleine Modell im Container „Ersatzmodell“. Es antwortet im Chat, solange kein eingestelltes LLM zu
- * gebrauchen ist.
+ * gebrauchen ist. Was es im Hintergrund übernimmt, regelt der {@link Ersatzbetrieb}.
  *
  * <p>Der Container hängt mit dem Backend in einem eigenen Netz ohne Internet, der Weg dorthin geht also nicht
  * über den Ausgang. Ein eigener Thread sieht nach, ob das Modell da ist. Alle anderen fragen nur den gemerkten
@@ -28,6 +28,9 @@ public class Ersatzmodell implements SmartLifecycle {
 
     /** Kleine Modelle wiederholen sich manchmal ohne Ende. */
     private static final int TOKEN_HOECHSTENS = 600;
+
+    /** So viele Token passen zusammen hinein, wie {@code --ctx-size} in {@code compose.yaml}. */
+    static final int TEXTLAENGE = 6144;
 
     private final Llm llm;
     private final @Nullable Verbindung verbindung;
@@ -64,6 +67,12 @@ public class Ersatzmodell implements SmartLifecycle {
                 .maxTokens(TOKEN_HOECHSTENS)
                 .outputSchema(schema)
                 .build());
+    }
+
+    /** Wie {@link Llm#antworteImFormat}. */
+    String antworteImFormat(String anweisung, String text, String schema) {
+        ChatModel modell = modell(schema);
+        return Llm.frage(modell, anweisung, text, modell.getOptions());
     }
 
     /** Dass gerade das Ersatzmodell antwortet, und warum. */

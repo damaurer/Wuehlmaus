@@ -80,11 +80,14 @@ wuehlmaus:
     adresse: ''
     # So oft wird nachgesehen, ob es bereit ist und ob dem Suchindex etwas fehlt.
     nachsehen: 30s
-  # Antwortet im Chat, solange kein eingestelltes LLM zu gebrauchen ist. Ohne Adresse gibt es dann keine Antwort.
+  # Antwortet im Chat und ordnet notfalls ein, solange kein eingestelltes LLM zu gebrauchen ist. Ohne Adresse
+  # gibt es dann keine Antwort, und Dokumente warten.
   ersatzmodell:
     adresse: ''
     # So oft wird nachgesehen, ob es bereit ist.
     nachsehen: 30s
+    # So lange wartet das Einordnen auf ein ausgefallenes LLM, dann übernimmt das Ersatzmodell auch das.
+    wartezeit: 24h
 
 management:
   endpoints:

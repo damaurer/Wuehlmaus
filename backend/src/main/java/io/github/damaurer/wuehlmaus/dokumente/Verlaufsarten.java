@@ -20,6 +20,7 @@ class Verlaufsarten {
     static final String UMBENANNT = "dokument_umbenannt";
     static final String ERGAENZT = "dokument_ergaenzt";
     static final String NACHGETRAGEN = "angaben_nachgetragen";
+    static final String NACHGEPRUEFT = "einordnung_nachgeprueft";
     static final String EINGEORDNET = "dokument_eingeordnet";
     static final String ANGENOMMEN = "einordnung_angenommen";
     static final String BESTAETIGT = "einordnung_bestaetigt";
@@ -107,6 +108,17 @@ class Verlaufsarten {
             @Override
             public Text text(Eintrag<Nichts> eintrag) {
                 return Text.von("verlauf.nachgetragen");
+            }
+        };
+    }
+
+    /** Der Ort bleibt dabei derselbe. */
+    @Bean
+    Verlaufsart<Nichts> nachgeprueft() {
+        return new VonSelbst<>(NACHGEPRUEFT, Nichts.class, null) {
+            @Override
+            public Text text(Eintrag<Nichts> eintrag) {
+                return Text.von("verlauf.nachgeprueft");
             }
         };
     }

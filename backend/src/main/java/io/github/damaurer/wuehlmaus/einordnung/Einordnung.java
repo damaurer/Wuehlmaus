@@ -10,7 +10,8 @@ import io.github.damaurer.wuehlmaus.dokumente.Regeln;
 import io.github.damaurer.wuehlmaus.dokumente.Zuordnungen;
 import io.github.damaurer.wuehlmaus.dokumente.Zuordnungen.Vorschlag;
 import io.github.damaurer.wuehlmaus.einordnung.Haushalt.Person;
-import io.github.damaurer.wuehlmaus.modelle.Llm;
+import io.github.damaurer.wuehlmaus.modelle.Ersatzbetrieb;
+import io.github.damaurer.wuehlmaus.modelle.Ersatzbetrieb.Modellwahl;
 import io.github.damaurer.wuehlmaus.modelle.LlmNichtBereit;
 import io.github.damaurer.wuehlmaus.suche.Bestaetigte;
 import io.github.damaurer.wuehlmaus.texte.TextGelesen;
@@ -18,6 +19,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,7 +29,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * Ordnet jedes Dokument mit Text von selbst ein. Je Dokument ist das eine Frage an das LLM.
+ * Ordnet jedes Dokument mit Text von selbst ein. Je Dokument ist das eine Frage an das LLM. Fehlt es lange,
+ * beantwortet sie das Ersatzmodell, und das LLM prüft später nach, siehe {@link Nachpruefung}.
  *
  * <p>Dateiname, Ordner und Quelle spielen keine Rolle, das LLM erfährt sie nicht.
  */
@@ -35,12 +38,12 @@ import org.springframework.stereotype.Component;
 class Einordnung implements Auftragsart {
 
     static final String NAME = "dokument_einordnen";
-    private static final String DOKUMENT = "dokument";
+    static final String DOKUMENT = "dokument";
 
     private static final Logger LOG = LoggerFactory.getLogger(Einordnung.class);
 
     /** Zuletzt, erst muss der Text da sein. Steht auch in V24__einordnung.sql. */
-    private static final int VORRANG = 5 * NeuerAuftrag.NORMALER_VORRANG;
+    static final int VORRANG = 5 * NeuerAuftrag.NORMALER_VORRANG;
 
     /** Auf diese Seiten eines langen Scans wartet die Einordnung, auf weitere nicht. Steht auch in V24__einordnung.sql. */
     private static final int ERSTE_SEITEN = 10;
@@ -68,7 +71,7 @@ class Einordnung implements Auftragsart {
     private final Kategorien kategorien;
     private final Bestaetigte bestaetigte;
     private final Regeln regeln;
-    private final Llm llm;
+    private final Ersatzbetrieb modelle;
     private final Dokumentaufnahme aufnahme;
     private final Auftraege auftraege;
     private final ZoneId zeitzone;
@@ -79,7 +82,7 @@ class Einordnung implements Auftragsart {
             Kategorien kategorien,
             Bestaetigte bestaetigte,
             Regeln regeln,
-            Llm llm,
+            Ersatzbetrieb modelle,
             Dokumentaufnahme aufnahme,
             Auftraege auftraege,
             @Value("${wuehlmaus.zeitzone}") ZoneId zeitzone) {
@@ -88,7 +91,7 @@ class Einordnung implements Auftragsart {
         this.kategorien = kategorien;
         this.bestaetigte = bestaetigte;
         this.regeln = regeln;
-        this.llm = llm;
+        this.modelle = modelle;
         this.aufnahme = aufnahme;
         this.auftraege = auftraege;
         this.zeitzone = zeitzone;
@@ -128,44 +131,73 @@ class Einordnung implements Auftragsart {
     }
 
     @Override
+    public boolean gehtMitErsatzmodell() {
+        return true;
+    }
+
+    @Override
     public Abschluss fuehreAus(Auftrag auftrag) throws LlmNichtBereit {
-        UUID dokument = UUID.fromString(auftrag.angaben().get(DOKUMENT));
+        UUID dokument = dokument(auftrag);
         if (!zuordnungen.brauchtVorschlag(dokument)) {
             return Abschluss.NICHTS;
         }
+        Modellwahl modell = modelle.waehle();
+        if (!modell.ersatz()) {
+            return schlageVor(dokument, auftrag.versuch(), modell)
+                    .<Abschluss>map(vorschlag -> () -> zuordnungen.ordneZu(dokument, vorschlag))
+                    .orElse(Abschluss.NICHTS);
+        }
+        NeuerAuftrag nachpruefung = Nachpruefung.zu(dokument, aufnahme.altbestand(dokument));
+        if (auftrag.letzterVersuch()) {
+            // Sonst gälte der Auftrag als gescheitert, obwohl das LLM ihn noch erledigen kann.
+            return () -> auftraege.stelleEin(nachpruefung);
+        }
+        return schlageVor(dokument, auftrag.versuch(), modell)
+                .<Abschluss>map(vorschlag -> () -> {
+                    zuordnungen.ordneVorlaeufigZu(dokument, vorschlag);
+                    auftraege.stelleEin(nachpruefung);
+                })
+                .orElse(Abschluss.NICHTS);
+    }
+
+    static UUID dokument(Auftrag auftrag) {
+        return UUID.fromString(auftrag.angaben().get(DOKUMENT));
+    }
+
+    /** Leer, wenn das Dokument keinen Text hat. */
+    Optional<Vorschlag> schlageVor(UUID dokument, int versuch, Modellwahl modell) throws LlmNichtBereit {
         List<Seite> seiten = seiten(dokument);
         Auszug auszug = Auszug.aus(
                 seiten.stream().map(Seite::text).toList(),
                 seiten.stream().anyMatch(seite -> !seite.vollstaendig()) || fehlenSeiten(dokument),
-                zeichen());
+                zeichen(modell));
         if (auszug.text().isEmpty()) {
-            return Abschluss.NICHTS;
+            return Optional.empty();
         }
         Haushalt haushalt = new Haushalt(jdbc.sql("select id, name from person order by id")
                 .query(Person.class)
                 .list());
         Pruefung pruefung =
                 new Pruefung(auszug, haushalt, zuordnungen.arten(), kategorien.mitUmfang(), LocalDate.now(zeitzone));
-        Angaben angaben = frage(pruefung);
+        Angaben angaben = frage(pruefung, modell);
         if (!pruefung.brauchbar(angaben)) {
-            if (auftrag.versuch() == 1) {
+            if (versuch == 1) {
                 throw new IllegalStateException("Das LLM hat keine brauchbare Antwort gegeben");
             }
             LOG.warn("Dokument {} ist ohne Hilfe des LLM eingeordnet, dessen Antwort war unbrauchbar", dokument);
         }
-        Vorschlag vorschlag = pruefung.vorschlag(
+        return Optional.of(pruefung.vorschlag(
                 angaben,
                 bestaetigte.zu(dokument, auszug.text()),
                 regeln.fuer(
                         pruefung.absender(angaben.absender()).orElse(null),
-                        pruefung.art(angaben.art()).orElse(null)));
-        return () -> zuordnungen.ordneZu(dokument, vorschlag);
+                        pruefung.art(angaben.art()).orElse(null))));
     }
 
-    private Angaben frage(Pruefung pruefung) throws LlmNichtBereit {
+    private static Angaben frage(Pruefung pruefung, Modellwahl modell) throws LlmNichtBereit {
         Anfrage anfrage =
                 Anfrage.zu(pruefung.auszug().text(), pruefung.haushalt(), pruefung.arten(), pruefung.kategorien());
-        return Angaben.lies(llm.antworteImFormat(anfrage.anweisung(), anfrage.text(), anfrage.schema()))
+        return Angaben.lies(modell.antworteImFormat(anfrage.anweisung(), anfrage.text(), anfrage.schema()))
                 .orElse(Angaben.KEINE);
     }
 
@@ -189,8 +221,8 @@ class Einordnung implements Auftragsart {
                 .single();
     }
 
-    private int zeichen() {
-        double frei = (llm.textlaenge().orElse(Integer.MAX_VALUE) - (double) TOKEN_FREI) * ZEICHEN_JE_TOKEN;
+    private static int zeichen(Modellwahl modell) {
+        double frei = (modell.textlaenge().orElse(Integer.MAX_VALUE) - (double) TOKEN_FREI) * ZEICHEN_JE_TOKEN;
         return (int) Math.clamp(frei, ZEICHEN_MINDESTENS, ZEICHEN_HOECHSTENS);
     }
 }

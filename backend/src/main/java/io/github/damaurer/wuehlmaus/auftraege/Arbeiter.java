@@ -147,21 +147,25 @@ class Arbeiter implements SmartLifecycle {
     }
 
     private Duration arbeite(boolean mitLlm) {
-        if (mitLlm && (vorrang.gilt() || !llmBereit())) {
-            return nachfrage;
+        Set<String> ohne = vorrang.gilt() ? arten.machenPlatz() : Set.of();
+        if (mitLlm) {
+            LlmBereitschaft bereitschaft = llm.getIfAvailable();
+            if (vorrang.gilt() || bereitschaft == null) {
+                return nachfrage;
+            }
+            if (!bereitschaft.bereit()) {
+                if (!bereitschaft.ersatzBereit()) {
+                    return nachfrage;
+                }
+                ohne = arten.nurMitLlm();
+            }
         }
-        Optional<Uebernommen> naechster =
-                warteschlange.uebernimm(mitLlm, vorrang.gilt() ? arten.machenPlatz() : Set.of());
+        Optional<Uebernommen> naechster = warteschlange.uebernimm(mitLlm, ohne);
         if (naechster.isEmpty()) {
             return nachfrage;
         }
         fuehreAus(naechster.get());
         return Duration.ZERO;
-    }
-
-    private boolean llmBereit() {
-        LlmBereitschaft bereitschaft = llm.getIfAvailable();
-        return bereitschaft != null && bereitschaft.bereit();
     }
 
     private void fuehreAus(Uebernommen arbeit) {

@@ -96,7 +96,9 @@ for breite in PC Handy; do
   leere_sicherung
 done
 export WUEHLMAUS_ABLAGE=ablage
-compose up --no-build --wait || fehler 'Die Container werden nach der Einrichtung nicht wieder bereit.'
+# Es ordnete sonst gleich die vorhandenen Dokumente ein. Mit dem Hauptschlüssel startet es wieder.
+compose stop ersatzmodell
+compose up --no-build --wait frontend || fehler 'Die Container werden nach der Einrichtung nicht wieder bereit.'
 echo 'Eine leere Installation lässt sich im Browser einrichten, auch in Handybreite. Nach Abbruch und Neustart geht es weiter, fehlende Rechte und ein fehlender Hauptschlüssel werden erklärt. Die erste Sicherung gelingt schon dort.'
 
 [ "$(curl -sS -o /dev/null -w '%{http_code}' "$adresse/api/personen")" = 401 ] ||
@@ -117,6 +119,10 @@ code=$(code_vom_geraet)
 angemeldet -f "$adresse/api/personen" | grep -q '"rolle":"VERWALTER"' || fehler 'Die Anmeldung gilt nicht.'
 if code_vom_geraet | grep -q .; then fehler 'Nach der Ersteinrichtung gibt es noch einen Einrichtungscode.'; fi
 angemeldet -f "$adresse/api/anmeldung" | grep -q '"einrichtungLaeuft":true' || fehler 'Nach dem ersten Konto beginnt keine Einrichtung.'
+# Bis nach dem Browsertest ist ein LLM eingestellt, das fehlt. Dann wartet das Einordnen auf das LLM des Browsertests.
+llm() { echo "{\"adresse\": \"$1\", \"modell\": \"probe\", \"ausserhalbBestaetigt\": false}"; }
+[ "$(sende PUT /api/llm "$(llm http://host.docker.internal:1)")" = 204 ] || fehler 'Das LLM lässt sich nicht einstellen.'
+nur_llm_fehlt='"hinweise":\[(?=[^]]*"llm\.nichtZuGebrauchen")((?!\},\{).)*?\]' # kein zweiter Hinweis dahinter
 [ "$(sende POST /api/einrichtung/abschluss '')" = 204 ] || fehler 'Die Einrichtung lässt sich nicht abschließen.'
 echo 'Ohne Anmeldung sind nur Anmeldung und Zustand erreichbar, das erste Konto entsteht einmal und nur mit dem Code vom Gerät.'
 
@@ -134,12 +140,12 @@ echo 'Ohne Hauptschlüssel startet die Anwendung mit einem Hinweis, mit ihm ohne
 
 warte_auf_hinweise() { # Muster, Fehlertext, Sekunden; die Ablage wird alle 10 Sekunden geprüft
   for ((i = 0; i < ${3:-30}; i++)); do
-    if angemeldet -f "$adresse/api/zustand" | grep -q "$1"; then return; fi
+    if angemeldet -f "$adresse/api/zustand" | grep -qP "$1"; then return; fi
     sleep 1
   done
   fehler "$2"
 }
-warte_auf_hinweise '"hinweise":\[\]' 'Die eingebauten Modelle werden nicht bereit.' 600
+warte_auf_hinweise "$nur_llm_fehlt" 'Die eingebauten Modelle werden nicht bereit.' 600
 compose exec -T modell-laden bash -c '! pidof java && [ ! -e /opt/wuehlmaus/ablage/.wuehlmaus-ablage ]' >/dev/null ||
   fehler 'Der Container, der die Modelle lädt, läuft danach weiter oder sieht die Dokumente.'
 echo 'Die eingebauten Modelle werden einmal geladen und sind bereit, die Anwendung läuft schon vorher.'
@@ -148,10 +154,8 @@ java_angaben=$(compose exec -T backend java -XshowSettings:properties -version 2
 grep -q 'sun.jnu.encoding = UTF-8' <<<"$java_angaben" ||
   fehler 'Das Backend kann keine Dateinamen mit Umlauten anlegen.'
 
-llm() { echo "{\"adresse\": \"$1\", \"modell\": \"probe\", \"ausserhalbBestaetigt\": false}"; }
 [ "$(sende PUT /api/llm "$(llm https://192.0.2.1)")" = 409 ] ||
   fehler 'Ein LLM außerhalb des Heimnetzes geht ohne Bestätigung.'
-[ "$(sende PUT /api/llm "$(llm http://host.docker.internal:1)")" = 204 ] || fehler 'Das LLM lässt sich nicht einstellen.'
 warte_auf_hinweise '"bereit":true.*"llm.stoerung.nichtErreichbar"' 'Ohne erreichbares LLM fehlt der Hinweis.'
 # Unter dieser Adresse antwortet die Wühlmaus selbst. Das Backend muss sie erreichen und merken, dass es kein LLM ist.
 [ "$(sende PUT /api/llm "$(llm "http://host.docker.internal:$WUEHLMAUS_PORT")")" = 204 ] ||
@@ -194,12 +198,7 @@ for dienst in modell ersatzmodell; do
   done
 done
 echo 'Die eingebauten Modelle haben keinen Weg ins Internet, zum Gerät, zur Datenbank und zum Ausgang.'
-[ "$(sende DELETE /api/llm '')" = 204 ] || fehler 'Das LLM lässt sich nicht entfernen.'
-[ "$(ueber_ausgang host.docker.internal "$WUEHLMAUS_PORT")" = 2 ] ||
-  fehler 'Ein entferntes Ziel bleibt über den Ausgang erreichbar.'
-echo 'Das Backend erreicht nur eingestellte Ziele, Änderungen gelten ohne Neustart.'
-warte_auf_hinweise '"hinweise":\[\]' 'Nach dem Entfernen des LLM bleibt der Hinweis stehen.'
-echo 'Das Backend erreicht ein LLM auf demselben Gerät, ohne LLM läuft die Anwendung mit einem Hinweis weiter.'
+echo 'Das Backend erreicht ein LLM auf demselben Gerät. Fehlt es, läuft die Anwendung mit einem Hinweis weiter.'
 
 if compose exec -T backend bash -c 'echo x >bestand/neu.txt || rm bestand/Rechnung.txt' 2>/dev/null; then
   fehler 'Das Backend kann den Bestand ändern.'
@@ -260,7 +259,7 @@ kennzeichen=ablage/.wuehlmaus-ablage
 compose exec -T backend mv "$kennzeichen" ablage/verlegt
 warte_auf_hinweise '"bereit":true.*"ablage.kennzeichenFehlt"' 'Ohne Dateiablage fehlt der Hinweis, oder die Anwendung steht still.'
 compose exec -T backend mv ablage/verlegt "$kennzeichen"
-warte_auf_hinweise '"hinweise":\[\]' 'Die Dateiablage wird nicht wieder erkannt.'
+warte_auf_hinweise "$nur_llm_fehlt" 'Die Dateiablage wird nicht wieder erkannt.'
 echo 'Ohne Dateiablage läuft die Anwendung mit einem Hinweis weiter.'
 
 sql "UPDATE dokument SET beschraenkt_selbst = true
@@ -271,6 +270,24 @@ verborgen=$(sql "SELECT nummer FROM dokument WHERE beschraenkt_selbst")
 echo 'Im Browser antwortet der Assistent Wort für Wort und nennt gespeicherte Nummern auch ohne LLM. Dokumente lassen sich suchen, öffnen, herunterladen und zurücklegen und unlesbare ergänzen, Vorschläge für ihren Ordner bestätigen und ändern, auch in Handybreite. Wer ein Dokument bekommt, erfährt das beim Öffnen der App genau einmal. Zwei Personen nutzen zugleich zwei Sprachen. Ein beschränktes Dokument gibt es für andere nicht.'
 [ "$(bestand_stand)" = "$bestand_vorher" ] || fehler 'Das Einlesen hat den Bestand verändert.'
 echo 'Vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, ihr Ordner bleibt unverändert.'
+
+[ "$(sende PUT /api/llm "$(llm "http://host.docker.internal:$WUEHLMAUS_PORT")")" = 204 ] ||
+  fehler 'Das LLM lässt sich nach dem Browsertest nicht einstellen.'
+[ "$(ueber_ausgang host.docker.internal "$WUEHLMAUS_PORT")" = 0 ] || fehler 'Ein neues Ziel ist nicht erreichbar.'
+[ "$(sende DELETE /api/llm '')" = 204 ] || fehler 'Das LLM lässt sich nicht entfernen.'
+[ "$(ueber_ausgang host.docker.internal "$WUEHLMAUS_PORT")" = 2 ] ||
+  fehler 'Ein entferntes Ziel bleibt über den Ausgang erreichbar.'
+echo 'Das Backend erreicht nur eingestellte Ziele, Änderungen gelten ohne Neustart.'
+warte_auf_hinweise '"hinweise":\[\]' 'Nach dem Entfernen des LLM bleibt der Hinweis stehen.'
+compose exec -T backend bash -c 'echo "Stadtwerke Musterstadt. Rechnung über Strom vom 14.03.2025, zu zahlen sind 84,20 EUR." >ablage/Eingang/Strom.txt'
+for _ in {1..300}; do
+  [ "$(sql 'SELECT count(*) FROM zuordnung WHERE ersatzmodell AND unsicher')" -gt 0 ] && break
+  sleep 1
+done
+[ "$(sql "SELECT count(*) FROM zuordnung JOIN auftrag ON angaben ->> 'dokument' = dokument_id::text
+           WHERE ersatzmodell AND unsicher AND art = 'einordnung_nachpruefen'")" -gt 0 ] ||
+  fehler 'Ohne LLM ordnet das Ersatzmodell nicht ein, oder das LLM soll später nicht nachprüfen.'
+echo 'Ohne LLM ordnet das Ersatzmodell neue Dokumente ein, gekennzeichnet und zum Nachprüfen vorgemerkt.'
 
 umsortierung() { angemeldet -f "$adresse/api/umsortierung" | sed -n "s/$1/\\1/p"; }
 warte_auf_umsortierung() { # Muster, Fehlertext

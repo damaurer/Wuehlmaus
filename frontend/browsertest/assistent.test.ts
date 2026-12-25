@@ -102,13 +102,7 @@ test.afterAll(() => {
   llm.close();
 });
 
-async function aendere(
-  page: Page,
-  method: string,
-  adresse: string,
-  data?: object,
-  erlaubt = [204],
-) {
+async function aendere(page: Page, method: string, adresse: string, data?: object) {
   const cookies = await page.context().cookies();
   const wert = cookies.find(({ name }) => name === 'XSRF-TOKEN')?.value ?? '';
   const antwort = await page.request.fetch(adresse, {
@@ -116,8 +110,15 @@ async function aendere(
     data,
     headers: { 'X-XSRF-TOKEN': wert },
   });
-  expect(erlaubt).toContain(antwort.status());
+  expect(antwort.status()).toBe(204);
 }
+
+const stelleLlmEin = (page: Page, port: number) =>
+  aendere(page, 'PUT', '/api/llm', {
+    adresse: `http://${GERAET}:${port}`,
+    modell: 'probe',
+    ausserhalbBestaetigt: false,
+  });
 
 const zustandDesLlm = async (page: Page) =>
   (await (await page.request.get('/api/llm')).json()).zustand;
@@ -129,17 +130,13 @@ test.beforeEach(async ({ page }) => {
   await page.getByRole('textbox', { name: 'Passwort' }).fill('nur-fuer-die-pruefung');
   await page.getByRole('button', { name: 'Anmelden' }).click();
   await expect(page.getByRole('heading', { name: 'Assistent', level: 1 })).toBeVisible();
-  await aendere(page, 'PUT', '/api/llm', {
-    adresse: `http://${GERAET}:${(llm.address() as AddressInfo).port}`,
-    modell: 'probe',
-    ausserhalbBestaetigt: false,
-  });
+  await stelleLlmEin(page, (llm.address() as AddressInfo).port);
   await expect.poll(() => zustandDesLlm(page), { timeout: 25_000 }).toBe('BEREIT');
 });
 
 test.afterEach(async ({ page }) => {
-  // Ein Test hat es selbst schon entfernt.
-  await aendere(page, 'DELETE', '/api/llm', undefined, [204, 404]);
+  // Hier antwortet nichts. Ganz ohne LLM ordnete das Ersatzmodell neue Dokumente der übrigen Tests gleich ein.
+  await stelleLlmEin(page, 1);
 });
 
 async function schreibe(page: Page, nachricht: string) {
@@ -247,6 +244,11 @@ test('fällt das LLM aus, antwortet das Ersatzmodell, danach wieder das LLM', as
   await expect(vomErsatz).toBeVisible({ timeout: 90_000 });
   await expect(page.getByText('Ersatzmodell aktiv')).toBeVisible();
   await passtInDieBreite(page);
+  await page.goto('/eingang');
+  await expect(page.getByText('Das eingestellte LLM fehlt seit')).toBeVisible();
+  await passtInDieBreite(page);
+  await page.goBack();
+  await expect(vomErsatz).toBeVisible();
 
   await new Promise<void>((weiter) => llm.listen(port, '0.0.0.0', weiter));
   await expect.poll(() => zustandDesLlm(page), { timeout: 45_000 }).toBe('BEREIT');

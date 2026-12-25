@@ -13,7 +13,7 @@ import type { components } from '../api/beschreibung';
 import { Knopf } from '../bausteine/knopf';
 import { OffeneVorschlaege } from '../eingang/offene-vorschlaege';
 import { type Angabe, Texte, angabe } from '../sprache/texte';
-import { begruende, ordnerpfad } from './einordnung';
+import { alternativerOrdner, begruende, llmMeint, ordnerpfad } from './einordnung';
 import { Ordnerwahl } from './ordnerwahl';
 
 /** In welchem Ordner ein Dokument liegt und warum. Ändern lässt sich das jederzeit. */
@@ -31,6 +31,9 @@ import { Ordnerwahl } from './ordnerwahl';
       <p class="hinweis">{{ t('einordnung.unsicher') }}</p>
     }
     @if (e) {
+      @if (fraglich() && llmMeint(e, t); as meinung) {
+        <p>{{ t(meinung) }}</p>
+      }
       <ul>
         @for (grund of e.gruende; track $index) {
           <li>{{ t(begruende(grund)) }}</li>
@@ -84,6 +87,7 @@ export class EinordnungAbschnitt {
   readonly veraltet = output();
 
   protected readonly begruende = begruende;
+  protected readonly llmMeint = llmMeint;
   protected readonly ordnerpfad = ordnerpfad;
   protected readonly offen = signal(false);
   protected readonly laeuft = signal(false);
@@ -97,7 +101,7 @@ export class EinordnungAbschnitt {
 
   protected readonly alternativen = computed(() =>
     (this.einordnung()?.alternativen ?? [])
-      .map(({ besitzer, kategorie }) => ordnerpfad([besitzer, kategorie], this.t))
+      .map((alternative) => alternativerOrdner(alternative, this.t))
       .join(', '),
   );
 

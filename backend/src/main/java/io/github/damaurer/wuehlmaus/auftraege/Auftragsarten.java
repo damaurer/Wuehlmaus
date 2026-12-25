@@ -3,6 +3,7 @@ package io.github.damaurer.wuehlmaus.auftraege;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.SmartInitializingSingleton;
@@ -16,6 +17,7 @@ class Auftragsarten implements SmartInitializingSingleton {
 
     private Map<String, Auftragsart> arten = Map.of();
     private Set<String> machenPlatz = Set.of();
+    private Set<String> nurMitLlm = Set.of();
 
     Auftragsarten(ObjectProvider<Auftragsart> gefunden) {
         this.gefunden = gefunden;
@@ -25,10 +27,12 @@ class Auftragsarten implements SmartInitializingSingleton {
     @Override
     public void afterSingletonsInstantiated() {
         arten = gefunden.stream().collect(Collectors.toUnmodifiableMap(Auftragsart::name, Function.identity()));
-        machenPlatz = arten.values().stream()
-                .filter(Auftragsart::machtPlatz)
-                .map(Auftragsart::name)
-                .collect(Collectors.toUnmodifiableSet());
+        machenPlatz = namen(Auftragsart::machtPlatz);
+        nurMitLlm = namen(art -> art.brauchtLlm() && !art.gehtMitErsatzmodell());
+    }
+
+    private Set<String> namen(Predicate<Auftragsart> welche) {
+        return arten.values().stream().filter(welche).map(Auftragsart::name).collect(Collectors.toUnmodifiableSet());
     }
 
     Auftragsart zu(String name) {
@@ -42,6 +46,11 @@ class Auftragsarten implements SmartInitializingSingleton {
     /** Namen der Arten, die während einer Frage im Chat ruhen. */
     Set<String> machenPlatz() {
         return machenPlatz;
+    }
+
+    /** Namen der Arten, die auf das eingestellte LLM warten, auch wenn das Ersatzmodell übernimmt. */
+    Set<String> nurMitLlm() {
+        return nurMitLlm;
     }
 
     Iterable<Auftragsart> alle() {

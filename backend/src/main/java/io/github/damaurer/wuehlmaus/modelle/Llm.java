@@ -2,7 +2,6 @@ package io.github.damaurer.wuehlmaus.modelle;
 
 import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.auftraege.Chatvorrang;
-import io.github.damaurer.wuehlmaus.auftraege.LlmBereitschaft;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.modelle.Einstellung.Schritt;
 import io.github.damaurer.wuehlmaus.modelle.Einstellung.Test;
@@ -22,6 +21,7 @@ import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.beans.factory.annotation.Value;
@@ -38,7 +38,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * noch nicht gelungen ist.
  */
 @Component
-public class Llm implements LlmBereitschaft, SmartLifecycle {
+public class Llm implements SmartLifecycle {
 
     private static final Logger LOG = LoggerFactory.getLogger(Llm.class);
 
@@ -62,6 +62,7 @@ public class Llm implements LlmBereitschaft, SmartLifecycle {
     private final Zugaenge zugaenge;
     private final Ausgang ausgang;
     private final Chatvorrang vorrang;
+    private final Ausfall ausfall;
     private final TransactionTemplate transaktion;
     private final Duration pause;
     private final Duration geduld;
@@ -84,6 +85,7 @@ public class Llm implements LlmBereitschaft, SmartLifecycle {
             Zugaenge zugaenge,
             Ausgang ausgang,
             Chatvorrang vorrang,
+            Ausfall ausfall,
             TransactionTemplate transaktion,
             @Value("${wuehlmaus.llm.nachsehen}") Duration pause,
             @Value("${wuehlmaus.llm.textlaenge-messen}") Duration geduld) {
@@ -91,6 +93,7 @@ public class Llm implements LlmBereitschaft, SmartLifecycle {
         this.zugaenge = zugaenge;
         this.ausgang = ausgang;
         this.vorrang = vorrang;
+        this.ausfall = ausfall;
         this.transaktion = transaktion;
         this.pause = pause;
         this.geduld = geduld;
@@ -112,19 +115,35 @@ public class Llm implements LlmBereitschaft, SmartLifecycle {
     }
 
     /**
-     * Lässt das LLM in einem festen Format antworten und wartet darauf.
+     * Lässt das LLM in einem festen Format antworten und wartet darauf. Scheitert das, steht danach fest, ob es
+     * ausgefallen ist. So kostet ein Ausfall nur einen Auftrag einen Versuch und nicht alle, die noch warten.
      *
      * @param schema JSON-Schema. Nicht jeder Server hält sich daran, die Antwort ist also immer zu prüfen
      * @return die Antwort, wie sie kam, manchmal leer
      */
     public String antworteImFormat(String anweisung, String text, String schema) throws LlmNichtBereit {
         ChatModel modell = modell();
-        ChatResponse antwort = modell.call(new Prompt(
-                List.of(new SystemMessage(anweisung), new UserMessage(text)),
-                ((OpenAiChatOptions) modell.getOptions())
-                        .mutate()
-                        .outputSchema(schema)
-                        .build()));
+        try {
+            return frage(
+                    modell,
+                    anweisung,
+                    text,
+                    ((OpenAiChatOptions) modell.getOptions())
+                            .mutate()
+                            .outputSchema(schema)
+                            .build());
+        } catch (RuntimeException e) {
+            if (!Thread.currentThread().isInterrupted()) {
+                pruefe();
+            }
+            throw e;
+        }
+    }
+
+    /** @return die Antwort, wie sie kam, manchmal leer */
+    static String frage(ChatModel modell, String anweisung, String text, ChatOptions angaben) {
+        ChatResponse antwort =
+                modell.call(new Prompt(List.of(new SystemMessage(anweisung), new UserMessage(text)), angaben));
         String inhalt = antwort.getResult() == null
                 ? null
                 : antwort.getResult().getOutput().getText();
@@ -137,13 +156,12 @@ public class Llm implements LlmBereitschaft, SmartLifecycle {
         return test == null || test.textlaenge() == 0 ? OptionalInt.empty() : OptionalInt.of(test.textlaenge());
     }
 
-    @Override
     public boolean bereit() {
         return stand().zustand() == Zustand.BEREIT;
     }
 
     /** Ob der Verwalter eines angegeben hat, auch wenn es gerade nicht antwortet. */
-    boolean eingestellt() {
+    public boolean eingestellt() {
         return stand().zustand() != Zustand.NICHT_EINGESTELLT;
     }
 
@@ -228,7 +246,7 @@ public class Llm implements LlmBereitschaft, SmartLifecycle {
     private void laufe() {
         while (thread == Thread.currentThread()) {
             try {
-                siehNach();
+                pruefe();
             } catch (RuntimeException e) {
                 // Meist ist die Datenbank kurz weg.
                 LOG.error("Das LLM ließ sich nicht prüfen", e);
@@ -240,6 +258,11 @@ public class Llm implements LlmBereitschaft, SmartLifecycle {
                 return;
             }
         }
+    }
+
+    private void pruefe() {
+        siehNach();
+        ausfall.vermerke(stand().zustand());
     }
 
     private void siehNach() {

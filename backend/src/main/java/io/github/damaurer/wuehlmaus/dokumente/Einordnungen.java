@@ -53,9 +53,13 @@ public class Einordnungen {
     /**
      * @param besitzerId fehlt bei gemeinsam
      * @param besitzer Name, fehlt bei gemeinsam
+     * @param jahr fehlt, wenn es sich erst beim Verschieben ergibt oder die Kategorie keines hat
      */
     public record Alternative(
-            @Nullable UUID besitzerId, @Nullable String besitzer, String kategorie) {}
+            @Nullable UUID besitzerId,
+            @Nullable String besitzer,
+            String kategorie,
+            @Nullable Integer jahr) {}
 
     /**
      * Wie ein Dokument jetzt eingeordnet ist.
@@ -97,7 +101,7 @@ public class Einordnungen {
         UUID[] ids = dokumente.toArray(UUID[]::new);
         Map<UUID, List<Alternative>> alternativen = jdbc
                 .sql("""
-                        select z.dokument_id, p.id as besitzer_id, p.name as besitzer, k.name as kategorie
+                        select z.dokument_id, p.id as besitzer_id, p.name as besitzer, k.name as kategorie, a.jahr
                           from zuordnung z join zuordnung_alternative a on a.zuordnung_id = z.id
                           join kategorie k on k.id = a.kategorie_id left join person p on p.id = a.person_id
                          where z.dokument_id = any (?) and z.zustand <> 'ersetzt' order by a.nr
@@ -108,7 +112,8 @@ public class Einordnungen {
                         new Alternative(
                                 satz.getObject("besitzer_id", UUID.class),
                                 satz.getString("besitzer"),
-                                satz.getString("kategorie"))))
+                                satz.getString("kategorie"),
+                                satz.getObject("jahr", Integer.class))))
                 .list()
                 .stream()
                 .collect(groupingBy(Moeglich::dokument, mapping(Moeglich::alternative, toList())));

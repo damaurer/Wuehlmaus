@@ -2414,6 +2414,10 @@
             "type" : "string",
             "format" : "uuid"
           },
+          "jahr" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "kategorie" : {
             "type" : "string"
           }
@@ -2936,6 +2940,35 @@
         },
         "required" : [ "titel" ]
       },
+      "Ersatzstand" : {
+        "type" : "object",
+        "properties" : {
+          "auslesen" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "einordnen" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "fehltSeit" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "nachpruefen" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "uebernimmtAb" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "uebernommen" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "auslesen", "einordnen", "nachpruefen", "uebernommen" ]
+      },
       "ErstesKonto" : {
         "type" : "object",
         "properties" : {
@@ -3261,7 +3294,7 @@
         "properties" : {
           "art" : {
             "type" : "string",
-            "enum" : [ "TEXTSTELLE", "NENNT_PERSON", "AN_MEHRERE", "AEHNLICHE", "REGEL", "LIEBER_BESCHRAENKT", "LLM_UNSICHER", "OHNE_LLM", "PERSON_FEHLT", "DATUM_UNKLAR", "JAHR_UNKLAR", "ANWEISUNG" ]
+            "enum" : [ "TEXTSTELLE", "NENNT_PERSON", "AN_MEHRERE", "AEHNLICHE", "REGEL", "LIEBER_BESCHRAENKT", "LLM_UNSICHER", "ERSATZMODELL", "ANDERS_NACHGEPRUEFT", "OHNE_LLM", "PERSON_FEHLT", "DATUM_UNKLAR", "JAHR_UNKLAR", "ANWEISUNG" ]
           },
           "text" : {
             "type" : "string"
@@ -4387,6 +4420,9 @@
         "properties" : {
           "bereit" : {
             "type" : "boolean"
+          },
+          "ersatzbetrieb" : {
+            "$ref" : "#/components/schemas/Ersatzstand"
           },
           "ersatzmodell" : {
             "$ref" : "#/components/schemas/Text"

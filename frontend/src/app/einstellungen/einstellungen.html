@@ -46,6 +46,7 @@
     @if (ersatzmodell(); as aktiv) {
       <p>{{ t(aktiv) }}</p>
     }
+    <app-ersatzbetrieb [stand]="ersatzbetrieb()" />
     <button type="button" app-knopf (click)="zustand.reload()">
       {{ t('zustand.erneutPruefen') }}
     </button>

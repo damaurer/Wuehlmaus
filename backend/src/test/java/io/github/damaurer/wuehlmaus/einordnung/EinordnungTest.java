@@ -169,7 +169,7 @@ class EinordnungTest {
                 .containsExactly(
                         new Grund(Grundart.TEXTSTELLE, "Bescheid für 2024"),
                         new Grund(Grundart.NENNT_PERSON, erikasName));
-        assertThat(ergebnis.alternativen()).containsExactly(new Alternative(erika, erikasName, "Bank"));
+        assertThat(ergebnis.alternativen()).containsExactly(new Alternative(erika, erikasName, "Bank", null));
         assertThat(einwert("select jahr from dokument where id = ?", dokument)).isEqualTo("2024");
         assertThat(einwert("select zustand from zuordnung where dokument_id = ?", dokument))
                 .isEqualTo("vorgeschlagen");
@@ -256,7 +256,7 @@ class EinordnungTest {
         assertThat(einzelheiten.ordner()).containsExactly(erikasName, "Gesundheit", "2025");
         assertThat(einzelheiten.einordnung().unsicher()).isTrue();
         assertThat(einzelheiten.einordnung().alternativen())
-                .containsExactly(new Alternative(erika, erikasName, "Versicherung"));
+                .containsExactly(new Alternative(erika, erikasName, "Versicherung", null));
         assertThat(einzelheiten.einordnung().gruende()).contains(new Grund(Grundart.LIEBER_BESCHRAENKT, null));
         assertThat(einwert("select beschraenkt from dokument where id = ?", dokument))
                 .isEqualTo("t");
@@ -285,7 +285,7 @@ class EinordnungTest {
         assertThat(einzelheiten(danach).kategorie()).isEqualTo("Verein");
         assertThat(einzelheiten(danach).einordnung().gruende()).contains(new Grund(Grundart.AEHNLICHE, null));
         assertThat(einzelheiten(danach).einordnung().alternativen())
-                .containsExactly(new Alternative(erika, erikasName, "Bank"));
+                .containsExactly(new Alternative(erika, erikasName, "Bank", null));
 
         // Sonst verriete die Einordnung, dass es ein geheimes Dokument dieser Art gibt.
         daten.beschraenkeDokument(bestaetigt, erika);
@@ -321,7 +321,7 @@ class EinordnungTest {
         assertThat(einzelheiten(zweites).einordnung().zustand()).isEqualTo(Zustand.VORGESCHLAGEN);
         assertThat(einzelheiten(zweites).einordnung().gruende()).contains(new Grund(Grundart.REGEL, null));
         assertThat(einzelheiten(zweites).einordnung().alternativen())
-                .containsExactly(new Alternative(null, null, "Wohnen"));
+                .containsExactly(new Alternative(null, null, "Wohnen", null));
 
         UUID regel = Zugriff.alsPerson(
                 erika,
