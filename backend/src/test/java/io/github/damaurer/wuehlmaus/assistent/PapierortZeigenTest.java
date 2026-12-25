@@ -78,8 +78,6 @@ class PapierortZeigenTest {
         assertThat(antwort(frage)).isEqualTo("„Brief“ gibt es nur digital.");
         originale.gibAn(erika, brief, Originalzustand.VERNICHTET, null);
         assertThat(antwort(frage)).contains("vernichtet");
-        setze(brief, "'zugewiesen', '" + ort + "', null, null");
-        assertThat(antwort(frage)).contains("bestätigt hat es noch niemand: Haus");
         setze(brief, "'entliehen', '" + ort + "', 'Steuerberaterin', current_date");
         assertThat(antwort(frage)).contains("entliehen an Steuerberaterin");
     }

@@ -1,0 +1,173 @@
+<app-seite [titel]="t('abheften.titel')">
+  @if (dokumente().length) {
+    <button aktionen type="button" app-knopf (click)="drucke()">
+      {{ t('abheften.drucken') }}
+    </button>
+  }
+
+  <p class="nur-am-bildschirm">{{ t('abheften.erklaerung') }}</p>
+  <p class="nur-gedruckt">{{ t('abheften.laufzettel', { tag: heute }) }}</p>
+
+  <app-personenwahl class="nur-am-bildschirm" [wer]="wer()" (gewaehlt)="waehlePerson($event)" />
+
+  <div class="ergebnis">
+    <div #meldung class="meldung" tabindex="-1">
+      <p role="status">
+        @if (ergebnis(); as text) {
+          <strong class="nur-am-bildschirm">{{ t(text) }}</strong>
+        }
+        {{ t(stand()) }}
+        @if (liste.hasValue() && liste.value().anzahl > dokumente().length) {
+          {{ t('abheften.erste', { hoechstens: dokumente().length }) }}
+        }
+      </p>
+      <div role="alert">
+        @if (fehler() ?? (liste.error() ? fehlertext(liste.error()) : undefined); as text) {
+          <p class="hinweis">{{ t(text) }}</p>
+        }
+      </div>
+    </div>
+
+    @if (dokumente().length) {
+      <div
+        class="auswahl nur-am-bildschirm"
+        [class.haftet]="gewaehlt().size"
+        [attr.aria-busy]="laeuft()"
+      >
+        <label>
+          <input
+            #alleFeld
+            type="checkbox"
+            [checked]="gewaehlt().size === dokumente().length"
+            [indeterminate]="gewaehlt().size > 0 && gewaehlt().size < dokumente().length"
+            (change)="kreuzeAn(dokumente(), alleFeld.checked)"
+          />
+          <span>{{
+            gewaehlt().size
+              ? t('eingang.gewaehlt', { anzahl: gewaehlt().size })
+              : t('eingang.alleWaehlen')
+          }}</span>
+        </label>
+        @if (gewaehlt().size) {
+          <button
+            type="button"
+            app-knopf
+            [attr.aria-label]="t('abheften.auswahlLiegtDort')"
+            [attr.aria-disabled]="laeuft()"
+            (click)="liegtDort(auswahl())"
+          >
+            {{ t('abheften.liegtDort') }}
+          </button>
+          <button
+            type="button"
+            app-knopf
+            [attr.aria-label]="t('abheften.auswahlAndererPlatz')"
+            [attr.aria-expanded]="offen()"
+            (click)="schalte()"
+          >
+            {{ t('abheften.andererPlatz') }}
+          </button>
+          <button
+            type="button"
+            app-knopf
+            [attr.aria-label]="t('abheften.auswahlVernichtet')"
+            [attr.aria-disabled]="laeuft()"
+            (click)="vernichtet()"
+          >
+            {{ t('abheften.vernichtet') }}
+          </button>
+        }
+      </div>
+      @if (offen()) {
+        <form class="nur-am-bildschirm" [app-formular]="liegtWoanders">
+          @if (orte.error(); as grund) {
+            <p role="alert">{{ t(fehlertext(grund)) }}</p>
+          }
+          <label class="feld">
+            {{ t('abheften.woLiegtEs') }}
+            <select name="ort" required>
+              <option value="">{{ t('original.ortWaehlen') }}</option>
+              @for (ort of zurWahl(); track ort.id) {
+                <option [value]="ort.id">{{ ort.text }}</option>
+              }
+            </select>
+          </label>
+          <button type="submit" app-knopf>{{ t('abheften.liegtDort') }}</button>
+        </form>
+      }
+
+      @for (gruppe of gruppen(); track gruppe.id) {
+        <section>
+          <div class="ort">
+            <label class="kreuz nur-am-bildschirm">
+              <input
+                #gruppenfeld
+                type="checkbox"
+                [attr.aria-label]="t('abheften.ganzerOrt', { ort: gruppe.ort })"
+                [checked]="wieViele(gruppe.dokumente) === gruppe.dokumente.length"
+                [indeterminate]="
+                  wieViele(gruppe.dokumente) > 0 &&
+                  wieViele(gruppe.dokumente) < gruppe.dokumente.length
+                "
+                (change)="kreuzeAn(gruppe.dokumente, gruppenfeld.checked)"
+              />
+            </label>
+            <h2>
+              <bdi>{{ gruppe.ort }}</bdi>
+            </h2>
+          </div>
+          <ul>
+            @for (dokument of gruppe.dokumente; track dokument.id) {
+              <li>
+                <span class="kaestchen nur-gedruckt" aria-hidden="true"></span>
+                <label class="kreuz nur-am-bildschirm">
+                  <input
+                    #feld
+                    type="checkbox"
+                    [attr.aria-label]="t('eingang.waehlen', { titel: dokument.titel })"
+                    [checked]="gewaehlt().has(dokument.nummer)"
+                    (change)="kreuzeAn([dokument], feld.checked)"
+                  />
+                </label>
+                <div class="text">
+                  <h3>
+                    <a [routerLink]="['/dokumente', dokument.nummer]"
+                      ><bdi>{{ dokument.titel }}</bdi></a
+                    >
+                  </h3>
+                  <p class="neben">
+                    {{ t('abheften.nummer', { nummer: '' + dokument.nummer }) }}
+                    · {{ kurz(dokument) }}
+                  </p>
+                  @if (dokument.original.zustand === 'VORGESCHLAGEN') {
+                    <p class="neben">{{ t('abheften.vorschlag') }}</p>
+                  }
+                </div>
+                <button
+                  type="button"
+                  app-knopf
+                  class="nur-am-bildschirm"
+                  [attr.aria-label]="t('abheften.liegtDortVon', { titel: dokument.titel })"
+                  [attr.aria-disabled]="laeuft()"
+                  (click)="liegtDort([dokument])"
+                >
+                  {{ t('abheften.liegtDort') }}
+                </button>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+    } @else if (liste.hasValue()) {
+      <p>
+        {{ t('abheften.regeln') }}
+        <a routerLink="/ablageorte">{{ t('abheften.zuDenOrten') }}</a>
+      </p>
+      @if (wer() !== alle) {
+        <button type="button" app-knopf (click)="waehlePerson(alle)">
+          {{ t('abheften.alleZeigen') }}
+        </button>
+      }
+    }
+  </div>
+</app-seite>

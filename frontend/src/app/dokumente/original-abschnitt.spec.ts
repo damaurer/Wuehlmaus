@@ -59,6 +59,18 @@ describe('OriginalAbschnitt', () => {
     expect(http.expectOne(aufruf).request.body).toEqual({ zustand: 'BESTAETIGT', ort: 'o' });
   });
 
+  it('bestätigt mit einem Tippen, dass es am vorgesehenen Platz liegt', async () => {
+    const { seite, http, klicke } = await starte({
+      ...unbekannt,
+      zustand: 'ZUGEWIESEN',
+      ortId: 'o',
+      ort: ['Zuhause', 'Ordner 5'],
+    });
+    expect(seite.textContent).toContain('Zuhause › Ordner 5, noch nicht bestätigt');
+    await klicke('Liegt dort');
+    expect(http.expectOne(aufruf).request.body).toEqual({ zustand: 'BESTAETIGT', ort: 'o' });
+  });
+
   it('nennt, wer es wann bestätigt hat, und dass es den Ort nicht mehr gibt', async () => {
     const { seite } = await starte({
       zustand: 'BESTAETIGT',

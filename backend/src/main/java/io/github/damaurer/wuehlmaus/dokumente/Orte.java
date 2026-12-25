@@ -139,6 +139,8 @@ public class Orte {
             jdbc.sql("update ort set entfernt_am = now() where id = ?")
                     .param(id)
                     .update();
+            // Was hierher gehörte, gehört jetzt nirgends mehr hin.
+            jdbc.sql("delete from papierregel where ort_id = ?").param(id).update();
             protokolliere(ich, "ort_entfernt", id, name, null);
             return null;
         });

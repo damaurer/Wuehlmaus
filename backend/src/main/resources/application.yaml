@@ -9,6 +9,9 @@ spring:
   datasource:
     url: jdbc:postgresql://localhost:5432/wuehlmaus
     username: wuehlmaus
+    # Bei Abfragen mit Zeilenschutz kostet das Übersetzen Sekunden, die es nie wieder einspart.
+    hikari:
+      connection-init-sql: set jit = off
   # Leere Angaben fehlen in Antworten, so passen sie zu den erzeugten Typen im Frontend.
   jackson:
     default-property-inclusion: non_null

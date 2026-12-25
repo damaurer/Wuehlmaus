@@ -16,6 +16,7 @@ import io.github.damaurer.wuehlmaus.dokumente.Beschraenkungen.Sichtregel;
 import io.github.damaurer.wuehlmaus.dokumente.Beschraenkungen.Sichtziel;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Einzelheiten;
 import io.github.damaurer.wuehlmaus.dokumente.Einordnungen.Zustand;
+import io.github.damaurer.wuehlmaus.dokumente.Papieroriginale.Originalzustand;
 import io.github.damaurer.wuehlmaus.dokumente.Protokoll.Aenderung;
 import io.github.damaurer.wuehlmaus.dokumente.Verlauf.Ruecknahme;
 import io.github.damaurer.wuehlmaus.dokumente.Verlauf.Verlaufseintrag;
@@ -78,6 +79,7 @@ class VerlaufTest {
     private static final Set<String> KEIN_DOKUMENT = Set.of(
             "PUT /api/regeln/{id}",
             "PUT /api/regeln/{id}/aktiv",
+            "POST /api/papierregeln/{id}/entfernung",
             "POST /api/dokumente/{nummer}/beschraenkung/vorschau",
             "POST /api/ordner/{id}/beschraenkung/vorschau",
             // Was für einen Ordner gilt, steht am Dokument, siehe BeschraenkungenTest.
@@ -142,6 +144,9 @@ class VerlaufTest {
     private Beschraenkungen beschraenkungen;
 
     @Autowired
+    private Abheften abheften;
+
+    @Autowired
     private Notizen notizen;
 
     @Autowired
@@ -190,7 +195,9 @@ class VerlaufTest {
                         erika,
                         List.of(Sichtziel.dokument(dokument())),
                         new Sichtregel(true, List.of(erika), List.of()),
-                        null));
+                        null),
+                "papier_abheften",
+                () -> abheften.plane(List.of(kopf(dokument())), Originalzustand.VERNICHTET));
         assertThat(aktionsarten)
                 .extracting(Aktionsart::name)
                 // Betrifft kein Dokument, oder es gibt davor oder danach keines. Zu Notizen siehe NotizenTest.
@@ -232,7 +239,7 @@ class VerlaufTest {
 
     @Test
     void jedeAdresseDieEinDokumentAendertSchreibtEinenEintrag() throws Exception {
-        Map<String, Aufruf> beispiele = Map.of(
+        Map<String, Aufruf> beispiele = new HashMap<>(Map.of(
                 "PUT /api/dokumente/{nummer}/angaben",
                 () -> {
                     UUID dokument = dokument();
@@ -319,7 +326,14 @@ class VerlaufTest {
                             dokument,
                             post("/api/dokumente/verschiebung"),
                             Map.of("dokumente", List.of(auswahl(dokument)), "kategorie", "Energie"));
-                });
+                }));
+        beispiele.put("POST /api/abheften", () -> {
+            UUID dokument = dokument();
+            return new Beispiel(
+                    dokument,
+                    post("/api/abheften"),
+                    Map.of("zustand", "VERNICHTET", "dokumente", List.of(Map.of("nummer", daten.nummer(dokument)))));
+        });
         Set<String> bekannt = new TreeSet<>(beispiele.keySet());
         bekannt.addAll(KEIN_DOKUMENT);
         bekannt.addAll(RechteTest.OHNE_DOKUMENTE);

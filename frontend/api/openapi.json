@@ -9,6 +9,60 @@
     "url" : "http://localhost"
   } ],
   "paths" : {
+    "/api/abheften" : {
+      "get" : {
+        "operationId" : "liste_1",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "alle",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "in" : "query",
+          "name" : "besitzer",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Abheftliste"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "abheften-controller" ]
+      },
+      "post" : {
+        "operationId" : "hefteAb",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Abheftung"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "abheften-controller" ]
+      }
+    },
     "/api/aktionen/{id}/ablehnung" : {
       "post" : {
         "operationId" : "lehneAb",
@@ -148,7 +202,7 @@
     },
     "/api/dokumente" : {
       "get" : {
-        "operationId" : "liste_5",
+        "operationId" : "liste_6",
         "parameters" : [ {
           "in" : "query",
           "name" : "alle",
@@ -499,7 +553,7 @@
     },
     "/api/dokumente/{nummer}/fakten" : {
       "get" : {
-        "operationId" : "liste_6",
+        "operationId" : "liste_7",
         "parameters" : [ {
           "in" : "path",
           "name" : "nummer",
@@ -1224,7 +1278,7 @@
         "tags" : [ "gruppen-controller" ]
       },
       "post" : {
-        "operationId" : "legeAn_4",
+        "operationId" : "legeAn_5",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -1542,7 +1596,7 @@
     },
     "/api/neuigkeiten" : {
       "get" : {
-        "operationId" : "liste_4",
+        "operationId" : "liste_5",
         "responses" : {
           "200" : {
             "content" : {
@@ -1587,7 +1641,7 @@
     },
     "/api/notizen" : {
       "post" : {
-        "operationId" : "legeAn_3",
+        "operationId" : "legeAn_4",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -1790,7 +1844,7 @@
         "tags" : [ "orte-controller" ]
       },
       "post" : {
-        "operationId" : "legeAn_2",
+        "operationId" : "legeAn_3",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -1841,7 +1895,7 @@
     },
     "/api/orte/{id}/entfernung" : {
       "post" : {
-        "operationId" : "entferne_1",
+        "operationId" : "entferne_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -1867,6 +1921,66 @@
           }
         },
         "tags" : [ "orte-controller" ]
+      }
+    },
+    "/api/papierregeln" : {
+      "get" : {
+        "operationId" : "regeln",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Papierregel"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "abheften-controller" ]
+      },
+      "post" : {
+        "operationId" : "legeAn_2",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NeuePapierregel"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "abheften-controller" ]
+      }
+    },
+    "/api/papierregeln/{id}/entfernung" : {
+      "post" : {
+        "operationId" : "entferne_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "abheften-controller" ]
       }
     },
     "/api/personen" : {
@@ -2221,7 +2335,7 @@
     },
     "/api/postfaecher/{id}/uebersprungen" : {
       "get" : {
-        "operationId" : "liste_3",
+        "operationId" : "liste_4",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -2877,7 +2991,7 @@
     },
     "/api/verlauf" : {
       "get" : {
-        "operationId" : "liste_2",
+        "operationId" : "liste_3",
         "parameters" : [ {
           "in" : "query",
           "name" : "alle",
@@ -2936,7 +3050,7 @@
     },
     "/api/vorschlaege" : {
       "get" : {
-        "operationId" : "liste_1",
+        "operationId" : "liste_2",
         "parameters" : [ {
           "in" : "query",
           "name" : "alle",
@@ -3067,6 +3181,38 @@
   },
   "components" : {
     "schemas" : {
+      "Abheftliste" : {
+        "type" : "object",
+        "properties" : {
+          "anzahl" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "dokumente" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Dokument"
+            }
+          }
+        },
+        "required" : [ "anzahl", "dokumente" ]
+      },
+      "Abheftung" : {
+        "type" : "object",
+        "properties" : {
+          "dokumente" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Blatt"
+            }
+          },
+          "zustand" : {
+            "type" : "string",
+            "enum" : [ "UNBEKANNT", "NUR_DIGITAL", "VORGESCHLAGEN", "ZUGEWIESEN", "BESTAETIGT", "ENTLIEHEN", "VERNICHTET" ]
+          }
+        },
+        "required" : [ "dokumente", "zustand" ]
+      },
       "Absenderregel" : {
         "type" : "object",
         "properties" : {
@@ -3334,6 +3480,20 @@
           }
         },
         "required" : [ "pruefwert" ]
+      },
+      "Blatt" : {
+        "type" : "object",
+        "properties" : {
+          "nummer" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "ort" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "nummer" ]
       },
       "Dateiort" : {
         "type" : "object",
@@ -4496,6 +4656,34 @@
         },
         "required" : [ "text" ]
       },
+      "NeuePapierregel" : {
+        "type" : "object",
+        "properties" : {
+          "besitz" : {
+            "type" : "string",
+            "enum" : [ "ALLE", "GEMEINSAM", "PERSON" ]
+          },
+          "ersetzen" : {
+            "type" : "boolean"
+          },
+          "jahr" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "kategorie" : {
+            "type" : "string"
+          },
+          "ort" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "person" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "besitz", "kategorie", "ort" ]
+      },
       "NeueQuelle" : {
         "type" : "object",
         "properties" : {
@@ -4791,6 +4979,34 @@
           }
         },
         "required" : [ "fragen", "ort", "ortEntfernt", "zustand" ]
+      },
+      "Papierregel" : {
+        "type" : "object",
+        "properties" : {
+          "besitz" : {
+            "type" : "string",
+            "enum" : [ "ALLE", "GEMEINSAM", "PERSON" ]
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "jahr" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "kategorie" : {
+            "type" : "string"
+          },
+          "ortId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "person" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "besitz", "id", "kategorie", "ortId" ]
       },
       "Passwortwechsel" : {
         "type" : "object",

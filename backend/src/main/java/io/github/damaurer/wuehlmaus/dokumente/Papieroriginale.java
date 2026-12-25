@@ -41,8 +41,9 @@ public class Papieroriginale {
         /** Vermutlich gibt es eines, wo, weiß niemand */
         UNBEKANNT,
         NUR_DIGITAL,
+        /** Dorthin gehört es nach den {@link Papierregeln}, solange auch der Ordner in der App ein Vorschlag ist */
         VORGESCHLAGEN,
-        /** Dort soll es liegen, niemand hat es bestätigt */
+        /** Dorthin gehört es nach den {@link Papierregeln}, niemand hat es bestätigt */
         ZUGEWIESEN,
         /** Ein Mensch hat gesagt, dass es dort liegt */
         BESTAETIGT,
@@ -103,7 +104,7 @@ public class Papieroriginale {
         return jdbc
                 .sql("select * from original_geltung where dokument_id = any (?)")
                 .param(dokumente.toArray(UUID[]::new))
-                .query((satz, nr) -> Map.entry(satz.getObject("dokument_id", UUID.class), lies(satz)))
+                .query((satz, nr) -> Map.entry(satz.getObject("dokument_id", UUID.class), lies(satz, uhr.instant())))
                 .list()
                 .stream()
                 .collect(toMap(Map.Entry::getKey, Map.Entry::getValue));
@@ -115,7 +116,16 @@ public class Papieroriginale {
      * @param ort nur bei {@code BESTAETIGT}
      */
     public void gibAn(UUID ich, UUID dokument, @Nullable Originalzustand zustand, @Nullable UUID ort) {
-        Originalstand neu = switch (zustand) {
+        Originalstand neu = angabe(ich, zustand, ort);
+        Zugriff.alsDienst(() -> transaktion.execute(status -> {
+            setze(ich, dokument, neu, null);
+            return null;
+        }));
+    }
+
+    /** Was in der Datenbank steht, wenn die Person das jetzt sagt. */
+    Originalstand angabe(UUID ich, @Nullable Originalzustand zustand, @Nullable UUID ort) {
+        return switch (zustand) {
             case BESTAETIGT -> {
                 if (ort == null) {
                     throw new Abgelehnt(HttpStatus.BAD_REQUEST, Text.von("original.fehler.ortFehlt"));
@@ -126,10 +136,6 @@ public class Papieroriginale {
             case UNBEKANNT, NUR_DIGITAL, VERNICHTET -> new Originalstand(zustand, null, null, null, null, null);
             case null, default -> throw new Abgelehnt(HttpStatus.BAD_REQUEST, Text.von("original.fehler.angabeFehlt"));
         };
-        Zugriff.alsDienst(() -> transaktion.execute(status -> {
-            setze(ich, dokument, neu, null);
-            return null;
-        }));
     }
 
     /**
@@ -138,13 +144,7 @@ public class Papieroriginale {
      * @param nimmtZurueck Eintrag im Protokoll, {@code null}, wenn jemand die Angabe gerade macht
      */
     void setze(UUID ich, UUID dokument, Originalstand neu, @Nullable UUID nimmtZurueck) {
-        jdbc.sql("select d.id from dokument d where d.id = :dokument and " + Dokumente.SICHTBAR
-                        + " for no key update of d")
-                .param("dokument", dokument)
-                .param("ich", ich)
-                .query(UUID.class)
-                .optional()
-                .orElseThrow(NichtGefunden::new);
+        sperre(ich, dokument);
         if (neu.ort() != null) {
             orte.halteFest(neu.ort());
         }
@@ -173,6 +173,17 @@ public class Papieroriginale {
         protokoll.schreibe(new Aenderung(ich, GEAENDERT, dokument, null, vorher, neu, nimmtZurueck));
     }
 
+    /** Bis zum Ende der Transaktion ändert niemand die Angabe. Wirft {@link NichtGefunden}, wenn die Person es nicht sieht. */
+    void sperre(UUID ich, UUID dokument) {
+        jdbc.sql("select d.id from dokument d where d.id = :dokument and " + Dokumente.SICHTBAR
+                        + " for no key update of d")
+                .param("dokument", dokument)
+                .param("ich", ich)
+                .query(UUID.class)
+                .optional()
+                .orElseThrow(NichtGefunden::new);
+    }
+
     Originalstand stand(UUID dokument) {
         return jdbc.sql("select * from original where dokument_id = ?")
                 .param(dokument)
@@ -180,7 +191,7 @@ public class Papieroriginale {
                         zustand(satz),
                         satz.getObject("ort_id", UUID.class),
                         satz.getObject("bestaetigt_von", UUID.class),
-                        zeitpunkt(satz),
+                        zeitpunkt(satz, "bestaetigt_am"),
                         satz.getString("entliehen_an"),
                         satz.getObject("entliehen_seit", LocalDate.class)))
                 .optional()
@@ -218,6 +229,10 @@ public class Papieroriginale {
         };
     }
 
+    static Text beschreibe(Papieroriginal original) {
+        return beschreibe(original.zustand(), ort(original.ort(), original.ortEntfernt()), original.entliehenAn());
+    }
+
     /** Ein ganzer Satz für den Chat. */
     public static Text satz(String titel, Papieroriginal original) {
         Object ort = ort(original.ort(), original.ortEntfernt());
@@ -241,15 +256,17 @@ public class Papieroriginale {
         return entfernt ? Text.von("original.ortEntfernt", "ort", ort) : ort;
     }
 
-    private static Papieroriginal lies(ResultSet satz) throws SQLException {
+    /** Ein Vorschlag mit abgelaufener Frist gilt überall schon als angenommen, siehe {@link Vorschlaege}. */
+    private static Papieroriginal lies(ResultSet satz, Instant jetzt) throws SQLException {
+        Instant offenBis = zeitpunkt(satz, "offen_bis");
         return new Papieroriginal(
-                zustand(satz),
+                offenBis != null && !offenBis.isAfter(jetzt) ? Originalzustand.ZUGEWIESEN : zustand(satz),
                 satz.getBoolean("fragen"),
                 satz.getObject("ort_id", UUID.class),
                 List.of((String[]) satz.getArray("ort").getArray()),
                 satz.getBoolean("ort_entfernt"),
                 satz.getString("bestaetigt_von"),
-                zeitpunkt(satz),
+                zeitpunkt(satz, "bestaetigt_am"),
                 satz.getString("entliehen_an"),
                 satz.getObject("entliehen_seit", LocalDate.class));
     }
@@ -258,8 +275,8 @@ public class Papieroriginale {
         return Originalzustand.valueOf(satz.getString("zustand").toUpperCase(Locale.ROOT));
     }
 
-    private static @Nullable Instant zeitpunkt(ResultSet satz) throws SQLException {
-        OffsetDateTime wert = satz.getObject("bestaetigt_am", OffsetDateTime.class);
+    private static @Nullable Instant zeitpunkt(ResultSet satz, String spalte) throws SQLException {
+        OffsetDateTime wert = satz.getObject(spalte, OffsetDateTime.class);
         return wert == null ? null : wert.toInstant();
     }
 }

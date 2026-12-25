@@ -63,9 +63,16 @@ const WAHL: [Zustand, Schluessel][] = [
         </button>
       </div>
     } @else {
-      <button type="button" app-knopf [attr.aria-expanded]="offen()" (click)="oeffne()">
-        {{ t(original().ort.length ? 'original.aendern' : 'original.angeben') }}
-      </button>
+      <div class="knoepfe">
+        @if (fehltNoch()) {
+          <button type="button" app-knopf (click)="antworte('BESTAETIGT', original().ortId)">
+            {{ t('original.liegtDort') }}
+          </button>
+        }
+        <button type="button" app-knopf [attr.aria-expanded]="offen()" (click)="oeffne()">
+          {{ t(original().ort.length ? 'original.aendern' : 'original.angeben') }}
+        </button>
+      </div>
     }
     @if (offen()) {
       <form [app-formular]="speichere">
@@ -119,9 +126,6 @@ const WAHL: [Zustand, Schluessel][] = [
     .neben:empty,
     [role='alert']:empty {
       display: none;
-    }
-    :host > button {
-      align-self: flex-start;
     }
     form {
       margin-top: 10px;
@@ -185,6 +189,10 @@ export class OriginalAbschnitt {
   /** Es gibt etwas Neues zu laden. */
   readonly veraltet = output();
 
+  /** Es gehört an einen Ort, und niemand hat gesagt, dass es dort liegt. */
+  protected readonly fehltNoch = computed(() =>
+    ['VORGESCHLAGEN', 'ZUGEWIESEN'].includes(this.original().zustand),
+  );
   protected readonly offen = linkedSignal({ source: this.nummer, computation: () => false });
   protected readonly zustand = signal<Zustand>('BESTAETIGT');
   protected readonly meldung = linkedSignal<number, Angabe | undefined>({
@@ -224,9 +232,9 @@ export class OriginalAbschnitt {
     this.ueberschrift().nativeElement.focus();
   };
 
-  protected async antworte(zustand: Zustand) {
+  protected async antworte(zustand: Zustand, ort?: string) {
     try {
-      await this.speichere({ zustand });
+      await this.speichere({ zustand, ...(ort && { ort }) });
     } catch (fehler) {
       this.fehler.set(fehlertext(fehler));
     }

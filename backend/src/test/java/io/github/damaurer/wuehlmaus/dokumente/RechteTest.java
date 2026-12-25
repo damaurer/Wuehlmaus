@@ -77,6 +77,11 @@ class RechteTest {
             "POST /api/orte",
             "PUT /api/orte/{id}",
             "POST /api/orte/{id}/entfernung",
+            // Hängt von den Regeln aller ab und lässt sich hier nicht vergleichen. Dass verborgene Dokumente nicht
+            // auf der Liste stehen, zeigt AbheftenTest.
+            "GET /api/abheften",
+            // Nennt nur Kategorien, die die Person kennt, siehe AbheftenTest.
+            "POST /api/papierregeln",
             // Dass sie nur sichtbare Dokumente zählen, zeigt QuellenTest.
             "GET /api/quellen",
             "GET /api/quellen/ordner",
@@ -320,6 +325,20 @@ class RechteTest {
                             List.of(geheim -> put("/api/dokumente/" + geheim.nummer() + "/original")
                                     .contentType(MediaType.APPLICATION_JSON)
                                     .content("{\"zustand\": \"NUR_DIGITAL\"}")
+                                    .with(csrf()))),
+                    // Es liegt schon bestätigt an einem anderen Ort. Das erfährt nur die Besitzerin.
+                    Map.entry(
+                            "POST /api/abheften",
+                            List.of(geheim -> post("/api/abheften")
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"zustand\": \"VERNICHTET\", \"dokumente\": [{\"nummer\": "
+                                            + geheim.nummer() + "}]}")
+                                    .with(csrf()))),
+                    // Die Regel hat die Id des Dokuments und nennt seine Kategorie.
+                    Map.entry("GET /api/papierregeln", List.of(geheim -> get("/api/papierregeln"))),
+                    Map.entry(
+                            "POST /api/papierregeln/{id}/entfernung",
+                            List.of(geheim -> post("/api/papierregeln/" + geheim.id() + "/entfernung")
                                     .with(csrf()))),
                     // Es ist keine Notiz und nicht gelöscht. Das erfährt nur die Besitzerin.
                     Map.entry(
@@ -652,6 +671,11 @@ class RechteTest {
         daten.aendere("insert into vorschau (dokument_id, jpeg) values (?, 'x')", dokument);
         UUID kategorie = daten.neu("insert into kategorie (name) values (gen_random_uuid()::text) returning id");
         daten.aendere("update dokument set kategorie_id = ? where id = ?", kategorie, dokument);
+        daten.aendere(
+                "insert into papierregel (id, ort_id, kategorie_id, besitz) select ?, ort_id, ?, 'alle' from original where dokument_id = ?",
+                dokument,
+                kategorie,
+                dokument);
         daten.aendere("""
                 with neu as (
                   insert into zuordnung (dokument_id, ordner_id, zustand, unsicher, teilweise_gelesen, gruende)
@@ -695,6 +719,7 @@ class RechteTest {
                         .replace("/api/suche/" + geheim.nummer(), "/api/suche/…")
                         .replace("/api/ordner/" + geheim.ordnerId(), "/api/ordner/…")
                         .replace("/api/regeln/" + geheim.id(), "/api/regeln/…")
+                        .replace("/api/papierregeln/" + geheim.id(), "/api/papierregeln/…")
                         .replace("/gescheitert/" + geheim.id(), "/gescheitert/…")
                         .replace("/verlauf/" + geheim.id(), "/verlauf/…")
                         .replace("/bewegungen/" + geheim.id(), "/bewegungen/…");
