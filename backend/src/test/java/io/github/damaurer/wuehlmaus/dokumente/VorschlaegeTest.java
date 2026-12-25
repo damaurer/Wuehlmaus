@@ -297,7 +297,7 @@ class VorschlaegeTest {
         assertThat(eigene).extracting(vorschlag -> vorschlag.dokument().id()).containsExactly(unsicher, frueh, spaet);
         assertThat(eigene.getFirst().ordner()).containsExactly(erikasName, "Bank", "2025");
         assertThat(eigene.getFirst().einordnung().alternativen())
-                .containsExactly(new Einordnungen.Alternative(null, null, "Sonstiges"));
+                .containsExactly(new Einordnungen.Alternative(null, null, "Sonstiges", null));
         assertThat(liste(erika, "?besitzer=" + max).vorschlaege())
                 .extracting(vorschlag -> vorschlag.dokument().id())
                 .contains(fremd)

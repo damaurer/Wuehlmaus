@@ -23,7 +23,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 class Warteschlange {
 
-    static final int VERSUCHE = 5;
+    static final int VERSUCHE = Auftrag.VERSUCHE;
 
     private static final int FEHLER_LAENGE = 2000;
     private static final TypeReference<Map<String, String>> ANGABEN = new TypeReference<>() {};
@@ -160,7 +160,7 @@ class Warteschlange {
     }
 
     static boolean letzterVersuch(Uebernommen arbeit) {
-        return arbeit.auftrag().versuch() >= VERSUCHE;
+        return arbeit.auftrag().letzterVersuch();
     }
 
     /** 1, 4, 16 und 64 Minuten: Kurze Störungen sind schnell vorbei, lange kosten wenig. */

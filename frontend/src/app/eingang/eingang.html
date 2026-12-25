@@ -3,6 +3,8 @@
 
   <p>{{ t('eingang.erklaerung') }}</p>
 
+  <app-ersatzbetrieb class="neben" [stand]="ersatzbetrieb()" />
+
   <app-personenwahl [wer]="wer()" (gewaehlt)="waehlePerson($event)" />
 
   <div class="ergebnis">
@@ -100,6 +102,11 @@
                 <p>{{ t('einordnung.unsicher') }}</p>
                 @for (grund of vorschlag.einordnung.gruende; track $index) {
                   <p>{{ t(begruende(grund)) }}</p>
+                }
+                @if (llmMeint(vorschlag.einordnung, t); as meinung) {
+                  <p>
+                    <strong>{{ t(meinung) }}</strong>
+                  </p>
                 }
               </div>
             }

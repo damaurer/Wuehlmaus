@@ -253,9 +253,10 @@ public class Verschieben implements Aktionsart<Verschieben.Angaben> {
         // Eine Kopie, damit der Verlauf stimmt. Sie behält auch die Frist.
         UUID neu = jdbc.sql("""
                         insert into zuordnung (dokument_id, ordner_id, zustand, unsicher, teilweise_gelesen, gruende,
-                                               frist_bis, von_hand, person_id, entschieden_am, nimmt_zurueck)
+                                               frist_bis, von_hand, person_id, entschieden_am, nimmt_zurueck,
+                                               ersatzmodell)
                         select dokument_id, ordner_id, :zustand, unsicher, teilweise_gelesen, gruende,
-                               frist_bis, von_hand, person_id, entschieden_am, :zurueckgenommen
+                               frist_bis, von_hand, person_id, entschieden_am, :zurueckgenommen, ersatzmodell
                           from zuordnung where id = :alt returning id
                         """)
                 .param("zustand", vorher.zustand())
@@ -264,8 +265,8 @@ public class Verschieben implements Aktionsart<Verschieben.Angaben> {
                 .query(UUID.class)
                 .single();
         jdbc.sql("""
-                        insert into zuordnung_alternative
-                        select ?, nr, person_id, kategorie_id from zuordnung_alternative where zuordnung_id = ?
+                        insert into zuordnung_alternative (zuordnung_id, nr, person_id, kategorie_id, jahr)
+                        select ?, nr, person_id, kategorie_id, jahr from zuordnung_alternative where zuordnung_id = ?
                         """).params(neu, vorher.zuordnung()).update();
         protokolliere(ich, dokument, jetzt, vorher, neu, nimmtZurueck);
         archivierung.veranlasse(dokument);

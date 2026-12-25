@@ -4,9 +4,11 @@ import io.github.damaurer.wuehlmaus.ablage.Dateiablage;
 import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.auftraege.Auftraege;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
+import io.github.damaurer.wuehlmaus.dokumente.Wartende;
 import io.github.damaurer.wuehlmaus.einlesen.Bestandsueberwachung;
 import io.github.damaurer.wuehlmaus.einlesen.Eingangsueberwachung;
 import io.github.damaurer.wuehlmaus.modelle.EingebautesModell;
+import io.github.damaurer.wuehlmaus.modelle.Ersatzbetrieb;
 import io.github.damaurer.wuehlmaus.modelle.Ersatzmodell;
 import io.github.damaurer.wuehlmaus.modelle.Llm;
 import io.github.damaurer.wuehlmaus.personen.Angemeldet;
@@ -14,8 +16,11 @@ import io.github.damaurer.wuehlmaus.personen.Person;
 import io.github.damaurer.wuehlmaus.sicherung.Sicherungen;
 import io.github.damaurer.wuehlmaus.zugaenge.Ausgang;
 import io.github.damaurer.wuehlmaus.zugaenge.Zugaenge;
+import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.springframework.boot.health.actuate.endpoint.HealthEndpoint;
@@ -33,9 +38,32 @@ class ZustandController {
      * leer: Einen Gast im WLAN gehen sie nichts an.
      *
      * @param ersatzmodell steht nur da, solange das Ersatzmodell antwortet
+     * @param ersatzbetrieb steht nur da, solange kein eingestelltes LLM zu gebrauchen ist
      */
     record Zustand(
-            boolean bereit, List<Text> hinweise, @Nullable Text ersatzmodell) {}
+            boolean bereit,
+            List<Text> hinweise,
+            @Nullable Text ersatzmodell,
+            @Nullable Ersatzstand ersatzbetrieb) {}
+
+    /**
+     * Was ohne das LLM liegen bleibt. Gezählt sind Dokumente, die die Person sehen darf.
+     *
+     * @param fehltSeit fehlt, wenn keines eingestellt ist
+     * @param uebernimmtAb bis dahin wartet das Einordnen, danach übernimmt es das Ersatzmodell. Fehlt ohne
+     *     eingestelltes LLM und wenn das Ersatzmodell nicht bereit ist
+     * @param uebernommen das Ersatzmodell ordnet gerade ein
+     * @param einordnen warten auf ihren Ordner
+     * @param auslesen warten darauf, dass das LLM Beträge und Fristen ausliest
+     * @param nachpruefen hat das Ersatzmodell eingeordnet, das LLM prüft es noch nach
+     */
+    record Ersatzstand(
+            @Nullable Instant fehltSeit,
+            @Nullable Instant uebernimmtAb,
+            boolean uebernommen,
+            long einordnen,
+            long auslesen,
+            long nachpruefen) {}
 
     private final HealthEndpoint gesundheit;
     private final Zugaenge zugaenge;
@@ -46,6 +74,8 @@ class ZustandController {
     private final Llm llm;
     private final EingebautesModell eingebautesModell;
     private final Ersatzmodell ersatzmodell;
+    private final Ersatzbetrieb ersatzbetrieb;
+    private final Wartende wartende;
     private final Auftraege auftraege;
     private final Sicherungen sicherungen;
     private final Zugriffssperre sperre;
@@ -60,6 +90,8 @@ class ZustandController {
             Llm llm,
             EingebautesModell eingebautesModell,
             Ersatzmodell ersatzmodell,
+            Ersatzbetrieb ersatzbetrieb,
+            Wartende wartende,
             Auftraege auftraege,
             Sicherungen sicherungen,
             Zugriffssperre sperre) {
@@ -72,6 +104,8 @@ class ZustandController {
         this.llm = llm;
         this.eingebautesModell = eingebautesModell;
         this.ersatzmodell = ersatzmodell;
+        this.ersatzbetrieb = ersatzbetrieb;
+        this.wartende = wartende;
         this.auftraege = auftraege;
         this.sicherungen = sicherungen;
         this.sperre = sperre;
@@ -81,7 +115,7 @@ class ZustandController {
     Zustand zustand(@AuthenticationPrincipal @Nullable Angemeldet person) {
         boolean bereit = Status.UP.equals(gesundheit.health().getStatus());
         if (person == null) {
-            return new Zustand(bereit, List.of(), null);
+            return new Zustand(bereit, List.of(), null, null);
         }
         // Ohne Datenbank ist nichts bereit, dann ließe sich auch nicht nach Aufträgen und Sicherungen fragen.
         Optional<Text> gescheitert = bereit ? Zugriff.alsDienst(auftraege::hinweis) : Optional.empty();
@@ -103,6 +137,23 @@ class ZustandController {
                                 gescheitert)
                         .flatMap(Optional::stream)
                         .toList(),
-                ersatzmodell.aktiv().orElse(null));
+                ersatzmodell.aktiv().orElse(null),
+                bereit ? ersatzstand(person.id()) : null);
+    }
+
+    /** Während das LLM nur geprüft wird, steht noch nicht fest, ob es fehlt. */
+    private @Nullable Ersatzstand ersatzstand(UUID ich) {
+        Optional<Instant> fehltSeit = ersatzbetrieb.fehltSeit();
+        if (llm.bereit() || llm.eingestellt() && fehltSeit.isEmpty()) {
+            return null;
+        }
+        Map<String, Long> anzahl = Zugriff.alsDienst(() -> wartende.aufDasLlm(ich));
+        return new Ersatzstand(
+                fehltSeit.orElse(null),
+                ersatzbetrieb.uebernimmtAb().filter(ab -> ersatzmodell.bereit()).orElse(null),
+                ersatzbetrieb.ersatzBereit(),
+                anzahl.getOrDefault("dokument_einordnen", 0L),
+                anzahl.getOrDefault("fakten_auslesen", 0L),
+                anzahl.getOrDefault("einordnung_nachpruefen", 0L));
     }
 }

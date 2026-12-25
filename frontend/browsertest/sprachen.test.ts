@@ -193,8 +193,12 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
       await istBenutzbar(page, code, richtung);
       // Jedes Formular einmal aufklappen.
       for (const teil of ['app-mein-konto', 'app-personen', 'app-gruppen', 'app-sprachmodell']) {
-        const knoepfe = page.locator(`${teil} button:not([type=submit])`);
-        await knoepfe.last().click();
+        // Ist ein LLM eingestellt, steht hinter „Ändern“ noch „Entfernen“.
+        const knopf =
+          teil === 'app-sprachmodell'
+            ? page.locator(`${teil} button[aria-expanded]`).first()
+            : page.locator(`${teil} button:not([type=submit])`).last();
+        await knopf.click();
         await expect(page.locator(`${teil} form`)).toBeVisible();
       }
       await istBenutzbar(page, code, richtung);

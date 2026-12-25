@@ -15,7 +15,8 @@ import type { components } from '../api/beschreibung';
 import { Knopf } from '../bausteine/knopf';
 import { Seite } from '../bausteine/seite';
 import { type Dokument, kurzbeschreibung } from '../dokumente/besitzer';
-import { begruende, ordnerpfad } from '../dokumente/einordnung';
+import { begruende, llmMeint, ordnerpfad } from '../dokumente/einordnung';
+import { Ersatzbetrieb } from '../dokumente/ersatzbetrieb';
 import { Ordnerwahl } from '../dokumente/ordnerwahl';
 import { ALLE, Personenwahl, vorfilter } from '../dokumente/personenwahl';
 import { Vorschaubild } from '../dokumente/vorschaubild';
@@ -34,7 +35,7 @@ const AUSWAHL = -1;
  */
 @Component({
   selector: 'app-eingang',
-  imports: [Knopf, Ordnerwahl, Personenwahl, RouterLink, Seite, Vorschaubild],
+  imports: [Ersatzbetrieb, Knopf, Ordnerwahl, Personenwahl, RouterLink, Seite, Vorschaubild],
   templateUrl: './eingang.html',
   styleUrl: './eingang.css',
 })
@@ -48,6 +49,7 @@ export class Eingang {
 
   protected readonly fehlertext = fehlertext;
   protected readonly begruende = begruende;
+  protected readonly llmMeint = llmMeint;
   protected readonly ordnerpfad = ordnerpfad;
   protected readonly tag = this.texte.tag;
   protected readonly alle = ALLE;
@@ -63,6 +65,11 @@ export class Eingang {
   );
   protected readonly teile = computed(() =>
     this.liste.hasValue() ? Math.max(1, Math.ceil(this.liste.value().anzahl.offen / JE_TEIL)) : 1,
+  );
+
+  private readonly zustand = lies('/api/zustand');
+  protected readonly ersatzbetrieb = computed(() =>
+    this.zustand.hasValue() ? this.zustand.value().ersatzbetrieb : undefined,
   );
 
   /** Nummern der angekreuzten. Was nicht mehr in der Liste steht, ist auch nicht mehr gewählt. */

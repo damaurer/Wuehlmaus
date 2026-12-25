@@ -45,6 +45,10 @@ public class Zuordnungen {
         /** Zur Wahl stand auch ein Ordner, den alle sehen */
         LIEBER_BESCHRAENKT,
         LLM_UNSICHER,
+        /** Das Ersatzmodell hat eingeordnet, das eingestellte LLM noch nicht nachgesehen */
+        ERSATZMODELL,
+        /** Das LLM hat nachgeprüft und hält die erste Alternative für richtig */
+        ANDERS_NACHGEPRUEFT,
         /** Vom LLM kam nichts Brauchbares */
         OHNE_LLM,
         /** Das LLM nannte eine Person, die im Dokument nicht vorkommt */
@@ -129,11 +133,30 @@ public class Zuordnungen {
      * Titel, Absender und Datum.
      */
     public boolean brauchtVorschlag(UUID dokument) {
-        return !entschieden(dokument)
-                || jdbc.sql("select not exists (select from zuordnung where dokument_id = ? and not von_hand)")
-                        .param(dokument)
-                        .query(Boolean.class)
-                        .single();
+        return !entschieden(dokument) || ohneVorschlag(dokument);
+    }
+
+    /**
+     * Ob das eingestellte LLM noch nachsehen soll: Das Ersatzmodell hat eingeordnet und niemand entschieden, oder es
+     * gibt noch gar keinen Vorschlag.
+     */
+    public boolean brauchtNachpruefung(UUID dokument) {
+        return vorlaeufige(dokument).isPresent() || ohneVorschlag(dokument);
+    }
+
+    private boolean ohneVorschlag(UUID dokument) {
+        return jdbc.sql("select not exists (select from zuordnung where dokument_id = ? and not von_hand)")
+                .param(dokument)
+                .query(Boolean.class)
+                .single();
+    }
+
+    /** Die geltende Einordnung, wenn sie vom Ersatzmodell stammt und kein Mensch entschieden hat. */
+    private Optional<UUID> vorlaeufige(UUID dokument) {
+        return jdbc.sql("""
+                        select id from zuordnung
+                         where dokument_id = ? and ersatzmodell and zustand in ('vorgeschlagen', 'automatisch')
+                        """).param(dokument).query(UUID.class).optional();
     }
 
     /** Ob ein Mensch schon entschieden hat, wohin es gehört. Dann bleibt es dabei. */
@@ -153,21 +176,23 @@ public class Zuordnungen {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void ordneZu(UUID dokument, Vorschlag vorschlag) {
-        Stand vorher = stand(dokument, "").orElse(null);
-        if (vorher == null || !brauchtVorschlag(dokument)) {
-            return;
-        }
-        if (entschieden(dokument)) {
-            speichereAngaben(dokument, vorschlag);
-            protokoll.schreibe(new Aenderung(
-                    null, Verlaufsarten.NACHGETRAGEN, dokument, null, null, new Verlaufsarten.Nichts(), null));
-            archivierung.veranlasse(dokument);
-            return;
-        }
+        ordneZu(dokument, vorschlag, false);
+    }
+
+    /** Wie {@link #ordneZu}, vom Ersatzmodell. Das gilt immer als unsicher, bis das LLM es nachgeprüft hat. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void ordneVorlaeufigZu(UUID dokument, Vorschlag vorschlag) {
+        ordneZu(dokument, vorschlag, true);
+    }
+
+    /** Wohin es soll und was sonst möglich wäre, das Wahrscheinlichste zuerst. */
+    private record Wahl(Ziel ziel, List<Ziel> sonst, boolean ausgewichen) {}
+
+    private Wahl waehle(Stand stand, Vorschlag vorschlag) {
         List<Ziel> moeglich = new ArrayList<>();
-        moeglich.add(vonHand(vorher, vorschlag.ziel()));
+        moeglich.add(vonHand(stand, vorschlag.ziel()));
         vorschlag.alternativen().stream()
-                .map(ziel -> vonHand(vorher, ziel))
+                .map(ziel -> vonHand(stand, ziel))
                 .filter(ziel -> !moeglich.contains(ziel))
                 .distinct()
                 .forEach(moeglich::add);
@@ -178,12 +203,28 @@ public class Zuordnungen {
                         .filter(moegliches -> beschraenkt(moegliches, vorschlag))
                         .findFirst()
                         .orElse(naechstliegend);
-        boolean ausgewichen = !ziel.equals(naechstliegend);
-        List<Grund> gruende = new ArrayList<>(vorschlag.gruende());
-        if (ausgewichen) {
-            gruende.add(new Grund(Grundart.LIEBER_BESCHRAENKT, null));
-        }
         moeglich.remove(ziel);
+        return new Wahl(ziel, moeglich, !ziel.equals(naechstliegend));
+    }
+
+    private void ordneZu(UUID dokument, Vorschlag vorschlag, boolean ersatzmodell) {
+        Stand vorher = stand(dokument, "").orElse(null);
+        if (vorher == null || !brauchtVorschlag(dokument)) {
+            return;
+        }
+        if (entschieden(dokument)) {
+            speichereAngaben(dokument, vorschlag, false);
+            protokoll.schreibe(new Aenderung(
+                    null, Verlaufsarten.NACHGETRAGEN, dokument, null, null, new Verlaufsarten.Nichts(), null));
+            archivierung.veranlasse(dokument);
+            return;
+        }
+        Wahl wahl = waehle(vorher, vorschlag);
+        Ziel ziel = wahl.ziel();
+        List<Grund> gruende = gruende(vorschlag, wahl);
+        if (ersatzmodell) {
+            gruende.add(new Grund(Grundart.ERSATZMODELL, null));
+        }
 
         // Erst der Ordner, dann das Dokument, sonst können sich zwei Vorgänge gegenseitig blockieren.
         Integer jahr = jahr(ziel, vorschlag);
@@ -191,7 +232,7 @@ public class Zuordnungen {
         if (!stand(dokument, " for no key update").equals(Optional.of(vorher)) || entschieden(dokument)) {
             throw new IllegalStateException("Jemand hat das Dokument gerade geändert");
         }
-        speichereAngaben(dokument, vorschlag);
+        speichereAngaben(dokument, vorschlag, false);
         speichereOrt(
                 null,
                 dokument,
@@ -201,20 +242,13 @@ public class Zuordnungen {
                 ziel.kategorie(),
                 jahr);
         ersetze(dokument);
-        UUID zuordnung = jdbc.sql("""
-                        insert into zuordnung (dokument_id, ordner_id, zustand, unsicher, teilweise_gelesen, gruende,
-                                               frist_bis)
-                        values (:dokument, :ordner, 'vorgeschlagen', :unsicher, :teilweise, :gruende::jsonb, :frist)
-                        returning id
-                        """)
-                .param("dokument", dokument)
-                .param("ordner", ordner)
-                .param("unsicher", vorschlag.unsicher() || ausgewichen)
-                .param("teilweise", vorschlag.teilweiseGelesen())
-                .param("gruende", json.writeValueAsString(gruende))
-                .param("frist", OffsetDateTime.now(uhr).plus(FRIST))
-                .query(UUID.class)
-                .single();
+        UUID zuordnung = schlageVor(
+                dokument,
+                ordner,
+                vorschlag.unsicher() || wahl.ausgewichen() || ersatzmodell,
+                vorschlag.teilweiseGelesen(),
+                gruende,
+                ersatzmodell);
         protokoll.schreibe(new Aenderung(
                 null,
                 Verlaufsarten.EINGEORDNET,
@@ -223,23 +257,145 @@ public class Zuordnungen {
                 null,
                 new Entscheidung(ordner, "vorgeschlagen"),
                 null));
-        for (int i = 0; i < moeglich.size(); i++) {
-            jdbc.sql("insert into zuordnung_alternative values (?, ?, cast(? as uuid), ?)")
-                    .params(
-                            zuordnung,
-                            i + 1,
-                            moeglich.get(i).besitzer(),
-                            moeglich.get(i).kategorie())
-                    .update();
-        }
+        speichereAlternativen(
+                zuordnung,
+                wahl.sonst().stream().map(sonst -> new Ort(sonst, null)).toList());
         archivierung.veranlasse(dokument);
     }
 
-    private void speichereAngaben(UUID dokument, Vorschlag vorschlag) {
+    /**
+     * Vergleicht eine Einordnung des Ersatzmodells mit der Meinung des eingestellten LLM. Titel, Absender, Datum und
+     * Art übernimmt es, soweit das LLM sie findet, aber keine Datei zieht deshalb um. Hält es einen anderen Ordner für richtig, entsteht ein
+     * neuer Vorschlag mit neuer Frist: Das Dokument bleibt, wo es ist, und der andere Ordner steht als erste
+     * Alternative dabei. Dorthin kommt es nur, wenn ein Mensch das will.
+     *
+     * <p>Gibt es noch gar keinen Vorschlag, ist es dasselbe wie {@link #ordneZu}.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void pruefeNach(UUID dokument, Vorschlag vorschlag) {
+        if (ohneVorschlag(dokument)) {
+            ordneZu(dokument, vorschlag);
+            return;
+        }
+        Stand stand = stand(dokument, " for no key update").orElse(null);
+        UUID bisherige = vorlaeufige(dokument).orElse(null);
+        if (stand == null || bisherige == null) {
+            return; // Inzwischen hat jemand entschieden.
+        }
+        Wahl wahl = waehle(stand, vorschlag);
+        List<Grund> gruende = gruende(vorschlag, wahl);
+        boolean unsicher = vorschlag.unsicher() || wahl.ausgewichen();
+        Ort jetzt = ort(dokument);
+        Ort besser = new Ort(wahl.ziel(), jahr(wahl.ziel(), vorschlag));
+        List<Ort> sonst = wahl.sonst().stream()
+                .map(ziel -> new Ort(ziel, jahr(ziel, vorschlag)))
+                .filter(ort -> !ort.ziel().equals(jetzt.ziel()))
+                .toList();
+        speichereAngaben(dokument, vorschlag, true);
+        UUID zuordnung = bisherige;
+        // Findet das LLM kein Jahr, ist das kein Grund, das vorhandene anzuzweifeln.
+        if (besser.equals(jetzt) || besser.ziel().equals(jetzt.ziel()) && besser.jahr() == null) {
+            jdbc.sql("""
+                            update zuordnung set ersatzmodell = false, unsicher = :unsicher,
+                                   teilweise_gelesen = :teilweise, gruende = :gruende::jsonb
+                             where id = :id
+                            """)
+                    .param("unsicher", unsicher)
+                    .param("teilweise", vorschlag.teilweiseGelesen())
+                    .param("gruende", json.writeValueAsString(gruende))
+                    .param("id", bisherige)
+                    .update();
+            jdbc.sql("delete from zuordnung_alternative where zuordnung_id = ?")
+                    .param(bisherige)
+                    .update();
+            speichereAlternativen(bisherige, sonst);
+        } else {
+            gruende.addFirst(new Grund(Grundart.ANDERS_NACHGEPRUEFT, null));
+            UUID ordner = jdbc.sql("select ordner_id from zuordnung where id = ?")
+                    .param(bisherige)
+                    .query(UUID.class)
+                    .single();
+            ersetze(dokument);
+            zuordnung = schlageVor(dokument, ordner, true, vorschlag.teilweiseGelesen(), gruende, false);
+            List<Ort> alternativen = new ArrayList<>(sonst);
+            alternativen.addFirst(besser);
+            speichereAlternativen(zuordnung, alternativen);
+        }
+        protokoll.schreibe(new Aenderung(
+                null, Verlaufsarten.NACHGEPRUEFT, dokument, zuordnung, null, new Verlaufsarten.Nichts(), null));
+    }
+
+    private static List<Grund> gruende(Vorschlag vorschlag, Wahl wahl) {
+        List<Grund> gruende = new ArrayList<>(vorschlag.gruende());
+        if (wahl.ausgewichen()) {
+            gruende.add(new Grund(Grundart.LIEBER_BESCHRAENKT, null));
+        }
+        return gruende;
+    }
+
+    /** @param jahr fehlt, wenn es sich erst beim Verschieben ergibt oder die Kategorie keines hat */
+    private record Ort(Ziel ziel, @Nullable Integer jahr) {}
+
+    /** Wo es jetzt liegt. Von selbst bekommt ein Dokument höchstens einen Besitzer. */
+    private Ort ort(UUID dokument) {
+        return jdbc.sql("""
+                        select (select b.person_id from dokument_besitzer b where b.dokument_id = d.id limit 1) as besitzer,
+                               kategorie_id, jahr
+                          from dokument d where id = ?
+                        """)
+                .param(dokument)
+                .query((satz, nr) -> new Ort(
+                        new Ziel(satz.getObject("besitzer", UUID.class), satz.getObject("kategorie_id", UUID.class)),
+                        satz.getObject("jahr", Integer.class)))
+                .single();
+    }
+
+    private UUID schlageVor(
+            UUID dokument,
+            UUID ordner,
+            boolean unsicher,
+            boolean teilweiseGelesen,
+            List<Grund> gruende,
+            boolean ersatzmodell) {
+        return jdbc.sql("""
+                        insert into zuordnung (dokument_id, ordner_id, zustand, unsicher, teilweise_gelesen, gruende,
+                                               frist_bis, ersatzmodell)
+                        values (:dokument, :ordner, 'vorgeschlagen', :unsicher, :teilweise, :gruende::jsonb, :frist,
+                                :ersatzmodell)
+                        returning id
+                        """)
+                .param("dokument", dokument)
+                .param("ordner", ordner)
+                .param("unsicher", unsicher)
+                .param("teilweise", teilweiseGelesen)
+                .param("gruende", json.writeValueAsString(gruende))
+                .param("frist", OffsetDateTime.now(uhr).plus(FRIST))
+                .param("ersatzmodell", ersatzmodell)
+                .query(UUID.class)
+                .single();
+    }
+
+    private void speichereAlternativen(UUID zuordnung, List<Ort> alternativen) {
+        for (int i = 0; i < alternativen.size(); i++) {
+            Ort ort = alternativen.get(i);
+            jdbc.sql("""
+                            insert into zuordnung_alternative (zuordnung_id, nr, person_id, kategorie_id, jahr)
+                            values (?, ?, cast(? as uuid), ?, cast(? as int))
+                            """)
+                    .params(zuordnung, i + 1, ort.ziel().besitzer(), ort.ziel().kategorie(), ort.jahr())
+                    .update();
+        }
+    }
+
+    /** @param ergaenzend was im Vorschlag fehlt, bleibt wie bisher */
+    private void speichereAngaben(UUID dokument, Vorschlag vorschlag, boolean ergaenzend) {
         jdbc.sql("""
                         update dokument
-                           set datum = :datum, absender_id = cast(:absender as uuid),
-                               dokumenttyp_id = (select id from dokumenttyp where lower(name) = lower(:art)),
+                           set datum = coalesce(:datum, case when :ergaenzend then datum end),
+                               absender_id = coalesce(cast(:absender as uuid), case when :ergaenzend then absender_id end),
+                               dokumenttyp_id = coalesce(
+                                   (select id from dokumenttyp where lower(name) = lower(:art)),
+                                   case when :ergaenzend then dokumenttyp_id end),
                                titel = case when titel_von_hand then titel else coalesce(:titel, titel) end
                          where id = :dokument
                         """)
@@ -247,6 +403,7 @@ public class Zuordnungen {
                 .param("absender", vorschlag.absender() == null ? null : absender(vorschlag.absender()))
                 .param("art", vorschlag.art(), Types.VARCHAR)
                 .param("titel", vorschlag.titel(), Types.VARCHAR)
+                .param("ergaenzend", ergaenzend)
                 .param("dokument", dokument)
                 .update();
     }

@@ -98,6 +98,56 @@ describe('Eingang', () => {
     expect(text('li .hinweis')[0]).toContain('Das LLM war sich');
   });
 
+  it('sagt, wohin das LLM ein Dokument des Ersatzmodells legen würde, und verschiebt es dorthin', async () => {
+    await oeffne('/eingang');
+    await beantworte('/api/zustand', {
+      bereit: true,
+      hinweise: [],
+      ersatzbetrieb: {
+        fehltSeit: '2026-01-02T10:00:00Z',
+        uebernimmtAb: '2026-01-03T10:00:00Z',
+        uebernommen: false,
+        einordnen: 2,
+        auslesen: 0,
+        nachpruefen: 1,
+      },
+    });
+    const nachgeprueft = vorschlag(9, 'Bescheid', {
+      unsicher: true,
+      gruende: [{ art: 'ANDERS_NACHGEPRUEFT' }],
+      alternativen: [{ besitzerId: 'p2', besitzer: 'Max', kategorie: 'Steuern', jahr: 2024 }],
+    });
+    await beantworte('/api/vorschlaege?seite=0', {
+      anzahl: { offen: 1, unsicher: 1 },
+      vorschlaege: [nachgeprueft],
+    });
+    const [stand] = text('app-ersatzbetrieb');
+    expect(stand).toContain('Das eingestellte LLM fehlt seit 2. Januar 2026');
+    expect(stand).toContain('2 Dokumente warten auf einen Ordner.');
+    expect(stand).toContain('Bleibt es länger weg, ordnet ab 3. Januar 2026');
+    expect(stand).toContain('1 Dokument vom Ersatzmodell prüft das LLM nach');
+    expect(text('li .hinweis')[0]).toContain('Vorschlag des LLM: Max / Steuern / 2024');
+
+    knopf('Ändern: Bescheid').click();
+    for (const personen of http.match('/api/personen/namen')) {
+      personen.flush([{ id: 'p2', name: 'Max' }]);
+    }
+    await vi.waitFor(() => {
+      rahmen.detectChanges();
+      expect(seite().querySelector('form')).not.toBeNull();
+    });
+    await beantworte('/api/personen/namen', [{ id: 'p2', name: 'Max' }]);
+    await beantworte('/api/kategorien', ['Bank', 'Steuern']);
+    knopf('Max / Steuern / 2024').click();
+    const anfrage = await beantworte('/api/dokumente/verschiebung', null, 204);
+    expect(JSON.parse(JSON.stringify(anfrage.request.body))).toEqual({
+      dokumente: [{ nummer: 9, einordnung: 'e9' }],
+      besitzer: 'p2',
+      kategorie: 'Steuern',
+      jahr: 2024,
+    });
+  });
+
   it('bestätigt einen Vorschlag und lädt neu', async () => {
     await oeffne('/eingang');
     await beantworte('/api/vorschlaege?seite=0', liste);

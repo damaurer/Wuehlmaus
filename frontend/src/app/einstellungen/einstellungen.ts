@@ -4,6 +4,7 @@ import { Anmeldung } from '../anmeldung/anmeldung';
 import { lies } from '../api/api';
 import { Knopf } from '../bausteine/knopf';
 import { Seite } from '../bausteine/seite';
+import { Ersatzbetrieb } from '../dokumente/ersatzbetrieb';
 import { OffenePunkte } from '../einrichtung/offene-punkte';
 import { Installation } from '../rahmen/installation';
 import { Gruppen } from './gruppen';
@@ -17,6 +18,7 @@ import { Texte } from '../sprache/texte';
 @Component({
   selector: 'app-einstellungen',
   imports: [
+    Ersatzbetrieb,
     Gruppen,
     Knopf,
     MeinKonto,
@@ -42,6 +44,10 @@ export class Einstellungen {
 
   protected readonly ersatzmodell = computed(() =>
     this.zustand.hasValue() ? this.zustand.value().ersatzmodell : undefined,
+  );
+
+  protected readonly ersatzbetrieb = computed(() =>
+    this.zustand.hasValue() ? this.zustand.value().ersatzbetrieb : undefined,
   );
 
   protected readonly meldung = computed((): Schluessel => {

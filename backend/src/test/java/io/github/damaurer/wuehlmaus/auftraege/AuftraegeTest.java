@@ -43,6 +43,7 @@ class AuftraegeTest {
 
     private static volatile Arbeit arbeit;
     private static volatile boolean llmBereit;
+    private static volatile boolean ersatzBereit;
 
     private record Probe(String name, boolean brauchtLlm, boolean machtPlatz, Duration hoechstdauer)
             implements Auftragsart {
@@ -50,6 +51,11 @@ class AuftraegeTest {
         @Override
         public Abschluss fuehreAus(Auftrag auftrag) throws Exception {
             return arbeit.fuehreAus(auftrag);
+        }
+
+        @Override
+        public boolean gehtMitErsatzmodell() {
+            return name.equals("auch_ersatz");
         }
     }
 
@@ -67,6 +73,11 @@ class AuftraegeTest {
         }
 
         @Bean
+        Auftragsart auchErsatz() {
+            return new Probe("auch_ersatz", true, true, Duration.ofMinutes(1));
+        }
+
+        @Bean
         Auftragsart kurz() {
             return new Probe("kurz", false, false, Duration.ofMillis(100));
         }
@@ -79,7 +90,17 @@ class AuftraegeTest {
         @Bean
         @Primary
         LlmBereitschaft llmBereitschaft() {
-            return () -> llmBereit;
+            return new LlmBereitschaft() {
+                @Override
+                public boolean bereit() {
+                    return llmBereit;
+                }
+
+                @Override
+                public boolean ersatzBereit() {
+                    return ersatzBereit;
+                }
+            };
         }
     }
 
@@ -109,6 +130,7 @@ class AuftraegeTest {
         arbeiter.stop();
         arbeit = auftrag -> Abschluss.NICHTS;
         llmBereit = false;
+        ersatzBereit = false;
         Zugriff.alsDienst(() -> jdbc.sql("delete from auftrag").update());
     }
 
@@ -184,6 +206,23 @@ class AuftraegeTest {
         warteBis(() -> anzahl("fertig") == 1);
         assertThat(anzahl("bereit")).isEqualTo(1);
 
+        llmBereit = true;
+        warteBis(() -> anzahl("fertig") == 2);
+    }
+
+    @Test
+    void dasErsatzmodellUebernimmtNurWasEsKann() {
+        ersatzBereit = true;
+        stelleEin(NeuerAuftrag.fuer("mit_llm").mitVorrang(1));
+        stelleEin(NeuerAuftrag.fuer("auch_ersatz"));
+        arbeiter.start();
+
+        warteBis(() -> anzahl("fertig") == 1);
+        assertThat(Zugriff.alsDienst(() -> jdbc.sql("select art from auftrag where zustand = 'bereit'")
+                        .query(String.class)
+                        .list()))
+                .contains("mit_llm")
+                .doesNotContain("auch_ersatz");
         llmBereit = true;
         warteBis(() -> anzahl("fertig") == 2);
     }
@@ -508,7 +547,7 @@ class AuftraegeTest {
     /** Ohne die Tagesaufgaben, die der Arbeiter von selbst einstellt. */
     private long anzahl(String zustand) {
         return Zugriff.alsDienst(() -> jdbc.sql(
-                        "select count(*) from auftrag where zustand = ? and art in ('probe', 'mit_llm', 'kurz', 'rechnet')")
+                        "select count(*) from auftrag where zustand = ? and art in ('probe', 'mit_llm', 'auch_ersatz', 'kurz', 'rechnet')")
                 .param(zustand)
                 .query(Long.class)
                 .single());
