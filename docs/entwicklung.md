@@ -356,28 +356,28 @@ So wechselst du den Schlüssel, ohne Zugangsdaten neu einzugeben:
 
 Jedes Paket direkt unter `io.github.damaurer.wuehlmaus` ist ein Modul. Wofür es da ist, steht in seiner `package-info.java`.
 
-| Modul              | Inhalt                                                                                                                                                                                                                   |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `personen`         | Konten, Gruppen, Anmeldung und Sitzungen. Hier steht auch, welche Adressen ohne Anmeldung gehen                                                                                                                          |
-| `dokumente`        | Dokumente, [Notizen](#notizen), Kategorien, Ordner und Dateinamen, das Verschieben und Umsortieren der Dateien, wer was sehen darf, der [Verlauf](#verlauf) und wo das [Original auf Papier](#original-auf-papier) liegt |
-| `zugaenge`         | Verschlüsselte Zugangsdaten für fremde Dienste, erlaubte Ziele und der Weg nach außen                                                                                                                                    |
-| `modelle`          | Eingestelltes LLM samt Verbindungstest, das eingebaute Modell für die Suche und das Ersatzmodell                                                                                                                         |
-| `auftraege`        | Warteschlange für Hintergrundarbeit und tägliche Aufgaben                                                                                                                                                                |
-| `ablage`           | Wo die Dateien liegen: auflisten, lesen, schreiben, verschieben                                                                                                                                                          |
-| `einlesen`         | Dateien in Quellen finden und zu Dokumenten machen                                                                                                                                                                       |
-| `hochladen`        | Dateien aus dem Browser annehmen, ZIP-Archive entpacken und [Dokumente daraus machen](#hochladen)                                                                                                                        |
-| `postfaecher`      | Postfächer verbinden, nur lesend abrufen und aus ihren Nachrichten [Dokumente machen](#postfächer)                                                                                                                       |
-| `texte`            | Text je Seite, Vorschaubild und die Daten von E-Rechnungen aus den Dateien gewinnen, Seiten als Bild zeigen                                                                                                              |
-| `suche`            | Suchindex, also Text in Abschnitten mit Volltext und Vektor, und die Suche darin                                                                                                                                         |
-| `einordnung`       | Bestimmt mit dem LLM oder notfalls dem Ersatzmodell Art, Absender, Datum, Titel und Ordner jedes Dokuments                                                                                                               |
-| `fakten`           | Liest Nummern, Beträge und Fristen aus den Dokumenten, jeweils mit Fundstelle, und sagt, welcher Wert heute gilt                                                                                                         |
-| `aktionen`         | Bestätigungskarten: Änderungen aus dem Chat vorbereiten, ausführen und zurücknehmen                                                                                                                                      |
-| `neuigkeiten`      | Was eine Person beim Öffnen der App erfährt und was davon sie schon kennt                                                                                                                                                |
-| `assistent`        | Gespräche mit dem Assistenten und die Antworten des LLM                                                                                                                                                                  |
-| `einrichtung`      | Schritte nach dem ersten Konto und was davon offen ist                                                                                                                                                                   |
-| `sicherung`        | Tägliche verschlüsselte [Sicherung](#sicherung) von Datenbank und Dateiablage                                                                                                                                            |
-| `betrieb`          | Zustand der Anwendung, Prüfung des Geräts und Protokolldateien                                                                                                                                                           |
-| `datenbank`, `api` | Grundlage für alle anderen                                                                                                                                                                                               |
+| Modul              | Inhalt                                                                                                                                                                                                                                                        |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `personen`         | Konten, Gruppen, Anmeldung und Sitzungen. Hier steht auch, welche Adressen ohne Anmeldung gehen                                                                                                                                                               |
+| `dokumente`        | Dokumente, [Notizen](#notizen), Kategorien, Ordner und Dateinamen, das Verschieben und Umsortieren der Dateien, wer was sehen darf, der [Verlauf](#verlauf) wo das [Original auf Papier](#original-auf-papier) liegt und was noch [abzuheften](#abheften) ist |
+| `zugaenge`         | Verschlüsselte Zugangsdaten für fremde Dienste, erlaubte Ziele und der Weg nach außen                                                                                                                                                                         |
+| `modelle`          | Eingestelltes LLM samt Verbindungstest, das eingebaute Modell für die Suche und das Ersatzmodell                                                                                                                                                              |
+| `auftraege`        | Warteschlange für Hintergrundarbeit und tägliche Aufgaben                                                                                                                                                                                                     |
+| `ablage`           | Wo die Dateien liegen: auflisten, lesen, schreiben, verschieben                                                                                                                                                                                               |
+| `einlesen`         | Dateien in Quellen finden und zu Dokumenten machen                                                                                                                                                                                                            |
+| `hochladen`        | Dateien aus dem Browser annehmen, ZIP-Archive entpacken und [Dokumente daraus machen](#hochladen)                                                                                                                                                             |
+| `postfaecher`      | Postfächer verbinden, nur lesend abrufen und aus ihren Nachrichten [Dokumente machen](#postfächer)                                                                                                                                                            |
+| `texte`            | Text je Seite, Vorschaubild und die Daten von E-Rechnungen aus den Dateien gewinnen, Seiten als Bild zeigen                                                                                                                                                   |
+| `suche`            | Suchindex, also Text in Abschnitten mit Volltext und Vektor, und die Suche darin                                                                                                                                                                              |
+| `einordnung`       | Bestimmt mit dem LLM oder notfalls dem Ersatzmodell Art, Absender, Datum, Titel und Ordner jedes Dokuments                                                                                                                                                    |
+| `fakten`           | Liest Nummern, Beträge und Fristen aus den Dokumenten, jeweils mit Fundstelle, und sagt, welcher Wert heute gilt                                                                                                                                              |
+| `aktionen`         | Bestätigungskarten: Änderungen aus dem Chat vorbereiten, ausführen und zurücknehmen                                                                                                                                                                           |
+| `neuigkeiten`      | Was eine Person beim Öffnen der App erfährt und was davon sie schon kennt                                                                                                                                                                                     |
+| `assistent`        | Gespräche mit dem Assistenten und die Antworten des LLM                                                                                                                                                                                                       |
+| `einrichtung`      | Schritte nach dem ersten Konto und was davon offen ist                                                                                                                                                                                                        |
+| `sicherung`        | Tägliche verschlüsselte [Sicherung](#sicherung) von Datenbank und Dateiablage                                                                                                                                                                                 |
+| `betrieb`          | Zustand der Anwendung, Prüfung des Geräts und Protokolldateien                                                                                                                                                                                                |
+| `datenbank`, `api` | Grundlage für alle anderen                                                                                                                                                                                                                                    |
 
 - **Von außen nutzbar** ist nur, was öffentlich direkt im Paket des Moduls liegt. Unterpakete sind sein Inneres. `ModulgrenzenTest` lässt den Build scheitern, wenn ein Modul in das Innere eines anderen greift oder zwei Module im Kreis voneinander abhängen.
 - **Eine Funktion, ein Ort:** Was ein Klick, der Chat und ein Hintergrundauftrag auslösen können, steht in einer Klasse des Moduls. Controller rufen sie nur auf.
@@ -479,8 +479,8 @@ Bereich/Besitzer/Kategorie/Jahr/Datum Absender - Titel
 | `app/anmeldung/`            | Wer angemeldet ist, und alles, was vor dem Menü steht                                                                                                                                                                                                                                                                                                                                                            |
 | `app/einrichtung/`          | Die [Einrichtung](#einrichtung) nach dem ersten Konto, die Prüfung des Geräts und die offenen Punkte in den Einstellungen                                                                                                                                                                                                                                                                                        |
 | `app/dokumente/`            | Suche, Trefferliste, die Karte eines gefundenen Dokuments (`app-dokumentkarte`), die eines ausgelesenen Werts (`app-faktkarte`) mit seinem Ausschnitt aus dem Bild und der Auswahl, wem eine Nummer gehört (`app-inhaberwahl`), Betrachter, die Seite eines Dokuments, der [Verlauf](#verlauf) (`app-verlaufsliste`), [wer etwas sieht](#beschränken) (`app-beschraenkung-formular`) und der Stand des Einlesens |
-| `app/ablageorte/`           | Orte anlegen und ändern, an denen [Papier](#original-auf-papier) liegt                                                                                                                                                                                                                                                                                                                                           |
-| `app/eingang/`              | Offene [Vorschläge](#vorschläge), ihr Zähler im Menü und die [gelernten Regeln](#gelernte-regeln). Das Formular für einen anderen Ordner (`app-ordnerwahl`) liegt bei den Dokumenten                                                                                                                                                                                                                             |
+| `app/ablageorte/`           | Orte anlegen und ändern, an denen [Papier](#original-auf-papier) liegt, und was [wohin gehört](#abheften)                                                                                                                                                                                                                                                                                                        |
+| `app/eingang/`              | Offene [Vorschläge](#vorschläge), ihr Zähler im Menü, die [gelernten Regeln](#gelernte-regeln) und was noch [abzuheften](#abheften) ist. Das Formular für einen anderen Ordner (`app-ordnerwahl`) liegt bei den Dokumenten                                                                                                                                                                                       |
 | `app/hochladen/`            | Dateien auswählen, hineinziehen und [übertragen](#hochladen), für Eingang und Chat                                                                                                                                                                                                                                                                                                                               |
 | `app/neuigkeiten/`          | Die Zeilen über jeder Ansicht mit dem, was [seit dem letzten Besuch](#neuigkeiten) dazukam                                                                                                                                                                                                                                                                                                                       |
 | `app/assistent/`            | Gespräche, Eingabefeld, die Antwort, während sie entsteht, und die Bestätigungskarte (`app-aktionskarte`)                                                                                                                                                                                                                                                                                                        |
@@ -987,18 +987,20 @@ Zu jedem Dokument kann stehen, wo das Papier liegt. Die Orte dafür bilden einen
 | ------------------ | -------------------------------------------------------------------------------- |
 | `ort`              | Der Baum, jeder Ort mit Name und Art. Entferntes bleibt mit `entfernt_am` stehen |
 | `original`         | Was ein Mensch zu einem Dokument gesagt hat, höchstens eine Zeile je Dokument    |
+| `papierregel`      | Was wohin gehört, siehe [Abheften](#abheften)                                    |
+| `papierart`        | Ob es nach Datei und Herkunft Papier gibt                                        |
 | `original_geltung` | Was gilt, auch wenn niemand etwas gesagt hat. Nur hier liest die App             |
 
 | Zustand                       | Bedeutung                                                                                           |
 | ----------------------------- | --------------------------------------------------------------------------------------------------- |
 | `unbekannt`                   | Es gibt vermutlich Papier, aber keinen Ort dazu. Mit `fragen` ist auch das Papier noch nicht sicher |
 | `nur_digital`                 | Es gibt kein Papier                                                                                 |
-| `vorgeschlagen`, `zugewiesen` | Dort soll es liegen, niemand hat es bestätigt. Stellt noch nichts in der App ein                    |
+| `vorgeschlagen`, `zugewiesen` | Dort soll es liegen, niemand hat es bestätigt, siehe [Abheften](#abheften)                          |
 | `bestaetigt`                  | Ein Mensch hat gesagt, dass es dort liegt. Ohne Name und Zeitpunkt nimmt die Datenbank das nicht an |
 | `entliehen`                   | Jemand hat es mitgenommen, der Ort sagt, wohin es zurückgehört. Stellt noch nichts in der App ein   |
 | `vernichtet`                  | Das Papier gibt es nicht mehr                                                                       |
 
-- **Ohne Angabe** folgt der Zustand aus der Datei (`seite.gewinnung`): Hat sie nur eigenen Text, ist sie digital entstanden. Scans und Fotos gibt es auf Papier. Kommt beides vor oder ließ sich die Datei nicht lesen, fragt die Seite des Dokuments, bis jemand geantwortet hat.
+- **Ohne Angabe** folgt der Zustand aus der Datei (`seite.gewinnung`): Hat sie nur eigenen Text, ist sie digital entstanden. Scans und Fotos gibt es auf Papier. Was nur mit E-Mails kam, ist immer digital. Kommt beides vor oder ließ sich die Datei nicht lesen, fragt die Seite des Dokuments, bis jemand geantwortet hat.
 - **Wer einen Ort wählt, bestätigt ihn** damit (`Papieroriginale.gibAn`). Das darf jeder, der das Dokument sieht. Es steht im [Verlauf](#verlauf) und lässt sich zurücknehmen, dann gilt auch die frühere Bestätigung mit Name und Zeitpunkt wieder.
 - **Orte verraten nichts:** `GET /orte` nennt nur Orte und nie, ob dort etwas liegt. Beim Entfernen zählt die Rückfrage nur Dokumente, die die Person sieht. Liegt dort nur Verborgenes, klappt es ohne Hinweis. Deshalb bleibt die Zeile stehen, und wer das Dokument sieht, liest dort weiterhin den alten Ort mit dem Zusatz, dass es ihn nicht mehr gibt. Wer an Orten etwas ergänzt, darf diese Regel nicht brechen (`PapieroriginaleTest`).
 - **Reihenfolge der Sperren:** erst das Dokument, dann der Ort.
@@ -1009,6 +1011,26 @@ Zu jedem Dokument kann stehen, wo das Papier liegt. Die Orte dafür bilden einen
 | `POST /orte`, `PUT /orte/{id}`     | Anlegen, Name und Art ändern. Darf jede Person                                                               |
 | `POST /orte/{id}/entfernung`       | Entfernen. 409 fragt nach, wenn dort noch sichtbare Dokumente liegen, 412 heißt, dass darin noch Orte liegen |
 | `PUT /dokumente/{nummer}/original` | Angeben, wo es liegt, oder dass es nur digital, ohne bekannten Ort oder vernichtet ist                       |
+
+## Abheften
+
+„Steuern 2026 gehört in den Ordner Steuern 2026“: Solche Regeln legt jede Person unter „Ablageorte“ beim Ort an. Sie gelten für eine Kategorie, auf Wunsch nur für ein Jahr und für das, was einer Person oder allen gemeinsam gehört. Die genauere gewinnt, erst nach Person, dann nach Jahr. Für dieselben Dokumente gilt immer nur eine. Was abzuheften ist, steht unter „Eingang“, „Noch abzuheften“, und lässt sich als Laufzettel drucken.
+
+- **Bestätigen kann nur ein Mensch.** Die Tabelle `original` nimmt `vorgeschlagen` und `zugewiesen` gar nicht an. Beide folgen in `original_geltung` jedes Mal neu aus der Regel: `vorgeschlagen`, solange der Ordner in der App ein [Vorschlag](#vorschläge) ist, danach `zugewiesen`. Auch wer den Ordner in der App bestätigt, sagt damit nichts über das Papier.
+- **Welche Dokumente:** Scans und Fotos sowie alles, von dem jemand sagt, dass es Papier dazu gibt, aber nicht, wo es liegt. Bei unklarer Herkunft fragt zuerst die Seite des Dokuments.
+- **Geänderte Regeln** gelten sofort auch für Älteres. Was bestätigt ist, bleibt es. Mit einem Ort verschwinden seine Regeln.
+- **Dieselbe Bedingung:** `Abheften.WELCHE` wählt aus, was in `original_geltung` `vorgeschlagen` oder `zugewiesen` ist, rechnet die Regeln aber nur einmal je Ordner aus. Bei 22.500 offenen Dokumenten dauert das so etwa 0,1 statt 9 Sekunden.
+- **Eine Bestätigung gilt für alle.** Bestätigen darf jeder, der das Dokument sieht, auch mehrere auf einmal und im Chat. Hat inzwischen jemand etwas anderes gesagt, lehnt die API alles ab.
+- **Rechte:** Die Liste und ihre Anzahl enthalten nur Sichtbares. Eine Regel zu einer Kategorie, die es für die Person nicht gibt, sieht sie nicht.
+- **Der Laufzettel** ist dieselbe Seite, gedruckt. `nur-am-bildschirm` und `nur-gedruckt` in `abheften.css` sagen, was wo steht. Menü und Hinweise blendet `app.css` beim Drucken überall aus.
+
+| Adresse unter `/api`                 | Zweck                                                                                       |
+| ------------------------------------ | ------------------------------------------------------------------------------------------- |
+| `GET /abheften`                      | Was noch abzuheften ist, die ersten 200 nach Orten. Ohne Angabe eigene und gemeinsame       |
+| `POST /abheften`                     | Sagen, wo mehrere liegen oder dass sie vernichtet sind                                      |
+| `GET /papierregeln`                  | Alle Regeln, die die Person sehen darf                                                      |
+| `POST /papierregeln`                 | Anlegen. 409 fragt nach, wenn dasselbe bisher woandershin gehört, `ersetzen` ändert es dann |
+| `POST /papierregeln/{id}/entfernung` | Entfernen                                                                                   |
 
 ## Notizen
 
@@ -1071,12 +1093,13 @@ Legt jemand ein Dokument in einen anderen Ordner, entsteht daraus eine Regel, zu
 
 Wer die App öffnet oder zu ihr zurückkehrt, sieht oben je Bereich höchstens eine Zeile, zum Beispiel „5 neue Dokumente seit deinem letzten Besuch, 1 davon unsicher.“ Antippen führt zur Liste. Mitteilungen über das Internet gibt es nicht.
 
-| Quelle                   | Zählt                                                                               | Führt zu               |
-| ------------------------ | ----------------------------------------------------------------------------------- | ---------------------- |
-| `NeueDokumente`          | eigene und gemeinsame Dokumente, die dazukamen                                      | `/dokumente?neuSeit=…` |
-| `EndendeVorschlaege`     | offene [Vorschläge](#vorschläge), die in höchstens zwei Tagen als angenommen gelten | `/eingang`             |
-| `NachgeholtePostfaecher` | [ältere E-Mails](#ältere-e-mails), sobald ein Postfach damit fertig ist             | `/quellen`             |
-| `ZugriffVonAussen`       | nichts, sagt nur dem Verwalter, dass die App von außen erreichbar sein könnte       | `/einstellungen`       |
+| Quelle                   | Zählt                                                                                              | Führt zu               |
+| ------------------------ | -------------------------------------------------------------------------------------------------- | ---------------------- |
+| `NeueDokumente`          | eigene und gemeinsame Dokumente, die dazukamen                                                     | `/dokumente?neuSeit=…` |
+| `EndendeVorschlaege`     | offene [Vorschläge](#vorschläge), die in höchstens zwei Tagen als angenommen gelten                | `/eingang`             |
+| `AbzuheftendesPapier`    | alles, was noch [abzuheften](#abheften) ist, sobald ein Ordner dazu feststeht und dann wöchentlich | `/eingang/abheften`    |
+| `NachgeholtePostfaecher` | [ältere E-Mails](#ältere-e-mails), sobald ein Postfach damit fertig ist                            | `/quellen`             |
+| `ZugriffVonAussen`       | nichts, sagt nur dem Verwalter, dass die App von außen erreichbar sein könnte                      | `/einstellungen`       |
 
 - **Neuer Bereich:** eine Bean vom Typ `Neuigkeitenquelle` in dem Modul, dem die Daten gehören. Sie liefert Satz, Adresse und Zeitpunkt, mehr ist nicht nötig. Sie zählt nur, was die Person sehen darf, und nennt keine Titel.
 - **Gesehen:** Antippen oder Schließen merkt sich in `neuigkeit_gesehen` je Person und Art, bis wohin sie alles kennt. Den Zeitpunkt nennt die Zeile selbst (`bis`). Was zwischen Anzeige und Antippen dazukam, erscheint deshalb noch. Anzeigen allein ändert nichts, denn wer die App nur kurz öffnet, hat vielleicht nicht hingesehen. Ohne Eintrag gilt `person.angelegt_am`.
@@ -1199,11 +1222,11 @@ Aus dem Chat ändert sich nur etwas über eine Bestätigungskarte. `Aktionen` sp
 
 So gut wie alles, was die App kann, soll auch per Nachricht gehen. Der `Funktionskatalog` prüft jede Nachricht, bevor die App in Dokumenten sucht. Passt eine `Chatfunktion`, antwortet die App selbst, sonst wird daraus eine Frage an die Dokumente:
 
-| Art        | Darf                                                               | Beispiele                                                                                                                                                              |
-| ---------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Lesen`    | Text und Dokumente zeigen                                          | `DokumentZeigen`, `EinlesestandZeigen`, `QuellenZeigen`, `NeuesZeigen`, `SichtbarkeitZeigen`, `PapierortZeigen`                                                        |
-| `Aendern`  | nur eine [Bestätigungskarte](#änderungen-aus-dem-chat) vorbereiten | `Umbenennen`, `VerschiebenImChat`, `NotizAnlegen`, `NotizBearbeiten`, `ZuruecklegenImChat`, `AngabePruefen`, `NummerUmhaengen`, `BeschraenkenImChat`, `QuelleSchalten` |
-| `Springen` | nur an eine Stelle der App führen (`Sprungziel`)                   | `EinstellungenOeffnen`                                                                                                                                                 |
+| Art        | Darf                                                               | Beispiele                                                                                                                                                                                |
+| ---------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Lesen`    | Text und Dokumente zeigen                                          | `DokumentZeigen`, `EinlesestandZeigen`, `QuellenZeigen`, `NeuesZeigen`, `SichtbarkeitZeigen`, `PapierortZeigen`, `AbzuheftendesZeigen`                                                   |
+| `Aendern`  | nur eine [Bestätigungskarte](#änderungen-aus-dem-chat) vorbereiten | `Umbenennen`, `VerschiebenImChat`, `NotizAnlegen`, `NotizBearbeiten`, `ZuruecklegenImChat`, `AngabePruefen`, `NummerUmhaengen`, `BeschraenkenImChat`, `AbheftenImChat`, `QuelleSchalten` |
+| `Springen` | nur an eine Stelle der App führen (`Sprungziel`)                   | `EinstellungenOeffnen`                                                                                                                                                                   |
 
 - **Nur als Sprung** gibt es alles Heikle: Zugangsdaten, Konten und Gruppen, Wechsel der Ablage, Sicherung zurückspielen. Endgültiges Löschen gibt es im Chat gar nicht.
 - **Neue Funktion:** eine Bean im Modul `assistent`, die `Lesen`, `Aendern` oder `Springen` umsetzt. Mehr ist nicht nötig. Was sie sagt, ist ein `Text`. `FunktionskatalogTest` prüft von selbst, dass ihre `beispiele()` genau sie meinen und dass sie keine Frage des Testsatzes für sich hält. Was sie tut, steht wie sonst im Modul, dem es gehört.

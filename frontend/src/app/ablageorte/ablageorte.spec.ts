@@ -28,6 +28,9 @@ describe('Ablageorte', () => {
           ].includes(name),
         )!
         .click();
+      ansicht.detectChanges();
+      // Bei einem gewählten Ort steht auch, was dorthin gehört.
+      http.match('/api/papierregeln').forEach((anfrage) => anfrage.flush([]));
       await ansicht.whenStable();
     };
     return { ansicht, seite, http, klicke };

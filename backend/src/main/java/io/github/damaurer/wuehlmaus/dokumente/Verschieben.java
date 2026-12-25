@@ -284,8 +284,14 @@ public class Verschieben implements Aktionsart<Verschieben.Angaben> {
                         .single()) {
             throw new NichtGefunden();
         }
+        if (ziel.jahr() != null) {
+            pruefeJahr(ziel.jahr());
+        }
+    }
+
+    static void pruefeJahr(int jahr) {
         int bis = LocalDate.now().getYear() + 1;
-        if (ziel.jahr() != null && (ziel.jahr() < JAHR_AB || ziel.jahr() > bis)) {
+        if (jahr < JAHR_AB || jahr > bis) {
             throw new Abgelehnt(
                     HttpStatus.BAD_REQUEST,
                     Text.von("vorschlag.fehler.jahr", "ab", Integer.toString(JAHR_AB), "bis", Integer.toString(bis)));

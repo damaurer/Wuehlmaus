@@ -18,11 +18,12 @@ import { Knopf } from '../bausteine/knopf';
 import { Seite } from '../bausteine/seite';
 import { type Angabe, Texte, angabe } from '../sprache/texte';
 import { ARTEN, type Ort, type Ortsart, nachEltern, vorschlagFuer } from './orte';
+import { PapierregelnAbschnitt } from './papierregeln-abschnitt';
 
 /** Wo im Haushalt Papier liegt: Räume, Schränke und Ordner anlegen und ändern. */
 @Component({
   selector: 'app-ablageorte',
-  imports: [Eingabe, Formular, Knopf, NgTemplateOutlet, Seite],
+  imports: [Eingabe, Formular, Knopf, NgTemplateOutlet, PapierregelnAbschnitt, Seite],
   templateUrl: './ablageorte.html',
   styleUrl: './ablageorte.css',
 })

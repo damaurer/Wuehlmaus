@@ -54,6 +54,9 @@ class EinstellungenOeffnen implements Springen {
     private static final String ABLAGEORTE =
             "(?:(?:die|alle|unsere|meine) )?(?:ablageorte|papierordner|schränke|räume)";
 
+    private static final String PAPIERREGEL =
+            "(?:(?:eine|die|meine) )?(?:neue )?regeln? für (?:(?:die|den|einen|meine) )?(?:papier(?:ordner)?|ablageorte?|das abheften)";
+
     private static final String QUELLE =
             "(?:(?:eine|die) (?:neue |weitere )?quelle|(?:einen|den|unseren|meinen) (?:neuen |weiteren )?"
                     + "(?:überwachten ordner|(?:netzwerk|dokumenten)?scanner))(?: [\\p{L}\\d -]{1,60})?";
@@ -191,7 +194,12 @@ class EinstellungenOeffnen implements Springen {
                             ANFANG + MOEBEL + "(?: [\\p{L}\\d -]{1,60})? (?:anlegen|erstellen)",
                             ANFANG + "(?:öffne|zeige?|ändere|verwalte)(?: mir)?(?: bitte)? " + ABLAGEORTE + "(?: an)?",
                             ANFANG + ABLAGEORTE + " (?:öffnen|zeigen|anzeigen|ändern|verwalten|anlegen)",
-                            "(?:welche ablageorte gibt es|wo (?:sind|finde ich) (?:die )?ablageorte)"),
+                            "(?:welche ablageorte gibt es|wo (?:sind|finde ich) (?:die )?ablageorte)",
+                            ANFANG + "(?:lege?|erstelle?) (?:bitte )?" + PAPIERREGEL + "(?: (?:fest|an))?",
+                            ANFANG + "(?:öffne|zeige?|ändere)(?: mir)?(?: bitte)? " + PAPIERREGEL + "(?: an)?",
+                            ANFANG + PAPIERREGEL + " (?:festlegen|anlegen|erstellen|zeigen|ändern|entfernen)",
+                            ANFANG + "festlegen,? was in welchen (?:papier)?ordner gehört",
+                            "was gehört in welchen papierordner"),
                     Text.von("chat.weg.ablageorte"),
                     Sprungziel.ABLAGEORTE,
                     false),
@@ -291,6 +299,8 @@ class EinstellungenOeffnen implements Springen {
                 "Zeig mir die Ablageorte",
                 "Lege einen neuen Schrank im Keller an",
                 "Wo kann ich die Ablageorte ändern?",
+                "Lege eine Regel für einen Papierordner an",
+                "Was gehört in welchen Papierordner?",
                 "Füge eine neue Quelle hinzu",
                 "Überwache einen neuen Ordner",
                 "Wie kann ich einen Scanner anschließen?",

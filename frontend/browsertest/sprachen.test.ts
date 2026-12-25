@@ -140,6 +140,13 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
       await page.locator('main .knoepfe button').first().click();
       await expect(page.locator('main li form')).toBeVisible();
       await istBenutzbar(page, code, richtung);
+      const papierregeln = page.locator('app-papierregeln-abschnitt');
+      await papierregeln.locator('button').first().click();
+      await expect(papierregeln.locator('form select').first()).toBeVisible();
+      await istBenutzbar(page, code, richtung);
+      await page.goto('/eingang/abheften');
+      await expect(page.locator('main a[href="/ablageorte"], main section').first()).toBeVisible();
+      await istBenutzbar(page, code, richtung);
 
       await page.goto('/quellen');
       await expect(page.locator('main li h2').first()).toBeVisible();

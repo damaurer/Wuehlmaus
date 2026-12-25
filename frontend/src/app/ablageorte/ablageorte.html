@@ -109,6 +109,7 @@
                 <button type="submit" app-knopf>{{ t('ort.speichern') }}</button>
               </form>
             }
+            <app-papierregeln-abschnitt [ort]="ort" />
           </div>
         }
         @if (kinder().get(ort.id); as darin) {

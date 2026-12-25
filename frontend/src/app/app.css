@@ -68,6 +68,16 @@
   background: var(--farbe-auswahl);
 }
 
+/* Gedruckt wird nur die Ansicht selbst. */
+@media print {
+  .kopf,
+  .fuss,
+  .sprung,
+  .mitte > [role='status'] {
+    display: none !important;
+  }
+}
+
 @media (max-width: 799.98px) {
   .nur-breit {
     display: none;
