@@ -242,6 +242,8 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
       for (const adresse of ['', '/fristen', '/rechnungen', '/vertraege']) {
         await page.goto(`/ueberblick${adresse}?wer=alle`);
         await expect(page.locator('app-fristenliste li')).toHaveCount(2);
+        // Der Ausschnitt lädt erst, wenn seine Stelle zu sehen ist. Am Handy liegt sie weiter unten.
+        await page.locator('app-fristenliste .knoepfe').first().scrollIntoViewIfNeeded();
         await expect(page.locator('app-fristenliste app-faktkarte').first()).toBeVisible();
         await istBenutzbar(page, code, richtung);
       }
