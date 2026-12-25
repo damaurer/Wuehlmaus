@@ -152,6 +152,34 @@ describe('Dokumente', () => {
   };
   const inhalt = { ergebnis: 'GELESEN', unvollstaendig: false, seiten: 3, alsBild: true };
 
+  it('zeigen, mit welcher E-Mail ein Dokument kam', async () => {
+    await oeffne('/dokumente/7');
+    await beantworte('/api/dokumente/7', {
+      ...einzelheiten,
+      eingaenge: [{ quelle: 'POSTFACH', name: 'erika@example.org', am: '2026-01-02T10:00:00Z' }],
+    });
+    await beantworte('/api/dokumente/7/inhalt', inhalt);
+    await beantworte('/api/dokumente/7/emails', [
+      {
+        id: 'm1',
+        absender: 'Stadtwerke <rechnung@example.com>',
+        betreff: 'Deine Rechnung',
+        gesendetAm: '2026-01-02T09:00:00Z',
+        ausgelassen: 1,
+        original: true,
+      },
+    ]);
+    const seite = rahmen.nativeElement as HTMLElement;
+    const text = seite.textContent!.replace(/\s+/g, ' ');
+    expect(text).toContain('E-Mail an erika@example.org');
+    expect(text).toContain('Stadtwerke <rechnung@example.com>');
+    expect(text).toContain('Deine Rechnung');
+    expect(text).toContain('Ein weiterer Anhang');
+    expect(seite.querySelector('app-email-abschnitt a')?.getAttribute('href')).toBe(
+      '/api/dokumente/7/emails/m1/datei?ngsw-bypass',
+    );
+  });
+
   it('springen in der Ansicht von Fundstelle zu Fundstelle', async () => {
     const ziel = vi.fn();
     Element.prototype.scrollIntoView = ziel;

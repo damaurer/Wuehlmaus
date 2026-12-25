@@ -35,6 +35,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -45,6 +46,15 @@ import org.springframework.transaction.support.TransactionTemplate;
  */
 @Component
 public class Quellen {
+
+    /** Was ein anderes Modul über seine Art von Quellen weiß. */
+    public interface Auskunft {
+
+        Quellenart art();
+
+        /** Warum aus dieser Quelle gerade nichts oder nicht alles ankommt. Läuft in {@code Zugriff.alsDienst}. */
+        Optional<Text> problem(UUID quelle);
+    }
 
     private static final String NUR_VERWALTER = "hasRole('VERWALTER')";
 
@@ -110,6 +120,7 @@ public class Quellen {
     private final Bestandsueberwachung bestandsueberwachung;
     private final Eingangsueberwachung eingangsueberwachung;
     private final Ordnerueberwachung ordnerueberwachung;
+    private final List<Auskunft> auskuenfte;
 
     Quellen(
             JdbcClient jdbc,
@@ -121,7 +132,9 @@ public class Quellen {
             Dateiablage dateiablage,
             Bestandsueberwachung bestandsueberwachung,
             Eingangsueberwachung eingangsueberwachung,
-            Ordnerueberwachung ordnerueberwachung) {
+            Ordnerueberwachung ordnerueberwachung,
+            List<Auskunft> auskuenfte) {
+        this.auskuenfte = auskuenfte;
         this.jdbc = jdbc;
         this.transaktion = transaktion;
         this.verzeichnis = verzeichnis;
@@ -136,7 +149,7 @@ public class Quellen {
 
     /**
      * Für die angemeldete Person. Quellen, die einer anderen gehören, sieht nur der Verwalter, denn schon der Name
-     * kann etwas verraten.
+     * kann etwas verraten. Ein Postfach sieht nicht einmal er.
      */
     public List<Quelle> alle(UUID ich) {
         Map<UUID, Zahlen> zahlen = zahlen();
@@ -149,8 +162,9 @@ public class Quellen {
             Map<UUID, Long> gescheitert = gescheitert(gescheiterte);
             return jdbc.sql("""
                             select q.*, p.name as person from quelle q left join person p on p.id = q.person_id
-                             where (q.person_id is null or q.person_id = :ich or exists (
+                             where (q.person_id is null or q.person_id = :ich or q.art <> 'postfach' and exists (
                                      select from person where id = :ich and rolle = 'verwalter'))
+                               and q.getrennt_am is null
                                and (q.art <> 'bestand' or :bestand)
                              order by array_position(array['eingang', 'bestand'], q.art) nulls last, lower(q.name)
                             """)
@@ -189,6 +203,11 @@ public class Quellen {
         return switch (art) {
             case ORDNER -> ordnerueberwachung.problem(id);
             case BESTAND -> bestandsueberwachung.hinweis();
+            case POSTFACH ->
+                auskuenfte.stream()
+                        .filter(auskunft -> auskunft.art() == art)
+                        .findFirst()
+                        .flatMap(auskunft -> auskunft.problem(id));
             case EINGANG, EINGANGSORDNER -> dateiablage.hinweis().or(() -> eingangsueberwachung.problem(id));
         };
     }
@@ -325,10 +344,15 @@ public class Quellen {
         });
     }
 
-    /** Abgeschaltet bleibt jede Datei liegen. Was schon eingelesen ist, bleibt erhalten. */
-    @PreAuthorize(NUR_VERWALTER)
+    /**
+     * Abgeschaltet bleibt jede Datei liegen. Was schon eingelesen ist, bleibt erhalten. Ein Postfach schaltet, wem es
+     * gehört, alles andere der Verwalter.
+     */
     public void schalte(UUID ich, UUID id, boolean aktiv) {
         Zugriff.alsDienst(() -> transaktion.execute(status -> {
+            if (!verzeichnis.darfSchalten(ich, id)) {
+                throw new AccessDeniedException("Das darf nur der Verwalter");
+            }
             verzeichnis.schalte(ich, id, aktiv);
             return null;
         }));

@@ -32,7 +32,31 @@ describe('Quellen', () => {
     problem: { schluessel: 'quellen.problem.nichtLesbar', werte: {} },
   };
 
-  async function starte(rolle = 'VERWALTER', ich = 'e') {
+  const postfach = {
+    ...grund,
+    id: 'q4',
+    art: 'POSTFACH',
+    name: 'erika@example.org',
+    besitz: 'PERSON',
+    person: erika,
+  };
+  const angaben = {
+    id: 'q4',
+    adresse: 'erika@example.org',
+    rechner: 'imap.example.org',
+    port: 993,
+    verschluesselung: 'TLS',
+    benutzer: 'erika@example.org',
+    nurFuerMich: true,
+    laeuft: false,
+    zuGross: 0,
+  };
+
+  async function starte(
+    rolle = 'VERWALTER',
+    ich = 'e',
+    eigene = { moeglich: true, postfaecher: [] as object[] },
+  ) {
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
@@ -44,8 +68,11 @@ describe('Quellen', () => {
     const http = TestBed.inject(HttpTestingController);
     const ansicht = TestBed.createComponent(Quellen);
     ansicht.detectChanges();
-    http.expectOne('/api/quellen').flush([eingang, scanner, downloads]);
+    http
+      .expectOne('/api/quellen')
+      .flush([eingang, scanner, downloads, ...(eigene.postfaecher.length ? [postfach] : [])]);
     http.expectOne('/api/personen/namen').flush([erika]);
+    http.expectOne('/api/postfaecher').flush(eigene);
     await ansicht.whenStable();
     const seite = ansicht.nativeElement as HTMLElement;
     const klicke = async (name: string) => {
@@ -79,8 +106,10 @@ describe('Quellen', () => {
 
   it('lassen nur den Verwalter etwas ändern', async () => {
     const { seite } = await starte('MITGLIED');
-    expect(seite.querySelectorAll('input, button')).toHaveLength(0);
-    expect(seite.textContent).toContain('nur der Verwalter');
+    expect([...seite.querySelectorAll('input, button')].map((e) => e.textContent!.trim())).toEqual([
+      'Postfach verbinden',
+    ]);
+    expect(seite.textContent).toContain('alles andere richtet der Verwalter ein');
   });
 
   it('sagen dem Verwalter, dass er bei der Quelle einer anderen Person nicht alles sieht', async () => {
@@ -129,6 +158,72 @@ describe('Quellen', () => {
       pfad: 'pc',
       besitz: 'INHALT',
     });
+  });
+
+  it('verbinden ein Postfach erst, wenn feststeht, wer die Dokumente sieht', async () => {
+    const { ansicht, seite, http, klicke, feld } = await starte('MITGLIED');
+    await klicke('Postfach verbinden');
+    const wahl = [...seite.querySelectorAll<HTMLInputElement>('[name=sicht]')];
+    expect(wahl.map(({ checked, required }) => [checked, required])).toEqual([
+      [false, true],
+      [false, true],
+    ]);
+    feld('adresse').value = 'erika@example.org';
+    feld('passwort').value = 'geheim';
+    wahl[0].click();
+    const absenden = 'Anmelden und verbinden';
+    await klicke(absenden);
+    const erster = http.expectOne({ method: 'POST', url: '/api/postfaecher' });
+    const inhalt = { adresse: 'erika@example.org', passwort: 'geheim', nurFuerMich: true };
+    expect(erster.request.body).toEqual(inhalt);
+
+    // Kennt die Wühlmaus den Server nicht, fragt sie gleich danach.
+    erster.flush(
+      { text: { schluessel: 'postfach.fehler.serverUnbekannt', werte: {} } },
+      { status: 400, statusText: 'Fehler' },
+    );
+    await vi.waitFor(() => expect(seite.textContent).toContain('Trage ihn selbst ein'));
+    feld('rechner').value = 'imap.example.org';
+    await klicke(absenden);
+    const zweiter = http.expectOne({ method: 'POST', url: '/api/postfaecher' });
+    expect(zweiter.request.body).toEqual({
+      ...inhalt,
+      rechner: 'imap.example.org',
+      port: 993,
+      verschluesselung: 'TLS',
+      benutzer: '',
+    });
+    zweiter.flush(null);
+    await vi.waitFor(() =>
+      expect(seite.querySelector('[role=status]')?.textContent).toContain('ist verbunden'),
+    );
+  });
+
+  it('lassen jeder Person ihr Postfach abrufen, abschalten und trennen', async () => {
+    const { ansicht, seite, http, klicke, zeilen } = await starte('MITGLIED', 'e', {
+      moeglich: true,
+      postfaecher: [angaben],
+    });
+    expect(zeilen()[3]).toContain('Dokumente daraus siehst nur du.');
+    expect(seite.querySelectorAll('[role=switch]')).toHaveLength(1);
+    await klicke('erika@example.org jetzt abrufen');
+    http.expectOne({ method: 'POST', url: '/api/postfaecher/q4/abruf' }).flush(null);
+
+    await klicke('erika@example.org trennen');
+    http.expectNone({ method: 'DELETE' });
+    expect(zeilen()[3]).toContain('Was schon im Archiv ist, bleibt dort.');
+    await klicke('Postfach trennen');
+    http.expectOne({ method: 'DELETE', url: '/api/postfaecher/q4' }).flush(null);
+    await vi.waitFor(() => {
+      ansicht.detectChanges();
+      expect(seite.querySelector('[role=status]')?.textContent).toContain('ist getrennt');
+    });
+  });
+
+  it('sagen, wenn das Abholen von E-Mails abgeschaltet ist', async () => {
+    const { seite } = await starte('MITGLIED', 'e', { moeglich: false, postfaecher: [] });
+    expect(seite.querySelectorAll('button')).toHaveLength(0);
+    expect(seite.textContent).toContain('WUEHLMAUS_ABHOLER=1');
   });
 
   it('stellen den Schalter zurück, wenn das Abschalten scheitert', async () => {

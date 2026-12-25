@@ -26,7 +26,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -50,11 +49,7 @@ class EinrichtungTest {
 
     @BeforeEach
     void leereInstallation() {
-        // Als Besitzer der Datenbank, denn Protokolleinträge löscht die Anwendung nie.
-        JdbcClient.create(new DriverManagerDataSource(
-                        datenbank.getJdbcUrl(), datenbank.getUsername(), datenbank.getPassword()))
-                .sql("truncate person, einrichtungscode, einstellung cascade")
-                .update();
+        Testeinrichtung.leereKonten(datenbank, "einrichtungscode", "einstellung");
     }
 
     @Test

@@ -1,0 +1,665 @@
+package io.github.damaurer.wuehlmaus.postfaecher;
+
+import static io.github.damaurer.wuehlmaus.personen.Testanmeldung.angemeldet;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.icegreen.greenmail.store.MailFolder;
+import com.icegreen.greenmail.user.GreenMailUser;
+import com.sun.net.httpserver.HttpServer;
+import io.github.damaurer.wuehlmaus.Datenbankcontainer;
+import io.github.damaurer.wuehlmaus.api.Deutsch;
+import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
+import io.github.damaurer.wuehlmaus.dokumente.Dokumente;
+import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Eingang;
+import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Einzelheiten;
+import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Quellenart;
+import io.github.damaurer.wuehlmaus.dokumente.Testdokumente;
+import io.github.damaurer.wuehlmaus.dokumente.Zuordnungen;
+import io.github.damaurer.wuehlmaus.dokumente.Zuordnungen.Quellenbesitz;
+import io.github.damaurer.wuehlmaus.einlesen.Quellen;
+import io.github.damaurer.wuehlmaus.einlesen.Quellen.Quelle;
+import io.github.damaurer.wuehlmaus.personen.Person.Rolle;
+import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Verschluesselung;
+import io.github.damaurer.wuehlmaus.postfaecher.EmailsController.Email;
+import io.github.damaurer.wuehlmaus.postfaecher.Postfaecher.Postfach;
+import io.github.damaurer.wuehlmaus.postfaecher.Postfaecher.Postfachangaben;
+import io.github.damaurer.wuehlmaus.postfaecher.Postfaecher.Postfachuebersicht;
+import jakarta.mail.Flags;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
+import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import tools.jackson.databind.json.JsonMapper;
+
+/** Vom Verbinden bis zum Dokument, mit einem echten Mailserver, dem Abholer und dem Weg über den Ausgang. */
+@SpringBootTest(properties = {"wuehlmaus.abholer.takt=100ms", "wuehlmaus.auftraege.nachfrage=50ms"})
+@AutoConfigureMockMvc
+@Import(Datenbankcontainer.class)
+class PostfaecherTest {
+
+    @TempDir
+    private static Path ablage;
+
+    @TempDir
+    private static Path ordner;
+
+    private static Testmailserver server;
+
+    @BeforeAll
+    static void starte() throws Exception {
+        server = new Testmailserver(ordner);
+    }
+
+    @AfterAll
+    static void beende() {
+        server.close();
+    }
+
+    @DynamicPropertySource
+    static void einstellungen(DynamicPropertyRegistry angaben) throws Exception {
+        angaben.add("wuehlmaus.ablage", ablage::toString);
+        Path schluessel = Files.createTempFile("hauptschluessel", "");
+        Files.writeString(schluessel, "1:" + Base64.getEncoder().encodeToString(new byte[32]));
+        angaben.add("wuehlmaus.hauptschluessel", schluessel::toString);
+    }
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private JsonMapper json;
+
+    @Autowired
+    private JdbcClient jdbc;
+
+    @Autowired
+    private Dokumente dokumente;
+
+    @Autowired
+    private Zuordnungen zuordnungen;
+
+    @Autowired
+    private Quellen quellen;
+
+    private Testdokumente daten;
+    private UUID erika;
+    private UUID max;
+
+    /** Steht in jeder Nachricht, damit sich die Tests nicht ins Gehege kommen. */
+    private String marke;
+
+    private String adresse;
+    private GreenMailUser konto;
+    private MailFolder posteingang;
+
+    @BeforeEach
+    void beginne() throws Exception {
+        daten = new Testdokumente(jdbc);
+        erika = daten.person("Erika");
+        max = daten.person("Max");
+        marke = UUID.randomUUID().toString().substring(0, 8);
+        adresse = "erika-" + marke + "@example.org";
+        konto = server.konto(adresse);
+        posteingang = server.ordner(konto, "INBOX");
+    }
+
+    @Test
+    void eineRechnungLiegtOhneZutunImArchivUndDasPostfachBleibtUnveraendert() throws Exception {
+        MailFolder archiv = server.ordner(konto, "Belege");
+        MailFolder spam = server.ordner(konto, "Spam");
+        MailFolder papierkorb = server.ordner(konto, "Papierkorb");
+        Testmailserver.lege(posteingang, mitAnhang("Deine Rechnung", "Rechnung.txt", "Strom " + marke));
+        Testmailserver.lege(archiv, mitAnhang("Einsortiert", "Brief.txt", "Brief " + marke), Instant.now(), gelesen());
+        Testmailserver.lege(
+                posteingang, mitAnhang("Alt", "Alt.txt", "Alt " + marke), vor(Duration.ofDays(3)), gelesen());
+        Testmailserver.lege(posteingang, einfach("Hallo", "Kommst du am Freitag? " + marke));
+        Testmailserver.lege(spam, mitAnhang("Gewonnen", "Spam.txt", "Spam " + marke));
+        Testmailserver.lege(papierkorb, mitAnhang("Weg", "Weg.txt", "Weg " + marke));
+        List<MailFolder> alle = List.of(posteingang, archiv, spam, papierkorb);
+        String vorher = Testmailserver.abbild(alle);
+
+        verbinde(erika, angaben(true), 204);
+        UUID id = postfach(erika).id();
+        warteBis(() -> assertThat(eingelesen(id)).isEqualTo(3));
+
+        assertThat(titel(id)).containsExactlyInAnyOrder("Rechnung", "Brief");
+        assertThat(Testmailserver.abbild(alle)).isEqualTo(vorher);
+        // Von der Nachricht ohne Beleg bleibt nichts übrig, woran man sie erkennt.
+        assertThat(anzahl(
+                        "select count(*) from email where postfach_id = ? and num_nonnulls(absender, betreff, pfad) = 0",
+                        id))
+                .isOne();
+
+        UUID dokument = dokument("Strom " + marke);
+        Einzelheiten einzelheiten = einzelheiten(erika, dokument);
+        assertThat(einzelheiten.eingeliefertVon()).isEqualTo("Erika");
+        assertThat(einzelheiten.eingaenge())
+                .singleElement()
+                .extracting(Eingang::quelle, Eingang::name)
+                .containsExactly(Quellenart.POSTFACH, adresse);
+        assertThat(alsDienst(() -> zuordnungen.quellenbesitz(dokument))).contains(new Quellenbesitz(null, erika));
+
+        Email email = emails(erika, dokument, 200).getFirst();
+        assertThat(email.absender()).isEqualTo("Stadtwerke Köln <rechnung@example.com>");
+        assertThat(email.betreff()).isEqualTo("Deine Rechnung");
+        assertThat(email.gesendetAm()).isEqualTo(Instant.parse("2026-12-20T10:00:00Z"));
+        byte[] original = mockMvc.perform(
+                        get("/api/dokumente/{n}/emails/{id}/datei", daten.nummer(dokument), email.id())
+                                .with(angemeldet(erika, Rolle.NUTZER)))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsByteArray();
+        assertThat(new String(original, StandardCharsets.UTF_8))
+                .contains("Subject: Deine Rechnung", "Rechnung.txt")
+                .contains(Base64.getEncoder().encodeToString(("Strom " + marke).getBytes(StandardCharsets.UTF_8)));
+
+        // Was später kommt, holt der nächste Abruf, auch in einem neuen Ordner.
+        Testmailserver.lege(server.ordner(konto, "Neu"), mitAnhang("Später", "Gas.txt", "Gas " + marke));
+        rufeAb(erika, id, 204);
+        warteBis(() -> assertThat(titel(id)).contains("Gas"));
+    }
+
+    @Test
+    void dieselbeNachrichtKommtNieZweimal() throws Exception {
+        String nachricht = mitAnhang("Rechnung", "Rechnung.txt", "Einmalig " + marke);
+        Testmailserver.lege(posteingang, nachricht);
+        verbinde(erika, angaben(true), 204);
+        UUID id = postfach(erika).id();
+        warteBis(() -> assertThat(eingelesen(id)).isOne());
+
+        // Verschoben, kopiert, und ein Ordner, den der Server neu zählt
+        MailFolder archiv = server.ordner(konto, "Archiv");
+        Testmailserver.lege(archiv, nachricht);
+        abgerufen(id);
+        server.loesche(konto, "Archiv");
+        Testmailserver.lege(server.ordner(konto, "Archiv"), nachricht);
+        abgerufen(id);
+
+        // Getrennt und wieder verbunden, dann beginnt das Lesen von vorn.
+        sende(erika, delete("/api/postfaecher/{id}", id), null, 204);
+        assertThat(alle(erika)).isEmpty();
+        verbinde(erika, angaben(true), 204);
+        assertThat(postfach(erika).id()).isEqualTo(id);
+        abgerufen(id);
+
+        assertThat(eingelesen(id)).isOne();
+        assertThat(anzahl("select count(*) from herkunft where quelle_id = ?", id))
+                .isOne();
+        assertThat(anzahl("select count(*) from datei where dokument_id = ?", dokument("Einmalig " + marke)))
+                .isOne();
+    }
+
+    @Test
+    void derselbeAnhangInZweiNachrichtenIstEinDokument() throws Exception {
+        Testmailserver.lege(posteingang, mitAnhang("Rechnung", "a.txt", "Gleich " + marke));
+        Testmailserver.lege(posteingang, mitAnhang("Erinnerung an die Rechnung", "b.txt", "Gleich " + marke));
+        verbinde(erika, angaben(true), 204);
+        UUID id = postfach(erika).id();
+        warteBis(() -> assertThat(eingelesen(id)).isEqualTo(2));
+        UUID dokument = dokument("Gleich " + marke);
+        assertThat(emails(erika, dokument, 200)).hasSize(2);
+        assertThat(anzahl("select count(*) from datei where dokument_id = ?", dokument))
+                .isOne();
+    }
+
+    @Test
+    void nichtsWirdNachgeladenGeoeffnetOderAusgefuehrt() throws Exception {
+        var aufrufe = new AtomicInteger();
+        HttpServer fremder = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        fremder.createContext("/", anfrage -> {
+            aufrufe.incrementAndGet();
+            anfrage.sendResponseHeaders(204, -1);
+            anfrage.close();
+        });
+        fremder.start();
+        try {
+            String dort = "http://127.0.0.1:" + fremder.getAddress().getPort();
+            Testmailserver.lege(posteingang, """
+                    From: Laden <laden@example.com>
+                    Subject: Deine Bestellung
+                    Message-ID: <%1$s@example.com>
+                    Date: Sun, 20 Dec 2026 10:00:00 +0000
+                    MIME-Version: 1.0
+                    Content-Type: text/html; charset=utf-8
+
+                    <html><head><link rel="stylesheet" href="%2$s/a.css"><script src="%2$s/a.js"></script></head>
+                    <body><img src="%2$s/zaehler.png"><iframe src="%2$s/seite"></iframe>
+                    <a href="%2$s/rechnung">Rechnung</a> Bestellnummer: 4711-%1$s, Summe 49,90 €</body></html>
+                    """.formatted(marke, dort));
+            Path zeichen = ordner.resolve("ausgefuehrt-" + marke);
+            Testmailserver.lege(posteingang, mitAnhang("Skript", "rechnung.sh", "#!/bin/sh\ntouch " + zeichen));
+            verbinde(erika, angaben(true), 204);
+            UUID id = postfach(erika).id();
+            warteBis(() -> assertThat(eingelesen(id)).isEqualTo(2));
+
+            // Beide Nachrichten sind selbst das Dokument, auch die mit dem Anhang, den niemand lesen kann.
+            assertThat(titel(id)).containsExactlyInAnyOrder("Deine Bestellung", "Skript");
+            UUID skript = neu(
+                    "select dokument_id from email_dokument e join email m on m.id = e.email_id where betreff = 'Skript' and postfach_id = ?",
+                    id);
+            assertThat(emails(erika, skript, 200))
+                    .singleElement()
+                    .extracting(Email::ausgelassen)
+                    .isEqualTo(1);
+            warteBis(() -> assertThat(anzahl(
+                            "select count(*) from textstand where dokument_id in (select dokument_id from herkunft where quelle_id = ?)",
+                            id))
+                    .isEqualTo(2));
+            assertThat(aufrufe).hasValue(0);
+            assertThat(zeichen).doesNotExist();
+        } finally {
+            fremder.stop(0);
+        }
+    }
+
+    @Test
+    void werVerbindetSagtWerDieDokumenteSieht() throws Exception {
+        assertThat(fehler(verbinde(erika, angaben(null), 400))).contains("wer die Dokumente");
+        assertThat(alle(erika)).isEmpty();
+
+        Testmailserver.lege(posteingang, mitAnhang("Nur ich", "Gehalt.txt", "Privat " + marke));
+        verbinde(erika, angaben(true), 204);
+        UUID id = postfach(erika).id();
+        warteBis(() -> assertThat(eingelesen(id)).isOne());
+        UUID privat = dokument("Privat " + marke);
+        ordneEin(privat);
+        assertThat(sichtbar(erika, privat)).isTrue();
+        assertThat(sichtbar(max, privat)).isFalse();
+        emails(max, privat, 404);
+
+        // Für alle, aber erst von jetzt an
+        sende(
+                erika,
+                put("/api/postfaecher/{id}", id),
+                new Postfachangaben(null, null, false, null, null, null, null),
+                204);
+        Testmailserver.lege(posteingang, mitAnhang("Für alle", "Strom.txt", "Gemeinsam " + marke));
+        abgerufen(id);
+        UUID gemeinsam = dokument("Gemeinsam " + marke);
+        ordneEin(gemeinsam);
+        assertThat(sichtbar(max, gemeinsam)).isTrue();
+        assertThat(sichtbar(max, privat)).isFalse();
+        // Max erfährt, woher es kommt. Die Adresse und die ganze Nachricht gehen ihn nichts an.
+        assertThat(einzelheiten(max, gemeinsam).eingaenge())
+                .singleElement()
+                .extracting(Eingang::quelle, Eingang::name)
+                .containsExactly(Quellenart.POSTFACH, null);
+        Email email = emails(max, gemeinsam, 200).getFirst();
+        assertThat(email.betreff()).isEqualTo("Für alle");
+        assertThat(email.original()).isFalse();
+        mockMvc.perform(get("/api/dokumente/{n}/emails/{id}/datei", daten.nummer(gemeinsam), email.id())
+                        .with(angemeldet(max, Rolle.NUTZER)))
+                .andExpect(status().isNotFound());
+
+        // Max bekommt das private Dokument selbst geschickt. Erikas Nachricht dazu bleibt ihm verborgen.
+        String vonMax = "max-" + marke + "@example.org";
+        Testmailserver.lege(
+                server.ordner(server.konto(vonMax), "INBOX"), mitAnhang("Kopie", "Kopie.txt", "Privat " + marke));
+        verbinde(max, angaben(vonMax, Testmailserver.PASSWORT, true, server.port(), Verschluesselung.TLS), 204);
+        warteBis(() -> assertThat(eingelesen(postfach(max).id())).isOne());
+        assertThat(sichtbar(max, privat)).isTrue();
+        assertThat(emails(max, privat, 200)).extracting(Email::betreff).containsExactly("Kopie");
+        assertThat(emails(erika, privat, 200)).extracting(Email::betreff).containsExactly("Nur ich");
+    }
+
+    @Test
+    void einPostfachGehtNurDessenBesitzerEtwasAn() throws Exception {
+        verbinde(erika, angaben(true), 204);
+        UUID id = postfach(erika).id();
+        UUID verwalter = neu("""
+                insert into person (anmeldename, name, passwort_hash, rolle)
+                values (gen_random_uuid()::text, 'Vera', 'hash', 'verwalter') returning id
+                """);
+        assertThat(quellen(erika)).extracting(Quelle::name).contains(adresse);
+        assertThat(quellen(verwalter)).extracting(Quelle::name).doesNotContain(adresse);
+        assertThat(alle(verwalter)).isEmpty();
+
+        var schalter = Map.of("aktiv", false);
+        Postfachangaben neu = new Postfachangaben(null, null, false, null, null, null, null);
+        for (UUID andere : List.of(max, verwalter)) {
+            Rolle rolle = andere.equals(verwalter) ? Rolle.VERWALTER : Rolle.NUTZER;
+            sende(andere, rolle, put("/api/quellen/{id}/aktiv", id), schalter, 404);
+            sende(andere, rolle, put("/api/postfaecher/{id}", id), neu, 404);
+            sende(andere, rolle, post("/api/postfaecher/{id}/abruf", id), null, 404);
+            sende(andere, rolle, delete("/api/postfaecher/{id}", id), null, 404);
+        }
+        // Dasselbe Postfach dürfen zwei verbinden, etwa ein gemeinsames. Das verrät nichts über den anderen.
+        verbinde(erika, angaben(true), 409);
+        verbinde(max, angaben(true), 204);
+
+        // Das Passwort steht nirgends lesbar und nach dem Trennen gar nicht mehr.
+        String antwort = mockMvc.perform(get("/api/postfaecher").with(angemeldet(erika, Rolle.NUTZER)))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        assertThat(antwort).contains(adresse).doesNotContain(Testmailserver.PASSWORT);
+        assertThat(anzahl("select count(*) from protokoll where vorgang_id = ? and nachher::text like '%example%'", id))
+                .isZero();
+        UUID zugang = neu("select zugang_id from postfach where id = ?", id);
+        sende(erika, delete("/api/postfaecher/{id}", id), null, 204);
+        assertThat(anzahl("select count(*) from zugang where id = ?", zugang)).isZero();
+        assertThat(quellen(erika)).extracting(Quelle::name).doesNotContain(adresse);
+        assertThat(anzahl("select count(*) from protokoll where vorgang_id = ? and art like 'postfach%'", id))
+                .isEqualTo(2);
+    }
+
+    @Test
+    void abgeschaltetWirdNichtsGelesenUndDanachNichtsVergessen() throws Exception {
+        verbinde(erika, angaben(true), 204);
+        UUID id = postfach(erika).id();
+        warteBis(() -> assertThat(quelle(erika).nachgesehenAm()).isNotNull());
+        sende(erika, put("/api/quellen/{id}/aktiv", id), Map.of("aktiv", false), 204);
+        Testmailserver.lege(posteingang, mitAnhang("Rechnung", "Pause.txt", "Pause " + marke));
+        rufeAb(erika, id, 409);
+        aendere("update postfach set naechster_abruf_am = now() where id = ?", id);
+        Thread.sleep(500);
+        assertThat(eingelesen(id)).isZero();
+        sende(erika, put("/api/quellen/{id}/aktiv", id), Map.of("aktiv", true), 204);
+        warteBis(() -> assertThat(eingelesen(id)).isOne());
+    }
+
+    @Test
+    void wasNichtGehtSagtDieAppGleichBeimVerbinden() throws Exception {
+        assertThat(fehler(verbinde(erika, angaben(adresse, "falsch", true, server.port(), Verschluesselung.TLS), 422)))
+                .contains("App-Passwort");
+        // Der offene Port kann kein TLS, und STARTTLS bietet der Testserver nicht an. Das Passwort geht nie offen hin.
+        for (Verschluesselung eine : Verschluesselung.values()) {
+            assertThat(fehler(verbinde(
+                            erika, angaben(adresse, Testmailserver.PASSWORT, true, server.offenerPort(), eine), 422)))
+                    .contains("verschlüsselt");
+        }
+        server.ohneVertrauen(() -> {
+            try {
+                assertThat(fehler(verbinde(erika, angaben(true), 422))).contains("verschlüsselt");
+            } catch (Exception e) {
+                throw new AssertionError(e);
+            }
+        });
+        assertThat(fehler(verbinde(erika, angaben(adresse, "x", true, 1, Verschluesselung.TLS), 422)))
+                .contains("erreich");
+        assertThat(fehler(verbinde(
+                        erika, new Postfachangaben("max@outlook.com", "x", true, null, null, null, null), 400)))
+                .contains("Microsoft");
+        assertThat(fehler(verbinde(erika, new Postfachangaben(adresse, "x", true, null, null, null, null), 400)))
+                .contains("Server");
+        assertThat(fehler(verbinde(erika, new Postfachangaben("keine", "x", true, null, null, null, null), 400)))
+                .contains("E-Mail-Adresse");
+        assertThat(alle(erika)).isEmpty();
+        assertThat(anzahl("select count(*) from postfach p join quelle q on q.id = p.id where person_id = ?", erika))
+                .isZero();
+    }
+
+    @Test
+    void nachEinemNeuenPasswortBeimAnbieterRuhtDasPostfachUndSagtWarum() throws Exception {
+        verbinde(erika, angaben(true), 204);
+        UUID id = postfach(erika).id();
+        warteBis(() -> assertThat(quelle(erika).nachgesehenAm()).isNotNull());
+        konto.setPassword("neu-" + marke);
+        rufeAb(erika, id, 204);
+        warteBis(() -> assertThat(quelle(erika).problem()).isNotNull());
+        assertThat(Deutsch.von(quelle(erika).problem())).contains("App-Passwort");
+        assertThat(anzahl(
+                        "select count(*) from postfach where id = ? and naechster_abruf_am > now() + interval '5 hours'",
+                        id))
+                .isOne();
+        assertThat(neuigkeiten(erika)).contains("neuigkeit.postfaecher");
+        assertThat(neuigkeiten(max)).doesNotContain("neuigkeit.postfaecher");
+
+        // Für einen anderen Server gilt das hinterlegte Passwort nicht.
+        Postfachangaben woanders =
+                new Postfachangaben(null, null, true, "mail.example.org", 993, Verschluesselung.TLS, null);
+        assertThat(fehler(sende(erika, put("/api/postfaecher/{id}", id), woanders, 400)))
+                .contains("Passwort");
+        Postfachangaben neu = new Postfachangaben(null, "neu-" + marke, true, null, null, null, null);
+        sende(erika, put("/api/postfaecher/{id}", id), neu, 204);
+        warteBis(() -> assertThat(quelle(erika).problem()).isNull());
+    }
+
+    private String neuigkeiten(UUID person) throws Exception {
+        return mockMvc.perform(get("/api/neuigkeiten").with(angemeldet(person, Rolle.NUTZER)))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+    }
+
+    private Postfachangaben angaben(@Nullable Boolean nurFuerMich) {
+        return angaben(adresse, Testmailserver.PASSWORT, nurFuerMich, server.port(), Verschluesselung.TLS);
+    }
+
+    private static Postfachangaben angaben(
+            String adresse, String passwort, @Nullable Boolean nurFuerMich, int port, Verschluesselung art) {
+        return new Postfachangaben(adresse, passwort, nurFuerMich, "localhost", port, art, null);
+    }
+
+    private String verbinde(UUID person, Postfachangaben angaben, int erwartet) throws Exception {
+        return sende(person, post("/api/postfaecher"), angaben, erwartet);
+    }
+
+    private void rufeAb(UUID person, UUID id, int erwartet) throws Exception {
+        sende(person, post("/api/postfaecher/{id}/abruf", id), null, erwartet);
+    }
+
+    /** Wartet einen ganzen Abruf ab, der erst jetzt beginnt. */
+    private void abgerufen(UUID id) throws Exception {
+        warteBis(() -> assertThat(postfach(erika).laeuft()).isFalse());
+        aendere("update quelle set nachgesehen_am = null where id = ?", id);
+        rufeAb(erika, id, 204);
+        warteBis(() -> assertThat(quelle(erika).nachgesehenAm()).isNotNull());
+    }
+
+    private String sende(UUID person, MockHttpServletRequestBuilder anfrage, @Nullable Object inhalt, int erwartet)
+            throws Exception {
+        return sende(person, Rolle.NUTZER, anfrage, inhalt, erwartet);
+    }
+
+    private String sende(
+            UUID person, Rolle rolle, MockHttpServletRequestBuilder anfrage, @Nullable Object inhalt, int erwartet)
+            throws Exception {
+        if (inhalt != null) {
+            anfrage.contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(inhalt));
+        }
+        return mockMvc.perform(anfrage.with(angemeldet(person, rolle)).with(csrf()))
+                .andExpect(status().is(erwartet))
+                .andReturn()
+                .getResponse()
+                .getContentAsString(StandardCharsets.UTF_8);
+    }
+
+    private static String fehler(String antwort) {
+        return Deutsch.ausFehler(antwort);
+    }
+
+    private List<Postfach> alle(UUID person) throws Exception {
+        return json.readValue(
+                        mockMvc.perform(get("/api/postfaecher").with(angemeldet(person, Rolle.NUTZER)))
+                                .andExpect(status().isOk())
+                                .andReturn()
+                                .getResponse()
+                                .getContentAsString(StandardCharsets.UTF_8),
+                        Postfachuebersicht.class)
+                .postfaecher();
+    }
+
+    private Postfach postfach(UUID person) throws Exception {
+        assertThat(alle(person)).hasSize(1);
+        return alle(person).getFirst();
+    }
+
+    private List<Quelle> quellen(UUID person) {
+        return Zugriff.alsPerson(person, () -> quellen.alle(person));
+    }
+
+    private Quelle quelle(UUID person) {
+        return quellen(person).stream()
+                .filter(quelle -> quelle.art() == Quellenart.POSTFACH)
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private List<Email> emails(UUID person, UUID dokument, int erwartet) throws Exception {
+        String antwort = mockMvc.perform(
+                        get("/api/dokumente/{n}/emails", daten.nummer(dokument)).with(angemeldet(person, Rolle.NUTZER)))
+                .andExpect(status().is(erwartet))
+                .andReturn()
+                .getResponse()
+                .getContentAsString(StandardCharsets.UTF_8);
+        return erwartet == 200 ? List.of(json.readValue(antwort, Email[].class)) : List.of();
+    }
+
+    private Einzelheiten einzelheiten(UUID person, UUID dokument) {
+        long nummer = daten.nummer(dokument);
+        return Zugriff.alsPerson(person, () -> dokumente.einzelheiten(person, nummer));
+    }
+
+    private boolean sichtbar(UUID person, UUID dokument) {
+        return Zugriff.alsPerson(
+                person,
+                () -> jdbc.sql("select exists (select from dokument where id = ?)")
+                        .param(dokument)
+                        .query(Boolean.class)
+                        .single());
+    }
+
+    /** Bis dahin sähe es ohnehin nur, wer es eingeliefert hat. */
+    private void ordneEin(UUID dokument) {
+        aendere("update dokument set ordner_id = ? where id = ?", daten.ordner(null), dokument);
+    }
+
+    private long eingelesen(UUID postfach) {
+        return anzahl("select count(*) from email where postfach_id = ?", postfach);
+    }
+
+    private List<String> titel(UUID postfach) {
+        return alsDienst(() -> jdbc.sql(
+                        "select d.titel from herkunft h join dokument d on d.id = h.dokument_id where h.quelle_id = ?")
+                .param(postfach)
+                .query(String.class)
+                .list());
+    }
+
+    private UUID dokument(String inhalt) {
+        return neu("select dokument_id from datei where sha256 = sha256(convert_to(?, 'UTF8')) limit 1", inhalt);
+    }
+
+    private long anzahl(String abfrage, Object... werte) {
+        return alsDienst(() -> jdbc.sql(abfrage).params(werte).query(Long.class).single());
+    }
+
+    private void aendere(String befehl, Object... werte) {
+        alsDienst(() -> jdbc.sql(befehl).params(werte).update());
+    }
+
+    /** @return die Id, die der Befehl nennt */
+    private UUID neu(String befehl, Object... werte) {
+        return alsDienst(() -> jdbc.sql(befehl).params(werte).query(UUID.class).single());
+    }
+
+    private static <T> T alsDienst(Supplier<T> arbeit) {
+        return Zugriff.alsDienst(arbeit::get);
+    }
+
+    private static Flags gelesen() {
+        return new Flags(Flags.Flag.SEEN);
+    }
+
+    private static Instant vor(Duration dauer) {
+        return Instant.now().minus(dauer);
+    }
+
+    private static String einfach(String betreff, String text) {
+        return """
+                From: Lina <lina@example.com>
+                Subject: %s
+                Message-ID: <%s@example.com>
+                Date: Sun, 20 Dec 2026 10:00:00 +0000
+                Content-Type: text/plain; charset=utf-8
+
+                %s
+                """.formatted(betreff, UUID.randomUUID(), text);
+    }
+
+    private static String mitAnhang(String betreff, String name, String inhalt) {
+        return """
+                From: =?utf-8?q?Stadtwerke_K=C3=B6ln?= <rechnung@example.com>
+                Subject: %s
+                Message-ID: <%s@example.com>
+                Date: Sun, 20 Dec 2026 10:00:00 +0000
+                MIME-Version: 1.0
+                Content-Type: multipart/mixed; boundary="grenze"
+
+                --grenze
+                Content-Type: text/plain; charset=utf-8
+
+                Im Anhang findest du alles.
+                --grenze
+                Content-Type: application/octet-stream; name="%s"
+                Content-Disposition: attachment; filename="%s"
+                Content-Transfer-Encoding: base64
+
+                %s
+                --grenze--
+                """.formatted(
+                        kodiert(betreff),
+                        UUID.randomUUID(),
+                        name,
+                        name,
+                        Base64.getEncoder().encodeToString(inhalt.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    private static String kodiert(String betreff) {
+        return betreff.chars().allMatch(zeichen -> zeichen < 128)
+                ? betreff
+                : "=?utf-8?b?" + Base64.getEncoder().encodeToString(betreff.getBytes(StandardCharsets.UTF_8)) + "?=";
+    }
+
+    private interface Pruefung {
+        void pruefe() throws Exception;
+    }
+
+    private static void warteBis(Pruefung pruefung) throws Exception {
+        long ende = System.nanoTime() + Duration.ofSeconds(20).toNanos();
+        while (true) {
+            try {
+                pruefung.pruefe();
+                return;
+            } catch (AssertionError e) {
+                if (System.nanoTime() > ende) {
+                    throw e;
+                }
+                Thread.sleep(50);
+            }
+        }
+    }
+}

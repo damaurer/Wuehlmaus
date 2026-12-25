@@ -113,6 +113,7 @@ class SicherungTest {
         await().untilAsserted(() -> assertThat(ablage(".wuehlmaus-ablage")).exists());
         Zugriff.alsDienst(() -> {
             jdbc.sql("delete from auftrag where art = 'sicherung_erstellen'").update();
+            jdbc.sql("delete from email").update();
             jdbc.sql("delete from sicherung").update();
             jdbc.sql("delete from einstellung where schluessel = 'sicherung'").update();
             return jdbc.sql("delete from datei").update();
@@ -210,6 +211,28 @@ class SicherungTest {
         Verzeichnis verzeichnis = speicher().liesVerzeichnis(speicher().zeiten().getFirst());
         // Der Pfad ist der, den die gesicherte Datenbank nennt, und der Inhalt gehört dazu.
         assertThat(verzeichnis.dateien()).containsExactly(new Datei("Archiv/vorher.txt", sha256("zieht um")));
+    }
+
+    @Test
+    void originaleVonEMailsSindDabei() throws Exception {
+        String pfad = "Intern/Nachrichten/ab/x.eml";
+        Files.createDirectories(ablage(pfad).getParent());
+        Files.writeString(ablage(pfad), GEHEIM);
+        aendere("""
+                with q as (insert into quelle (art, name, besitz, person_id)
+                             values ('postfach', 'vera@example.org', 'person', ?) returning id)
+                insert into postfach (id, rechner, port, verschluesselung, benutzer, nur_fuer_mich)
+                select id, 'x', 993, 'tls', 'x', true from q
+                """, verwalterin);
+        aendere("""
+                insert into email (postfach_id, schluessel, ergebnis, person_id, nur_fuer_mich, pfad, sha256, groesse)
+                select p.id, 'x', 'aufgenommen', q.person_id, true, ?, sha256(convert_to(?, 'UTF8')), 1
+                  from postfach p join quelle q on q.id = p.id
+                """, pfad, GEHEIM);
+        richteEin();
+        assertThat(warteAufVersuch().gelungen()).isTrue();
+        assertThat(speicher().liesVerzeichnis(speicher().zeiten().getFirst()).dateien())
+                .containsExactly(new Datei(pfad, sha256(GEHEIM)));
     }
 
     @Test

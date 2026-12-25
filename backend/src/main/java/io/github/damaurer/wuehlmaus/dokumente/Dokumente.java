@@ -136,7 +136,9 @@ public class Dokumente {
         /** Der Ordner „Eingang“ in der eigenen Ablage */
         EINGANG,
         /** Ein überwachter Ordner unter dem Eingang */
-        EINGANGSORDNER
+        EINGANGSORDNER,
+        /** Ein Postfach, dessen Nachrichten die Wühlmaus selbst abruft */
+        POSTFACH
     }
 
     /**
@@ -153,8 +155,11 @@ public class Dokumente {
             @Nullable Instant vermisstSeit,
             @Nullable String quelle) {}
 
-    /** @param name wie die Quelle heißt. Bei Bestand und Eingang steht das schon in der Art */
-    public record Eingang(Quellenart quelle, String name, Instant am) {}
+    /**
+     * @param name wie die Quelle heißt. Bei Bestand und Eingang steht das schon in der Art. Die Adresse eines
+     *     Postfachs erfährt nur, wem es gehört
+     */
+    public record Eingang(Quellenart quelle, @Nullable String name, Instant am) {}
 
     /**
      * Ein Umzug der Datei in der eigenen Ablage oder zwischen ihr und dem Ordner mit vorhandenen Dokumenten.
@@ -307,10 +312,12 @@ public class Dokumente {
                         satz.getString("quelle")))
                 .list();
         List<Eingang> eingaenge = jdbc.sql("""
-                        select q.art, q.name, h.eingegangen_am from herkunft h join quelle q on q.id = h.quelle_id
+                        select q.art, case when q.art <> 'postfach' or q.person_id = ? then q.name end as name,
+                               h.eingegangen_am
+                          from herkunft h join quelle q on q.id = h.quelle_id
                          where h.dokument_id = ? order by h.eingegangen_am, h.id
                         """)
-                .param(dokument.id())
+                .params(ich, dokument.id())
                 .query((satz, zeile) -> new Eingang(
                         Quellenart.valueOf(satz.getString("art").toUpperCase(Locale.ROOT)),
                         satz.getString("name"),

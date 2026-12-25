@@ -252,6 +252,8 @@ class Sicherungslauf {
                                   from datei d left join dateibewegung b on b.datei_id = d.id and b.zustand = 'geplant'
                                  where d.ablage_id is not null
                                 union all
+                                select id, pfad, null, sha256, groesse from email where pfad is not null
+                                union all
                                 select null, von_pfad, nach_pfad, sha256, 0
                                   from dateibewegung where datei_id is null and zustand = 'geplant'
                                 """)

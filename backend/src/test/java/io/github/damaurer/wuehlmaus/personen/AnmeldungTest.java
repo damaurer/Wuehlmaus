@@ -29,7 +29,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -78,7 +77,7 @@ class AnmeldungTest {
 
     @BeforeEach
     void richteEin() throws Exception {
-        leereKonten();
+        Testeinrichtung.leereKonten(datenbank);
         verwalter = sitzung(
                 rufe(null, "POST", "/api/anmeldung/ersteinrichtung", erstesKonto("Erika", Testeinrichtung.code(jdbc)))
                         .andExpect(status().isNoContent()));
@@ -301,14 +300,6 @@ class AnmeldungTest {
         UUID max = legeAn("Max", "NUTZER");
         rufe(eigenesPasswort("max"), "GET", "/api/beispiel/ich", null)
                 .andExpect(content().string("wm_person " + max));
-    }
-
-    /** Als Besitzer der Datenbank, denn Protokolleinträge löscht die Anwendung nie. */
-    private void leereKonten() {
-        JdbcClient.create(new DriverManagerDataSource(
-                        datenbank.getJdbcUrl(), datenbank.getUsername(), datenbank.getPassword()))
-                .sql("truncate person cascade")
-                .update();
     }
 
     private void alterDerSitzungen(String alter) {

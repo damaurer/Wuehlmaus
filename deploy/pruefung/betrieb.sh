@@ -11,6 +11,7 @@ export WUEHLMAUS_SCHLUESSEL
 export WUEHLMAUS_ABLAGE=ablage # das Volume, auch wenn die .env einen echten Ordner nennt
 export WUEHLMAUS_NETZE=docker WUEHLMAUS_NAMEN= # Hier geht alles über localhost. Wer sonst hineinkommt, prüft zugriff.sh.
 export WUEHLMAUS_SICHERUNG= # noch keine, auch wenn die .env eine nennt
+export WUEHLMAUS_ABHOLER=1
 eigene_ablage=$(mktemp -d)
 sicherung=$(mktemp -d)
 WUEHLMAUS_BESTAND=$(mktemp -d)
@@ -57,8 +58,14 @@ bestand_vorher=$(bestand_stand)
 
 in_sicherung() { docker run --rm --user 0 --network none --entrypoint "$1" --volume "$sicherung:/sicherung" wuehlmaus-backend "${@:2}"; }
 leere_sicherung() { in_sicherung find /sicherung -mindepth 1 -delete; } # gehört der Kennung des Backends
-trap 'compose down --volumes >/dev/null 2>&1; leere_sicherung; rm -rf "$sicherung" "$WUEHLMAUS_SCHLUESSEL" "$WUEHLMAUS_BESTAND" "$WUEHLMAUS_QUELLEN" "$cookies" "$eigene_ablage"' EXIT
-compose down --volumes >/dev/null 2>&1
+mailserver=wuehlmaus-pruefung-mailserver
+zertifikat=$(mktemp -d) # für den Mailserver
+raeume_auf() {
+  docker rm --force --volumes "$mailserver"
+  compose down --volumes
+} >/dev/null 2>&1
+trap 'raeume_auf; leere_sicherung; rm -rf "$zertifikat" "$sicherung" "$WUEHLMAUS_SCHLUESSEL" "$WUEHLMAUS_BESTAND" "$WUEHLMAUS_QUELLEN" "$cookies" "$eigene_ablage"' EXIT
+raeume_auf || true
 compose up --no-build --wait || fehler 'Die Container werden nicht bereit.'
 
 curl -fsS "$adresse/" | grep -q '<app-root>' || fehler 'Die Startseite fehlt.'
@@ -190,19 +197,20 @@ direkt ausgang "$geraet" "$WUEHLMAUS_PORT" || fehler 'Die Gegenprobe scheitert: 
 for rechner in "$geraet" 1.1.1.1 example.com; do
   [ "$(ueber_ausgang "$rechner" "$WUEHLMAUS_PORT")" = 2 ] || fehler "Der Ausgang lässt $rechner durch."
 done
-for dienst in datenbank backend modell ersatzmodell; do
-  for netz in aussen heimnetz intern ausgang modell; do
+for dienst in datenbank backend modell ersatzmodell abholer; do
+  for netz in aussen heimnetz intern ausgang modell abholung; do
     if direkt "$dienst" "$(geraet_in "$netz")" "$WUEHLMAUS_PORT"; then fehler "$dienst kommt am Ausgang vorbei zum Gerät."; fi
   done
   if direkt "$dienst" 1.1.1.1 443; then fehler "$dienst kommt am Ausgang vorbei ins Internet."; fi
 done
-for dienst in modell ersatzmodell; do
-  direkt "$dienst" 127.0.0.1 8080 || fehler "Die Gegenprobe scheitert: Im Container $dienst geht keine Verbindung."
-  for rechner in datenbank ausgang example.com; do
+for dienst in modell ersatzmodell abholer; do
+  port=$([ "$dienst" = abholer ] && echo 1143 || echo 8080)
+  direkt "$dienst" 127.0.0.1 "$port" || fehler "Die Gegenprobe scheitert: Im Container $dienst geht keine Verbindung."
+  for rechner in datenbank ausgang $([ "$dienst" = abholer ] && echo modell ersatzmodell) example.com; do
     if compose exec -T "$dienst" getent hosts "$rechner" >/dev/null; then fehler "$dienst findet $rechner."; fi
   done
 done
-echo 'Die eingebauten Modelle haben keinen Weg ins Internet, zum Gerät, zur Datenbank und zum Ausgang.'
+echo 'Die eingebauten Modelle und der Abholer haben keinen Weg ins Internet, zum Gerät, zur Datenbank und zum Ausgang.'
 echo 'Das Backend erreicht ein LLM auf demselben Gerät. Fehlt es, läuft die Anwendung mit einem Hinweis weiter.'
 
 if compose exec -T backend bash -c 'echo x >bestand/neu.txt || rm bestand/Rechnung.txt' 2>/dev/null; then
@@ -357,7 +365,7 @@ if grep -E 'geheim-(eins|zwei|drei|vier|fuenf)' <<<"$protokoll"; then fehler 'Im
 if grep -qF -e "$code" -e "$frueher" <<<"$protokoll"; then fehler 'Der Einrichtungscode steht im Protokoll.'; fi
 echo 'Fehlerantworten sind einheitlich, das Protokoll enthält keine Inhalte.'
 
-for dienst in datenbank backend ausgang modell ersatzmodell modell-laden heimnetz-ipv6 frontend; do
+for dienst in datenbank backend ausgang abholer modell ersatzmodell modell-laden heimnetz-ipv6 frontend; do
   container=$(compose ps --quiet "$dienst")
   ports=$(docker port "$container")
   netze=$(docker inspect --format '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}} {{end}}' "$container")
@@ -367,8 +375,9 @@ for dienst in datenbank backend ausgang modell ersatzmodell modell-laden heimnet
     [ -z "$ports" ] || fehler "$dienst veröffentlicht einen Port: $ports"
     case $dienst in
       datenbank) erlaubt='wuehlmaus-pruefung_intern ' ;;
-      backend) erlaubt='wuehlmaus-pruefung_ausgang wuehlmaus-pruefung_intern wuehlmaus-pruefung_modell ' ;;
+      backend) erlaubt='wuehlmaus-pruefung_abholung wuehlmaus-pruefung_ausgang wuehlmaus-pruefung_intern wuehlmaus-pruefung_modell ' ;;
       ausgang) erlaubt='wuehlmaus-pruefung_ausgang wuehlmaus-pruefung_aussen ' ;;
+      abholer) erlaubt='wuehlmaus-pruefung_abholung ' ;;
       modell | ersatzmodell) erlaubt='wuehlmaus-pruefung_modell ' ;;
       modell-laden) erlaubt='wuehlmaus-pruefung_aussen ' ;;
       heimnetz-ipv6) erlaubt='none ' ;;
@@ -377,7 +386,7 @@ for dienst in datenbank backend ausgang modell ersatzmodell modell-laden heimnet
   fi
   [ "$(compose exec -T "$dienst" id -u)" != 0 ] || fehler "$dienst läuft als root."
 done
-for netz in intern ausgang modell; do
+for netz in intern ausgang modell abholung; do
   [ "$(docker network inspect --format '{{.Internal}}' "wuehlmaus-pruefung_$netz")" = true ] ||
     fehler "Das Netz \"$netz\" ist nicht abgeschottet."
 done
@@ -490,6 +499,83 @@ tail -c +9001 "$scan" | scanne
 rm "$scan"
 warte_auf_quelle eingangsordner 'Was der Scanner in seinen Ordner schreibt, wird nicht eingelesen.'
 echo 'Überwachte Ordner liefern von selbst Dokumente, eine halb geschriebene Datei erst, wenn sie fertig ist.'
+
+# Ein erfundenes Postfach mit einem Zertifikat, dem nur der Abholer dieser Prüfung vertraut
+chmod 777 "$zertifikat"
+docker run --rm --network none --entrypoint bash --volume "$zertifikat:/zertifikat" --workdir /zertifikat wuehlmaus-backend -c '
+  keytool -genkeypair -alias pruefung -keyalg RSA -dname CN=mail.example.org -ext san=dns:mail.example.org \
+    -keystore server.p12 -storepass pruefung &&
+    keytool -exportcert -rfc -alias pruefung -keystore server.p12 -storepass pruefung -file server.pem &&
+    keytool -importcert -noprompt -alias pruefung -file server.pem -keystore vertrauen.p12 -storepass pruefung &&
+    chmod 644 server.p12 vertrauen.p12' 2>/dev/null || fehler 'Das Zertifikat für den Mailserver entsteht nicht.'
+docker run --detach --name "$mailserver" --network wuehlmaus-pruefung_aussen --network-alias mail.example.org \
+  --volume "$zertifikat:/zertifikat:ro" \
+  --env GREENMAIL_OPTS='-Dgreenmail.setup.test.smtp -Dgreenmail.setup.test.imap -Dgreenmail.setup.test.imaps
+    -Dgreenmail.hostname=0.0.0.0 -Dgreenmail.users=erika:nur-erfunden@example.org -Dgreenmail.users.login=email
+    -Dgreenmail.tls.keystore.file=/zertifikat/server.p12 -Dgreenmail.tls.keystore.password=pruefung' \
+  greenmail/standalone:2.1.8 >/dev/null || fehler 'Der erfundene Mailserver startet nicht.'
+post=$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$mailserver")
+anmeldung=erika@example.org:nur-erfunden
+postfach_stand() { # Anzahl und ungelesene
+  curl -sS --max-time 10 --user "$anmeldung" --request 'STATUS INBOX (MESSAGES UNSEEN)' \
+    "imap://$post:3143" | tr -d '\r'
+}
+schicke() { # Betreff; mit einem PDF und einem Bild, das ein fremder Server nachladen ließe
+  {
+    printf '%s\n' 'From: Stadtwerke <rechnung@example.com>' 'To: erika@example.org' "Subject: $1" \
+      'Date: Fri, 02 Jan 2026 10:00:00 +0100' "Message-ID: <$RANDOM$RANDOM@example.com>" 'MIME-Version: 1.0' \
+      'Content-Type: multipart/mixed; boundary=grenze' '' '--grenze' 'Content-Type: text/html' '' \
+      "<p>Im Anhang.</p><img src=\"http://mail.example.org:3025/zaehler\">" \
+      '--grenze' 'Content-Type: application/pdf; name="Beleg.pdf"' 'Content-Disposition: attachment; filename="Beleg.pdf"' \
+      'Content-Transfer-Encoding: base64' ''
+    { cat ../backend/src/test/resources/dokumente/brief.pdf && echo "% $1"; } | base64
+    echo '--grenze--'
+  } | sed 's/$/\r/' | curl -sS --max-time 10 --mail-from rechnung@example.com --mail-rcpt erika@example.org \
+    --upload-file - "smtp://$post:3025" || fehler 'Der erfundene Mailserver nimmt keine E-Mail an.'
+}
+for _ in {1..60}; do
+  [ -n "$(postfach_stand 2>/dev/null)" ] && break
+  sleep 1
+done
+postfach='{"adresse": "erika@example.org", "passwort": "nur-erfunden", "nurFuerMich": true, "rechner": "mail.example.org",
+  "port": 3993, "verschluesselung": "TLS", "benutzer": ""}'
+verbinde() { sende POST /api/postfaecher "$postfach"; }
+[ "$(verbinde)" = 422 ] || fehler 'Ein Mailserver mit unbekanntem Zertifikat bekommt die Anmeldung.'
+[ "$(sql 'SELECT count(*) FROM postfach')" = 0 ] || fehler 'Ein Postfach ist trotz Fehler gespeichert.'
+cat >"$zertifikat/compose.yaml" <<ENDE
+services:
+  abholer:
+    environment:
+      JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore=/zertifikat/vertrauen.p12 -Djavax.net.ssl.trustStorePassword=pruefung
+    volumes: ['$zertifikat:/zertifikat:ro']
+ENDE
+compose --file compose.yaml --file "$zertifikat/compose.yaml" up --no-build --no-deps --wait abholer ||
+  fehler 'Der Abholer startet nicht neu.'
+[ "$(verbinde)" = 204 ] || fehler 'Ein Postfach lässt sich nicht verbinden.'
+schicke 'Deine Rechnung'
+postfach_vorher=$(postfach_stand)
+rufe_ab() {
+  [ "$(sende POST "/api/postfaecher/$(sql 'SELECT id FROM postfach')/abruf" '')" = 204 ] ||
+    fehler 'Das Postfach lässt sich nicht abrufen.'
+}
+rufe_ab
+warte_auf_quelle postfach 'Aus einer E-Mail entsteht kein Dokument.'
+rufe_ab
+sleep 15 # Der zweite Abruf ist jetzt sicher vorbei.
+[ "$(sql "SELECT string_agg(betreff, ',') FROM email WHERE betreff IS NOT NULL")" = 'Deine Rechnung' ] ||
+  fehler 'Eine E-Mail fehlt oder kommt doppelt.'
+[ "$(aus_quelle postfach)" = 1 ] || fehler 'Eine E-Mail wird zweimal eingelesen.'
+grep -q 'MESSAGES 1 UNSEEN 1' <<<"$postfach_vorher" || fehler "Die Gegenprobe scheitert, im Postfach steht: $postfach_vorher"
+[ "$(postfach_stand)" = "$postfach_vorher" ] || fehler 'Der Abruf hat das Postfach verändert.'
+if compose logs | grep -E 'nur-erfunden|Deine Rechnung|erika@'; then fehler 'Im Protokoll steht etwas aus dem Postfach.'; fi
+export WUEHLMAUS_ABHOLER=0
+compose up --no-build --wait || fehler 'Ohne Abholer wird die Anwendung nicht bereit.'
+[ -z "$(compose ps --quiet abholer)" ] || fehler 'Der Abholer läuft, obwohl er abgeschaltet ist.'
+angemeldet -f "$adresse/api/postfaecher" | grep -q '"moeglich":false' || fehler 'Ohne Abholer erscheint kein Hinweis.'
+export WUEHLMAUS_ABHOLER=1
+compose up --no-build --wait || fehler 'Mit Abholer wird die Anwendung nicht wieder bereit.'
+docker rm --force --volumes "$mailserver" >/dev/null
+echo 'Eine Rechnung aus einem Postfach wird genau einmal zum Dokument, das Postfach bleibt unverändert, und ohne geprüftes Zertifikat bekommt der Mailserver keine Anmeldung. Der Abholer lässt sich abschalten.'
 
 # Die Prüfung hat das erste Konto angelegt, es steht deshalb in der Liste oben.
 sql "UPDATE person SET aktiv = false WHERE anmeldename = 'pruefung'"

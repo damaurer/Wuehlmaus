@@ -1,0 +1,193 @@
+package io.github.damaurer.wuehlmaus.postfaecher;
+
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.time.Instant;
+import java.util.List;
+import org.jspecify.annotations.Nullable;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Was Backend und {@link Abholer} einander schicken.
+ *
+ * <p>Für jeden Abruf baut das Backend zwei Verbindungen zum Abholer auf, beide mit derselben Kennung. Über die eine
+ * ({@link #LEITUNG}) reicht es nur Bytes vom und zum Mailserver durch, denn der Abholer kommt selbst nirgends hin. Über
+ * die andere ({@link #AUFTRAG}) schickt es einen {@link Auftrag} und bekommt der Reihe nach:
+ *
+ * <ul>
+ *   <li>{@link #NACHRICHT} mit einem {@link Kopf}. Das Backend antwortet, ob es sie will. Dann folgen {@link Inhalt},
+ *       die Originalnachricht und jeder Anhang, jeweils in Stücken
+ *   <li>{@link #STAND}: Bis hierhin ist ein Ordner gelesen
+ *   <li>zuletzt {@link #FERTIG} oder {@link #FEHLER}
+ * </ul>
+ */
+final class Abrufsprache {
+
+    static final int AUFTRAG = 1;
+    static final int LEITUNG = 2;
+
+    static final int NACHRICHT = 'N';
+    static final int STAND = 'S';
+    static final int FERTIG = 'F';
+    static final int FEHLER = 'X';
+
+    /** So groß darf eine Nachricht samt Anhängen sein. Kein üblicher Anbieter nimmt so große an. */
+    static final long NACHRICHT_HOECHSTENS = 150L * 1024 * 1024;
+
+    private static final int ANGABEN_HOECHSTENS = 8 * 1024 * 1024;
+    private static final int STUECK = 64 * 1024;
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
+    /** Steht kleingeschrieben in der Datenbank. */
+    enum Verschluesselung {
+        /** Von Anfang an, üblich mit Port 993 */
+        TLS,
+        /** Beginnt offen und wechselt vor der Anmeldung, üblich mit Port 143. Weigert sich der Server, endet der Abruf */
+        STARTTLS
+    }
+
+    /** Warum ein Abruf nicht geklappt hat. Steht kleingeschrieben in der Datenbank. */
+    enum Fehlerart {
+        /** Den Rechner gibt es nicht */
+        UNBEKANNT,
+        NICHT_ERREICHBAR,
+        /** Er spricht nicht verschlüsselt, oder sein Zertifikat gilt nicht */
+        VERSCHLUESSELUNG,
+        KEIN_POSTFACH,
+        ANMELDUNG,
+        ABGEBROCHEN,
+        /** Der Abholer läuft nicht */
+        OHNE_ABHOLER,
+        /** Die Wühlmaus konnte nicht speichern, was ankam */
+        NICHT_GESPEICHERT,
+        /** Der Hauptschlüssel fehlt, mit dem die Anmeldung verschlüsselt ist */
+        OHNE_SCHLUESSEL
+    }
+
+    /**
+     * @param ab was der Server davor bekommen hat, bleibt außen vor
+     * @param ordner wie weit sie schon gelesen sind
+     * @param nurPruefen nur anmelden und nichts lesen
+     */
+    record Auftrag(
+            String rechner,
+            int port,
+            Verschluesselung verschluesselung,
+            String benutzer,
+            String passwort,
+            Instant ab,
+            List<Ordnerstand> ordner,
+            boolean nurPruefen) {
+
+        /** Ohne die Anmeldung. */
+        @Override
+        public String toString() {
+            return "Auftrag";
+        }
+    }
+
+    /**
+     * @param gueltigkeit ändert sie sich, zählt der Server neu, und {@code letzteUid} sagt nichts mehr
+     * @param letzteUid bis hierhin ist alles gelesen
+     */
+    record Ordnerstand(String name, long gueltigkeit, long letzteUid) {}
+
+    /**
+     * @param schluessel für dieselbe Nachricht immer gleich, auch in einem anderen Ordner
+     * @param stand gilt, sobald diese Nachricht verarbeitet ist
+     * @param groesse in Byte, wie sie der Server nennt
+     */
+    record Kopf(
+            String schluessel,
+            Ordnerstand stand,
+            @Nullable String absender,
+            @Nullable String betreff,
+            @Nullable Instant gesendetAm,
+            long groesse) {}
+
+    /**
+     * @param text was man beim Öffnen liest, ohne Gestaltung und höchstens der Anfang
+     * @param anhaenge die sich lesen lassen, ohne Bilder, die zur Gestaltung gehören
+     * @param ausgelassen so viele weitere, deren Format die Wühlmaus nicht liest
+     */
+    record Inhalt(String text, List<Anhang> anhaenge, int ausgelassen) {}
+
+    record Anhang(String name) {}
+
+    record Fehler(Fehlerart art) {}
+
+    private Abrufsprache() {}
+
+    static void schreibe(DataOutputStream aus, Object angaben) throws IOException {
+        byte[] json = JSON.writeValueAsBytes(angaben);
+        aus.writeInt(json.length);
+        aus.write(json);
+    }
+
+    static <T> T lies(DataInputStream ein, Class<T> art) throws IOException {
+        int laenge = ein.readInt();
+        if (laenge < 0 || laenge > ANGABEN_HOECHSTENS) {
+            throw new IOException("Unerwartet lange Angaben");
+        }
+        byte[] json = new byte[laenge];
+        ein.readFully(json);
+        try {
+            return JSON.readValue(json, art);
+        } catch (JacksonException e) {
+            throw new IOException("Unverständliche Angaben", e);
+        }
+    }
+
+    /** In Stücken, denn wie lang ein Anhang ist, zeigt sich erst am Ende. */
+    static void schreibeStuecke(DataOutputStream aus, InputStream inhalt) throws IOException {
+        byte[] stueck = new byte[STUECK];
+        for (int n = inhalt.readNBytes(stueck, 0, STUECK); n > 0; n = inhalt.readNBytes(stueck, 0, STUECK)) {
+            aus.writeInt(n);
+            aus.write(stueck, 0, n);
+        }
+        aus.writeInt(0);
+    }
+
+    /** Endet mit dem letzten Stück und muss bis dahin gelesen werden, bevor etwas anderes folgt. */
+    static InputStream liesStuecke(DataInputStream ein) {
+        return new InputStream() {
+
+            private int rest;
+            private long gesamt;
+            private boolean zuEnde;
+
+            @Override
+            public int read() throws IOException {
+                byte[] eines = new byte[1];
+                return read(eines, 0, 1) == -1 ? -1 : eines[0] & 0xff;
+            }
+
+            @Override
+            public int read(byte[] ziel, int ab, int laenge) throws IOException {
+                if (laenge == 0) {
+                    return 0;
+                }
+                if (rest == 0 && !zuEnde) {
+                    rest = ein.readInt();
+                    gesamt += rest;
+                    zuEnde = rest == 0;
+                    if (rest < 0 || rest > STUECK || gesamt > NACHRICHT_HOECHSTENS) {
+                        throw new IOException("Unerwartet viele Daten");
+                    }
+                }
+                if (zuEnde) {
+                    return -1;
+                }
+                int gelesen = ein.read(ziel, ab, Math.min(laenge, rest));
+                if (gelesen == -1) {
+                    throw new IOException("Mitten in den Daten zu Ende");
+                }
+                rest -= gelesen;
+                return gelesen;
+            }
+        };
+    }
+}

@@ -20,7 +20,7 @@
             <span class="zustand" [class.gestoert]="quelle.problem" [class.ab]="!quelle.aktiv">{{
               t(zustand(quelle))
             }}</span>
-            @if (istVerwalter()) {
+            @if (istVerwalter() || quelle.art === 'POSTFACH') {
               <label class="schalter">
                 <input
                   #schalter
@@ -30,14 +30,20 @@
                   [checked]="quelle.aktiv"
                   (change)="schalte(quelle, schalter)"
                 />
-                {{ t('quellen.aktiv') }}
+                {{ t(quelle.art === 'POSTFACH' ? 'postfach.aktiv' : 'quellen.aktiv') }}
               </label>
             }
           </div>
           @if (quelle.problem; as problem) {
             <p class="hinweis">{{ t(problem) }}</p>
           }
-          @if (!istFest(quelle)) {
+          @if (quelle.art === 'POSTFACH') {
+            @if (postfach(quelle); as postfach) {
+              <p class="neben">
+                {{ t(postfach.nurFuerMich ? 'postfach.siehtIch' : 'postfach.sehenAlle') }}
+              </p>
+            }
+          } @else if (!istFest(quelle)) {
             <p class="neben">
               <bdi>{{ t(ort(quelle)) }}</bdi>
             </p>
@@ -66,7 +72,15 @@
                 : t('quellen.nochNie')
             }}</span>
           </p>
-          @if (istVerwalter() && !istFest(quelle)) {
+          @if (quelle.art === 'POSTFACH') {
+            @if (postfach(quelle); as postfach) {
+              <app-postfach-abschnitt
+                [postfach]="postfach"
+                [aktiv]="quelle.aktiv"
+                (fertig)="fertig($event)"
+              />
+            }
+          } @else if (istVerwalter() && !istFest(quelle)) {
             <button
               type="button"
               app-knopf
@@ -86,6 +100,24 @@
         </li>
       }
     </ul>
+  }
+  @if (postfaecher.hasValue()) {
+    @if (postfaecher.value().moeglich) {
+      <button
+        type="button"
+        app-knopf
+        [attr.aria-expanded]="offen() === 'postfach'"
+        (click)="oeffne('postfach')"
+      >
+        {{ t('postfach.neu') }}
+      </button>
+      @if (offen() === 'postfach') {
+        <p class="neben">{{ t('postfach.erklaerung') }}</p>
+        <app-postfach-formular (gespeichert)="verbunden($event)" />
+      }
+    } @else {
+      <p class="neben">{{ t('postfach.problem.abholerAus') }}</p>
+    }
   }
   @if (istVerwalter()) {
     <button

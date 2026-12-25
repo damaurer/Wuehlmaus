@@ -225,6 +225,9 @@
               }
             }
           </section>
+          @if (perEmail()) {
+            <app-email-abschnitt [nummer]="nummer()!" />
+          }
           <section>
             <app-einordnung-abschnitt
               [nummer]="nummer()!"

@@ -68,6 +68,23 @@ class Quellenverzeichnis {
                         """).param(eingang).update();
     }
 
+    /** Wirft {@link NichtGefunden}, wenn die Person von der Quelle nichts wissen darf. */
+    boolean darfSchalten(UUID ich, UUID quelle) {
+        record Recht(boolean postfach, boolean eigenes, boolean verwalter) {}
+        Recht recht = jdbc.sql("""
+                        select art = 'postfach' as postfach, coalesce(person_id = :ich, false) as eigenes,
+                               exists (select from person where id = :ich and rolle = 'verwalter' and aktiv) as verwalter
+                          from quelle where id = :quelle and getrennt_am is null
+                        """)
+                .param("ich", ich)
+                .param("quelle", quelle)
+                .query(Recht.class)
+                .optional()
+                .filter(eines -> !eines.postfach() || eines.eigenes())
+                .orElseThrow(NichtGefunden::new);
+        return recht.postfach() || recht.verwalter();
+    }
+
     /**
      * Nur in einer Transaktion. Ob die Person das darf, prüft der Aufrufer.
      *

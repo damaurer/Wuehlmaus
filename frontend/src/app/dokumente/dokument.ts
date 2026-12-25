@@ -13,6 +13,7 @@ import { BeschraenkungAbschnitt } from './beschraenkung-abschnitt';
 import { Betrachter } from './betrachter';
 import { Faktkarte } from './faktkarte';
 import { EinordnungAbschnitt } from './einordnung-abschnitt';
+import { EmailAbschnitt } from './email-abschnitt';
 import { NotizAbschnitt } from './notiz-abschnitt';
 import { OriginalAbschnitt } from './original-abschnitt';
 import { Rechnungsabgleich } from './rechnungsabgleich';
@@ -27,11 +28,15 @@ const QUELLEN: Record<Quellenart, Schluessel> = {
   ORDNER: 'dokument.quelle.ordner',
   EINGANG: 'dokument.quelle.eingang',
   EINGANGSORDNER: 'dokument.quelle.ordner',
+  POSTFACH: 'dokument.quelle.postfach',
 };
 
-/** Überwachte Ordner haben einen eigenen Namen. */
+/** Überwachte Ordner haben einen eigenen Namen. Die Adresse eines Postfachs erfährt nur, wem es gehört. */
 function herkunft({ quelle, name }: components['schemas']['Eingang']) {
-  return quelle === 'ORDNER' || quelle === 'EINGANGSORDNER'
+  if (name && quelle === 'POSTFACH') {
+    return angabe('dokument.quelle.postfachName', { name });
+  }
+  return name && (quelle === 'ORDNER' || quelle === 'EINGANGSORDNER')
     ? angabe('dokument.quelle.name', { name })
     : angabe(QUELLEN[quelle]);
 }
@@ -58,6 +63,7 @@ const FAKTEN_ZUERST = 6;
     BeschraenkungAbschnitt,
     Betrachter,
     EinordnungAbschnitt,
+    EmailAbschnitt,
     Faktkarte,
     Knopf,
     NotizAbschnitt,
@@ -146,6 +152,12 @@ export class Dokumentseite {
     const ergebnis = this.inhalt.hasValue() ? this.inhalt.value().ergebnis : undefined;
     return ergebnis && ergebnis !== 'GELESEN' ? UNLESBAR[ergebnis] : undefined;
   });
+
+  protected readonly perEmail = computed(
+    () =>
+      this.einzelheiten.hasValue() &&
+      this.einzelheiten.value().eingaenge.some(({ quelle }) => quelle === 'POSTFACH'),
+  );
 
   /** Ob das Formular für Titel und Kategorie offen ist. */
   protected readonly bearbeitet = signal(false);

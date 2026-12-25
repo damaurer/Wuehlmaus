@@ -73,6 +73,15 @@ wuehlmaus:
   ausgang:
     proxy: ''
     ziele: ''
+  # Liest Postfächer, siehe docs/entwicklung.md. Ohne Rechner und Port läuft er im Backend mit.
+  abholer:
+    adresse: ''
+    # Aus: Der Container ist abgeschaltet. Postfächer lassen sich dann nicht verbinden, vorhandene ruhen.
+    an: true
+    # So oft wird nachgesehen, ob ein Postfach an der Reihe ist.
+    takt: 10s
+    # So lange liegt zwischen zwei Abrufen desselben Postfachs.
+    abstand: 5m
   # Wen nginx nicht zur App lässt, schreibt das Frontend in diese Datei. Leer: Es läuft keines davor.
   zugriff:
     stand: ''

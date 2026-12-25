@@ -405,7 +405,7 @@
     },
     "/api/dokumente/{nummer}/datei" : {
       "get" : {
-        "operationId" : "datei",
+        "operationId" : "datei_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "nummer",
@@ -429,6 +429,72 @@
           }
         },
         "tags" : [ "dokumente-controller" ]
+      }
+    },
+    "/api/dokumente/{nummer}/emails" : {
+      "get" : {
+        "operationId" : "alle_6",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Email"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "emails-controller" ]
+      }
+    },
+    "/api/dokumente/{nummer}/emails/{id}/datei" : {
+      "get" : {
+        "operationId" : "datei",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/octet-stream" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "emails-controller" ]
       }
     },
     "/api/dokumente/{nummer}/fakten" : {
@@ -1139,7 +1205,7 @@
     },
     "/api/gruppen" : {
       "get" : {
-        "operationId" : "alle_3",
+        "operationId" : "alle_4",
         "responses" : {
           "200" : {
             "content" : {
@@ -1218,7 +1284,7 @@
         "tags" : [ "gruppen-controller" ]
       },
       "put" : {
-        "operationId" : "aendere_4",
+        "operationId" : "aendere_5",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -1459,7 +1525,7 @@
         "tags" : [ "notizen-controller" ]
       },
       "put" : {
-        "operationId" : "aendere_3",
+        "operationId" : "aendere_4",
         "parameters" : [ {
           "in" : "path",
           "name" : "nummer",
@@ -1597,7 +1663,7 @@
     },
     "/api/orte" : {
       "get" : {
-        "operationId" : "alle_2",
+        "operationId" : "alle_3",
         "responses" : {
           "200" : {
             "content" : {
@@ -1637,7 +1703,7 @@
     },
     "/api/orte/{id}" : {
       "put" : {
-        "operationId" : "aendere_2",
+        "operationId" : "aendere_3",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -1697,7 +1763,7 @@
     },
     "/api/personen" : {
       "get" : {
-        "operationId" : "alle_1",
+        "operationId" : "alle_2",
         "responses" : {
           "200" : {
             "content" : {
@@ -1822,6 +1888,111 @@
           }
         },
         "tags" : [ "personen-controller" ]
+      }
+    },
+    "/api/postfaecher" : {
+      "get" : {
+        "operationId" : "alle_1",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Postfachuebersicht"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "postfaecher-controller" ]
+      },
+      "post" : {
+        "operationId" : "verbinde",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Postfachangaben"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "postfaecher-controller" ]
+      }
+    },
+    "/api/postfaecher/{id}" : {
+      "delete" : {
+        "operationId" : "trenne",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "postfaecher-controller" ]
+      },
+      "put" : {
+        "operationId" : "aendere_2",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Postfachangaben"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "postfaecher-controller" ]
+      }
+    },
+    "/api/postfaecher/{id}/abruf" : {
+      "post" : {
+        "operationId" : "rufeAb",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "postfaecher-controller" ]
       }
     },
     "/api/quellen" : {
@@ -1953,7 +2124,7 @@
     },
     "/api/regeln" : {
       "get" : {
-        "operationId" : "alle_4",
+        "operationId" : "alle_5",
         "responses" : {
           "200" : {
             "content" : {
@@ -3050,10 +3221,10 @@
           },
           "quelle" : {
             "type" : "string",
-            "enum" : [ "ORDNER", "BESTAND", "EINGANG", "EINGANGSORDNER" ]
+            "enum" : [ "ORDNER", "BESTAND", "EINGANG", "EINGANGSORDNER", "POSTFACH" ]
           }
         },
-        "required" : [ "am", "name", "quelle" ]
+        "required" : [ "am", "quelle" ]
       },
       "Einordnung" : {
         "type" : "object",
@@ -3188,6 +3359,33 @@
           }
         },
         "required" : [ "bewegungen", "dateien", "dokument", "eingaenge", "ordner", "unlesbar", "vermutlichDasselbe" ]
+      },
+      "Email" : {
+        "type" : "object",
+        "properties" : {
+          "absender" : {
+            "type" : "string"
+          },
+          "ausgelassen" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "betreff" : {
+            "type" : "string"
+          },
+          "gesendetAm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "original" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "ausgelassen", "id", "original" ]
       },
       "Entfernung" : {
         "type" : "object",
@@ -3838,7 +4036,7 @@
         "properties" : {
           "art" : {
             "type" : "string",
-            "enum" : [ "ORDNER", "BESTAND", "EINGANG", "EINGANGSORDNER" ]
+            "enum" : [ "ORDNER", "BESTAND", "EINGANG", "EINGANGSORDNER", "POSTFACH" ]
           },
           "besitz" : {
             "type" : "string",
@@ -4141,6 +4339,90 @@
         },
         "required" : [ "bisher", "neu" ]
       },
+      "Postfach" : {
+        "type" : "object",
+        "properties" : {
+          "adresse" : {
+            "type" : "string"
+          },
+          "benutzer" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "laeuft" : {
+            "type" : "boolean"
+          },
+          "nurFuerMich" : {
+            "type" : "boolean"
+          },
+          "port" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "rechner" : {
+            "type" : "string"
+          },
+          "verbundenAm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "verschluesselung" : {
+            "type" : "string",
+            "enum" : [ "TLS", "STARTTLS" ]
+          },
+          "zuGross" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "adresse", "benutzer", "id", "laeuft", "nurFuerMich", "port", "rechner", "verbundenAm", "verschluesselung", "zuGross" ]
+      },
+      "Postfachangaben" : {
+        "type" : "object",
+        "properties" : {
+          "adresse" : {
+            "type" : "string"
+          },
+          "benutzer" : {
+            "type" : "string"
+          },
+          "nurFuerMich" : {
+            "type" : "boolean"
+          },
+          "passwort" : {
+            "type" : "string"
+          },
+          "port" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "rechner" : {
+            "type" : "string"
+          },
+          "verschluesselung" : {
+            "type" : "string",
+            "enum" : [ "TLS", "STARTTLS" ]
+          }
+        }
+      },
+      "Postfachuebersicht" : {
+        "type" : "object",
+        "properties" : {
+          "moeglich" : {
+            "type" : "boolean"
+          },
+          "postfaecher" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Postfach"
+            }
+          }
+        },
+        "required" : [ "moeglich", "postfaecher" ]
+      },
       "Quelle" : {
         "type" : "object",
         "properties" : {
@@ -4149,7 +4431,7 @@
           },
           "art" : {
             "type" : "string",
-            "enum" : [ "ORDNER", "BESTAND", "EINGANG", "EINGANGSORDNER" ]
+            "enum" : [ "ORDNER", "BESTAND", "EINGANG", "EINGANGSORDNER", "POSTFACH" ]
           },
           "besitz" : {
             "type" : "string",
