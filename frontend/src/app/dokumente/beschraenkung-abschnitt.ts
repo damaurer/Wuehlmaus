@@ -47,6 +47,9 @@ const DOKUMENT = '';
           }
         </ul>
       }
+      @if (stand.ausserhalb; as text) {
+        <p class="neben">{{ t(text) }}</p>
+      }
       <div role="alert">
         @if (fehler(); as text) {
           <p class="hinweis">{{ t(text) }}</p>

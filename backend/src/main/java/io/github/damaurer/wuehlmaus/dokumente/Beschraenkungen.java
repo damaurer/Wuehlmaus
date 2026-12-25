@@ -92,9 +92,15 @@ public class Beschraenkungen implements Aktionsart<Beschraenkungen.Angaben> {
      * @param imEingang dort sieht es nur, wer es eingeliefert hat, egal was eingestellt ist
      * @param regel am Dokument selbst
      * @param ordner in denen es liegt, der nächste zuerst
+     * @param ausserhalb wie jemand trotz Beschränkung an die Datei kommt, ohne die App
      */
     public record Sichtbarkeit(
-            boolean alle, List<String> sehen, boolean imEingang, Sichtregel regel, List<Ordnerebene> ordner) {}
+            boolean alle,
+            List<String> sehen,
+            boolean imEingang,
+            Sichtregel regel,
+            List<Ordnerebene> ordner,
+            @Nullable Text ausserhalb) {}
 
     /**
      * @param besitzer wessen Ordner es ist oder darüber liegt, fehlt bei gemeinsamen
@@ -237,7 +243,13 @@ public class Beschraenkungen implements Aktionsart<Beschraenkungen.Angaben> {
                     .map(ebene ->
                             new Ordnerebene(ebene.ordner(), ebene.pfad(), regel(Sichtziel.ordner(ebene.ordner()))))
                     .toList();
-            return new Sichtbarkeit(kreis.alle(), sehen(kreis), ordner.isEmpty(), regel(ziel), ordner);
+            return new Sichtbarkeit(
+                    kreis.alle(),
+                    sehen(kreis),
+                    ordner.isEmpty(),
+                    regel(ziel),
+                    ordner,
+                    kreis.alle() ? null : ausserhalb(ich, ziel));
         });
     }
 
@@ -288,7 +300,7 @@ public class Beschraenkungen implements Aktionsart<Beschraenkungen.Angaben> {
                     namen(wirkung.neu()),
                     namen(wirkung.nichtMehr()),
                     sichtbare(ich, ziel).size(),
-                    hinweis(ziel, nachher, wirkung));
+                    hinweis(ich, ziel, nachher, wirkung));
         }));
     }
 
@@ -365,7 +377,7 @@ public class Beschraenkungen implements Aktionsart<Beschraenkungen.Angaben> {
                 danach.add(wirkung.nachher());
                 dokumente.addAll(sichtbare(ich, eines.ziel()));
                 if (hinweis == null) {
-                    hinweis = hinweis(eines.ziel(), nachher, wirkung);
+                    hinweis = hinweis(ich, eines.ziel(), nachher, wirkung);
                 }
             }
             Sichtziel erstes = einzeln.getFirst().ziel();
@@ -706,7 +718,7 @@ public class Beschraenkungen implements Aktionsart<Beschraenkungen.Angaben> {
     }
 
     /** Was sich aus der Einstellung allein nicht ablesen lässt. */
-    private @Nullable Text hinweis(Sichtziel ziel, Sichtregel regel, Wirkung wirkung) {
+    private @Nullable Text hinweis(UUID ich, Sichtziel ziel, Sichtregel regel, Wirkung wirkung) {
         if (ziel.dokument() != null && imEingang(ziel.dokument())) {
             return Text.von("beschraenkung.hinweis.eingang");
         }
@@ -738,7 +750,33 @@ public class Beschraenkungen implements Aktionsart<Beschraenkungen.Angaben> {
         if (ziel.ordner() != null && !wirkung.nichtMehr().isEmpty()) {
             hinweise.add(Text.von("beschraenkung.hinweis.ordner"));
         }
+        if (!wirkung.nachher().alle() && liegt(ich, ziel, "f.ablage_id is null")) {
+            hinweise.add(Text.von("beschraenkung.ausserhalb.fremderOrdner"));
+        }
         return hinweise.stream().reduce(Text::dann).orElse(null);
+    }
+
+    /**
+     * Dateien im Bestand und in überwachten Ordnern bleiben, wo sie sind. Wer dort hineinkommt, bestimmt nicht die
+     * Wühlmaus. In der eigenen Ablage dauert es nur einen Augenblick, bis die Datei das offene Archiv verlässt.
+     */
+    private @Nullable Text ausserhalb(UUID ich, Sichtziel ziel) {
+        if (liegt(ich, ziel, "f.ablage_id is null")) {
+            return Text.von("beschraenkung.ausserhalb.fremderOrdner");
+        }
+        return liegt(ich, ziel, Archivierung.IM_FALSCHEN_BEREICH) ? Text.von("beschraenkung.ausserhalb.ziehtUm") : null;
+    }
+
+    /** Ob es unter den Dokumenten, die die Person sieht, eine solche Datei gibt. */
+    private boolean liegt(UUID ich, Sichtziel ziel, String wo) {
+        return jdbc.sql("select exists (select from dokument d join datei f on f.dokument_id = d.id"
+                        + " where f.vermisst_seit is null and " + wo + " and " + Dokumente.SICHTBAR + " and "
+                        + BETROFFEN + ")")
+                .param("ich", ich)
+                .param("dokument", ziel.dokument())
+                .param("ordner", ziel.ordner())
+                .query(Boolean.class)
+                .single();
     }
 
     private Text weiterBeschraenkt(Kreis kreis) {

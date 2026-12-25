@@ -3764,7 +3764,7 @@
           },
           "punkt" : {
             "type" : "string",
-            "enum" : [ "ABLAGE", "BESTAND", "HAUPTSCHLUESSEL", "ZUGRIFF", "VERSCHLUESSELUNG" ]
+            "enum" : [ "ABLAGE", "ARCHIV", "BESTAND", "HAUPTSCHLUESSEL", "ZUGRIFF", "VERSCHLUESSELUNG" ]
           },
           "text" : {
             "$ref" : "#/components/schemas/Text"
@@ -5800,6 +5800,9 @@
         "properties" : {
           "alle" : {
             "type" : "boolean"
+          },
+          "ausserhalb" : {
+            "$ref" : "#/components/schemas/Text"
           },
           "imEingang" : {
             "type" : "boolean"

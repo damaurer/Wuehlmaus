@@ -10,6 +10,7 @@ const NACHSEHEN = 5_000;
 
 const PUNKTE: Record<Befund['punkt'], Schluessel> = {
   ABLAGE: 'geraetepruefung.punkt.ablage',
+  ARCHIV: 'geraetepruefung.punkt.archiv',
   BESTAND: 'geraetepruefung.punkt.bestand',
   HAUPTSCHLUESSEL: 'geraetepruefung.punkt.hauptschluessel',
   ZUGRIFF: 'geraetepruefung.punkt.zugriff',

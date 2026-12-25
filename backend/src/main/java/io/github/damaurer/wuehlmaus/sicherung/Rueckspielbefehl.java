@@ -3,6 +3,7 @@ package io.github.damaurer.wuehlmaus.sicherung;
 import io.github.damaurer.wuehlmaus.ablage.Ablage;
 import io.github.damaurer.wuehlmaus.ablage.AblageNichtErreichbar;
 import io.github.damaurer.wuehlmaus.ablage.Ablagewiederherstellung;
+import io.github.damaurer.wuehlmaus.ablage.Bereiche;
 import io.github.damaurer.wuehlmaus.datenbank.Geraetebefehl;
 import io.github.damaurer.wuehlmaus.sicherung.Sicherungslauf.Lesefehler;
 import io.github.damaurer.wuehlmaus.sicherung.Sicherungslauf.Quelle;
@@ -14,6 +15,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.Charset;
+import java.nio.file.FileStore;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.SQLException;
@@ -24,6 +26,7 @@ import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -235,7 +238,9 @@ public final class Rueckspielbefehl {
             return new Rueckspieldateien.Ergebnis(0, List.of());
         }
         Path ordner = Path.of(angaben.getRequiredProperty("wuehlmaus.ablage"));
-        Ablage ablage = Ablagewiederherstellung.oeffne(ordner, kennung);
+        String archiv = angaben.getRequiredProperty("wuehlmaus.archiv.ordner");
+        Path archivordner = archiv.isBlank() ? null : Path.of(archiv);
+        Ablage ablage = Ablagewiederherstellung.oeffne(ordner, archivordner, kennung);
         Rueckspieldateien dateien = new Rueckspieldateien(speicher, verzeichnis, ablage);
         List<String> andere = dateien.vergleiche();
         if (!andere.isEmpty()) {
@@ -244,18 +249,23 @@ public final class Rueckspielbefehl {
                     "Unter diesen Namen liegt im Ordner für die Dokumente schon etwas anderes. Die Wühlmaus überschreibt nichts."
                             + " Verschiebe es an einen anderen Ort, oder nimm als WUEHLMAUS_ABLAGE einen leeren Ordner.");
         }
-        long noetig = bekannte.entrySet().stream()
-                .filter(datei -> !fehlende.contains(datei.getKey()) && !dateien.schonDa(datei.getKey()))
-                .mapToLong(Map.Entry::getValue)
-                .sum();
-        long frei = Files.getFileStore(ordner).getUsableSpace();
-        // Manche Freigaben kennen den freien Platz nicht und melden 0.
-        if (frei > 0 && noetig > frei) {
-            throw new Rueckspielfehler(String.format(
-                    Locale.GERMANY,
-                    "Im Ordner für die Dokumente ist zu wenig Platz: %,d MB sind frei, nötig sind %,d MB.",
-                    frei / 1_000_000,
-                    noetig / 1_000_000 + 1));
+        Map<FileStore, Long> noetig = new HashMap<>();
+        for (Map.Entry<String, Long> datei : bekannte.entrySet()) {
+            if (!fehlende.contains(datei.getKey()) && !dateien.schonDa(datei.getKey())) {
+                boolean insArchiv = archivordner != null && datei.getKey().startsWith(Bereiche.OFFEN + "/");
+                noetig.merge(Files.getFileStore(insArchiv ? archivordner : ordner), datei.getValue(), Long::sum);
+            }
+        }
+        for (Map.Entry<FileStore, Long> speicherort : noetig.entrySet()) {
+            long frei = speicherort.getKey().getUsableSpace();
+            // Manche Freigaben kennen den freien Platz nicht und melden 0.
+            if (frei > 0 && speicherort.getValue() > frei) {
+                throw new Rueckspielfehler(String.format(
+                        Locale.GERMANY,
+                        "Im Ordner für die Dokumente ist zu wenig Platz: %,d MB sind frei, nötig sind %,d MB.",
+                        frei / 1_000_000,
+                        speicherort.getValue() / 1_000_000 + 1));
+            }
         }
         int alle = verzeichnis.dateien().size();
         System.out.printf(Locale.GERMANY, "Kopiere und prüfe die Dateien: %,d%n", alle);

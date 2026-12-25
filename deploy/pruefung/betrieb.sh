@@ -11,9 +11,11 @@ export WUEHLMAUS_SCHLUESSEL
 export WUEHLMAUS_ABLAGE=ablage # das Volume, auch wenn die .env einen echten Ordner nennt
 export WUEHLMAUS_NETZE=docker WUEHLMAUS_NAMEN= # Hier geht alles über localhost. Wer sonst hineinkommt, prüft zugriff.sh.
 export WUEHLMAUS_SICHERUNG= # noch keine, auch wenn die .env eine nennt
+export WUEHLMAUS_ARCHIV= # zuerst in der Dateiablage
 export WUEHLMAUS_ABHOLER=1
 eigene_ablage=$(mktemp -d)
 sicherung=$(mktemp -d)
+archiv=$(mktemp -d)
 WUEHLMAUS_BESTAND=$(mktemp -d)
 export WUEHLMAUS_BESTAND
 mkdir "$WUEHLMAUS_BESTAND/Verträge"
@@ -32,7 +34,7 @@ export WUEHLMAUS_QUELLEN
 mkdir "$WUEHLMAUS_QUELLEN"/Downloads-{PC,Handy} # je einer für den Browsertest
 chmod 755 "$WUEHLMAUS_SCHLUESSEL"
 chmod -R u=rwX,go=rX "$WUEHLMAUS_QUELLEN"
-chmod 777 "$sicherung"
+chmod 777 "$sicherung" "$archiv"
 chmod -R u=rwX,go=rX "$WUEHLMAUS_BESTAND"
 cookies=$(mktemp)
 adresse="http://127.0.0.1:$WUEHLMAUS_PORT"
@@ -58,13 +60,16 @@ bestand_vorher=$(bestand_stand)
 
 in_sicherung() { docker run --rm --user 0 --network none --entrypoint "$1" --volume "$sicherung:/sicherung" wuehlmaus-backend "${@:2}"; }
 leere_sicherung() { in_sicherung find /sicherung -mindepth 1 -delete; } # gehört der Kennung des Backends
+leere_archiv() {
+  docker run --rm --user 0 --network none --entrypoint find --volume "$archiv:/archiv" wuehlmaus-backend /archiv -mindepth 1 -delete
+}
 mailserver=wuehlmaus-pruefung-mailserver
 zertifikat=$(mktemp -d) # für den Mailserver
 raeume_auf() {
   docker rm --force --volumes "$mailserver"
   compose down --volumes
 } >/dev/null 2>&1
-trap 'raeume_auf; leere_sicherung; rm -rf "$zertifikat" "$sicherung" "$WUEHLMAUS_SCHLUESSEL" "$WUEHLMAUS_BESTAND" "$WUEHLMAUS_QUELLEN" "$cookies" "$eigene_ablage"' EXIT
+trap 'raeume_auf; leere_sicherung; leere_archiv; rm -rf "$archiv" "$zertifikat" "$sicherung" "$WUEHLMAUS_SCHLUESSEL" "$WUEHLMAUS_BESTAND" "$WUEHLMAUS_QUELLEN" "$cookies" "$eigene_ablage"' EXIT
 raeume_auf || true
 compose up --no-build --wait || fehler 'Die Container werden nicht bereit.'
 
@@ -417,6 +422,32 @@ if in_sicherung grep -raqF -e "$schluessel" -e PGDMP -e Laubbläser -e pruefung 
 fi
 echo 'Die Sicherung ist ohne Schlüssel nicht lesbar, und der Hauptschlüssel ist nicht dabei.'
 
+# Eine Installation, in der es schon Dokumente gibt, bekommt einen eigenen Ordner für das offene Archiv.
+offene=$(sql "SELECT count(*) FROM datei WHERE ablage_id IS NOT NULL AND starts_with(pfad, 'Archiv/')")
+[ "$offene" -gt 0 ] || fehler 'Die Gegenprobe scheitert: Im offenen Archiv liegt nichts.'
+export WUEHLMAUS_ARCHIV=$archiv
+compose up --no-build --wait || fehler 'Mit eigenem Ordner für das offene Archiv wird die Anwendung nicht bereit.'
+warte_auf_hinweise '"hinweise":\[\]' 'Das offene Archiv zieht nicht in seinen eigenen Ordner um.' 60
+im_archiv() { find "$archiv" -type f ! -name '.wuehlmaus-*' -printf 'Archiv/%P\n' | LC_ALL=C sort; }
+[ "$(im_archiv)" = "$(sql "SELECT pfad FROM datei WHERE ablage_id IS NOT NULL AND starts_with(pfad, 'Archiv/')" | LC_ALL=C sort)" ] ||
+  fehler 'Im eigenen Ordner liegt nicht genau das offene Archiv.'
+IFS='|' read -r nummer datei ich < <(sql "SELECT d.nummer, f.pfad, p.id FROM dokument d JOIN datei f ON f.dokument_id = d.id, person p
+  WHERE p.anmeldename = 'pruefung' AND NOT d.beschraenkt AND starts_with(f.pfad, 'Archiv/') AND f.ablage_id IS NOT NULL
+    AND NOT EXISTS (SELECT FROM dokument_besitzer b WHERE b.dokument_id = d.id AND b.person_id <> p.id) LIMIT 1")
+offen='{"beschraenkt": false, "personen": [], "gruppen": []}'
+nur_ich="{\"beschraenkt\": true, \"personen\": [\"$ich\"], \"gruppen\": []}"
+[ "$(sende PUT "/api/dokumente/$nummer/beschraenkung" "{\"vorher\": $offen, \"nachher\": $nur_ich}")" = 204 ] ||
+  fehler 'Ein Dokument lässt sich nicht beschränken.'
+for _ in {1..30}; do
+  [ -e "$archiv/${datei#Archiv/}" ] || break
+  sleep 1
+done
+[ ! -e "$archiv/${datei#Archiv/}" ] || fehler 'Eine beschränkte Datei bleibt im offenen Archiv.'
+[ -z "$(find "$archiv" -mindepth 1 -type d -empty)" ] || fehler 'Im offenen Archiv bleiben leere Ordner stehen.'
+[ -z "$(find "$archiv" -mindepth 1 -type d -perm /022)" ] || fehler 'Im offenen Archiv dürfen auch andere Konten schreiben.'
+[ "$(compose exec -T backend stat -c %a ablage/Beschränkt)" = 700 ] || fehler 'Andere Konten auf dem Gerät kommen an beschränkte Dateien.'
+echo 'Das offene Archiv zieht in seinen eigenen Ordner um. Wird ein Dokument beschränkt, verschwindet es daraus samt Namen.'
+
 # Ein Ziel, auf das fast nichts passt. Zuerst fehlt dort das Kennzeichen, wie bei einer Freigabe, die nicht eingehängt ist.
 export WUEHLMAUS_SICHERUNG=sicherung
 compose rm --stop --force backend
@@ -438,18 +469,20 @@ inhalt() {
   for tabelle in person ordner dokument datei zugriff dokument_sichtbar abschnitt; do
     sql "SELECT '$tabelle', count(*), md5(string_agg(t::text, '' ORDER BY t::text)) FROM $tabelle t"
   done
-  docker run --rm --network none --entrypoint bash --volume wuehlmaus-pruefung_ablage:/ablage:ro wuehlmaus-backend \
-    -c 'cd /ablage && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum'
+  docker run --rm --network none --entrypoint bash --volume wuehlmaus-pruefung_ablage:/ablage:ro \
+    --volume "$archiv:/archiv:ro" wuehlmaus-backend \
+    -c 'cd / && find ablage archiv -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum'
 }
 spiele_zurueck() { compose run --rm -T backend sicherung-zurueckspielen <<<1; }
 if spiele_zurueck; then fehler 'Zurückspielen geht, während das Backend läuft.'; fi
 compose stop backend
 inhalt_vorher=$(inhalt)
-grep -q 'Archiv/' <<<"$inhalt_vorher" || fehler 'Die Gegenprobe scheitert: In der Ablage liegt nichts.'
+grep -q 'archiv/.*/' <<<"$inhalt_vorher" || fehler 'Die Gegenprobe scheitert: In der Ablage liegt nichts.'
 if spiele_zurueck; then fehler 'Zurückspielen überschreibt eine eingerichtete Installation.'; fi
 [ "$(inhalt)" = "$inhalt_vorher" ] || fehler 'Ein abgelehntes Zurückspielen hat etwas geändert.'
 compose down
 docker volume rm wuehlmaus-pruefung_datenbank wuehlmaus-pruefung_ablage >/dev/null
+leere_archiv
 bericht=$(spiele_zurueck) || fehler 'Die Sicherung lässt sich nicht auf ein leeres System zurückspielen.'
 echo "$bericht"
 grep -q 'jede Tabelle hat so viele Zeilen' <<<"$bericht" || fehler 'Nach dem Zurückspielen fehlt der Bericht.'

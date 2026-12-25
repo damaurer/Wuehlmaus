@@ -132,7 +132,7 @@ class DateiablageTest {
         Path pipe = ordner.resolve(OrdnerAblage.KENNZEICHEN);
         assertThat(new ProcessBuilder("mkfifo", pipe.toString()).start().waitFor())
                 .isZero();
-        Dateiablage dateiablage = new Dateiablage(jdbc, ordner, Duration.ofMillis(200));
+        Dateiablage dateiablage = new Dateiablage(jdbc, ordner, null, Duration.ofMillis(200));
 
         Thread pruefung = Thread.ofPlatform().daemon().start(dateiablage::pruefe);
         try {
@@ -153,7 +153,7 @@ class DateiablageTest {
     }
 
     private Dateiablage pruefe(Path wurzel) {
-        Dateiablage dateiablage = new Dateiablage(jdbc, wurzel, Duration.ofSeconds(10));
+        Dateiablage dateiablage = new Dateiablage(jdbc, wurzel, null, Duration.ofSeconds(10));
         dateiablage.pruefe();
         return dateiablage;
     }

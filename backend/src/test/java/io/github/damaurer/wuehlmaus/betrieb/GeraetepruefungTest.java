@@ -69,6 +69,22 @@ class GeraetepruefungTest {
     }
 
     @Test
+    void dasOffeneArchivIstEinEigenerPunkt() {
+        assertThat(befund(pruefung("", "", ""), Punkt.ARCHIV))
+                .returns(Ergebnis.FREIWILLIG, Befund::ergebnis)
+                .returns("WUEHLMAUS_ARCHIV=/mnt/nas/archiv", Befund::zeile);
+        Geraetepruefung pruefung = mitArchiv("/mnt/nas/intern", "/mnt/nas/archiv", "", "");
+        assertThat(befund(pruefung, Punkt.ARCHIV).ergebnis()).isEqualTo(Ergebnis.GUT);
+
+        when(ablage.hinweis()).thenReturn(Optional.of(Text.von("ablage.archivKeineRechte")));
+        assertThat(pruefung.erledigt()).isFalse();
+        assertThat(befund(pruefung, Punkt.ABLAGE).ergebnis()).isEqualTo(Ergebnis.GUT);
+        assertThat(befund(pruefung, Punkt.ARCHIV))
+                .returns(Ergebnis.FEHLT, Befund::ergebnis)
+                .returns(List.of("sudo chown 10001 /mnt/nas/archiv"), Befund::befehle);
+    }
+
+    @Test
     void ordnerNamenKommenNichtAusDenAnfuehrungszeichen() {
         when(ablage.hinweis()).thenReturn(Optional.of(Text.von("ablage.keineRechte")));
         assertThat(befund(pruefung("/mnt/a'; rm -rf $HOME", "", ""), Punkt.ABLAGE)
@@ -138,7 +154,13 @@ class GeraetepruefungTest {
     }
 
     private Geraetepruefung pruefung(String ablageOrdner, String bestandOrdner, String schluesselOrdner) {
-        return new Geraetepruefung(ablage, bestand, zugaenge, sperre, ablageOrdner, bestandOrdner, schluesselOrdner);
+        return mitArchiv(ablageOrdner, "", bestandOrdner, schluesselOrdner);
+    }
+
+    private Geraetepruefung mitArchiv(
+            String ablageOrdner, String archivOrdner, String bestandOrdner, String schluesselOrdner) {
+        return new Geraetepruefung(
+                ablage, bestand, zugaenge, sperre, ablageOrdner, archivOrdner, bestandOrdner, schluesselOrdner);
     }
 
     private static Befund befund(Geraetepruefung pruefung, Punkt punkt) {

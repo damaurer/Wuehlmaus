@@ -47,6 +47,11 @@ public class Archivierung implements Auftragsart {
 
     private static final Pattern NUMMER = Pattern.compile(" \\((\\d{1,6})\\)(\\.[A-Za-z0-9]+)?$");
 
+    /** Für {@code datei f} und {@code dokument d}: Beschränktes im offenen Archiv oder umgekehrt. */
+    static final String IM_FALSCHEN_BEREICH =
+            "(f.ablage_id is not null and starts_with(f.pfad, case when d.beschraenkt then '" + Ordnerschema.OFFEN
+                    + "/' else '" + Ordnerschema.BESCHRAENKT + "/' end))";
+
     private record Datei(UUID id, String pfad, String sha256) {}
 
     private record Angaben(
@@ -192,7 +197,8 @@ public class Archivierung implements Auftragsart {
 
     /**
      * Was ins Archiv gehört. Ein Duplikat nur, wenn es den Inhalt sonst nirgends mehr gibt. Was jemand
-     * zurücklegen ließ, bleibt liegen, bis es eine neuere Zuordnung gibt oder das Dokument im Papierkorb war.
+     * zurücklegen ließ, bleibt liegen, bis es eine neuere Zuordnung gibt, das Dokument im Papierkorb war oder die Datei
+     * im falschen Bereich liegt.
      */
     private List<Datei> dateien(UUID dokument) {
         return jdbc.sql("""
@@ -203,7 +209,7 @@ public class Archivierung implements Auftragsart {
                            and (not f.duplikat or f.id = (
                              select x.id from datei x where x.dokument_id = d.id and x.vermisst_seit is null
                               order by x.duplikat, x.id limit 1))
-                           and (d.geloescht_am is not null or not exists (
+                           and (d.geloescht_am is not null or %s or not exists (
                              select from dateibewegung b
                               where b.datei_id = f.id and b.nimmt_zurueck is not null and b.zustand = 'ausgefuehrt'
                                 and not exists (
@@ -213,6 +219,9 @@ public class Archivierung implements Auftragsart {
                                   select z.erstellt_am from zuordnung z
                                    where z.dokument_id = d.id and z.zustand <> 'ersetzt'), '-infinity')))
                          order by f.id
-                        """).param(dokument).query(Datei.class).list();
+                        """.formatted(IM_FALSCHEN_BEREICH))
+                .param(dokument)
+                .query(Datei.class)
+                .list();
     }
 }
