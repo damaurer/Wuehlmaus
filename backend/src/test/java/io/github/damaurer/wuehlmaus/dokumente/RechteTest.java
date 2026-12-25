@@ -82,6 +82,19 @@ class RechteTest {
             "GET /api/sicherung",
             "POST /api/sicherung",
             "PUT /api/sicherung/ziel",
+            // Nur für den Verwalter. Dass auch er nichts zählt, sieht und bewegt, was er nicht sehen darf, zeigt
+            // UmsortierungTest.
+            "GET /api/umsortierung",
+            "GET /api/umsortierung/ordner",
+            "GET /api/umsortierung/dateien",
+            "GET /api/umsortierung/{durchgang}/gebliebene",
+            "POST /api/umsortierung",
+            "DELETE /api/umsortierung",
+            "PUT /api/umsortierung/auswahl",
+            "POST /api/umsortierung/{durchgang}/freigabe",
+            "POST /api/umsortierung/anhalten",
+            "POST /api/umsortierung/fortsetzen",
+            "POST /api/umsortierung/{durchgang}/ruecknahme",
             // Wer fremde Gespräche nicht öffnen kann, zeigt GespraecheTest.
             "GET /api/gespraeche",
             "POST /api/gespraeche",

@@ -139,7 +139,7 @@ In der Dateiablage legt die Wühlmaus den Ordner `Eingang` an. Was darin landet,
 
 `WUEHLMAUS_BESTAND` in der `.env` nennt einen Ordner mit Dokumenten, die es schon gibt, zum Beispiel `/mnt/nas/dokumente`. Die Wühlmaus liest ihn samt Unterordnern ein, sobald das erste Konto angelegt ist. Danach bemerkt sie neue und geänderte Dateien spätestens nach einigen Minuten.
 
-- **Nur lesend:** Docker hängt den Ordner ohne Schreibrecht ein. Die Wühlmaus kann dort nichts ändern, verschieben oder löschen.
+- **Nur lesend:** Docker hängt den Ordner ohne Schreibrecht ein. Die Wühlmaus kann dort nichts ändern, verschieben oder löschen, solange du ihr das nicht zum [Umsortieren](#bestand-umsortieren) erlaubst.
 - **Rechte:** Unter Linux muss die Kennung 10001 die Ordner und Dateien lesen dürfen. Unterordner, bei denen das nicht geht, zählt ein Hinweis unter „Einstellungen“.
 - **Wer die Dokumente sieht:** Bis sie einem Ordner zugeordnet sind, nur der Verwalter mit dem ältesten Konto.
 - **Doppelte Dateien** ergeben ein einziges Dokument, auch wenn sie anders heißen.
@@ -147,6 +147,22 @@ In der Dateiablage legt die Wühlmaus den Ordner `Eingang` an. Was darin landet,
 - **Text lesen kann sie** aus PDF, Word, Excel, PowerPoint, LibreOffice, RTF, E-Mail-Dateien (`.eml`, `.msg`), HTML und reinem Text. Mit Passwort geschützte und beschädigte Dateien nimmt sie auf, aber ohne Text. Sie stehen unter „Dokumente“ beim [Stand des Einlesens](#stand-des-einlesens).
 - **Scans und Fotos** liest sie mit Texterkennung, auch schief oder verkehrt herum: PDF, JPEG, PNG, TIFF, WebP und HEIC (iPhone). Das dauert einige Sekunden je Seite, bei vielen Dokumenten also Stunden. Neue Dokumente und Fragen im Chat gehen vor. Gedrucktes erkennt sie, Handschrift nicht.
 - **Freigabe:** Hänge sie ein, bevor die Container starten. Ist der Ordner leer, zeigt die Wühlmaus unter „Einstellungen“ einen Hinweis.
+
+### Bestand umsortieren
+
+Auf Wunsch bringt die Wühlmaus die vorhandenen Dokumente in dieselbe Ordnung wie neue. Das kann nur ein Verwalter unter „Dokumente“, „Stand des Einlesens“, „Vorhandene Dokumente umsortieren“:
+
+1. **Vorschau erstellen.** Sie zeigt nach Ordnern zusammengefasst, wo jede Datei liegt und wo sie danach läge. Einzelne Dateien und ganze Ordner lassen sich ausnehmen, auch in der nächsten Vorschau bleiben sie es. Bis zur Freigabe ändert sich keine Datei.
+2. **Schreibrecht geben,** einmalig. Trage in der `.env` die Zeile `WUEHLMAUS_BESTAND_RECHTE=rw` ein und führe die Befehle aus, die auf der Seite stehen. Unter Linux darf danach die Kennung 10001 dort schreiben, und der Besitzer des Ordners behält seine Rechte auch an Dateien, die später zurückkommen.
+3. **Freigeben.** Die Dateien ziehen nach und nach in die eigene Ablage nach `Archiv` oder `Beschränkt`, zusätzliche Exemplare nach `Duplikate`. In ihrem alten Ordner liegen sie danach nicht mehr, leere Ordner bleiben stehen. Das lässt sich anhalten und fortsetzen, auch nach einem Neustart.
+
+- **Alles zurücknehmen** geht jederzeit, auch mittendrin. Danach liegt jede Datei wieder unter ihrem alten Namen am alten Ort, mit demselben Inhalt, Zeitpunkt und denselben Rechten. Nur ihr Besitzer ist dann die Kennung 10001. Liegt am alten Ort inzwischen etwas anderes oder ist das Dokument erst seitdem beschränkt, bleibt die Datei in der Ablage. Die Seite nennt den Grund, und der Rest lässt sich später zurücknehmen.
+- **Nicht dabei** sind Dokumente, die noch keinem Ordner zugeordnet sind, und solche, die der Verwalter nicht sehen darf. Von den ersten steht die Anzahl auf der Seite.
+- **Was sich seit der Vorschau geändert hat,** bleibt liegen: Dateien mit neuem Inhalt und Dokumente, die inzwischen in einen anderen Ordner gehören. Sie stehen in der nächsten Vorschau.
+- **Speicherplatz:** Jede Datei wird erst kopiert und geprüft, dann verschwindet das Original. Die Ablage braucht Platz für alles, was umzieht.
+- **Sicherung:** Was umgezogen ist, gehört zur Dateiablage und kommt ab der nächsten Nacht in die [Sicherung](#sicherung-einrichten). Nach dem Zurücknehmen ist es dort nicht mehr dabei.
+- **`.wuehlmaus-bestand`** liegt im alten Ordner, solange Dateien daraus umgezogen sind. Fehlt sie, ist womöglich ein anderer Ordner eingehängt. Dann hält die Wühlmaus an, statt Dateien am falschen Ort zurückzulegen.
+- **Danach wieder sperren:** Nimm die Zeile aus der `.env` und führe `docker compose up --detach --wait` aus. Zum Zurücknehmen brauchst du sie wieder.
 
 ### LLM anbinden
 
@@ -194,7 +210,7 @@ Jede Nacht um 3:30 Uhr sichert die Wühlmaus Datenbank und Dateiablage verschlü
 3. Bestätige ihn unter „Einstellungen“ im Abschnitt „Sicherung“ mit „Hierhin sichern“. Die erste Sicherung beginnt sofort.
 4. Hebe eine Kopie des Hauptschlüssels getrennt auf, siehe [Hauptschlüssel aufbewahren](#hauptschlüssel-aufbewahren). **Ohne ihn lässt sich keine Sicherung lesen.** Er ist absichtlich nicht dabei.
 
-- **Nicht dabei** sind die Dokumente aus dem Ordner `WUEHLMAUS_BESTAND`, den die Wühlmaus nur liest, und Dateien, die jemand von Hand ins Archiv gelegt hat. Sichere den Bestand selbst.
+- **Nicht dabei** sind die Dokumente im Ordner `WUEHLMAUS_BESTAND` und Dateien, die jemand von Hand ins Archiv gelegt hat. Sichere den Bestand selbst.
 - **Aufgehoben** wird die jeweils neueste Sicherung der letzten 7 Tage, 4 Wochen und 12 Monate. Unveränderte Dateien liegen nur einmal da. Was du in der Wühlmaus löschst, bleibt also bis zu 12 Monate in älteren Sicherungen.
 - **Warnung:** Unter „Einstellungen“ steht, wenn keine Sicherung eingerichtet ist, die letzte gescheitert ist oder die letzte gelungene mehr als 3 Tage zurückliegt. Verwalter erfahren die letzten beiden Fälle auch beim Öffnen der App. Scheitert eine, versucht es die Wühlmaus bis zu fünfmal im Abstand von einer Stunde erneut.
 - **Freigabe nicht eingehängt:** Am Ziel liegt die Datei `.wuehlmaus-sicherung`. Fehlt sie, sichert die Wühlmaus nicht, sonst landete die Sicherung unbemerkt auf demselben Gerät. Hänge die Freigabe ein und starte das Backend mit `docker compose restart backend` neu.
@@ -276,26 +292,26 @@ So wechselst du den Schlüssel, ohne Zugangsdaten neu einzugeben:
 
 Jedes Paket direkt unter `io.github.damaurer.wuehlmaus` ist ein Modul. Wofür es da ist, steht in seiner `package-info.java`.
 
-| Modul              | Inhalt                                                                                                                    |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------- |
-| `personen`         | Konten, Gruppen, Anmeldung und Sitzungen. Hier steht auch, welche Adressen ohne Anmeldung gehen                           |
-| `dokumente`        | Dokumente, Kategorien, Ordner und Dateinamen, das Verschieben der Dateien, wer was sehen darf und der [Verlauf](#verlauf) |
-| `zugaenge`         | Verschlüsselte Zugangsdaten für fremde Dienste, erlaubte Ziele und der Weg nach außen                                     |
-| `modelle`          | Eingestelltes LLM samt Verbindungstest und das eingebaute Modell, später auch das Ersatzmodell                            |
-| `auftraege`        | Warteschlange für Hintergrundarbeit und tägliche Aufgaben                                                                 |
-| `ablage`           | Wo die Dateien liegen: auflisten, lesen, schreiben, verschieben                                                           |
-| `einlesen`         | Dateien in Quellen finden und zu Dokumenten machen                                                                        |
-| `texte`            | Text je Seite und Vorschaubild aus den Dateien gewinnen, Seiten als Bild zeigen                                           |
-| `suche`            | Suchindex, also Text in Abschnitten mit Volltext und Vektor, und die Suche darin                                          |
-| `einordnung`       | Bestimmt mit dem LLM Art, Absender, Datum, Titel und Ordner jedes Dokuments                                               |
-| `fakten`           | Liest Nummern, Beträge und Fristen aus den Dokumenten, jeweils mit Fundstelle, und sagt, welcher Wert heute gilt          |
-| `aktionen`         | Bestätigungskarten: Änderungen aus dem Chat vorbereiten, ausführen und zurücknehmen                                       |
-| `neuigkeiten`      | Was eine Person beim Öffnen der App erfährt und was davon sie schon kennt                                                 |
-| `assistent`        | Gespräche mit dem Assistenten und die Antworten des LLM                                                                   |
-| `einrichtung`      | Schritte nach dem ersten Konto und was davon offen ist                                                                    |
-| `sicherung`        | Tägliche verschlüsselte [Sicherung](#sicherung) von Datenbank und Dateiablage                                             |
-| `betrieb`          | Zustand der Anwendung, Prüfung des Geräts und Protokolldateien                                                            |
-| `datenbank`, `api` | Grundlage für alle anderen                                                                                                |
+| Modul              | Inhalt                                                                                                                                    |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `personen`         | Konten, Gruppen, Anmeldung und Sitzungen. Hier steht auch, welche Adressen ohne Anmeldung gehen                                           |
+| `dokumente`        | Dokumente, Kategorien, Ordner und Dateinamen, das Verschieben und Umsortieren der Dateien, wer was sehen darf und der [Verlauf](#verlauf) |
+| `zugaenge`         | Verschlüsselte Zugangsdaten für fremde Dienste, erlaubte Ziele und der Weg nach außen                                                     |
+| `modelle`          | Eingestelltes LLM samt Verbindungstest und das eingebaute Modell, später auch das Ersatzmodell                                            |
+| `auftraege`        | Warteschlange für Hintergrundarbeit und tägliche Aufgaben                                                                                 |
+| `ablage`           | Wo die Dateien liegen: auflisten, lesen, schreiben, verschieben                                                                           |
+| `einlesen`         | Dateien in Quellen finden und zu Dokumenten machen                                                                                        |
+| `texte`            | Text je Seite und Vorschaubild aus den Dateien gewinnen, Seiten als Bild zeigen                                                           |
+| `suche`            | Suchindex, also Text in Abschnitten mit Volltext und Vektor, und die Suche darin                                                          |
+| `einordnung`       | Bestimmt mit dem LLM Art, Absender, Datum, Titel und Ordner jedes Dokuments                                                               |
+| `fakten`           | Liest Nummern, Beträge und Fristen aus den Dokumenten, jeweils mit Fundstelle, und sagt, welcher Wert heute gilt                          |
+| `aktionen`         | Bestätigungskarten: Änderungen aus dem Chat vorbereiten, ausführen und zurücknehmen                                                       |
+| `neuigkeiten`      | Was eine Person beim Öffnen der App erfährt und was davon sie schon kennt                                                                 |
+| `assistent`        | Gespräche mit dem Assistenten und die Antworten des LLM                                                                                   |
+| `einrichtung`      | Schritte nach dem ersten Konto und was davon offen ist                                                                                    |
+| `sicherung`        | Tägliche verschlüsselte [Sicherung](#sicherung) von Datenbank und Dateiablage                                                             |
+| `betrieb`          | Zustand der Anwendung, Prüfung des Geräts und Protokolldateien                                                                            |
+| `datenbank`, `api` | Grundlage für alle anderen                                                                                                                |
 
 - **Von außen nutzbar** ist nur, was öffentlich direkt im Paket des Moduls liegt. Unterpakete sind sein Inneres. `ModulgrenzenTest` lässt den Build scheitern, wenn ein Modul in das Innere eines anderen greift oder zwei Module im Kreis voneinander abhängen.
 - **Eine Funktion, ein Ort:** Was ein Klick, der Chat und ein Hintergrundauftrag auslösen können, steht in einer Klasse des Moduls. Controller rufen sie nur auf.
@@ -522,7 +538,7 @@ Dateien liest und schreibt nur das Modul `ablage`. `Dateiablage.ablage()` liefer
 - **Nicht erreichbar ist nicht gelöscht:** Fehlt die Ablage als Ganzes, werfen alle Methoden `AblageNichtErreichbar`. `NoSuchFileException` heißt dagegen, dass die Ablage da ist und die Datei darin fehlt.
 - **Nicht in Anfragen warten:** Eine Freigabe ohne Gegenstelle kann einen Zugriff minutenlang anhalten. Was ohne die Datei auskommt, fragt die Ablage nicht.
 - **Änderungen bemerken:** `beobachte` meldet Änderungen schnell, aber nicht verlässlich. Sicher ist nur regelmäßiges Auflisten und der Vergleich von Größe und Zeitpunkt.
-- **Nur lesen:** `Dateiquelle` ist der Teil von `Ablage`, der nichts ändern kann. `Bestandsordner` liefert nur ihn.
+- **Nur lesen:** `Dateiquelle` ist der Teil von `Ablage`, der nichts ändern kann. `Bestandsordner` liefert nur ihn. Im Bestand schreibt allein `Bestandsumzug`, siehe [Umsortieren](#umsortieren).
 - **Neue Art von Ablage:** Ihr Test erbt von `AblageTestsatz` und muss ihn vollständig bestehen.
 
 ### Dateien verschieben
@@ -536,12 +552,32 @@ In der eigenen Ablage verschiebt nur `Dateibewegungen` im Modul `dokumente`. Jed
 Bricht das ab, sagt `geplant`, wo die Datei liegen kann: am alten Ort, am neuen oder an beiden. Der wiederholte Auftrag macht mit `setzeFort` dort weiter. `EingangTest` stellt jeden dieser Zustände her, `EingangAbsturzTest` beendet ein Backend mehrmals mitten in der Arbeit.
 
 - **Anlass:** `Archivierung.veranlasse(dokument)` nach allem, was den Ort ändert, in derselben Transaktion. Der Auftrag `dokument_ablegen` bestimmt das Ziel erst beim Ausführen. Ein anderer Titel allein benennt die Datei nicht um.
-- **Nur die eigene Ablage:** Was im Ordner mit vorhandenen Dokumenten liegt, bleibt dort.
+- **Nur die eigene Ablage:** Was im Ordner mit vorhandenen Dokumenten liegt, bleibt dort, bis es jemand [umsortiert](#umsortieren).
 - **Zurücknehmen** (`Archivierung.nimmZurueck`) ist selbst eine Bewegung und lässt sich ebenso zurücknehmen. Es geht nur, solange die Datei noch dort liegt, wohin diese Bewegung sie gebracht hat, nicht aus `Beschränkt` in den offenen Bereich, und darf jeder, der das Dokument sieht. Danach bleibt die Datei dort, bis das Dokument neu eingeordnet wird. Sein Ordner in der App ändert sich dadurch nicht.
 - **Am Ziel liegt schon etwas:** Die Datei bekommt eine Nummer. Beim Zurücklegen bleibt sie dagegen, wo sie ist, und die Bewegung gilt als `gescheitert`.
 - **Während des Umzugs** findet `Originale` die Datei an beiden Orten.
 - **Duplikate:** Gibt es den Inhalt schon, kommt die Datei nach `Duplikate` (`datei.duplikat`) und gehört zum selben Dokument. Sind alle anderen verschwunden, rückt sie bei der nächsten Einordnung ins Archiv nach.
 - **Vermutlich dasselbe:** `Aehnliche` nennt beim Dokument andere mit gleichem Datum, ähnlichem Text und gleichen Zahlen, etwa den Scan zu einem PDF. Das ist nur ein Hinweis, zusammengeführt wird nie etwas. Auf das Datum kommt es an: Gehaltsabrechnungen aus zwei Monaten gleichen sich sonst fast ganz.
+
+### Umsortieren
+
+`Umsortierung` im Modul `dokumente` nimmt Vorschau, Auswahl, Freigabe und Rücknahme entgegen, der Auftrag `bestand_umsortieren` (`Umsortierungslauf`) erledigt die Arbeit in Schüben von 50 Dateien. Ein Durchgang steht in `umsortierung`, jede seiner Dateien mit altem und neuem Ort in `umsortierung_datei`.
+
+- **Freigegeben ist nur, was in der Vorschau stand.** Vor jedem Umzug prüft der Lauf Pfad, Prüfsumme und Ordner noch einmal. Passt etwas nicht mehr, bleibt die Datei, und `grund` sagt, warum. Die Freigabe nennt die Anzahl, die die Person vor sich hat, sonst kommt 412.
+- **Zwischen zwei Datenträgern:** `Bestandsumzug` kopiert, vergleicht die Prüfsumme und entfernt erst dann das Original. Die Bewegungen stehen wie alle anderen in `dateibewegung`, mit `von_quelle_id` oder `nach_quelle_id` für die Seite im Bestand. Nach einem Abbruch macht `setzeFort` weiter.
+- **Knöpfe und Auftrag:** Es ist immer höchstens ein Auftrag offen. Beide Seiten sperren die Tabelle `umsortierung`, und am Ende jedes Auftrags sieht `machWeiter` nach, was jetzt zu tun ist. Sonst ginge verloren, was jemand währenddessen drückt.
+- **Von selbst anhalten:** nach fünf Fehlern hintereinander und wenn einer der Ordner nicht erreichbar ist. Fortsetzen muss es dann ein Mensch.
+- **Wer was sieht:** Jede Abfrage prüft, ob der Verwalter das Dokument sehen darf. Was er nicht sieht, fehlt in der Vorschau, in jeder Anzahl und beim Umzug.
+- **Prüfen:** `UmsortierungTest` vergleicht den Testbestand Datei für Datei vor und nach allem und stellt jeden Abbruch her. `betrieb.sh` macht dasselbe mit den Containern.
+
+| Adresse unter `/api/umsortierung`            | Zweck                                                                                     |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `GET`, `POST`, `DELETE`                      | Stand lesen, Vorschau beginnen, Vorschau verwerfen                                        |
+| `GET /ordner`, `GET /dateien`                | Die Vorschau, zusammengefasst nach neuem (`nach=NEU`) oder bisherigem Ordner (`nach=ALT`) |
+| `PUT /auswahl`                               | Eine Datei oder einen Ordner ausnehmen oder wieder aufnehmen                              |
+| `POST /{durchgang}/freigabe`, `…/ruecknahme` | Umziehen und alles zurück                                                                 |
+| `POST /anhalten`, `POST /fortsetzen`         | Unterbrechen und weitermachen                                                             |
+| `GET /{durchgang}/gebliebene`                | Was nicht umgezogen oder nicht zurückgekommen ist, mit Grund                              |
 
 ## Sicherung
 

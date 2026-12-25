@@ -47,8 +47,12 @@ class Verlaufsarten {
     /** @param stand fehlt bei Einträgen aus der Zeit vor dem Verlauf */
     record Ortsstand(@Nullable UUID ordner, Verschieben.@Nullable Stand stand) {}
 
-    /** @param datei von welcher der Dateien des Dokuments die Rede ist */
-    record Dateistand(@Nullable UUID datei, String pfad) {}
+    /**
+     * @param datei von welcher der Dateien des Dokuments die Rede ist
+     * @param bestand liegt im Ordner mit vorhandenen Dokumenten. Fehlt für die eigene Ablage
+     */
+    record Dateistand(
+            @Nullable UUID datei, String pfad, @Nullable Boolean bestand) {}
 
     record Nichts() {}
 
@@ -473,12 +477,15 @@ class Verlaufsarten {
 
         @Override
         public Text text(Eintrag<Dateistand> eintrag) {
-            return Text.von(
-                    "verlauf.datei",
-                    "von",
-                    Objects.requireNonNull(eintrag.vorher()).pfad(),
-                    "nach",
-                    eintrag.nachher().pfad());
+            Dateistand vorher = Objects.requireNonNull(eintrag.vorher());
+            String von = vorher.pfad();
+            String nach = eintrag.nachher().pfad();
+            if (Boolean.TRUE.equals(vorher.bestand())) {
+                return Text.von("verlauf.dateiAusBestand", "von", von, "nach", nach);
+            }
+            return Boolean.TRUE.equals(eintrag.nachher().bestand())
+                    ? Text.von("verlauf.dateiInBestand", "von", von, "nach", nach)
+                    : Text.von("verlauf.datei", "von", von, "nach", nach);
         }
 
         @Override

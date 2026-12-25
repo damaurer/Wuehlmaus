@@ -55,19 +55,13 @@ public class Originale {
 
     /** Der Aufrufer schließt den Stream. */
     public InputStream oeffne(Original original) throws IOException {
-        if (!original.eigene()) {
-            return bestand.quelle()
-                    .orElseThrow(() -> new AblageNichtErreichbar("Der Ordner mit den vorhandenen Dokumenten fehlt."))
-                    .lies(original.pfad());
-        }
-        Dateiquelle quelle = ablage.ablage();
         try {
-            return quelle.lies(original.pfad());
+            return quelle(original.eigene()).lies(original.pfad());
         } catch (NoSuchFileException e) {
             // Vielleicht zieht sie gerade um oder ist es eben.
-            for (Ablagepfad pfad : jetzigePfade(original.id())) {
+            for (Ort ort : jetzigeOrte(original.id())) {
                 try {
-                    return quelle.lies(pfad);
+                    return quelle(ort.eigene()).lies(ort.pfad());
                 } catch (NoSuchFileException auchNicht) {
                     e.addSuppressed(auchNicht);
                 }
@@ -76,13 +70,24 @@ public class Originale {
         }
     }
 
-    private List<Ablagepfad> jetzigePfade(UUID datei) {
+    private Dateiquelle quelle(boolean eigene) throws AblageNichtErreichbar {
+        return eigene
+                ? ablage.ablage()
+                : bestand.quelle()
+                        .orElseThrow(
+                                () -> new AblageNichtErreichbar("Der Ordner mit den vorhandenen Dokumenten fehlt."));
+    }
+
+    private record Ort(Ablagepfad pfad, boolean eigene) {}
+
+    private List<Ort> jetzigeOrte(UUID datei) {
         return jdbc.sql("""
-                        select nach_pfad from dateibewegung where datei_id = :datei and zustand = 'geplant'
-                        union all select pfad from datei where id = :datei
+                        select nach_pfad, nach_quelle_id is null from dateibewegung
+                         where datei_id = :datei and zustand = 'geplant'
+                        union all select pfad, quelle_id is null from datei where id = :datei
                         """)
                 .param("datei", datei)
-                .query((satz, zeile) -> new Ablagepfad(satz.getString(1)))
+                .query((satz, zeile) -> new Ort(new Ablagepfad(satz.getString(1)), satz.getBoolean(2)))
                 .list();
     }
 }

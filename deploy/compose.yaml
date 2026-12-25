@@ -65,8 +65,9 @@ services:
       - ${WUEHLMAUS_SCHLUESSEL:-./schluessel}:/opt/wuehlmaus/schluessel:ro
       # Name des Volumes unten oder ein Pfad auf dem Gerät
       - ${WUEHLMAUS_ABLAGE:-ablage}:/opt/wuehlmaus/ablage
-      # Vorhandene Dokumente, nur lesend: Selbst ein Fehler im Backend kann hier nichts ändern.
-      - ${WUEHLMAUS_BESTAND:-bestand}:/opt/wuehlmaus/bestand:ro
+      # Vorhandene Dokumente, nur lesend: Selbst ein Fehler im Backend kann hier nichts ändern. Nur wer sie
+      # umsortieren will, erlaubt mit WUEHLMAUS_BESTAND_RECHTE=rw das Schreiben.
+      - ${WUEHLMAUS_BESTAND:-bestand}:/opt/wuehlmaus/bestand:${WUEHLMAUS_BESTAND_RECHTE:-ro}
       # Ziel der täglichen Sicherung, am besten auf einem anderen Gerät
       - ${WUEHLMAUS_SICHERUNG:-sicherung}:/opt/wuehlmaus/sicherung
       - ziele:/opt/wuehlmaus/ziele

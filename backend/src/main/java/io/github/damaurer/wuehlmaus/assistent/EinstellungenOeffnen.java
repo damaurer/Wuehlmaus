@@ -43,6 +43,10 @@ class EinstellungenOeffnen implements Springen {
 
     private static final String VERLAUF = "(?:(?:den|der|meinen) )?(?:(?:ganzen|gesamten) )?verlauf";
 
+    private static final String BESTAND =
+            "(?:(?:den|die|meinen?|unseren?|alle)(?: vorhandenen| alten)? )?(?:bestand|altbestand"
+                    + "|(?:vorhandenen|alten) (?:dokumente|dateien|unterlagen)|dokumentenbestand)";
+
     private static final String AENDERUNG =
             "(?:(?:das|es|alles)|(?:die|deine|meine) (?:letzten? )?änderung(?:en)?|die letzte aktion)";
 
@@ -129,6 +133,16 @@ class EinstellungenOeffnen implements Springen {
                     false),
             new Weg(
                     Auftrag.muster(
+                            ANFANG + "(?:sortiere?|räume?|ordne) (?:bitte )?" + BESTAND + " (?:neu|um|auf)",
+                            ANFANG + BESTAND + " (?:neu )?(?:umsortieren|sortieren|ordnen|aufräumen)",
+                            ANFANG + "(?:nimm|mach(?:e)?) (?:bitte )?(?:das|die) (?:umsortieren|umsortierung)"
+                                    + " (?:wieder )?(?:zurück|rückgängig)",
+                            ANFANG + "(?:halte?|stoppe?) (?:bitte )?(?:das|die) (?:umsortieren|umsortierung)(?: an)?"),
+                    Text.von("chat.weg.umsortieren"),
+                    Sprungziel.UMSORTIEREN,
+                    true),
+            new Weg(
+                    Auftrag.muster(
                             ANFANG + "(?:öffne|starte|zeige?)(?: mir)?(?: bitte)? " + EINRICHTUNG,
                             ANFANG + EINRICHTUNG + " (?:öffnen|starten|fortsetzen|abschließen|zeigen|anzeigen)",
                             ANFANG + "(?:setze?|führe?) (?:bitte )?" + EINRICHTUNG + " fort",
@@ -192,6 +206,9 @@ class EinstellungenOeffnen implements Springen {
                 "Mach die letzte Änderung rückgängig",
                 "Mach das rückgängig",
                 "Kannst du die letzte Änderung rückgängig machen?",
+                "Sortiere meinen Bestand um",
+                "Kannst du die alten Dokumente neu ordnen?",
+                "Nimm die Umsortierung zurück",
                 "Öffne die Einrichtung",
                 "Setze die Einrichtung fort",
                 "Mach jetzt eine Sicherung",

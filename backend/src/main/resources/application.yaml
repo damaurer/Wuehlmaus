@@ -26,7 +26,7 @@ wuehlmaus:
   hauptschluessel: schluessel/hauptschluessel
   # Ordner mit den Dokumenten, siehe docs/entwicklung.md
   ablage: ablage
-  # Vorhandene Dokumente, die nur gelesen werden, siehe docs/entwicklung.md. Leer: keine.
+  # Vorhandene Dokumente, siehe docs/entwicklung.md. Von selbst ändert sich dort nichts. Leer: keine.
   bestand:
     ordner: ''
     # So oft wird nachgesehen, ob der Ordner da ist und sich etwas gemeldet hat.

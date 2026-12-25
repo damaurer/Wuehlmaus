@@ -13,6 +13,9 @@
     <p class="neben">
       {{ t('einlesen.erklaerung') }}
     </p>
+    @if (anmeldung.person()?.rolle === 'VERWALTER') {
+      <a routerLink="/dokumente/umsortieren">{{ t('umsortierung.zumEinlesen') }}</a>
+    }
   } @else if (stand.error(); as fehler) {
     <p role="alert">{{ t(fehlertext(fehler)) }}</p>
   }

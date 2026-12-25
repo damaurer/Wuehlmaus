@@ -61,7 +61,7 @@
     },
     "/api/aktionen/{id}/ruecknahme" : {
       "post" : {
-        "operationId" : "nimmZurueck_1",
+        "operationId" : "nimmZurueck_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -672,7 +672,7 @@
     },
     "/api/dokumente/{nummer}/verlauf/{eintrag}/ruecknahme" : {
       "post" : {
-        "operationId" : "nimmZurueck",
+        "operationId" : "nimmZurueck_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "nummer",
@@ -913,7 +913,7 @@
         "tags" : [ "gespraeche-controller" ]
       },
       "post" : {
-        "operationId" : "beginne_1",
+        "operationId" : "beginne_2",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -1353,7 +1353,7 @@
     },
     "/api/ordner" : {
       "get" : {
-        "operationId" : "ordner",
+        "operationId" : "ordner_1",
         "responses" : {
           "200" : {
             "content" : {
@@ -1651,7 +1651,7 @@
     },
     "/api/sicherung" : {
       "get" : {
-        "operationId" : "lage",
+        "operationId" : "lage_1",
         "responses" : {
           "200" : {
             "content" : {
@@ -1667,7 +1667,7 @@
         "tags" : [ "sicherung-controller" ]
       },
       "post" : {
-        "operationId" : "beginne",
+        "operationId" : "beginne_1",
         "responses" : {
           "204" : {
             "description" : "No Content"
@@ -1788,6 +1788,250 @@
           }
         },
         "tags" : [ "suche-controller" ]
+      }
+    },
+    "/api/umsortierung" : {
+      "delete" : {
+        "operationId" : "verwirf",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "umsortierung-controller" ]
+      },
+      "get" : {
+        "operationId" : "lage",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Umsortierungslage"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "umsortierung-controller" ]
+      },
+      "post" : {
+        "operationId" : "beginne",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "umsortierung-controller" ]
+      }
+    },
+    "/api/umsortierung/anhalten" : {
+      "post" : {
+        "operationId" : "halteAn",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "umsortierung-controller" ]
+      }
+    },
+    "/api/umsortierung/auswahl" : {
+      "put" : {
+        "operationId" : "waehle",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Umzugsauswahl"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "umsortierung-controller" ]
+      }
+    },
+    "/api/umsortierung/dateien" : {
+      "get" : {
+        "operationId" : "dateien",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "nach",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "NEU", "ALT" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "ordner",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "seite",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Umzugsdateien"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "umsortierung-controller" ]
+      }
+    },
+    "/api/umsortierung/fortsetzen" : {
+      "post" : {
+        "operationId" : "setzeFort",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "umsortierung-controller" ]
+      }
+    },
+    "/api/umsortierung/ordner" : {
+      "get" : {
+        "operationId" : "ordner",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "nach",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "NEU", "ALT" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "seite",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Ordnergruppen"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "umsortierung-controller" ]
+      }
+    },
+    "/api/umsortierung/{durchgang}/freigabe" : {
+      "post" : {
+        "operationId" : "gibFrei",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "durchgang",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Umzugsfreigabe"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "umsortierung-controller" ]
+      }
+    },
+    "/api/umsortierung/{durchgang}/gebliebene" : {
+      "get" : {
+        "operationId" : "gebliebene",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "durchgang",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "seite",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Umzugsdateien"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "umsortierung-controller" ]
+      }
+    },
+    "/api/umsortierung/{durchgang}/ruecknahme" : {
+      "post" : {
+        "operationId" : "nimmZurueck",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "durchgang",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "umsortierung-controller" ]
       }
     },
     "/api/verlauf" : {
@@ -2221,6 +2465,9 @@
           "nach" : {
             "type" : "string"
           },
+          "nachBestand" : {
+            "type" : "boolean"
+          },
           "person" : {
             "type" : "string"
           },
@@ -2230,12 +2477,15 @@
           "von" : {
             "type" : "string"
           },
+          "vonBestand" : {
+            "type" : "boolean"
+          },
           "zustand" : {
             "type" : "string",
             "enum" : [ "GEPLANT", "AUSGEFUEHRT", "GESCHEITERT", "ZURUECKGENOMMEN" ]
           }
         },
-        "required" : [ "am", "id", "nach", "ruecknehmbar", "von", "zustand" ]
+        "required" : [ "am", "id", "nach", "nachBestand", "ruecknehmbar", "von", "vonBestand", "zustand" ]
       },
       "Dokument" : {
         "type" : "object",
@@ -2296,6 +2546,62 @@
           }
         },
         "required" : [ "dokumente", "gesamt" ]
+      },
+      "Durchgang" : {
+        "type" : "object",
+        "properties" : {
+          "angehalten" : {
+            "type" : "boolean"
+          },
+          "ausgenommen" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "beendetAm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "erstelltAm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "freigegebenAm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "geblieben" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "grund" : {
+            "$ref" : "#/components/schemas/Text"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "nichtZurueck" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "offen" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "phase" : {
+            "type" : "string",
+            "enum" : [ "VORBEREITUNG", "VORSCHAU", "LAEUFT", "FERTIG", "NIMMT_ZURUECK", "ZURUECKGENOMMEN" ]
+          },
+          "verschoben" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "zurueckgelegt" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "angehalten", "ausgenommen", "erstelltAm", "geblieben", "id", "nichtZurueck", "offen", "phase", "verschoben", "zurueckgelegt" ]
       },
       "EigenesKonto" : {
         "type" : "object",
@@ -3112,6 +3418,39 @@
         },
         "required" : [ "ordner", "pfad", "regel" ]
       },
+      "Ordnergruppe" : {
+        "type" : "object",
+        "properties" : {
+          "ausgenommen" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "dateien" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "ordner" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "ausgenommen", "dateien", "ordner" ]
+      },
+      "Ordnergruppen" : {
+        "type" : "object",
+        "properties" : {
+          "gesamt" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "ordner" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Ordnergruppe"
+            }
+          }
+        },
+        "required" : [ "gesamt", "ordner" ]
+      },
       "Ordnerzeile" : {
         "type" : "object",
         "properties" : {
@@ -3514,6 +3853,116 @@
           }
         },
         "required" : [ "schritte", "testLaeuft", "zustand" ]
+      },
+      "Umsortierungslage" : {
+        "type" : "object",
+        "properties" : {
+          "aktuell" : {
+            "$ref" : "#/components/schemas/Durchgang"
+          },
+          "befehle" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "beschreibbar" : {
+            "type" : "boolean"
+          },
+          "eingestellt" : {
+            "type" : "boolean"
+          },
+          "fruehere" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Durchgang"
+            }
+          },
+          "ohneOrdner" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "zeile" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "befehle", "beschreibbar", "eingestellt", "fruehere", "ohneOrdner" ]
+      },
+      "Umzugsauswahl" : {
+        "type" : "object",
+        "properties" : {
+          "ausgenommen" : {
+            "type" : "boolean"
+          },
+          "datei" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "nach" : {
+            "type" : "string",
+            "enum" : [ "NEU", "ALT" ]
+          },
+          "ordner" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "ausgenommen", "nach" ]
+      },
+      "Umzugsdatei" : {
+        "type" : "object",
+        "properties" : {
+          "ausgenommen" : {
+            "type" : "boolean"
+          },
+          "grund" : {
+            "type" : "string",
+            "enum" : [ "GEAENDERT", "ANDERER_ORDNER", "FEHLT", "KEINE_RECHTE", "BELEGT", "BESCHRAENKT", "FEHLER" ]
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "nach" : {
+            "type" : "string"
+          },
+          "nummer" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "titel" : {
+            "type" : "string"
+          },
+          "von" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "ausgenommen", "id", "nach", "nummer", "titel", "von" ]
+      },
+      "Umzugsdateien" : {
+        "type" : "object",
+        "properties" : {
+          "dateien" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Umzugsdatei"
+            }
+          },
+          "gesamt" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "dateien", "gesamt" ]
+      },
+      "Umzugsfreigabe" : {
+        "type" : "object",
+        "properties" : {
+          "dateien" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "dateien" ]
       },
       "Verlaufseintrag" : {
         "type" : "object",

@@ -1,0 +1,220 @@
+<app-seite [titel]="t('umsortierung.titel')">
+  <a aktionen app-knopf routerLink="/dokumente/einlesen">{{ t('einlesen.titel') }}</a>
+  <p>{{ t('umsortierung.erklaerung') }}</p>
+  <p class="neben">{{ t('umsortierung.wohin') }}</p>
+  <p #status role="status" tabindex="-1" [class.meldung]="meldung()">{{ t(meldung()) }}</p>
+  @if (geladen.error(); as fehler) {
+    <p role="alert">{{ t(fehlertext(fehler)) }}</p>
+  }
+
+  @if (lage(); as lage) {
+    @if (!lage.eingestellt) {
+      <p>{{ t('umsortierung.fehler.keinBestand') }}</p>
+      <a routerLink="/einstellungen" fragment="einrichtung">{{ t('sprung.einrichtung') }}</a>
+    }
+
+    @if (lage.aktuell; as durchgang) {
+      <section>
+        <h2>{{ t(ueberschriften[durchgang.phase]) }}</h2>
+        @if (durchgang.angehalten) {
+          <p class="warnung" role="status">
+            <strong>{{ t('umsortierung.angehalten') }}</strong>
+            @if (durchgang.grund) {
+              {{ t(durchgang.grund) }}
+            }
+          </p>
+        }
+        @if (fortschritt(); as schritt) {
+          @let text = t('umsortierung.fortschritt', schritt);
+          <progress
+            [max]="schritt.gesamt"
+            [value]="schritt.erledigt"
+            [attr.aria-label]="text"
+          ></progress>
+          <p>{{ text }}</p>
+        }
+
+        @switch (durchgang.phase) {
+          @case ('VORBEREITUNG') {
+            @if (!durchgang.angehalten) {
+              <p role="status">{{ t('umsortierung.entsteht') }}</p>
+            }
+          }
+          @case ('VORSCHAU') {
+            @if (durchgang.offen + durchgang.ausgenommen) {
+              <p>
+                {{ t('umsortierung.zumUmziehen', { anzahl: durchgang.offen }) }}
+                @if (durchgang.ausgenommen) {
+                  {{ t('umsortierung.ausgenommene', { anzahl: durchgang.ausgenommen }) }}
+                }
+              </p>
+            } @else {
+              <p>{{ t('umsortierung.leer') }}</p>
+            }
+          }
+          @case ('ZURUECKGENOMMEN') {
+            <p>{{ t('umsortierung.zurueckgelegte', { anzahl: durchgang.zurueckgelegt }) }}</p>
+          }
+          @case ('FERTIG') {
+            <p>{{ t('umsortierung.verschobene', { anzahl: durchgang.verschoben }) }}</p>
+          }
+        }
+        <ng-container [ngTemplateOutlet]="gebliebene" [ngTemplateOutletContext]="{ durchgang }" />
+
+        @if (durchgang.phase === 'VORSCHAU' && gefragt() === durchgang.id) {
+          <div class="frage">
+            <p #frage tabindex="-1">
+              {{ t('umsortierung.frage', { anzahl: durchgang.offen }) }}
+            </p>
+            <div class="knoepfe">
+              <button type="button" app-knopf art="haupt" (click)="gibFrei(durchgang)">
+                {{ t('umsortierung.jaUmziehen') }}
+              </button>
+              <button type="button" app-knopf (click)="brichAb()">
+                {{ t('umsortierung.abbrechen') }}
+              </button>
+            </div>
+          </div>
+        } @else if (gefragt() === durchgang.id) {
+          <ng-container [ngTemplateOutlet]="zurueck" [ngTemplateOutletContext]="{ durchgang }" />
+        } @else {
+          <div class="knoepfe">
+            @if (durchgang.phase === 'VORSCHAU' && durchgang.offen && lage.beschreibbar) {
+              <button type="button" app-knopf art="haupt" (click)="gefragt.set(durchgang.id)">
+                {{ t('umsortierung.freigeben', { anzahl: durchgang.offen }) }}
+              </button>
+            }
+            @if (durchgang.angehalten) {
+              <button type="button" app-knopf art="haupt" (click)="setzeFort()">
+                {{ t('umsortierung.fortsetzen') }}
+              </button>
+            } @else if (fortschritt()) {
+              <button type="button" app-knopf (click)="halteAn()">
+                {{ t('umsortierung.anhalten') }}
+              </button>
+            }
+            @if (durchgang.phase === 'LAEUFT' || durchgang.phase === 'FERTIG') {
+              @if (durchgang.verschoben) {
+                <button type="button" app-knopf (click)="gefragt.set(durchgang.id)">
+                  {{ t('umsortierung.zuruecknehmen') }}
+                </button>
+              }
+            }
+            @if (durchgang.phase === 'ZURUECKGENOMMEN' && durchgang.nichtZurueck) {
+              <button type="button" app-knopf (click)="gefragt.set(durchgang.id)">
+                {{ t('umsortierung.rest') }}
+              </button>
+            }
+            @if (!arbeitet() && lage.eingestellt) {
+              <button type="button" app-knopf (click)="beginne()">
+                {{ t('umsortierung.neueVorschau') }}
+              </button>
+            }
+            @if (durchgang.phase === 'VORSCHAU') {
+              <button type="button" app-knopf (click)="verwirf()">
+                {{ t('umsortierung.verwerfen') }}
+              </button>
+            }
+          </div>
+        }
+      </section>
+    } @else if (lage.eingestellt) {
+      <button type="button" app-knopf art="haupt" (click)="beginne()">
+        {{ t('umsortierung.beginnen') }}
+      </button>
+    }
+
+    @if (lage.zeile) {
+      <section class="geraet">
+        <p>{{ t('umsortierung.nurLesend') }}</p>
+        <code dir="ltr">{{ lage.zeile }}</code>
+        <p>{{ t('umsortierung.befehle', { anzahl: lage.befehle.length }) }}</p>
+        @for (befehl of lage.befehle; track befehl) {
+          <code dir="ltr">{{ befehl }}</code>
+        }
+      </section>
+    }
+    @if (lage.ohneOrdner) {
+      <p class="neben">{{ t('umsortierung.ohneOrdner', { anzahl: lage.ohneOrdner }) }}</p>
+    }
+    @if (lage.aktuell?.phase === 'VORSCHAU' && lage.aktuell.offen + lage.aktuell.ausgenommen) {
+      <app-umzugsvorschau (gewaehlt)="ladeNeu()" />
+    }
+
+    @if (lage.fruehere.length) {
+      <section>
+        <h2>{{ t('umsortierung.fruehere') }}</h2>
+        <ul>
+          @for (durchgang of lage.fruehere; track durchgang.id) {
+            @let wann = { zeitpunkt: zeitpunkt(durchgang.freigegebenAm ?? durchgang.erstelltAm) };
+            <li>
+              <h3>{{ t('umsortierung.vom', wann) }}</h3>
+              <p>{{ t('umsortierung.verschobene', { anzahl: durchgang.verschoben }) }}</p>
+              <ng-container
+                [ngTemplateOutlet]="gebliebene"
+                [ngTemplateOutletContext]="{ durchgang }"
+              />
+              @if (gefragt() === durchgang.id) {
+                <ng-container
+                  [ngTemplateOutlet]="zurueck"
+                  [ngTemplateOutletContext]="{ durchgang }"
+                />
+              } @else if (!fortschritt()) {
+                <button
+                  type="button"
+                  app-knopf
+                  [attr.aria-label]="t('umsortierung.zuruecknehmenVom', wann)"
+                  (click)="gefragt.set(durchgang.id)"
+                >
+                  {{ t('umsortierung.zuruecknehmen') }}
+                </button>
+              }
+            </li>
+          }
+        </ul>
+      </section>
+    }
+  }
+</app-seite>
+
+<ng-template #zurueck let-durchgang="durchgang">
+  <div class="frage">
+    <p #frage tabindex="-1">
+      {{
+        t('umsortierung.frageZurueck', {
+          anzahl: durchgang.verschoben + durchgang.nichtZurueck,
+        })
+      }}
+    </p>
+    <div class="knoepfe">
+      <button type="button" app-knopf art="haupt" (click)="nimmZurueck(durchgang)">
+        {{ t('umsortierung.jaZurueck') }}
+      </button>
+      <button type="button" app-knopf (click)="brichAb()">
+        {{ t('umsortierung.abbrechen') }}
+      </button>
+    </div>
+  </div>
+</ng-template>
+
+<ng-template #gebliebene let-durchgang="durchgang">
+  @if (durchgang.geblieben) {
+    <p>{{ t('umsortierung.gebliebene', { anzahl: durchgang.geblieben }) }}</p>
+  }
+  @if (durchgang.nichtZurueck) {
+    <p>{{ t('umsortierung.nichtZurueck', { anzahl: durchgang.nichtZurueck }) }}</p>
+  }
+  @if (durchgang.geblieben || durchgang.nichtZurueck) {
+    <button
+      type="button"
+      app-knopf
+      [attr.aria-expanded]="gezeigt() === durchgang.id"
+      (click)="zeige(durchgang)"
+    >
+      {{ t('umsortierung.gebliebeneZeigen') }}
+    </button>
+    @if (gezeigt() === durchgang.id) {
+      <app-umzugsdateien [durchgang]="durchgang.id" />
+    }
+  }
+</ng-template>

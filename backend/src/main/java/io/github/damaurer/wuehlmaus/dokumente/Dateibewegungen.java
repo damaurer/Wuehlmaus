@@ -1,8 +1,12 @@
 package io.github.damaurer.wuehlmaus.dokumente;
 
 import io.github.damaurer.wuehlmaus.ablage.Ablage;
+import io.github.damaurer.wuehlmaus.ablage.AblageNichtErreichbar;
 import io.github.damaurer.wuehlmaus.ablage.Ablagepfad;
+import io.github.damaurer.wuehlmaus.ablage.Bestandsordner;
+import io.github.damaurer.wuehlmaus.ablage.Bestandsumzug;
 import io.github.damaurer.wuehlmaus.ablage.Dateiablage;
+import io.github.damaurer.wuehlmaus.ablage.Dateiquelle;
 import io.github.damaurer.wuehlmaus.ablage.Pruefsumme;
 import io.github.damaurer.wuehlmaus.api.Abgelehnt;
 import io.github.damaurer.wuehlmaus.api.NichtGefunden;
@@ -18,6 +22,7 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.locks.ReentrantLock;
@@ -31,7 +36,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Verschiebt Dateien in der eigenen Ablage, ohne dass je eine verloren geht. Nur mit {@code
+ * Verschiebt Dateien in der eigenen Ablage und zwischen ihr und dem Ordner mit vorhandenen Dokumenten, ohne dass je eine verloren geht. Nur mit {@code
  * Zugriff.alsDienst}.
  *
  * <p>Drei Schritte: Die Bewegung wird als geplant eingetragen, dann ausgeführt und mit der Prüfsumme
@@ -41,8 +46,23 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Component
 public class Dateibewegungen {
 
-    /** @param datei fehlt, solange die Datei noch nicht aufgenommen ist */
-    public record Bewegung(UUID id, @Nullable UUID datei, Ablagepfad von, Ablagepfad nach, Pruefsumme pruefsumme) {}
+    /**
+     * @param datei fehlt, solange die Datei noch nicht aufgenommen ist
+     * @param vonQuelle der Bestand, {@code null} für die eigene Ablage, ebenso {@code nachQuelle}
+     */
+    public record Bewegung(
+            UUID id,
+            @Nullable UUID datei,
+            @Nullable UUID vonQuelle,
+            Ablagepfad von,
+            @Nullable UUID nachQuelle,
+            Ablagepfad nach,
+            Pruefsumme pruefsumme) {
+
+        boolean mitBestand() {
+            return vonQuelle != null || nachQuelle != null;
+        }
+    }
 
     /** Steht kleingeschrieben in der Datenbank. */
     public enum Zustand {
@@ -56,8 +76,11 @@ public class Dateibewegungen {
 
     private record Rueckweg(
             UUID datei,
+            @Nullable UUID vonQuelle,
             String von,
+            @Nullable UUID nachQuelle,
             String nach,
+            @Nullable UUID quelle,
             String pfad,
             String sha256,
             String zustand,
@@ -65,26 +88,37 @@ public class Dateibewegungen {
             boolean beschraenkt) {}
 
     private static final String SPALTEN =
-            "select id, datei_id, von_pfad, nach_pfad, encode(sha256, 'hex') as sha256 from dateibewegung ";
+            "select id, datei_id, von_quelle_id, von_pfad, nach_quelle_id, nach_pfad, encode(sha256, 'hex') as sha256"
+                    + " from dateibewegung ";
 
     private final JdbcClient jdbc;
     private final TransactionTemplate transaktion;
     private final Dateiablage dateiablage;
     private final Protokoll protokoll;
+    private final Bestandsumzug bestandsumzug;
+    private final Bestandsordner bestand;
 
     /** Einer nach dem anderen: So bleibt ein freier Name frei, bis die Datei dort liegt. */
     private final ReentrantLock einzeln = new ReentrantLock();
 
-    Dateibewegungen(JdbcClient jdbc, TransactionTemplate transaktion, Dateiablage dateiablage, Protokoll protokoll) {
+    Dateibewegungen(
+            JdbcClient jdbc,
+            TransactionTemplate transaktion,
+            Dateiablage dateiablage,
+            Protokoll protokoll,
+            Bestandsumzug bestandsumzug,
+            Bestandsordner bestand) {
+        this.bestandsumzug = bestandsumzug;
+        this.bestand = bestand;
         this.protokoll = protokoll;
         this.jdbc = jdbc;
         this.transaktion = transaktion;
         this.dateiablage = dateiablage;
     }
 
-    /** Die noch nicht abgeschlossene Bewegung einer Datei, die an diesem Ort lag. */
+    /** Die noch nicht abgeschlossene Bewegung einer Datei, die an diesem Ort in der eigenen Ablage lag. */
     public Optional<Bewegung> offene(Ablagepfad von) {
-        return jdbc.sql(SPALTEN + "where zustand = 'geplant' and von_pfad = ?")
+        return jdbc.sql(SPALTEN + "where zustand = 'geplant' and von_quelle_id is null and von_pfad = ?")
                 .param(von.wert())
                 .query(Dateibewegungen::lies)
                 .optional();
@@ -112,7 +146,7 @@ public class Dateibewegungen {
         einzeln.lockInterruptibly();
         try {
             Ablagepfad ordner = bekannt(von, inhalt) ? Ordnerschema.DUPLIKATE : Ordnerschema.INTERN;
-            return bewege(null, von, inhalt, ordner, belegt -> Namen.bisheriger(name(von), belegt));
+            return bewege(null, null, von, inhalt, ordner, belegt -> Namen.bisheriger(name(von), belegt));
         } finally {
             einzeln.unlock();
         }
@@ -129,7 +163,75 @@ public class Dateibewegungen {
             throws IOException, InterruptedException {
         einzeln.lockInterruptibly();
         try {
-            return bewege(datei, von, inhalt, ordner, name);
+            pruefeOrt(datei, null, von);
+            return bewege(datei, null, von, inhalt, ordner, name);
+        } finally {
+            einzeln.unlock();
+        }
+    }
+
+    /**
+     * Wie {@link #verschiebe}, aber aus dem Bestand in die eigene Ablage.
+     *
+     * @throws io.github.damaurer.wuehlmaus.ablage.InhaltGeaendert wenn die Datei nicht mehr diesen Inhalt hat
+     */
+    Bewegung holeAusBestand(
+            UUID datei,
+            UUID quelle,
+            Ablagepfad von,
+            Pruefsumme inhalt,
+            Ablagepfad ordner,
+            Function<Collection<String>, String> name)
+            throws IOException, InterruptedException {
+        einzeln.lockInterruptibly();
+        try {
+            pruefeOrt(datei, quelle, von);
+            return bewege(datei, quelle, von, inhalt, ordner, name);
+        } finally {
+            einzeln.unlock();
+        }
+    }
+
+    /**
+     * Bringt eine Datei aus der eigenen Ablage an genau diesen Ort im Bestand.
+     *
+     * @return leer, wenn dort inzwischen etwas anderes liegt
+     */
+    Optional<Bewegung> legeInBestand(UUID datei, UUID quelle, Ablagepfad nach)
+            throws IOException, InterruptedException {
+        einzeln.lockInterruptibly();
+        try {
+            record Ort(String pfad, String sha256) {}
+            Ort ort = jdbc.sql("select pfad, encode(sha256, 'hex') as sha256 from datei where id = ?")
+                    .param(datei)
+                    .query(Ort.class)
+                    .single();
+            Ablagepfad von = new Ablagepfad(ort.pfad());
+            pruefeOrt(datei, null, von);
+            if (vergeben(quelle, nach) || !frei(bestand.quelle().orElseThrow(), nach)) {
+                return Optional.empty();
+            }
+            UUID letzte = jdbc.sql("""
+                            select id from dateibewegung
+                             where datei_id = :datei and zustand = 'ausgefuehrt' and von_quelle_id = :quelle
+                               and von_pfad = :nach and nach_quelle_id is null and nach_pfad = :von
+                             order by ausgefuehrt_am desc limit 1
+                            """)
+                    .param("datei", datei)
+                    .param("quelle", quelle)
+                    .param("nach", nach.wert())
+                    .param("von", von.wert())
+                    .query(UUID.class)
+                    .optional()
+                    .orElse(null);
+            Bewegung bewegung = plane(datei, null, von, quelle, nach, new Pruefsumme(ort.sha256()), letzte);
+            try {
+                fuehreAus(bewegung);
+                return Optional.of(bewegung);
+            } catch (FileAlreadyExistsException e) {
+                gibAuf(bewegung);
+                return Optional.empty();
+            }
         } finally {
             einzeln.unlock();
         }
@@ -149,8 +251,12 @@ public class Dateibewegungen {
             if (offeneMit(bewegung.id()).isEmpty()) {
                 return Optional.empty();
             }
-            dateiablage.ablage().vollende(bewegung.von(), bewegung.nach(), bewegung.pruefsumme());
-            pruefe(bewegung);
+            if (bewegung.mitBestand()) {
+                fuehreAus(bewegung);
+            } else {
+                dateiablage.ablage().vollende(bewegung.von(), bewegung.nach(), bewegung.pruefsumme());
+                pruefe(bewegung);
+            }
             return Optional.of(bewegung);
         } catch (FileAlreadyExistsException e) {
             if (bewegung.datei() == null) {
@@ -177,9 +283,13 @@ public class Dateibewegungen {
         if (abgeschlossen == 0) {
             return; // Ein anderer Auftrag war schneller.
         }
-        jdbc.sql("update datei set pfad = ? where id = ?")
-                .params(bewegung.nach().wert(), datei)
-                .update();
+        if (bewegung.mitBestand()) {
+            wechsleOrt(bewegung, datei);
+        } else {
+            jdbc.sql("update datei set pfad = ? where id = ?")
+                    .params(bewegung.nach().wert(), datei)
+                    .update();
+        }
         jdbc.sql("""
                         update dateibewegung set zustand = 'zurueckgenommen'
                          where id = (select nimmt_zurueck from dateibewegung where id = ?)
@@ -195,9 +305,38 @@ public class Dateibewegungen {
                 Verlaufsarten.DATEI,
                 umzug.dokument(),
                 bewegung.id(),
-                new Dateistand(datei, bewegung.von().wert()),
-                new Dateistand(datei, bewegung.nach().wert()),
+                new Dateistand(datei, bewegung.von().wert(), imBestand(bewegung.vonQuelle())),
+                new Dateistand(datei, bewegung.nach().wert(), imBestand(bewegung.nachQuelle())),
                 umzug.nimmtZurueck() == null ? null : protokoll.zuVorgang(Verlaufsarten.DATEI, umzug.nimmtZurueck())));
+    }
+
+    private static @Nullable Boolean imBestand(@Nullable UUID quelle) {
+        return quelle == null ? null : true;
+    }
+
+    private void wechsleOrt(Bewegung bewegung, UUID datei) {
+        if (bewegung.nachQuelle() != null) {
+            // Vielleicht hat die Durchsicht sie dort schon als neue Datei aufgenommen.
+            jdbc.sql("""
+                            delete from datei where quelle_id = :quelle and pfad = :pfad and id <> :datei
+                               and dokument_id = (select dokument_id from datei where id = :datei)
+                            """)
+                    .param("quelle", bewegung.nachQuelle())
+                    .param("pfad", bewegung.nach().wert())
+                    .param("datei", datei)
+                    .update();
+        }
+        jdbc.sql("""
+                        update datei set pfad = :pfad, quelle_id = cast(:quelle as uuid), vermisst_seit = null,
+                               ablage_id = case when cast(:quelle as uuid) is null then (select id from ablage) end,
+                               duplikat = :duplikat
+                         where id = :datei
+                        """)
+                .param("pfad", bewegung.nach().wert())
+                .param("quelle", bewegung.nachQuelle())
+                .param("duplikat", bewegung.nachQuelle() == null && istDuplikat(bewegung))
+                .param("datei", datei)
+                .update();
     }
 
     /** Die Datei hat jetzt diesen Inhalt. Damit rechnet der nächste Versuch. */
@@ -211,7 +350,8 @@ public class Dateibewegungen {
     /** Die Datei im Eingang gibt es nicht mehr, weder dort noch am Ziel. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void vergiss(Ablagepfad von) {
-        jdbc.sql("delete from dateibewegung where zustand = 'geplant' and datei_id is null and von_pfad = ?")
+        jdbc.sql("delete from dateibewegung where zustand = 'geplant' and datei_id is null"
+                        + " and von_quelle_id is null and von_pfad = ?")
                 .param(von.wert())
                 .update();
     }
@@ -230,10 +370,11 @@ public class Dateibewegungen {
             throw abgelehnt(hindernis.grund());
         }
         UUID neu = jdbc.sql("""
-                        insert into dateibewegung (datei_id, von_pfad, nach_pfad, sha256, nimmt_zurueck, person_id)
-                        values (?, ?, ?, decode(?, 'hex'), ?, ?) returning id
+                        insert into dateibewegung (datei_id, von_quelle_id, von_pfad, nach_quelle_id, nach_pfad, sha256,
+                                                   nimmt_zurueck, person_id)
+                        values (?, cast(? as uuid), ?, cast(? as uuid), ?, decode(?, 'hex'), ?, ?) returning id
                         """)
-                .params(weg.datei(), weg.pfad(), weg.von(), weg.sha256(), bewegung, ich)
+                .params(weg.datei(), weg.quelle(), weg.pfad(), weg.vonQuelle(), weg.von(), weg.sha256(), bewegung, ich)
                 .query(UUID.class)
                 .single();
         return new Geplant(weg.dokument(), neu);
@@ -251,18 +392,30 @@ public class Dateibewegungen {
         if (offeneZu(weg.datei()).isPresent()) {
             return new Hindernis(Text.von("bewegung.fehler.laeuft"), true);
         }
-        if (!weg.zustand().equals("ausgefuehrt") || !weg.pfad().equals(weg.nach())) {
+        if (!weg.zustand().equals("ausgefuehrt")
+                || !weg.pfad().equals(weg.nach())
+                || !Objects.equals(weg.quelle(), weg.nachQuelle())) {
             return new Hindernis(Text.von("bewegung.fehler.nichtDieLetzte"));
         }
-        if (weg.beschraenkt() && weg.von().startsWith(Ordnerschema.OFFEN + "/")) {
+        // Im Bestand gilt keine Beschränkung. Zurück darf nur, was schon beschränkt war, als es dort lag.
+        boolean offenerOrt = weg.vonQuelle() == null
+                ? weg.von().startsWith(Ordnerschema.OFFEN + "/")
+                : !weg.nach().startsWith(Ordnerschema.BESCHRAENKT + "/");
+        if (weg.beschraenkt() && offenerOrt) {
             return new Hindernis(Text.von("bewegung.fehler.beschraenkt"));
         }
-        return vergeben(new Ablagepfad(weg.von())) ? new Hindernis(Text.von("bewegung.fehler.belegt")) : null;
+        if ((weg.vonQuelle() != null || weg.nachQuelle() != null) && !bestand.beschreibbar()) {
+            return new Hindernis(Text.von("bewegung.fehler.bestandNurLesend"));
+        }
+        return vergeben(weg.vonQuelle(), new Ablagepfad(weg.von()))
+                ? new Hindernis(Text.von("bewegung.fehler.belegt"))
+                : null;
     }
 
     private Rueckweg rueckweg(UUID ich, UUID bewegung, String sperre) {
         return jdbc.sql("""
-                        select f.id as datei, b.von_pfad as von, b.nach_pfad as nach, f.pfad,
+                        select f.id as datei, b.von_quelle_id as von_quelle, b.von_pfad as von,
+                               b.nach_quelle_id as nach_quelle, b.nach_pfad as nach, f.quelle_id as quelle, f.pfad,
                                encode(f.sha256, 'hex') as sha256, b.zustand, d.id as dokument, d.beschraenkt
                           from dateibewegung b join datei f on f.id = b.datei_id join dokument d on d.id = f.dokument_id
                          where b.id = :bewegung and
@@ -276,6 +429,7 @@ public class Dateibewegungen {
 
     private Bewegung bewege(
             @Nullable UUID datei,
+            @Nullable UUID vonQuelle,
             Ablagepfad von,
             Pruefsumme inhalt,
             Ablagepfad ordner,
@@ -285,11 +439,15 @@ public class Dateibewegungen {
         List<String> belegt = new ArrayList<>();
         while (true) {
             Ablagepfad ziel = ordner.mit(name.apply(belegt));
-            if (!vergeben(ziel) && frei(ablage, ziel)) {
-                Bewegung bewegung = plane(datei, von, ziel, inhalt);
+            if (!vergeben(null, ziel) && frei(ablage, ziel)) {
+                Bewegung bewegung = plane(datei, vonQuelle, von, null, ziel, inhalt, null);
                 try {
-                    ablage.verschiebe(von, ziel);
-                    pruefe(bewegung);
+                    if (vonQuelle != null) {
+                        fuehreAus(bewegung);
+                    } else {
+                        ablage.verschiebe(von, ziel);
+                        pruefe(bewegung);
+                    }
                     return bewegung;
                 } catch (FileAlreadyExistsException e) {
                     // Gerade eben hat ein anderes Programm etwas dorthin gelegt.
@@ -300,18 +458,70 @@ public class Dateibewegungen {
         }
     }
 
-    private Bewegung plane(@Nullable UUID datei, Ablagepfad von, Ablagepfad nach, Pruefsumme inhalt) {
-        UUID id = transaktion.execute(status -> jdbc.sql("""
-                        insert into dateibewegung (datei_id, von_pfad, nach_pfad, sha256)
-                        values (cast(:datei as uuid), :von, :nach, decode(:sha256, 'hex')) returning id
+    /**
+     * Zwischen Bestand und eigener Ablage, auch zum Fortsetzen. Der Inhalt am neuen Ort ist danach geprüft. Bleibt
+     * die Datei, wo sie ist, ist die Bewegung vergessen, außer am Ziel liegt etwas anderes. Das meldet sie dem
+     * Aufrufer.
+     */
+    private void fuehreAus(Bewegung bewegung) throws IOException {
+        boolean zurueck = bewegung.nachQuelle() != null;
+        UUID quelle = zurueck ? bewegung.nachQuelle() : bewegung.vonQuelle();
+        try {
+            bestandsumzug.verlagere(
+                    Objects.requireNonNull(quelle), zurueck, bewegung.von(), bewegung.nach(), bewegung.pruefsumme());
+        } catch (AblageNichtErreichbar | FileAlreadyExistsException e) {
+            throw e;
+        } catch (IOException e) {
+            Dateiquelle hier = zurueck ? dateiablage.ablage() : bestand.quelle().orElseThrow();
+            Dateiquelle dort = zurueck ? bestand.quelle().orElseThrow() : dateiablage.ablage();
+            if (!frei(hier, bewegung.von()) && frei(dort, bewegung.nach())) {
+                gibAuf(bewegung);
+            }
+            throw e;
+        }
+    }
+
+    /** Vielleicht ist sie inzwischen umgezogen, seit der Aufrufer nachgesehen hat. */
+    private void pruefeOrt(UUID datei, @Nullable UUID quelle, Ablagepfad pfad) throws NoSuchFileException {
+        boolean da = jdbc.sql("""
+                        select exists (select from datei
+                                        where id = :datei and pfad = :pfad
+                                          and quelle_id is not distinct from cast(:quelle as uuid))
                         """)
                 .param("datei", datei)
+                .param("pfad", pfad.wert())
+                .param("quelle", quelle)
+                .query(Boolean.class)
+                .single();
+        if (!da) {
+            throw new NoSuchFileException(pfad.wert());
+        }
+    }
+
+    private Bewegung plane(
+            @Nullable UUID datei,
+            @Nullable UUID vonQuelle,
+            Ablagepfad von,
+            @Nullable UUID nachQuelle,
+            Ablagepfad nach,
+            Pruefsumme inhalt,
+            @Nullable UUID nimmtZurueck) {
+        UUID id = transaktion.execute(status -> jdbc.sql("""
+                        insert into dateibewegung (datei_id, von_quelle_id, von_pfad, nach_quelle_id, nach_pfad, sha256,
+                                                   nimmt_zurueck)
+                        values (cast(:datei as uuid), cast(:vonQuelle as uuid), :von, cast(:nachQuelle as uuid), :nach,
+                                decode(:sha256, 'hex'), cast(:nimmtZurueck as uuid)) returning id
+                        """)
+                .param("datei", datei)
+                .param("vonQuelle", vonQuelle)
+                .param("nachQuelle", nachQuelle)
+                .param("nimmtZurueck", nimmtZurueck)
                 .param("von", von.wert())
                 .param("nach", nach.wert())
                 .param("sha256", inhalt.sha256())
                 .query(UUID.class)
                 .single());
-        return new Bewegung(id, datei, von, nach, inhalt);
+        return new Bewegung(id, datei, vonQuelle, von, nachQuelle, nach, inhalt);
     }
 
     private void pruefe(Bewegung bewegung) throws IOException {
@@ -344,15 +554,27 @@ public class Dateibewegungen {
     }
 
     /** Auch wenn die Datei dort gerade fehlt oder noch auf dem Weg ist. */
-    private boolean vergeben(Ablagepfad ziel) {
+    private boolean vergeben(@Nullable UUID quelle, Ablagepfad ziel) {
+        if (quelle != null) {
+            return jdbc.sql("""
+                            select exists (select from datei where quelle_id = :quelle and pfad = :pfad)
+                                or exists (select from dateibewegung
+                                            where zustand = 'geplant' and nach_quelle_id = :quelle and nach_pfad = :pfad)
+                            """)
+                    .param("quelle", quelle)
+                    .param("pfad", ziel.wert())
+                    .query(Boolean.class)
+                    .single();
+        }
         return jdbc.sql("""
                         select exists (select from datei where ablage_id is not null and lower(pfad) = lower(:pfad))
                             or exists (select from dateibewegung
-                                        where zustand = 'geplant' and lower(nach_pfad) = lower(:pfad))
+                                        where zustand = 'geplant' and nach_quelle_id is null
+                                          and lower(nach_pfad) = lower(:pfad))
                         """).param("pfad", ziel.wert()).query(Boolean.class).single();
     }
 
-    private static boolean frei(Ablage ablage, Ablagepfad ziel) throws IOException {
+    private static boolean frei(Dateiquelle ablage, Ablagepfad ziel) throws IOException {
         try {
             ablage.angaben(ziel);
             return false;
@@ -387,7 +609,9 @@ public class Dateibewegungen {
         return new Bewegung(
                 satz.getObject("id", UUID.class),
                 satz.getObject("datei_id", UUID.class),
+                satz.getObject("von_quelle_id", UUID.class),
                 new Ablagepfad(satz.getString("von_pfad")),
+                satz.getObject("nach_quelle_id", UUID.class),
                 new Ablagepfad(satz.getString("nach_pfad")),
                 new Pruefsumme(satz.getString("sha256")));
     }

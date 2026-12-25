@@ -44,6 +44,11 @@ export const BEREICHE: readonly Bereich[] = [
         loadComponent: () => import('../dokumente/verlauf').then((m) => m.Verlauf),
       },
       {
+        path: 'umsortieren',
+        title: 'umsortierung.titel' satisfies Schluessel,
+        loadComponent: () => import('../dokumente/umsortieren').then((m) => m.Umsortieren),
+      },
+      {
         path: 'ordner',
         title: 'beschraenkung.ordnerliste' satisfies Schluessel,
         loadComponent: () => import('../dokumente/ordnerzugriff').then((m) => m.Ordnerzugriff),

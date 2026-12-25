@@ -110,21 +110,25 @@ public class Ordnerschema {
 
     /** Wo die Datei eines zugeordneten Dokuments in der Ablage hingehört, ohne ihren Namen. */
     public Ablagepfad verzeichnis(UUID dokument) {
+        record Lage(@Nullable UUID ordner, boolean beschraenkt) {}
+        Lage lage = jdbc.sql("select ordner_id as ordner, beschraenkt from dokument where id = ?")
+                .param(dokument)
+                .query(Lage.class)
+                .single();
+        if (lage.ordner() == null) {
+            throw new IllegalStateException("Das Dokument ist noch keinem Ordner zugeordnet");
+        }
+        return verzeichnis(lage.ordner(), lage.beschraenkt());
+    }
+
+    Ablagepfad verzeichnis(UUID ordner, boolean beschraenkt) {
         List<String> namen = jdbc.sql("""
                         with recursive kette as (
-                          select o.name, o.eltern_id, 1 as ebene
-                            from dokument d join ordner o on o.id = d.ordner_id where d.id = ?
+                          select name, eltern_id, 1 as ebene from ordner where id = ?
                           union all
                           select o.name, o.eltern_id, k.ebene + 1 from kette k join ordner o on o.id = k.eltern_id)
                         select name from kette order by ebene desc
-                        """).param(dokument).query(String.class).list();
-        if (namen.isEmpty()) {
-            throw new IllegalStateException("Das Dokument ist noch keinem Ordner zugeordnet");
-        }
-        boolean beschraenkt = jdbc.sql("select beschraenkt from dokument where id = ?")
-                .param(dokument)
-                .query(Boolean.class)
-                .single();
+                        """).param(ordner).query(String.class).list();
         Ablagepfad pfad = Ablagepfad.WURZEL.mit(beschraenkt ? BESCHRAENKT : OFFEN);
         for (String name : namen) {
             pfad = pfad.mit(name);

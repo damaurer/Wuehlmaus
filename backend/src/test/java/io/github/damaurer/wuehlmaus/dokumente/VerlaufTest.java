@@ -550,7 +550,12 @@ class VerlaufTest {
                 insert into dateibewegung (datei_id, von_pfad, nach_pfad, sha256, zustand, ausgefuehrt_am)
                 select id, ?, pfad, sha256, 'ausgefuehrt', now() from datei where id = ? returning id
                 """, von, datei);
-        trageEin(dokument, Verlaufsarten.DATEI, bewegung, new Dateistand(datei, von), new Dateistand(datei, nach));
+        trageEin(
+                dokument,
+                Verlaufsarten.DATEI,
+                bewegung,
+                new Dateistand(datei, von, null),
+                new Dateistand(datei, nach, null));
         return dokument;
     }
 

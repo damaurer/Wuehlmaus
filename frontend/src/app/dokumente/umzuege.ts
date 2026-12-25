@@ -31,10 +31,14 @@ const NACHSEHEN = 2000;
       @for (weg of bewegungen(); track weg.id) {
         <li>
           <p>
-            <bdi>{{ t('bewegung.von', { pfad: weg.von }) }}</bdi>
+            <bdi>{{
+              t(weg.vonBestand ? 'bewegung.vonBestand' : 'bewegung.von', { pfad: weg.von })
+            }}</bdi>
           </p>
           <p>
-            <bdi>{{ t('bewegung.nach', { pfad: weg.nach }) }}</bdi>
+            <bdi>{{
+              t(weg.nachBestand ? 'bewegung.nachBestand' : 'bewegung.nach', { pfad: weg.nach })
+            }}</bdi>
           </p>
           <p class="neben">{{ wann(weg) }}</p>
           @switch (weg.zustand) {

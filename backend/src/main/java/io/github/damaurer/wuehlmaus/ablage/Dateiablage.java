@@ -60,6 +60,10 @@ public class Dateiablage implements SmartLifecycle {
         return aktuell;
     }
 
+    OrdnerAblage ordner() throws AblageNichtErreichbar {
+        return (OrdnerAblage) ablage();
+    }
+
     /** Warum die Ablage nicht zu gebrauchen ist und was dagegen hilft. Antwortet sofort. */
     public Optional<Text> hinweis() {
         if (prueftGerade && System.nanoTime() - pruefungSeit > geduld.toNanos()) {
