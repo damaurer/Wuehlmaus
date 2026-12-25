@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { Ablageorte } from './ablageorte';
 
 describe('Ablageorte', () => {
@@ -10,7 +11,7 @@ describe('Ablageorte', () => {
 
   async function starte(orte: unknown[] = [haus, raum, schrank]) {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     });
     const http = TestBed.inject(HttpTestingController);
     const ansicht = TestBed.createComponent(Ablageorte);

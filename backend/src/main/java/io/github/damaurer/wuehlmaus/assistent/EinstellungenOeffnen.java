@@ -57,6 +57,10 @@ class EinstellungenOeffnen implements Springen {
     private static final String PAPIERREGEL =
             "(?:(?:eine|die|meine) )?(?:neue )?regeln? für (?:(?:die|den|einen|meine) )?(?:papier(?:ordner)?|ablageorte?|das abheften)";
 
+    private static final String ETIKETT =
+            "(?:(?:eine?|die|das|neue|ein paar) )?(?:qr-?(?:codes?|etiketten|etikett)|etiketten|etikett|aufkleber)"
+                    + "(?: (?:für|auf) [\\p{L}\\d ,-]{1,60})?";
+
     private static final String QUELLE =
             "(?:(?:eine|die) (?:neue |weitere )?quelle|(?:einen|den|unseren|meinen) (?:neuen |weiteren )?"
                     + "(?:überwachten ordner|(?:netzwerk|dokumenten)?scanner))(?: [\\p{L}\\d -]{1,60})?";
@@ -205,6 +209,14 @@ class EinstellungenOeffnen implements Springen {
                     false),
             new Weg(
                     Auftrag.muster(
+                            ANFANG + "(?:drucke?|erstelle?|mach(?:e)?)(?: mir| uns)?(?: bitte)? " + ETIKETT
+                                    + "(?: aus)?",
+                            ANFANG + ETIKETT + " (?:drucken|ausdrucken|erstellen|machen)"),
+                    Text.von("chat.weg.etiketten"),
+                    Sprungziel.ETIKETTEN,
+                    false),
+            new Weg(
+                    Auftrag.muster(
                             ANFANG + "(?:füge?|lege?|richte?|schließe?|binde?) (?:bitte )?" + QUELLE
                                     + " (?:hinzu|an|ein)",
                             ANFANG + QUELLE + " (?:hinzufügen|anlegen|einrichten|anschließen|anbinden)",
@@ -301,6 +313,9 @@ class EinstellungenOeffnen implements Springen {
                 "Wo kann ich die Ablageorte ändern?",
                 "Lege eine Regel für einen Papierordner an",
                 "Was gehört in welchen Papierordner?",
+                "Drucke Etiketten für die Ordner",
+                "Wie kann ich QR-Codes für meine Kisten drucken?",
+                "Mach mir bitte ein Etikett für Ordner 5",
                 "Füge eine neue Quelle hinzu",
                 "Überwache einen neuen Ordner",
                 "Wie kann ich einen Scanner anschließen?",

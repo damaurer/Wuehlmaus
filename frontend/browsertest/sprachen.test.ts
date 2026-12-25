@@ -133,7 +133,7 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
       await istBenutzbar(page, code, richtung);
 
       await page.goto('/ablageorte');
-      await page.locator('main button').last().click();
+      await page.locator('main button:not(header button)').last().click();
       await page.locator('main input[name=name]').fill(`Haus ${code} ${Date.now()}`);
       await page.locator('main button[type=submit]').click();
       await page.locator('main button.ort').last().click();
@@ -143,6 +143,18 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
       const papierregeln = page.locator('app-papierregeln-abschnitt');
       await papierregeln.locator('button[aria-expanded]').click();
       await expect(papierregeln.locator('form select').first()).toBeVisible();
+      await istBenutzbar(page, code, richtung);
+      const zumInhalt = page.locator('main .knoepfe a').first();
+      const inhalt = (await zumInhalt.getAttribute('href'))!;
+      await page.locator('main header button').click();
+      await expect(page.locator('app-etikett-leser input')).toBeVisible();
+      await istBenutzbar(page, code, richtung);
+      await page.goto('/ablageorte/etiketten');
+      await page.locator('main li input').first().check();
+      await expect(page.locator('main a[download]')).toBeVisible();
+      await istBenutzbar(page, code, richtung);
+      await page.goto(inhalt);
+      await expect(page.locator('main section h2').first()).toBeVisible();
       await istBenutzbar(page, code, richtung);
       await page.goto('/eingang/abheften');
       await expect(page.locator('main a[href="/ablageorte"], main section').first()).toBeVisible();

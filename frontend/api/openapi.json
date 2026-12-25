@@ -694,7 +694,7 @@
     },
     "/api/dokumente/{nummer}/inhalt" : {
       "get" : {
-        "operationId" : "inhalt",
+        "operationId" : "inhalt_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "nummer",
@@ -1863,6 +1863,37 @@
         "tags" : [ "orte-controller" ]
       }
     },
+    "/api/orte/etiketten" : {
+      "get" : {
+        "operationId" : "etiketten",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "ort",
+          "required" : true,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/pdf" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "orte-controller" ]
+      }
+    },
     "/api/orte/{id}" : {
       "put" : {
         "operationId" : "aendere_3",
@@ -1918,6 +1949,58 @@
         "responses" : {
           "204" : {
             "description" : "No Content"
+          }
+        },
+        "tags" : [ "orte-controller" ]
+      }
+    },
+    "/api/orte/{nummer}/inhalt" : {
+      "get" : {
+        "operationId" : "inhalt",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "alle",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "in" : "query",
+          "name" : "besitzer",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "seite",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Ortsinhalt"
+                }
+              }
+            },
+            "description" : "OK"
           }
         },
         "tags" : [ "orte-controller" ]
@@ -4936,9 +5019,38 @@
           },
           "name" : {
             "type" : "string"
+          },
+          "nummer" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         },
-        "required" : [ "art", "id", "name" ]
+        "required" : [ "art", "id", "name", "nummer" ]
+      },
+      "Ortsinhalt" : {
+        "type" : "object",
+        "properties" : {
+          "fehltNoch" : {
+            "$ref" : "#/components/schemas/Abheftliste"
+          },
+          "liegtHier" : {
+            "$ref" : "#/components/schemas/Dokumentliste"
+          },
+          "ort" : {
+            "$ref" : "#/components/schemas/Ort"
+          },
+          "pfad" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "weitere" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "fehltNoch", "liegtHier", "ort", "pfad", "weitere" ]
       },
       "Papieroriginal" : {
         "type" : "object",

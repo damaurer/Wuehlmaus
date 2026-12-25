@@ -4,6 +4,8 @@ import io.github.damaurer.wuehlmaus.api.Abgelehnt;
 import io.github.damaurer.wuehlmaus.api.NichtGefunden;
 import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -34,8 +36,11 @@ public class Orte {
         SONSTIGES
     }
 
-    /** @param elternId worin er steht, fehlt ganz oben */
-    public record Ort(UUID id, @Nullable UUID elternId, String name, Ortsart art) {}
+    /**
+     * @param nummer steht auf seinem Etikett und bleibt deshalb für immer gleich, siehe {@link Etiketten}
+     * @param elternId worin er steht, fehlt ganz oben
+     */
+    public record Ort(UUID id, long nummer, @Nullable UUID elternId, String name, Ortsart art) {}
 
     /** Mehr gibt es in keinem Haushalt, und am Handy muss es noch zu lesen sein. */
     static final int EBENEN_HOECHSTENS = 10;
@@ -54,21 +59,41 @@ public class Orte {
     public List<Ort> alle() {
         return jdbc.sql("""
                         with recursive baum as (
-                          select id, eltern_id, name, art, 1 as ebene from ort
+                          select id, nummer, eltern_id, name, art, 1 as ebene from ort
                            where eltern_id is null and entfernt_am is null
                           union all
-                          select o.id, o.eltern_id, o.name, o.art, b.ebene + 1
+                          select o.id, o.nummer, o.eltern_id, o.name, o.art, b.ebene + 1
                             from baum b join ort o on o.eltern_id = b.id and o.entfernt_am is null)
                         select * from baum
                          order by ebene, lower(regexp_replace(name, '\\d.*', '')),
                                   cast(substring(name from '\\d+') as numeric) nulls first, lower(name), id
-                        """)
-                .query((satz, nr) -> new Ort(
-                        satz.getObject("id", UUID.class),
-                        satz.getObject("eltern_id", UUID.class),
-                        satz.getString("name"),
-                        Ortsart.valueOf(satz.getString("art").toUpperCase(Locale.ROOT))))
+                        """).query(Orte::lies).list();
+    }
+
+    /** @throws NichtGefunden auch, wenn es ihn einmal gab und ihn jemand entfernt hat */
+    Ort finde(long nummer) {
+        return jdbc.sql("select * from ort where nummer = ? and entfernt_am is null")
+                .param(nummer)
+                .query(Orte::lies)
+                .optional()
+                .orElseThrow(NichtGefunden::new);
+    }
+
+    /** Namen der Orte, der äußerste zuerst, er selbst zuletzt. */
+    List<String> pfad(UUID id) {
+        return jdbc.sql("select unnest(ortspfad(?))")
+                .param(id)
+                .query(String.class)
                 .list();
+    }
+
+    private static Ort lies(ResultSet satz, int nr) throws SQLException {
+        return new Ort(
+                satz.getObject("id", UUID.class),
+                satz.getLong("nummer"),
+                satz.getObject("eltern_id", UUID.class),
+                satz.getString("name"),
+                Ortsart.valueOf(satz.getString("art").toUpperCase(Locale.ROOT)));
     }
 
     /** @param eltern {@code null} für die oberste Ebene */
