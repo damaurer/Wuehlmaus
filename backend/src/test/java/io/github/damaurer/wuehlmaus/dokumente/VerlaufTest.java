@@ -84,6 +84,7 @@ class VerlaufTest {
             "POST /api/ordner/{id}/beschraenkung/vorschau",
             // Was für einen Ordner gilt, steht am Dokument, siehe BeschraenkungenTest.
             "PUT /api/ordner/{id}/beschraenkung",
+            "PUT /api/verantwortliche/ordner/{id}",
             // Danach gibt es das Dokument und damit seinen Verlauf erst einmal nicht mehr, siehe NotizenTest.
             "DELETE /api/notizen/{nummer}",
             "POST /api/notizen/{nummer}/wiederherstellung",

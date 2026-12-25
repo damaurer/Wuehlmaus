@@ -1167,7 +1167,7 @@
   "verantwortung.trotzdem": "Trotzdem speichern",
   "verantwortung.abbrechen": "Abbrechen",
   "verantwortung.gespeichert": "Gespeichert. Es gilt ab sofort.",
-  "verantwortung.ohneZugriff": "{namen} {ziel, select, ordner {{anzahl, plural, =1 {darf} other {dürfen}} diesen Ordner nicht sehen und {anzahl, plural, =1 {bekommt} other {bekommen}} dazu keine Hinweise.} other {{anzahl, plural, =1 {darf} other {dürfen}} nicht alle Dokumente dieser Art sehen und {anzahl, plural, =1 {bekommt} other {bekommen}} zu den anderen keine Hinweise.}}",
+  "verantwortung.ohneZugriff": "{namen} {ziel, select, ordner {{anzahl, plural, =1 {darf diesen Ordner nicht sehen und bekommt dazu keine Hinweise.} other {dürfen diesen Ordner nicht sehen und bekommen dazu keine Hinweise.}}} other {{anzahl, plural, =1 {darf nicht alle Dokumente dieser Art sehen und bekommt zu den anderen keine Hinweise.} other {dürfen nicht alle Dokumente dieser Art sehen und bekommen zu den anderen keine Hinweise.}}}}",
   "verantwortung.fehler.inzwischenGeaendert": "Inzwischen hat jemand die Verantwortlichen geändert. Sieh es dir noch einmal an.",
 
   "fakt.titel": "Ausgelesene Angaben",
