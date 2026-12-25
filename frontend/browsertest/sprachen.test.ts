@@ -206,6 +206,29 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
       await istBenutzbar(page, code, richtung);
       await page.unrouteAll();
 
+      const frist = (art: string, tage: number) => ({
+        tag: '2026-03-09',
+        tage,
+        art,
+        dokument: { id: 'd', nummer: 1, titel: 'Reifenwechsel', besitzer: [], gemeinsam: true },
+        angabe: { id: art, bezeichnung: 'Zahlbar bis', pruefung: 'OFFEN', seite: 1 },
+      });
+      const fristen = { anzahl: 9, fristen: [frist('ZAHLUNG', -2), frist('KUENDIGUNG', 3)] };
+      const bereiche = ['RECHNUNGEN', 'KUENDIGUNGEN', 'ABHEFTEN'].map((art) => ({
+        art,
+        anzahl: 2,
+      }));
+      await page.route('**/api/ueberblick?*', (route) =>
+        route.fulfill({ json: { fristen, bereiche } }),
+      );
+      await page.route('**/api/fristen?*', (route) => route.fulfill({ json: fristen }));
+      for (const adresse of ['', '/fristen', '/rechnungen', '/vertraege']) {
+        await page.goto(`/ueberblick${adresse}?wer=alle`);
+        await expect(page.locator('app-fristenliste li')).toHaveCount(2);
+        await istBenutzbar(page, code, richtung);
+      }
+      await page.unrouteAll();
+
       await page.goto('/dokumente?wer=alle&frage=Laubbläser');
       await page
         .locator('main li')

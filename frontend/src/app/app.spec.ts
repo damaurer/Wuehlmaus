@@ -84,11 +84,12 @@ describe('App', () => {
       'Assistent',
       'Dokumente',
       'Eingang',
+      'Überblick',
       'Ablageorte',
       'Quellen',
       'Einstellungen',
     ]);
-    expect(namen('leiste')).toEqual(['Assistent', 'Dokumente', 'Eingang']);
+    expect(namen('leiste')).toEqual(['Assistent', 'Dokumente', 'Eingang', 'Überblick']);
 
     const eingang = () => seite.querySelector('app-navigation.leiste a[href="/eingang"]')!;
     expect(eingang().getAttribute('aria-label')).toBeNull();

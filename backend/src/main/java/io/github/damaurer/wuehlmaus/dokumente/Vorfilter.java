@@ -26,6 +26,14 @@ public record Vorfilter(@Nullable UUID besitzer, boolean verantwortlich) {
         return new Vorfilter(besitzer, false);
     }
 
+    /**
+     * Für Listen, die mit den eigenen Dokumenten beginnen und auch zeigen können, worum sich die Person kümmert. {@code
+     * alle} geht vor {@code verantwortlich} und das vor {@code besitzer}.
+     */
+    public static Vorfilter von(UUID ich, boolean alle, boolean verantwortlich, @Nullable UUID besitzer) {
+        return alle ? ALLE : verantwortlich ? FUER_MICH : von(besitzer == null ? ich : besitzer);
+    }
+
     /** Ohne Angabe das, worum sich die Person kümmert. {@code alle} geht vor {@code besitzer}. */
     static Vorfilter fuerHinweise(boolean alle, @Nullable UUID besitzer) {
         return alle ? ALLE : besitzer == null ? FUER_MICH : von(besitzer);

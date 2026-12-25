@@ -1,0 +1,65 @@
+<app-seite [titel]="t('bereich.ueberblick')">
+  <app-personenwahl fuerMich="danach" [wer]="wer()" (gewaehlt)="waehlePerson($event)" />
+
+  <section>
+    <h2>{{ t('ueberblick.naechste') }}</h2>
+    <p role="status">
+      @if (laedt()) {
+        {{ t('suche.wirdGeladen') }}
+      } @else if (fristen()?.anzahl === 0) {
+        {{ t('frist.leer') }}
+      }
+    </p>
+    <div role="alert">
+      @if (fehler(); as grund) {
+        <p class="hinweis">{{ t(fehlertext(grund)) }}</p>
+      }
+    </div>
+    @if (fristen(); as liste) {
+      @if (liste.anzahl) {
+        <app-fristenliste [fristen]="liste.fristen" />
+        @if (liste.anzahl > liste.fristen.length) {
+          <a app-knopf routerLink="/ueberblick/fristen" [queryParams]="{ wer: wer() }">{{
+            t('ueberblick.alleFristen', { anzahl: liste.anzahl })
+          }}</a>
+        }
+      } @else {
+        <p class="neben">{{ t('frist.woher') }}</p>
+        @if (wer() !== alle) {
+          <button type="button" app-knopf (click)="waehlePerson(alle)">
+            {{ t('frist.alleZeigen') }}
+          </button>
+        }
+      }
+    }
+  </section>
+
+  <!-- Am PC stehen die Ablageorte im Menü, am Handy ist dort kein Platz dafür. -->
+  <section [class.nur-schmal]="!bereiche().length">
+    <h2>{{ t('ueberblick.bereiche') }}</h2>
+    <ul>
+      @for (bereich of bereiche(); track bereich.adresse) {
+        <li>
+          <a [routerLink]="bereich.adresse" [queryParams]="{ wer: bereich.wer }">
+            <app-symbol [name]="bereich.symbol" />
+            <span class="text">
+              <strong>{{ t(bereich.name) }}</strong>
+              <span class="neben">{{ t(bereich.stand) }}</span>
+            </span>
+            <app-symbol name="weiter" />
+          </a>
+        </li>
+      }
+      <li class="nur-schmal">
+        <a routerLink="/ablageorte">
+          <app-symbol name="ablageorte" />
+          <span class="text">
+            <strong>{{ t('bereich.ablageorte') }}</strong>
+            <span class="neben">{{ t('ueberblick.ablageorte') }}</span>
+          </span>
+          <app-symbol name="weiter" />
+        </a>
+      </li>
+    </ul>
+  </section>
+</app-seite>

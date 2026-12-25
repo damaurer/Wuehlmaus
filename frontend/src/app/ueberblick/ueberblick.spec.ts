@@ -1,0 +1,165 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Component } from '@angular/core';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router, RouterOutlet, provideRouter } from '@angular/router';
+import { Anmeldung } from '../anmeldung/anmeldung';
+import { routes } from '../app.routes';
+
+const angabe = (id: string, bezeichnung: string | undefined, wert: string, pruefung = 'TEXT') => ({
+  id,
+  dokument: 7,
+  art: 'FRIST',
+  bezeichnung,
+  wert,
+  pruefung,
+  vomBild: pruefung === 'OFFEN',
+  personen: [],
+  gemeinsam: false,
+  zugeordnet: false,
+  seite: 2,
+  anfang: 10,
+  ende: 20,
+});
+const dokument = (nummer: number, titel: string) => ({
+  id: `d${nummer}`,
+  nummer,
+  titel,
+  absender: 'Autohaus Beispiel',
+  gemeinsam: false,
+  erstelltAm: '2026-01-02T10:00:00Z',
+  besitzer: ['Erika'],
+  original: { zustand: 'UNBEKANNT', fragen: false, ort: [], ortEntfernt: false },
+});
+const rechnung = {
+  tag: '2026-12-31',
+  tage: 6,
+  art: 'ZAHLUNG',
+  dokument: dokument(7, 'Reifenwechsel'),
+  angabe: angabe('a', 'Zahlbar bis', '31.12.2026'),
+  betrag: angabe('b', 'Zahlbetrag', '64,00 €', 'OFFEN'),
+};
+const vorbei = {
+  tag: '2026-12-23',
+  tage: -2,
+  art: 'SONSTIGE',
+  dokument: dokument(8, 'Umfrage'),
+  angabe: angabe('c', undefined, '23.12.2026'),
+};
+const leer = { fristen: { anzahl: 0, fristen: [] }, bereiche: [] };
+
+@Component({ imports: [RouterOutlet], template: '<router-outlet />' })
+class Rahmen {}
+
+describe('Überblick', () => {
+  let http: HttpTestingController;
+  let rahmen: ComponentFixture<Rahmen>;
+  const seite = () => rahmen.nativeElement as HTMLElement;
+  const text = (auswahl: string) =>
+    [...seite().querySelectorAll(auswahl)].map((e) => e.textContent?.replace(/\s+/g, ' ').trim());
+  const links = () =>
+    [...seite().querySelectorAll('main a, a')].map((a) => a.getAttribute('href') ?? '');
+
+  async function beantworte(adresse: string, antwort: object) {
+    const anfrage = await vi.waitFor(() => {
+      rahmen.detectChanges();
+      return http.expectOne((a) => a.urlWithParams === adresse);
+    });
+    anfrage.flush(antwort);
+    await new Promise((weiter) => setTimeout(weiter));
+    rahmen.detectChanges();
+  }
+
+  async function oeffne(adresse: string) {
+    await TestBed.inject(Router).navigateByUrl(adresse);
+    await beantworte('/api/personen/namen', [
+      { id: 'e', name: 'Erika' },
+      { id: 'm', name: 'Max' },
+    ]);
+  }
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter(routes)],
+    });
+    http = TestBed.inject(HttpTestingController);
+    vi.spyOn(TestBed.inject(Anmeldung), 'person').mockReturnValue({
+      id: 'e',
+      name: 'Erika',
+    } as never);
+    rahmen = TestBed.createComponent(Rahmen);
+  });
+
+  afterEach(() => http.verify());
+
+  it('zeigt die nächsten Fristen und führt zu ihrer Stelle im Dokument', async () => {
+    await oeffne('/ueberblick');
+    await beantworte('/api/ueberblick', {
+      fristen: { anzahl: 7, fristen: [vorbei, rechnung] },
+      bereiche: [
+        { art: 'RECHNUNGEN', anzahl: 1 },
+        { art: 'ABHEFTEN', anzahl: 12 },
+      ],
+    });
+
+    expect(text('app-fristenliste li')).toEqual([
+      '23. Dezember 2026Seit 2 Tagen vorbeiUmfrageFristAutohaus Beispiel · Erika',
+      '31. Dezember 2026In 6 TagenReifenwechselZahlbar bis · 64,00 €Autohaus Beispiel · Erika' +
+        'Von einem Bild abgelesen und noch nicht geprüft. Sieh im Dokument nach.',
+    ]);
+    expect(links()).toEqual([
+      '/dokumente/8?seite=2&stelle=10-20',
+      '/dokumente/7?seite=2&stelle=10-20',
+      '/ueberblick/fristen',
+      '/ueberblick/rechnungen',
+      // Diese Liste beginnt sonst mit etwas anderem, und die Zahl stimmte nicht.
+      '/eingang/abheften?wer=e',
+      '/ablageorte',
+    ]);
+    expect(text('section li a .neben')).toEqual([
+      '1 Zahlungsfrist',
+      '12 Dokumente auf Papier',
+      'Räume, Schränke und Ordner',
+    ]);
+  });
+
+  it('behält die Auswahl der Person in den Bereichen', async () => {
+    await oeffne('/ueberblick?wer=verantwortlich');
+    const knopf = seite().querySelector('[aria-pressed=true]');
+    expect(knopf?.textContent?.trim()).toBe('Für mich');
+    await beantworte('/api/ueberblick?verantwortlich=true', {
+      ...leer,
+      bereiche: [
+        { art: 'KUENDIGUNGEN', anzahl: 2 },
+        { art: 'ABHEFTEN', anzahl: 1 },
+      ],
+    });
+    expect(links()).toEqual([
+      '/ueberblick/vertraege?wer=verantwortlich',
+      '/eingang/abheften',
+      '/ablageorte',
+    ]);
+  });
+
+  it('erklärt, warum nichts dasteht, und bietet alle Dokumente an', async () => {
+    await oeffne('/ueberblick');
+    await beantworte('/api/ueberblick', leer);
+    expect(text('[role=status]')).toEqual(['Hier steht gerade nichts an.']);
+    // Ohne Bereiche bleibt nur der Weg zu den Ablageorten, und den braucht es nur am Handy.
+    expect(seite().querySelectorAll('section')[1].classList).toContain('nur-schmal');
+
+    [...seite().querySelectorAll('button')]
+      .find((k) => k.textContent?.includes('aus allen Dokumenten'))!
+      .click();
+    await beantworte('/api/ueberblick?alle=true', leer);
+    expect(text('button')).not.toContain('Fristen aus allen Dokumenten zeigen');
+  });
+
+  it('zeigt in einem Bereich nur dessen Fristen', async () => {
+    await oeffne('/ueberblick/rechnungen?wer=m');
+    await beantworte('/api/fristen?art=ZAHLUNG&besitzer=m', { anzahl: 1, fristen: [rechnung] });
+    expect(text('h1')).toEqual(['Rechnungen']);
+    expect(text('[role=status]')).toEqual(['1 Frist']);
+    expect(text('app-fristenliste a')).toEqual(['Reifenwechsel']);
+  });
+});

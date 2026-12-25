@@ -8,6 +8,7 @@ import io.github.damaurer.wuehlmaus.api.NichtGefunden;
 import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Dokument;
+import io.github.damaurer.wuehlmaus.dokumente.Vorfilter;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
@@ -74,7 +75,7 @@ public class Faktenauskunft {
             int ende) {
 
         /** Wie das Dokument oder sonst die Art sie nennt. */
-        Text was() {
+        public Text was() {
             return bezeichnung == null ? art.text() : Text.von("allgemein.wortlaut", "text", bezeichnung);
         }
     }
@@ -86,8 +87,12 @@ public class Faktenauskunft {
      */
     public record Kennung(UUID dokument, Faktart art, String gelesen) {}
 
-    /** @param personen Ids, wen es betrifft */
-    public record Fund(Kennung kennung, Dokument dokument, Faktangabe angabe, List<UUID> personen) {
+    /**
+     * @param vergleichswert unabhängig von der Schreibweise, nach einer Berichtigung der des richtigen Werts
+     * @param personen Ids, wen es betrifft
+     */
+    public record Fund(
+            Kennung kennung, String vergleichswert, Dokument dokument, Faktangabe angabe, List<UUID> personen) {
 
         /**
          * Ob die Angabe zu einer Frage nach diesen Personen gehört.
@@ -171,6 +176,38 @@ public class Faktenauskunft {
                 .stream()
                 .map(Zeile::angabe)
                 .toList();
+    }
+
+    /** Fristen, die an einem dieser Tage enden, die früheste zuerst. Fristen ohne genauen Tag sind nicht dabei. */
+    List<Fund> fristen(UUID ich, Vorfilter vorfilter, LocalDate von, LocalDate bis) {
+        List<Zeile> zeilen = jdbc.sql(ABFRAGE + """
+                         where g.art = 'frist' and length(g.vergleichswert) = 10
+                           and g.vergleichswert collate "C" between :von and :bis
+                         order by g.vergleichswert collate "C", d.nummer, g.seite, g.anfang, g.id
+                        """)
+                .param("von", von.toString())
+                .param("bis", bis.toString())
+                .query(Faktenauskunft::lies)
+                .list();
+        List<UUID> ids = zeilen.stream()
+                .map(zeile -> zeile.kennung().dokument())
+                .distinct()
+                .toList();
+        return zuDokumenten(zeilen, dokumente.finde(ich, ids, vorfilter)).stream()
+                .map(Sichtbar::fund)
+                .toList();
+    }
+
+    /** Alle Beträge und Fristen dieser Dokumente, wie sie darin aufeinanderfolgen. */
+    List<Fund> betraegeUndFristen(UUID ich, Collection<UUID> ids) {
+        List<Zeile> zeilen = jdbc.sql(ABFRAGE + """
+                         where g.dokument_id = any (:dokumente) and g.art in ('betrag', 'frist')
+                         order by g.dokument_id, g.seite, g.anfang, g.id
+                        """)
+                .param("dokumente", ids.toArray(UUID[]::new))
+                .query(Faktenauskunft::lies)
+                .list();
+        return sichtbare(ich, zeilen).stream().map(Sichtbar::fund).toList();
     }
 
     /** Fehlt etwas davon inzwischen, fehlt es auch im Ergebnis. */
@@ -300,22 +337,24 @@ public class Faktenauskunft {
     private record Sichtbar(Zeile zeile, Dokument dokument) {
 
         Fund fund() {
-            return new Fund(zeile.kennung(), dokument, zeile.angabe(), zeile.personen());
+            return new Fund(zeile.kennung(), zeile.vergleichswert(), dokument, zeile.angabe(), zeile.personen());
         }
     }
 
     /** Der Zeilenschutz lässt nichts anderes durch. Er soll aber nur das zweite Netz sein. */
     private List<Sichtbar> sichtbare(UUID ich, List<Zeile> zeilen) {
-        Map<UUID, Dokument> sichtbar =
-                dokumente
-                        .finde(
-                                ich,
-                                zeilen.stream()
-                                        .map(zeile -> zeile.kennung().dokument())
-                                        .distinct()
-                                        .toList())
-                        .stream()
-                        .collect(toMap(Dokument::id, Function.identity()));
+        return zuDokumenten(
+                zeilen,
+                dokumente.finde(
+                        ich,
+                        zeilen.stream()
+                                .map(zeile -> zeile.kennung().dokument())
+                                .distinct()
+                                .toList()));
+    }
+
+    private static List<Sichtbar> zuDokumenten(List<Zeile> zeilen, List<Dokument> dokumente) {
+        Map<UUID, Dokument> sichtbar = dokumente.stream().collect(toMap(Dokument::id, Function.identity()));
         return zeilen.stream()
                 .filter(zeile -> sichtbar.containsKey(zeile.kennung().dokument()))
                 .map(zeile -> new Sichtbar(zeile, sichtbar.get(zeile.kennung().dokument())))

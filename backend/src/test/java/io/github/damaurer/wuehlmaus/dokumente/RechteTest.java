@@ -319,6 +319,18 @@ class RechteTest {
                                     .contentType(MediaType.APPLICATION_JSON)
                                     .content("{\"aktiv\": false}")
                                     .with(csrf()))),
+                    Map.entry(
+                            "GET /api/fristen",
+                            List.of(
+                                    geheim -> get("/api/fristen?alle=true"),
+                                    geheim -> get("/api/fristen?verantwortlich=true"),
+                                    geheim -> get("/api/fristen?besitzer=" + geheim.besitzerin()))),
+                    Map.entry(
+                            "GET /api/ueberblick",
+                            List.of(
+                                    geheim -> get("/api/ueberblick?alle=true"),
+                                    geheim -> get("/api/ueberblick?verantwortlich=true"),
+                                    geheim -> get("/api/ueberblick?besitzer=" + geheim.besitzerin()))),
                     Map.entry("GET /api/neuigkeiten", List.of(geheim -> get("/api/neuigkeiten"))),
                     Map.entry("GET /api/vorschlaege/anzahl", List.of(geheim -> get("/api/vorschlaege/anzahl"))),
                     // Die Einordnung gibt es nicht. Dass es eine andere gibt, erfährt nur die Besitzerin.
@@ -645,6 +657,10 @@ class RechteTest {
                 insert into fakt (id, dokument_id, seite, anfang, ende, art, bezeichnung, wert, vergleichswert, pruefung)
                 values (?, ?, 1, 0, 5, 'sonstiges', 'Tier', 'Zaunk', 'ZAUNK', 'text')
                 """, dokument, dokument);
+        daten.aendere("""
+                insert into fakt (dokument_id, seite, anfang, ende, art, bezeichnung, wert, vergleichswert, pruefung)
+                select ?, 1, 0, 5, 'frist', 'Zahlbar bis', 'Zaunk', (current_date + 2)::text, 'text'
+                """, dokument);
         daten.aendere("""
                 insert into faktpruefung (dokument_id, art, gelesen, wert, vergleichswert)
                 values (?, 'sonstiges', 'ZAUNK', 'Zaunk', 'ZAUNK')
