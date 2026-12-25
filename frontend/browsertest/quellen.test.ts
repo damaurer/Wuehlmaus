@@ -15,7 +15,7 @@ test('Ordner für Scanner und Downloads hinzufügen, abschalten und im Chat wied
   const bestand = page
     .getByRole('listitem')
     .filter({ hasText: 'Ordner mit vorhandenen Dokumenten' });
-  await expect(bestand.getByText(/^\d+ Dokumente/)).toBeVisible();
+  await expect(bestand.getByText(/^\d+ Dokumente, neu/)).toBeVisible();
 
   await page.getByRole('button', { name: 'Quelle hinzufügen' }).click();
   await page.getByLabel('Name', { exact: true }).fill(scanner);
