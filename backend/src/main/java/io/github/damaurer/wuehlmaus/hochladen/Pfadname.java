@@ -2,6 +2,7 @@ package io.github.damaurer.wuehlmaus.hochladen;
 
 import io.github.damaurer.wuehlmaus.dokumente.Namen;
 import io.github.damaurer.wuehlmaus.einlesen.Dateiname;
+import java.io.File;
 import java.util.Arrays;
 import java.util.List;
 
@@ -40,9 +41,16 @@ final class Pfadname {
     /** So darf sie in der Ablage heißen. */
     static String datei(String pfad) {
         List<String> teile = teile(pfad);
-        String name = Namen.bereinigter(teile.isEmpty() ? "" : teile.getLast());
-        int zuViel = name.codePointCount(0, name.length()) - HOECHSTENS;
-        return zuViel <= 0 ? name : name.substring(name.offsetByCodePoints(0, zuViel));
+        String bereinigt =
+                Namen.bereinigter(teile.isEmpty() ? "" : teile.getLast()).replaceAll("\\.{2,}", ".");
+        int zuViel = bereinigt.codePointCount(0, bereinigt.length()) - HOECHSTENS;
+        // Der Name kommt von Fremden. Das hier hält auch dann noch, wenn sich das Bereinigen einmal ändert.
+        String name = new File(zuViel <= 0 ? bereinigt : bereinigt.substring(bereinigt.offsetByCodePoints(0, zuViel)))
+                .getName();
+        if (name.contains("..")) {
+            throw new IllegalStateException("Dieser Name führt aus dem Ordner hinaus");
+        }
+        return name;
     }
 
     static boolean istArchiv(String pfad) {
