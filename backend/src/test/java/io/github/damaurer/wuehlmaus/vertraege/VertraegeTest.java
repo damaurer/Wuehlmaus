@@ -56,6 +56,9 @@ class VertraegeTest {
         heute = LocalDate.now(uhr);
         erika = daten.person("Erika " + UUID.randomUUID());
         max = daten.person("Max " + UUID.randomUUID());
+        // Gemeinsame Verträge aus anderen Tests stünden hier mit in den Listen.
+        aendere("delete from fakt where art = 'vertrag'");
+        aendere("update dokument set dokumenttyp_id = null");
     }
 
     /** Sonst zählen die Summen anderer Tests diese Verträge mit. */

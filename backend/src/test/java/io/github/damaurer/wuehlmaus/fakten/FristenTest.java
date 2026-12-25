@@ -230,6 +230,7 @@ class FristenTest {
     @Test
     void verborgeneDokumenteAendernKeineZahl() {
         String vorher = text(erika, "/api/ueberblick?alle=true");
+        String vorherMeine = text(erika, "/api/ueberblick");
         List<UUID> verborgene = List.of(dokument(erika, "Rechnung"), dokument(erika, "Vertrag"));
         frist(verborgene.getFirst(), "Zahlbar bis", heute.plusDays(1));
         frist(verborgene.getLast(), "Kündigung bis", heute.plusDays(1));
@@ -243,8 +244,12 @@ class FristenTest {
                             verborgene.getLast().toString());
         }
         assertThat(text(erika, "/api/ueberblick?alle=true")).isEqualTo(vorher);
-        assertThat(api(erika, "/api/ueberblick")).bodyJson().isLenientlyEqualTo("""
-                {"fristen": {"anzahl": 0, "fristen": []}, "bereiche": []}""");
+        // Verträge aus anderen Tests, die allen gehören, stehen vorher wie nachher darin.
+        assertThat(text(erika, "/api/ueberblick")).isEqualTo(vorherMeine);
+        assertThat(api(erika, "/api/ueberblick"))
+                .bodyJson()
+                .extractingPath("$.fristen.anzahl")
+                .isEqualTo(0);
         assertThat(meldung(erika, Instant.EPOCH)).isEmpty();
         assertThat(meldung(max, Instant.EPOCH)).isPresent();
     }

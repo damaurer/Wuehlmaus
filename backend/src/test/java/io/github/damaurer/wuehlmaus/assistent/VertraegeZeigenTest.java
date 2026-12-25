@@ -44,6 +44,9 @@ class VertraegeZeigenTest {
         daten = new Testdokumente(jdbc);
         erika = daten.person("Erika " + UUID.randomUUID());
         heute = LocalDate.now(uhr);
+        // Gemeinsame Verträge aus anderen Tests stünden hier mit in den Listen.
+        aendere("delete from fakt where art = 'vertrag'");
+        aendere("update dokument set dokumenttyp_id = null");
     }
 
     @AfterEach
