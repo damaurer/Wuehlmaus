@@ -133,7 +133,7 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
       await istBenutzbar(page, code, richtung);
 
       await page.goto('/ablageorte');
-      await page.locator('main button').last().click();
+      await page.locator('main button:not(header button)').last().click();
       await page.locator('main input[name=name]').fill(`Haus ${code} ${Date.now()}`);
       await page.locator('main button[type=submit]').click();
       await page.locator('main button.ort').last().click();
