@@ -292,7 +292,10 @@ class AntwortgueteLauf {
                             e.frage().frage(),
                             e.frage().von(),
                             e.frage().antwort(),
-                            e.antwort().text().replaceAll("\\s+", " "),
+                            e.antwort().text().replaceAll("\\s+", " ")
+                                    + (e.antwort().hinweis() == null
+                                            ? ""
+                                            : " (" + e.antwort().hinweis().schluessel() + ")"),
                             e.quellen(),
                             e.falsch(),
                             e.antwort().unbelegt().stream()

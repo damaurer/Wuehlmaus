@@ -1,5 +1,6 @@
 package io.github.damaurer.wuehlmaus.assistent;
 
+import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.assistent.Fragedeutung.Suchauftrag;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -27,8 +28,14 @@ import tools.jackson.databind.json.JsonMapper;
  * @param belege nur die zitierten Zeilen. Andere Nummern gelten nicht als belegt, auch wenn sie in den
  *     Textstellen vorkommen
  * @param gerechnet was die App ausgerechnet hat, sonst leer
+ * @param hinweis was an der Antwort zweifelhaft ist
  */
-record Ersatzantwort(boolean auftrag, String text, Vorlage belege, String gerechnet) {
+record Ersatzantwort(
+        boolean auftrag,
+        String text,
+        Vorlage belege,
+        String gerechnet,
+        @Nullable Text hinweis) {
 
     static final String ANWEISUNG = """
             Du bist der Assistent der Wühlmaus, einer Dokumentenverwaltung für einen Haushalt. Du bekommst \
@@ -120,7 +127,7 @@ record Ersatzantwort(boolean auftrag, String text, Vorlage belege, String gerech
         if (belege.leer()
                 && (gelesen.art().equals("auftrag")
                         || gelesen.art().equals("frage") && auftrag != null && klingtNachAuftrag(auftrag))) {
-            return Optional.of(new Ersatzantwort(true, "", Vorlage.LEER, ""));
+            return Optional.of(new Ersatzantwort(true, "", Vorlage.LEER, "", null));
         }
         // Manche Frage hält das Modell für einen Gruß. Nennt es dabei eine Nummer, braucht sie einen Beleg.
         return Optional.of(
@@ -128,8 +135,8 @@ record Ersatzantwort(boolean auftrag, String text, Vorlage belege, String gerech
                                 && belege.leer()
                                 && new Zahlen("").angaben(gelesen.antwort()).isEmpty()
                         ? new Ersatzantwort(
-                                false, Quellen.entferne(gelesen.antwort()).strip(), belege, "")
-                        : zurFrage(gelesen, belege, auftrag == null ? "" : fehlendeWoerter(auftrag.text(), vorlage)));
+                                false, Quellen.entferne(gelesen.antwort()).strip(), belege, "", null)
+                        : zurFrage(gelesen, belege, auftrag == null ? null : fehlendeWoerter(auftrag.text(), vorlage)));
     }
 
     /** Das Modell erkennt nicht jeden. Nach „Dokument 12 kann weg“ wäre „nichts gefunden“ irreführend. */
@@ -141,26 +148,29 @@ record Ersatzantwort(boolean auftrag, String text, Vorlage belege, String gerech
                 && !SUCHE.matcher(text).lookingAt();
     }
 
-    private static Ersatzantwort zurFrage(Antwort antwort, Vorlage zitiert, String fehlendeWoerter) {
+    private static Ersatzantwort zurFrage(Antwort antwort, Vorlage zitiert, @Nullable Text zweifel) {
         String text = Quellen.entferne(antwort.antwort()).strip();
         if (zitiert.leer() || text.isEmpty() || NUR_WIEDERHOLT.matcher(text).lookingAt()) {
-            return new Ersatzantwort(false, Antwortpruefung.NICHTS_GEFUNDEN, Vorlage.LEER, "");
+            return new Ersatzantwort(false, Antwortpruefung.NICHTS_GEFUNDEN, Vorlage.LEER, "", null);
         }
-        Vorlage belege = passende(zitiert, text + "\n" + String.join("\n", antwort.werte()));
-        Rechnung rechnung = rechne(antwort, belege);
+        Rechnung rechnung = rechne(antwort, zitiert);
+        Vorlage belege = passende(zitiert, rechnung == null ? text : text + "\n" + rechnung.weg());
+        Text hinweis = zweifel;
         if (rechnung != null) {
             String fertig = "%s (%s)".formatted(rechnung.ergebnis(), rechnung.weg());
             text = text.contains(PLATZHALTER)
                     ? text.replaceFirst(PLATZHALTER + "(?: ?(?:€|EUR|Euro|kWh))?", Matcher.quoteReplacement(fertig))
-                    : text + " Ausgerechnet: " + fertig;
+                    : text + "\n= " + fertig;
         } else if (text.contains(PLATZHALTER)) {
-            text = "Das kann ich nicht sicher ausrechnen.";
+            text = "";
+            hinweis = Text.von("chat.hinweis.nichtGerechnet");
         }
         return new Ersatzantwort(
                 false,
-                text + "\n" + zitiert(belege) + fehlendeWoerter,
+                (text + "\n" + zitiert(belege)).strip(),
                 belege,
-                rechnung == null ? "" : rechnung.ergebnis());
+                rechnung == null ? "" : rechnung.ergebnis(),
+                hinweis);
     }
 
     /** Das Modell zitiert gern auch Ähnliches. Es bleibt nur, was eine Zahl der Antwort belegt, sofern es das gibt. */
@@ -202,7 +212,7 @@ record Ersatzantwort(boolean auftrag, String text, Vorlage belege, String gerech
     }
 
     /** Gibt es die gesuchte Versicherung nicht, nennt das Modell gern den Beitrag einer anderen. */
-    private static String fehlendeWoerter(String gesucht, Vorlage vorlage) {
+    private static @Nullable Text fehlendeWoerter(String gesucht, Vorlage vorlage) {
         String gelesen = vorlage.alles().toLowerCase(Locale.GERMAN);
         String fehlen = LANGES_WORT
                 .matcher(gesucht)
@@ -212,9 +222,7 @@ record Ersatzantwort(boolean auftrag, String text, Vorlage belege, String gerech
                 .distinct()
                 .map(wort -> "„" + wort + "“")
                 .collect(Collectors.joining(", "));
-        return fehlen.isEmpty()
-                ? ""
-                : "\nPrüfe, ob das wirklich passt. In den gelesenen Stellen kommt nicht vor: " + fehlen + ".";
+        return fehlen.isEmpty() ? null : Text.von("chat.hinweis.kommtNichtVor", "woerter", fehlen);
     }
 
     /**

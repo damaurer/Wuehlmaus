@@ -2,6 +2,7 @@ package io.github.damaurer.wuehlmaus.assistent;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.assistent.Fragedeutung.Suchauftrag;
 import java.util.List;
 import java.util.Map;
@@ -126,10 +127,10 @@ class ErsatzantwortTest {
         String antwort =
                 antwort("frage", List.of(zitat(1, "Wasser 318,25 EUR")), "keine", List.of(), "Es sind 318,25 EUR.");
         assertThat(lies(antwort, "Was kostet die Rechtsschutzversicherung?", Set.of())
-                        .text())
-                .endsWith("kommt nicht vor: „Rechtsschutzversicherung“.");
-        assertThat(lies(antwort, "Was kosten die Abfallgebühren?", Set.of()).text())
-                .endsWith("„Wasser 318,25 EUR“ [1]");
+                        .hinweis())
+                .isEqualTo(Text.von("chat.hinweis.kommtNichtVor", "woerter", "„Rechtsschutzversicherung“"));
+        assertThat(lies(antwort, "Was kosten die Abfallgebühren?", Set.of()).hinweis())
+                .isNull();
     }
 
     @Test
@@ -145,12 +146,13 @@ class ErsatzantwortTest {
 
         // Was das Modell selbst rechnet, bleibt markiert, solange es nicht stimmt.
         Ersatzantwort selbst = lies(antwort("frage", zitate, "summe", werte, "Zusammen 349,40 EUR."));
-        assertThat(selbst.text()).contains("Ausgerechnet: 350,40 EUR (171,60 EUR + 178,80 EUR)");
+        assertThat(selbst.text()).contains("= 350,40 EUR (171,60 EUR + 178,80 EUR)");
         assertThat(markiert(selbst)).containsExactly("349,40");
 
         Ersatzantwort erfunden =
                 lies(antwort("frage", zitate, "summe", List.of("171,60 EUR", "9,00 EUR"), "Zusammen ERGEBNIS."));
-        assertThat(erfunden.text()).startsWith("Das kann ich nicht sicher ausrechnen.");
+        assertThat(erfunden.text()).startsWith("„Abfallgebühr | 171,60 EUR“ [1]");
+        assertThat(erfunden.hinweis()).isEqualTo(Text.von("chat.hinweis.nichtGerechnet"));
     }
 
     @Test
@@ -187,7 +189,7 @@ class ErsatzantwortTest {
     @Test
     void einAuftragHatKeinenText() {
         assertThat(lies(antwort("auftrag", List.of(), "keine", List.of(), "Ist erledigt.")))
-                .isEqualTo(new Ersatzantwort(true, "", Vorlage.LEER, ""));
+                .isEqualTo(new Ersatzantwort(true, "", Vorlage.LEER, "", null));
         assertThat(lies(antwort(
                                 "auftrag",
                                 List.of(zitat(1, "Wasser 318,25 EUR")),

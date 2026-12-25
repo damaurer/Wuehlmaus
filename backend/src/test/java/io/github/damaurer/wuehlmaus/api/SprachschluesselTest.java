@@ -31,6 +31,7 @@ class SprachschluesselTest {
     /** Hier geht deutscher Text an das LLM oder ist seine Antwort, oder er beschreibt eine Bibliothek. */
     private static final Set<String> FUER_DAS_LLM = Set.of(
             "Antworten.java",
+            "Ersatzantwort.java",
             "Antwortpruefung.java",
             "Grundlagen.java",
             "Textlaenge.java",

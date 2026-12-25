@@ -1035,6 +1035,8 @@
   "chat.hinweis.beendet": "Die Wühlmaus wurde gerade beendet.",
   "chat.hinweis.leereAntwort": "Das LLM hat nichts geantwortet. Stelle die Frage noch einmal oder anders.",
   "chat.hinweis.keineAntwort": "Das LLM hat nicht geantwortet. Versuche es gleich noch einmal.",
+  "chat.hinweis.kommtNichtVor": "Prüfe, ob das wirklich passt. In den gelesenen Stellen kommt nicht vor: {woerter}.",
+  "chat.hinweis.nichtGerechnet": "Das lässt sich nicht sicher ausrechnen. Die Werte stehen oben.",
   "chat.hinweis.zuLang": "Die Antwort wurde zu lang.",
   "chat.hinweis.nichtMehrVerfuegbar": "Diese Antwort ist nicht mehr verfügbar.",
   "chat.hinweis.nichtGespeichert": "Die Antwort ließ sich nicht speichern.",

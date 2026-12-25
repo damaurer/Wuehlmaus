@@ -228,7 +228,7 @@ class Antworten implements SmartLifecycle {
                 a.text(),
                 a.auftrag() ? funktionskatalog.rueckfrage() : null,
                 Zustand.FERTIG,
-                null,
+                a.hinweis(),
                 true,
                 a.belege(),
                 lesestoff.bekannt() + "\n" + a.gerechnet()));

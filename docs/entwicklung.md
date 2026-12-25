@@ -1064,11 +1064,11 @@ So gut wie alles, was die App kann, soll auch per Nachricht gehen. Der `Funktion
 
 - **Weniger zu lesen:** höchstens 3.750 Zeichen Textstellen, rund 1.500 Token, und nur die vorige Runde des Gesprächs (`Grundlage.ersatz`).
 - **Festes Format:** erst wörtliche Zitate mit der Nummer des Dokuments, zuletzt ein kurzer Satz (`Ersatzantwort.SCHEMA`). Steht keines der Zitate wirklich in den Textstellen, hat es nichts gefunden. Dasselbe gilt, wenn im zitierten Dokument keines der Jahre vorkommt, nach denen gefragt ist.
-- **Zitate sichtbar:** Sie stehen unter der Antwort. Nimmt das Modell die falsche Zeile, fällt das am Datum oder an der Bezeichnung daneben auf. Kommt ein langes Wort der Frage in keiner Textstelle vor, steht auch das dabei.
+- **Zitate sichtbar:** Sie stehen unter der Antwort. Nimmt das Modell die falsche Zeile, fällt das am Datum oder an der Bezeichnung daneben auf. Kommt ein langes Wort der Frage in keiner Textstelle vor, steht auch das als Hinweis dabei. Gezeigt werden nur Zitate, die eine Zahl der Antwort belegen, sofern es solche gibt.
 - **Strenger geprüft:** Als belegt gelten nur Nummern aus den Zitaten, nicht aus allen Textstellen. Die Quellen ergeben sich aus den Zitaten.
 - **Kein Nachdenken:** Fängt das Modell trotz Schema damit an, bleibt für die Antwort kein Platz. Das verhindert `--logit-bias` in `compose.yaml`. Die Nummer darin gehört zu diesem Modell und ist bei einem anderen neu zu ermitteln.
 - **Gerechnet wird im Backend:** Das Modell nennt nur Werte und ob sie zu addieren oder abzuziehen sind. `Rechnung` verlangt, dass jeder im Zitat steht und alle dieselbe Einheit haben, und zeigt den Rechenweg.
-- **Unklare Aufträge:** Was der [Funktionskatalog](#funktionen-im-chat) nicht erkennt, kann trotzdem einer sein. Hält das Modell eine Nachricht dafür und zitiert nichts, fragt die App nach. Ausgelöst wird dadurch nie etwas.
+- **Unklare Aufträge:** Was der [Funktionskatalog](#funktionen-im-chat) nicht erkennt, kann trotzdem einer sein. Hält das Modell eine Nachricht dafür und zitiert nichts, fragt die App nach, ebenso bei einem Satz ohne Fragezeichen und Fragewort, zu dem es nichts findet. Ausgelöst wird dadurch nie etwas.
 - **Erst fertig, dann sichtbar:** Seine Antwort erscheint am Stück, weil sie vorher geprüft wird.
 - **Gekennzeichnet:** `nachricht.ersatzmodell`, dazu der Hinweis aus `GET /api/zustand`, solange es einspringt.
 
