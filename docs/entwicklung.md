@@ -1209,7 +1209,7 @@ Wer die App öffnet oder zu ihr zurückkehrt, sieht oben je Bereich höchstens e
 
 Steht der ganze Text eines Dokuments fest, sucht das Modul `fakten` darin nach Angaben, die man später nachschlagen will. Jede liegt mit Seite und Stelle in der Tabelle `fakt`:
 
-1. **`Mustersuche`** (Auftrag `fakten_muster`) findet IBAN, Steuer-Identifikationsnummer und Steuernummer mit festen Mustern (`Muster`) und rechnet die Prüfziffern nach (`Pruefziffern`). Das geht ohne LLM. Bei einer [E-Rechnung](#e-rechnungen) übernimmt sie hier auch deren Daten.
+1. **`Mustersuche`** (Auftrag `fakten_muster`) findet IBAN, Steuer-Identifikationsnummer und Steuernummer mit festen Mustern (`Muster`) und rechnet die Prüfziffern nach (`Pruefziffern`). Das geht ohne LLM. In Steuerbescheiden findet `Bescheiddatum` ebenso den Tag, an dem die [Einspruchsfrist](#einspruchsfrist) hängt. Bei einer [E-Rechnung](#e-rechnungen) übernimmt sie hier auch deren Daten.
 2. **`Auslesen`** (Auftrag `fakten_auslesen`) legt den Text dem LLM vor, nie dem Ersatzmodell, bis zu 4.000 Zeichen je Auftrag und höchstens 25 Teile. Es nennt weitere Nummern, Beträge und Fristen und schreibt ab, wem die gefundenen Nummern gehören.
 3. **`Pruefung`** übernimmt davon nur, was wörtlich im Text steht. `Fakten` vergleicht das beim Speichern noch einmal mit der Seite.
 
@@ -1246,8 +1246,8 @@ Der Bereich zeigt, was als Nächstes ansteht: die nächsten fünf Fristen und da
 - **Erledigt** ist eine Frist, sobald es jemand antippt, und zwar für alle, die das Dokument sehen. Sie fehlt dann in Listen, Zahlen und Hinweisen und steht unter „Erledigte zeigen“, von wo sie sich wieder öffnen lässt. `Fristerledigung` speichert das in `frist_erledigt`, am Dokument und am abgelesenen Tag statt am Fakt. Es gilt deshalb auch nach neuem Lesen und nach einer Berichtigung. Im [Verlauf](#verlauf) steht es als `frist_erledigt`.
 - **Offene Rechnungen:** Sagt niemand, dass bezahlt ist, gilt eine Zahlungsfrist als offen, bis sie eine Woche vorbei ist. Das steht auch über der Liste.
 - **Von einem Bild abgelesen:** Solange es niemand geprüft hat, steht bei der Frist der Ausschnitt aus dem Bild (`app-faktkarte`), mit „Bestätigen“ und „Berichtigen“. Geladen wird er erst, wenn er zu sehen ist.
-- **In den Kalender:** `Kalenderdatei` schreibt eine Frist als ganzen Tag nach RFC 5545, mit einer Erinnerung um 9 Uhr, bei Kündigungen 14 Tage vorher, sonst 3. Dieselbe Frist hat immer dieselbe `UID`, damit ein Kalender sie beim zweiten Mal ersetzt. Die Datei enthält nur Angaben aus dem Dokument und dessen Adresse in der Wühlmaus, keine eigenen Sätze.
-- **Google Kalender:** Dessen App für Android öffnet Kalenderdateien nach mehreren Berichten nicht. Der zweite Knopf ist deshalb ein Link auf `calendar.google.com`, den die App von Google übernimmt. Er enthält Bezeichnung, Titel und Tag, sonst nichts, und geht erst beim Antippen vom Gerät der Person aus hinaus. Eine Erinnerung lässt sich darin nicht vorgeben. Beides steht über der Liste.
+- **In den Kalender:** `Kalenderdatei` schreibt eine Frist als ganzen Tag nach RFC 5545, mit einer Erinnerung um 9 Uhr, bei Kündigungen 14 Tage vorher, sonst 3. Nur die [Einspruchsfrist](#einspruchsfrist) steht schon vor ihrem Ende im Kalender. Dieselbe Frist hat immer dieselbe `UID`, damit ein Kalender sie beim zweiten Mal ersetzt. Die Datei enthält nur Angaben aus dem Dokument und dessen Adresse in der Wühlmaus, keine eigenen Sätze.
+- **Google Kalender:** Dessen App für Android öffnet Kalenderdateien nach mehreren Berichten nicht. Der zweite Knopf ist deshalb ein Link auf `calendar.google.com`, den die App von Google übernimmt. Er enthält Bezeichnung, Titel und Tag, beim Einspruch auch das Ende der Frist, sonst nichts, und geht erst beim Antippen vom Gerät der Person aus hinaus. Eine Erinnerung lässt sich darin nicht vorgeben. Beides steht über der Liste.
 - **Betrag:** Er steht nur dabei, wenn das Dokument genau einen Tag zum Zahlen und genau einen passenden Betrag nennt. Bei Raten oder Skonto fehlt er. Gutschriften und Rechnungen über null Euro erscheinen nicht.
 - **Vorfilter:** Am Anfang stehen die eigenen und gemeinsamen Dokumente. „Für mich“ zeigt, worum sich die Person [kümmert](#verantwortliche), „Alle“ alles, was sie sehen darf. Gezählt wird immer im Namen der Person, verborgene Dokumente verändern keine Zahl.
 - **Hinweis an Verantwortliche:** `EndendeFristen` meldet sich in den [Neuigkeiten](#neuigkeiten), sobald eine Frist in höchstens sieben Tagen endet. Was später endet, schlägt `NeueFristen` gleich für den Kalender vor, sobald es gelesen ist.
@@ -1259,6 +1259,24 @@ Der Bereich zeigt, was als Nächstes ansteht: die nächsten fünf Fristen und da
 | `GET /fristen`                                      | Höchstens 200 offene Fristen, mit `art` nur die einer Art, mit `erledigt` die erledigten, mit `neuSeit` nur, was `NeueFristen` gemeldet hat |
 | `PUT /dokumente/{nummer}/fristen/{angabe}/erledigt` | Als erledigt kennzeichnen oder wieder öffnen                                                                                                |
 | `GET /dokumente/{nummer}/fristen/{angabe}/kalender` | Die Kalenderdatei                                                                                                                           |
+| `PUT /dokumente/{nummer}/bereitstellung`            | Der Tag, an dem ein Bescheid zum Abruf bereitstand, leer nimmt ihn zurück                                                                   |
+| `GET /bundesland`, `PUT /bundesland`                | Das Bundesland für die Feiertage                                                                                                            |
+
+### Einspruchsfrist
+
+Steht in einem Steuerbescheid sein Datum, rechnet `Einspruchsfrist` aus, bis wann ein Einspruch möglich ist. Das ist fester Code, das LLM ist daran nicht beteiligt. Paragrafen und Rechtsstand stehen in der Klasse. Ändert sich das Recht, ändern sich dort beide Angaben und `EinspruchsfristTest`.
+
+| Bescheid              | Gilt als bekannt gegeben                                                            | Ende                                     |
+| --------------------- | ----------------------------------------------------------------------------------- | ---------------------------------------- |
+| mit der Post          | am vierten Tag nach dem Datum, am Wochenende oder Feiertag erst am nächsten Werktag | einen Monat später, ebenfalls verschoben |
+| elektronisch abgeholt | am vierten Tag nach der Bereitstellung, ohne Verschiebung                           | ebenso                                   |
+
+- **Lieber zu früh:** Wo etwas unklar ist, rechnet die App mit dem früheren Ende, nennt den Grund und bittet um die fehlende Angabe (`Fristen.Zweifel`). Das gilt für ein Datum von einem Bild, das niemand geprüft hat, für mehrere mögliche Tage, einen fehlenden Tag der Bereitstellung und ein fehlendes Bundesland. Kommt der Bescheid nach dem vermuteten Tag an, kann die Frist länger sein. Das rechnet die App nicht.
+- **Elektronisch oder Post:** Eine Datei mit eigenem Text gilt als elektronisch, ein Scan oder Foto als Brief. Wer den Tag der Bereitstellung einträgt, legt sich damit auf elektronisch fest. Ob sich auch dort die Bekanntgabe auf den nächsten Werktag verschiebt, ließ sich nicht an amtlicher Stelle klären, deshalb verschiebt die App nur das Ende.
+- **Feiertage:** `Feiertage` rechnet sie je Bundesland aus. Die App fragt einmal nach dem Bundesland, ändern lässt es sich unter „Einstellungen“, und es gilt für alle. Feiertage, die nur in einem Teil eines Landes gelten, zählen nicht. Dadurch endet die Frist höchstens zu früh. Personen lesen das Bundesland mit der Funktion `bundesland()`, an die Tabelle `einstellung` kommen sie nicht heran.
+- **Nur seit 2025:** Für ältere Bescheide galt eine andere Regel, ihre Fristen sind vorbei. Sie erscheinen nicht.
+- **Kalender:** Der Eintrag liegt sieben Tage vor dem Ende, mit einer Erinnerung am selben Tag. Das Ende steht im Titel.
+- **Anzeige:** `app-einspruch` zeigt Datum mit Bildausschnitt, Bekanntgabe, Ende und immer „Keine Rechtsauskunft“ mit dem Rechtsstand.
 
 ## Hintergrundarbeit
 

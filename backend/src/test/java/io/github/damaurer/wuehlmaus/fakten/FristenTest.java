@@ -3,6 +3,7 @@ package io.github.damaurer.wuehlmaus.fakten;
 import static io.github.damaurer.wuehlmaus.personen.Testanmeldung.angemeldet;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
 import com.jayway.jsonpath.JsonPath;
 import io.github.damaurer.wuehlmaus.Datenbankcontainer;
@@ -13,6 +14,8 @@ import io.github.damaurer.wuehlmaus.dokumente.Vorfilter;
 import io.github.damaurer.wuehlmaus.fakten.Fristen.Frist;
 import io.github.damaurer.wuehlmaus.fakten.Fristen.Fristart;
 import io.github.damaurer.wuehlmaus.fakten.Fristen.Fristenliste;
+import io.github.damaurer.wuehlmaus.fakten.Fristen.Rechenweg;
+import io.github.damaurer.wuehlmaus.fakten.Fristen.Zweifel;
 import io.github.damaurer.wuehlmaus.neuigkeiten.Neuigkeitenquelle.Meldung;
 import io.github.damaurer.wuehlmaus.personen.Person.Rolle;
 import java.nio.charset.StandardCharsets;
@@ -20,6 +23,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -35,6 +39,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
@@ -84,6 +89,7 @@ class FristenTest {
     @AfterEach
     void raeumeAuf() {
         aendere("delete from fakt where dokument_id = any (?)", (Object) angelegt.toArray(UUID[]::new));
+        aendere("delete from einstellung where schluessel = 'bundesland'");
         aendere("delete from verantwortung where person_id = any (?)", (Object) new UUID[] {erika, max});
     }
 
@@ -395,6 +401,156 @@ class FristenTest {
                 .hasStatus(404);
     }
 
+    @Test
+    void rechnetDieEinspruchsfristAusUndZeigtDenWeg() {
+        // Vor drei Wochen, damit die Frist in jedem Fall noch läuft.
+        LocalDate tag = heute.minusDays(21);
+        bescheid(true, tag);
+        Frist frist = eigene(Fristart.EINSPRUCH).fristen().getFirst();
+        Einspruchsfrist ohneLand = Einspruchsfrist.nachBrief(tag, null);
+        assertThat(frist.tag()).isEqualTo(ohneLand.ende());
+        assertThat(frist.angabe().wert()).isEqualTo(tag.toString());
+        assertThat(frist.rechenweg())
+                .isEqualTo(new Rechenweg(
+                        tag,
+                        false,
+                        null,
+                        ohneLand.bekanntgabe(),
+                        frist.rechenweg().kalendertag(),
+                        List.of(Zweifel.UNGEPRUEFT, Zweifel.BUNDESLAND_FEHLT),
+                        Einspruchsfrist.RECHTSSTAND));
+        assertThat(eigene(null).fristen()).containsExactly(frist);
+
+        // Mit Bundesland und geprüftem Datum steht alles fest.
+        assertThat(aendereApi("/api/bundesland", "{\"land\": \"SACHSEN\"}")).hasStatus(204);
+        assertThat(api(max, "/api/bundesland")).bodyJson().isLenientlyEqualTo("{\"land\": \"SACHSEN\"}");
+        String richtig = tag.plusDays(1).toString();
+        aendere(
+                "insert into faktpruefung (dokument_id, art, gelesen, wert, vergleichswert) values (?, 'bescheiddatum', ?, ?, ?)",
+                frist.dokument().id(),
+                tag.toString(),
+                richtig,
+                richtig);
+        Frist sicher = eigene(Fristart.EINSPRUCH).fristen().getFirst();
+        assertThat(sicher.rechenweg().zweifel()).isEmpty();
+        assertThat(sicher.tag())
+                .isEqualTo(Einspruchsfrist.nachBrief(tag.plusDays(1), Bundesland.SACHSEN)
+                        .ende());
+    }
+
+    @Test
+    void beiMehrerenTagenZaehltDerFruehesteBisJemandNachsieht() {
+        UUID dokument = bescheid(true, heute.minusDays(5), heute.minusDays(12));
+        Frist frist = eigene(null).fristen().getFirst();
+        assertThat(frist.tag())
+                .isEqualTo(Einspruchsfrist.nachBrief(heute.minusDays(12), null).ende());
+        assertThat(frist.rechenweg().zweifel()).contains(Zweifel.MEHRERE_TAGE);
+
+        String geprueft = heute.minusDays(5).toString();
+        aendere(
+                "insert into faktpruefung (dokument_id, art, gelesen, wert, vergleichswert) values (?, 'bescheiddatum', ?, ?, ?)",
+                dokument,
+                geprueft,
+                geprueft,
+                geprueft);
+        Frist danach = eigene(null).fristen().getFirst();
+        assertThat(danach.tag())
+                .isEqualTo(Einspruchsfrist.nachBrief(heute.minusDays(5), null).ende());
+        assertThat(danach.rechenweg().zweifel()).containsExactly(Zweifel.BUNDESLAND_FEHLT);
+    }
+
+    /** Sonst verschwände sie, obwohl sie vielleicht noch läuft. */
+    @Test
+    void bleibtStehenSolangeSieNachDemSpaeterenTagNochLaeuft() {
+        bescheid(true, heute.minusDays(60), heute.minusDays(10));
+        assertThat(eigene(null).fristen())
+                .extracting(Frist::tag)
+                .containsExactly(
+                        Einspruchsfrist.nachBrief(heute.minusDays(60), null).ende());
+    }
+
+    @Test
+    void elektronischZaehltDerTagDerBereitstellung() {
+        LocalDate tag = heute.minusDays(10);
+        UUID dokument = bescheid(false, tag);
+        Frist vermutet = eigene(null).fristen().getFirst();
+        assertThat(vermutet.tag())
+                .isEqualTo(Einspruchsfrist.nachDatenabruf(tag, null).ende());
+        assertThat(vermutet.rechenweg().zweifel())
+                .containsExactly(Zweifel.BEREITSTELLUNG_FEHLT, Zweifel.BUNDESLAND_FEHLT);
+
+        String adresse = "/api/dokumente/" + nummer(dokument) + "/bereitstellung";
+        assertThat(aendereApi(adresse, "{\"tag\": \"" + heute.minusDays(8) + "\"}"))
+                .hasStatus(204);
+        Frist bekannt = eigene(null).fristen().getFirst();
+        assertThat(bekannt.tag())
+                .isEqualTo(
+                        Einspruchsfrist.nachDatenabruf(heute.minusDays(8), null).ende());
+        assertThat(bekannt.rechenweg().bereitgestellt()).isEqualTo(heute.minusDays(8));
+        assertThat(bekannt.rechenweg().zweifel()).containsExactly(Zweifel.BUNDESLAND_FEHLT);
+
+        assertThat(aendereApi(adresse, "{\"tag\": \"" + heute.plusDays(1) + "\"}"))
+                .hasStatus(400);
+        assertThat(aendereApi(adresse, "{\"tag\": \"2024-12-31\"}")).hasStatus(400);
+        assertThat(aendereApi(adresse, "{}")).hasStatus(204);
+        assertThat(eigene(null).fristen()).containsExactly(vermutet);
+        // Ein anderes Dokument hat keinen solchen Tag.
+        assertThat(aendereApi("/api/dokumente/" + nummer(dokument(erika, "Brief")) + "/bereitstellung", "{}"))
+                .hasStatus(404);
+    }
+
+    @Test
+    void alteBescheideRechnetDieAppNichtAus() {
+        bescheid(true, LocalDate.of(2024, 12, 31));
+        assertThat(eigene(null).fristen()).isEmpty();
+    }
+
+    @Test
+    void derEinspruchStehtEineWocheVorherImKalender() {
+        LocalDate tag = heute.minusDays(5);
+        UUID dokument = bescheid(true, tag);
+        aendere("update dokument set titel = 'Steuerbescheid 2025' where id = ?", dokument);
+        Frist frist = eigene(null).fristen().getFirst();
+        LocalDate ende = Einspruchsfrist.nachBrief(tag, null).ende();
+        assertThat(frist.rechenweg().kalendertag()).isEqualTo(ende.minusDays(7));
+        String datei = text(erika, kalender(frist));
+        assertThat(zeile(datei, "DTSTART"))
+                .endsWith(":" + ende.minusDays(7).toString().replace("-", ""));
+        assertThat(zeile(datei, "SUMMARY:"))
+                .isEqualTo("SUMMARY:Einspruch bis "
+                        + DateTimeFormatter.ofPattern("dd.MM.yyyy").format(ende) + ": Steuerbescheid 2025");
+        assertThat(zeile(datei, "TRIGGER:")).isEqualTo("TRIGGER:PT9H");
+
+        setzeErledigt(erika, frist, true);
+        assertThat(eigene(null).fristen()).isEmpty();
+        assertThat(nummern(erika, "/api/fristen?erledigt=true&art=EINSPRUCH")).containsExactly(nummer(dokument));
+    }
+
+    /** @param vomBild sonst stand der Text in der Datei */
+    private UUID bescheid(boolean vomBild, LocalDate... tage) {
+        UUID dokument = dokument(erika, "Bescheid");
+        if (vomBild) {
+            aendere("update seite set gewinnung = 'texterkennung' where dokument_id = ?", dokument);
+        }
+        for (LocalDate tag : tage) {
+            fakt(dokument, "bescheiddatum", null, tag.toString());
+        }
+        if (vomBild) {
+            aendere("update fakt set pruefung = 'offen' where dokument_id = ?", dokument);
+        }
+        return dokument;
+    }
+
+    private MvcTestResult aendereApi(String adresse, String inhalt) {
+        return mockMvc.put()
+                .uri(adresse)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(inhalt)
+                .with(angemeldet(erika, Rolle.NUTZER))
+                .with(csrf())
+                .exchange();
+    }
+
     private static String kalender(Frist frist) {
         return "/api/dokumente/" + frist.dokument().nummer() + "/fristen/"
                 + frist.angabe().id() + "/kalender";
@@ -477,7 +633,7 @@ class FristenTest {
         fakt(dokument, "frist", bezeichnung, tag.toString());
     }
 
-    private void fakt(UUID dokument, String art, String bezeichnung, String wert) {
+    private void fakt(UUID dokument, String art, @Nullable String bezeichnung, String wert) {
         aendere("""
                 insert into fakt (dokument_id, seite, anfang, ende, art, bezeichnung, wert, vergleichswert, pruefung)
                 select ?, 1, count(*), count(*) + 1, ?, ?, ?, ?, 'text' from fakt where dokument_id = ?

@@ -343,6 +343,17 @@ class VerlaufTest {
                     put("/api/dokumente/" + daten.nummer(dokument) + "/fristen/" + frist(dokument) + "/erledigt"),
                     Map.of("erledigt", true));
         });
+        beispiele.put("PUT /api/dokumente/{nummer}/bereitstellung", () -> {
+            UUID dokument = dokument();
+            daten.aendere("""
+                    insert into fakt (dokument_id, seite, anfang, ende, art, wert, vergleichswert, pruefung)
+                    values (?, 1, 0, 1, 'bescheiddatum', '09.03.2026', '2026-03-09', 'text')
+                    """, dokument);
+            return new Beispiel(
+                    dokument,
+                    put("/api/dokumente/" + daten.nummer(dokument) + "/bereitstellung"),
+                    Map.of("tag", "2026-03-10"));
+        });
         Set<String> bekannt = new TreeSet<>(beispiele.keySet());
         bekannt.addAll(KEIN_DOKUMENT);
         bekannt.addAll(RechteTest.OHNE_DOKUMENTE);

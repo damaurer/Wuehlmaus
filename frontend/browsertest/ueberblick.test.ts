@@ -36,20 +36,34 @@ function rechnung(nummer: string) {
 </ubl:Invoice>`;
 }
 
+/** Mit eigenem Text, also wohl elektronisch bekommen. Das Datum findet die App ohne LLM. */
+function bescheid(nummer: string) {
+  const [jahr, monat, tag] = new Date().toISOString().slice(0, 10).split('-');
+  return `Finanzamt Musterhausen
+Musterhausen, den ${tag}.${monat}.${jahr}
+
+Bescheid für 2025 über Einkommensteuer
+Zeichen ${nummer}
+
+Gegen diesen Bescheid können Sie Einspruch einlegen. Er ist beim Finanzamt Musterhausen einzureichen.
+Die Frist für die Einlegung des Einspruchs beträgt einen Monat.
+`;
+}
+
 test('eine Rechnung steht mit Frist und Betrag im Überblick', async ({ page }, { project }) => {
   test.setTimeout(90_000);
   const name = `Fahrrad ${project.name} ${Date.now()}`;
+  const steuer = name.replace('Fahrrad', 'Steuer');
   await page.goto('/eingang');
   await page.getByLabel('Anmeldename').fill('pruefung');
   await page.getByRole('textbox', { name: 'Passwort' }).fill(PASSWORT);
   await page.getByRole('button', { name: 'Anmelden' }).click();
-  await page.locator('input[multiple]').setInputFiles({
-    name: `${name}.xml`,
-    mimeType: 'text/xml',
-    buffer: Buffer.from(rechnung(name)),
-  });
+  await page.locator('input[multiple]').setInputFiles([
+    { name: `${name}.xml`, mimeType: 'text/xml', buffer: Buffer.from(rechnung(name)) },
+    { name: `${steuer}.txt`, mimeType: 'text/plain', buffer: Buffer.from(bescheid(steuer)) },
+  ]);
   await expect(page.getByRole('group', { name: 'Dateien hochladen' })).toContainText(
-    '1 neues Dokument.',
+    '2 neue Dokumente.',
     { timeout: 30_000 },
   );
 
@@ -63,6 +77,21 @@ test('eine Rechnung steht mit Frist und Betrag im Überblick', async ({ page }, 
   }).toPass({ timeout: 60_000 });
   await expect(eintrag).toContainText('Zahlbar bis · 89,50');
   await passtInDieBreite(page);
+
+  // Den Titel kann die Einordnung ändern, ein neuer Bescheid von heute ist es in jedem Fall.
+  const einspruch = page
+    .locator('app-fristenliste li')
+    .filter({ hasText: 'Einspruch' })
+    .filter({ has: page.locator('app-einspruch') })
+    .last();
+  await expect(async () => {
+    await page.goto('/ueberblick/fristen');
+    await expect(einspruch).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 60_000 });
+  await expect(einspruch).toContainText('Keine Rechtsauskunft');
+  await einspruch.getByRole('button', { name: /^Elektronisch bekommen/ }).click();
+  await passtInDieBreite(page);
+  await page.goto('/ueberblick');
 
   // Am PC stehen die Ablageorte schon im Menü.
   await expect(page.locator('main').getByRole('link', { name: 'Ablageorte' })).toBeVisible({

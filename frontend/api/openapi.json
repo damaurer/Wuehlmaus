@@ -200,6 +200,43 @@
         "tags" : [ "anmeldung-controller" ]
       }
     },
+    "/api/bundesland" : {
+      "get" : {
+        "operationId" : "bundesland",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Wohnort"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "fristen-controller" ]
+      },
+      "put" : {
+        "operationId" : "waehleBundesland",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Wohnort"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "fristen-controller" ]
+      }
+    },
     "/api/dokumente" : {
       "get" : {
         "operationId" : "liste_9",
@@ -353,6 +390,36 @@
           }
         },
         "tags" : [ "dokumente-controller" ]
+      }
+    },
+    "/api/dokumente/{nummer}/bereitstellung" : {
+      "put" : {
+        "operationId" : "setzeBereitstellung",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Bereitstellungstag"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "fristen-controller" ]
       }
     },
     "/api/dokumente/{nummer}/beschraenkung" : {
@@ -1173,7 +1240,7 @@
           "required" : false,
           "schema" : {
             "type" : [ "string", "null" ],
-            "enum" : [ "KUENDIGUNG", "ZAHLUNG", "SONSTIGE" ]
+            "enum" : [ "KUENDIGUNG", "ZAHLUNG", "EINSPRUCH", "SONSTIGE" ]
           }
         }, {
           "in" : "query",
@@ -3879,6 +3946,15 @@
         },
         "required" : [ "anzahl", "art" ]
       },
+      "Bereitstellungstag" : {
+        "type" : "object",
+        "properties" : {
+          "tag" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }
+      },
       "Beschraenkungswunsch" : {
         "type" : "object",
         "properties" : {
@@ -4419,7 +4495,7 @@
           },
           "art" : {
             "type" : "string",
-            "enum" : [ "IBAN", "STEUER_ID", "STEUERNUMMER", "NUMMER", "BETRAG", "FRIST", "DATUM", "SONSTIGES" ]
+            "enum" : [ "IBAN", "STEUER_ID", "STEUERNUMMER", "NUMMER", "BETRAG", "FRIST", "DATUM", "BESCHEIDDATUM", "SONSTIGES" ]
           },
           "bezeichnung" : {
             "type" : "string"
@@ -4523,7 +4599,7 @@
           },
           "art" : {
             "type" : "string",
-            "enum" : [ "KUENDIGUNG", "ZAHLUNG", "SONSTIGE" ]
+            "enum" : [ "KUENDIGUNG", "ZAHLUNG", "EINSPRUCH", "SONSTIGE" ]
           },
           "betrag" : {
             "$ref" : "#/components/schemas/Faktangabe"
@@ -4533,6 +4609,9 @@
           },
           "erledigt" : {
             "$ref" : "#/components/schemas/Erledigung"
+          },
+          "rechenweg" : {
+            "$ref" : "#/components/schemas/Rechenweg"
           },
           "tag" : {
             "type" : "string",
@@ -5750,6 +5829,42 @@
         },
         "required" : [ "aktiv", "art", "besitz", "dokumente", "gescheitert", "id", "name", "neu" ]
       },
+      "Rechenweg" : {
+        "type" : "object",
+        "properties" : {
+          "bekanntgabe" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "bereitgestellt" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "bescheid" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "elektronisch" : {
+            "type" : "boolean"
+          },
+          "kalendertag" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "rechtsstand" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "zweifel" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "UNGEPRUEFT", "MEHRERE_TAGE", "BEREITSTELLUNG_FEHLT", "BUNDESLAND_FEHLT" ]
+            }
+          }
+        },
+        "required" : [ "bekanntgabe", "bescheid", "elektronisch", "kalendertag", "rechtsstand", "zweifel" ]
+      },
       "Regelaenderung" : {
         "type" : "object",
         "properties" : {
@@ -6583,6 +6698,15 @@
           }
         },
         "required" : [ "anfang", "ende", "feld", "inDaten", "seite" ]
+      },
+      "Wohnort" : {
+        "type" : "object",
+        "properties" : {
+          "land" : {
+            "type" : "string",
+            "enum" : [ "BADEN_WUERTTEMBERG", "BAYERN", "BERLIN", "BRANDENBURG", "BREMEN", "HAMBURG", "HESSEN", "MECKLENBURG_VORPOMMERN", "NIEDERSACHSEN", "NORDRHEIN_WESTFALEN", "RHEINLAND_PFALZ", "SAARLAND", "SACHSEN", "SACHSEN_ANHALT", "SCHLESWIG_HOLSTEIN", "THUERINGEN" ]
+          }
+        }
       },
       "Zuruecksetzung" : {
         "type" : "object",

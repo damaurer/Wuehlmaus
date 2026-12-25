@@ -12,10 +12,12 @@ describe('Einstellungen', () => {
     const ansicht = TestBed.createComponent(Einstellungen);
     const seite = ansicht.nativeElement as HTMLElement;
     ansicht.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/bundesland').flush({});
     return {
       ansicht,
       seite,
-      http: TestBed.inject(HttpTestingController),
+      http,
       meldung: () => seite.querySelector('app-seite section [role=status]')?.textContent,
     };
   }

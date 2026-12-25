@@ -6,6 +6,7 @@ import { Knopf } from '../bausteine/knopf';
 import { besitzerVon } from '../dokumente/besitzer';
 import { Faktkarte } from '../dokumente/faktkarte';
 import { type Angabe, Texte, angabe } from '../sprache/texte';
+import { Einspruch } from './einspruch';
 import { googleKalender } from './google-kalender';
 
 export type Frist = components['schemas']['Frist'];
@@ -16,7 +17,7 @@ export type Frist = components['schemas']['Frist'];
  */
 @Component({
   selector: 'app-fristenliste',
-  imports: [Faktkarte, Knopf, RouterLink],
+  imports: [Einspruch, Faktkarte, Knopf, RouterLink],
   templateUrl: './fristenliste.html',
   styleUrl: './fristenliste.css',
 })
@@ -44,8 +45,18 @@ export class Fristenliste {
     return dokument.absender ? `${dokument.absender} · ${wer}` : wer;
   }
 
-  protected was({ angabe }: Frist) {
+  protected was({ angabe, rechenweg }: Frist) {
+    if (rechenweg) {
+      return this.t('frist.einspruch');
+    }
     return angabe.bezeichnung ?? this.t('fakt.art.frist');
+  }
+
+  /** Im Kalender steht ein Einspruch einige Tage vorher, deshalb nennt der Eintrag das Ende. */
+  protected eintrag(frist: Frist) {
+    return frist.rechenweg
+      ? this.t('frist.einspruch.eintrag', { tag: this.texte.kalendertag(frist.tag) })
+      : this.was(frist);
   }
 
   /** Für den Namen eines Knopfs, der sonst in jeder Zeile gleich hieße. */
@@ -55,6 +66,11 @@ export class Fristenliste {
 
   protected kalenderdatei({ dokument, angabe }: Frist) {
     return `/api/dokumente/${dokument.nummer}/fristen/${angabe.id}/kalender?ngsw-bypass`;
+  }
+
+  /** Dann steht dort auch der Ausschnitt aus dem Bild. */
+  protected zeigtKarte({ angabe }: Frist) {
+    return angabe.pruefung === 'OFFEN' || this.berichtigt() === angabe.id;
   }
 
   /** Was als Text in der Datei stand, ist richtig gelesen. */

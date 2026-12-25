@@ -451,6 +451,7 @@ class PapierkorbTest {
                 insert into fakt (dokument_id, seite, anfang, ende, art, bezeichnung, wert, vergleichswert, pruefung)
                 values (?, 1, 0, 5, 'sonstiges', 'Name', ?, ?, 'text')
                 """, dokument, titel, titel);
+        aendere("insert into bescheid_bereitstellung (dokument_id, tag) values (?, '2026-01-02')", dokument);
         aendere("insert into frist_erledigt (dokument_id, art, gelesen) values (?, 'sonstige', ?)", dokument, titel);
         aendere("""
                 insert into original (dokument_id, zustand, entliehen_an, entliehen_seit)

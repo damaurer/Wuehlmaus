@@ -1,5 +1,7 @@
 package io.github.damaurer.wuehlmaus.fakten;
 
+import io.github.damaurer.wuehlmaus.api.Abgelehnt;
+import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.dokumente.Vorfilter;
 import io.github.damaurer.wuehlmaus.fakten.Fristen.Fristart;
 import io.github.damaurer.wuehlmaus.fakten.Fristen.Fristenliste;
@@ -7,6 +9,7 @@ import io.github.damaurer.wuehlmaus.personen.Angemeldet;
 import jakarta.servlet.http.HttpServletRequest;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.ContentDisposition;
@@ -28,14 +31,29 @@ class FristenController {
     /** @param erledigt {@code false} öffnet sie wieder */
     record Fristzustand(boolean erledigt) {}
 
+    /** @param tag fehlt, um die Angabe zu vergessen */
+    record Bereitstellungstag(@Nullable LocalDate tag) {}
+
+    /** @param land fehlt, solange es niemand gewählt hat */
+    record Wohnort(@Nullable Bundesland land) {}
+
     private final Fristen fristen;
     private final Fristerledigung erledigung;
     private final Kalenderdatei kalenderdatei;
+    private final Bereitstellung bereitstellung;
+    private final Bundeslandwahl bundesland;
 
-    FristenController(Fristen fristen, Fristerledigung erledigung, Kalenderdatei kalenderdatei) {
+    FristenController(
+            Fristen fristen,
+            Fristerledigung erledigung,
+            Kalenderdatei kalenderdatei,
+            Bereitstellung bereitstellung,
+            Bundeslandwahl bundesland) {
         this.fristen = fristen;
         this.erledigung = erledigung;
         this.kalenderdatei = kalenderdatei;
+        this.bereitstellung = bereitstellung;
+        this.bundesland = bundesland;
     }
 
     /**
@@ -70,6 +88,31 @@ class FristenController {
             @PathVariable UUID angabe,
             @RequestBody Fristzustand zustand) {
         erledigung.setze(ich.id(), nummer, angabe, zustand.erledigt());
+    }
+
+    /** Wann ein elektronischer Steuerbescheid zum Abruf bereitstand. */
+    @PutMapping("/dokumente/{nummer}/bereitstellung")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void setzeBereitstellung(
+            @AuthenticationPrincipal Angemeldet ich,
+            @PathVariable long nummer,
+            @RequestBody Bereitstellungstag angabe) {
+        bereitstellung.setze(ich.id(), nummer, angabe.tag());
+    }
+
+    /** Für die Feiertage bei der Einspruchsfrist. */
+    @GetMapping("/bundesland")
+    Wohnort bundesland() {
+        return new Wohnort(bundesland.gewaehlt().orElse(null));
+    }
+
+    @PutMapping("/bundesland")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void waehleBundesland(@RequestBody Wohnort wohnort) {
+        if (wohnort.land() == null) {
+            throw new Abgelehnt(HttpStatus.BAD_REQUEST, Text.von("bundesland.fehlt"));
+        }
+        bundesland.waehle(wohnort.land());
     }
 
     /** Für den Kalender auf dem Handy oder PC. */

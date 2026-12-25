@@ -212,7 +212,8 @@ public class Angabenpruefung implements Aktionsart<Angabenpruefung.Angaben> {
                 yield zeichen;
             }
             case BETRAG -> Werte.betrag(wert).orElseThrow(() -> abgelehnt(Text.von("fakt.fehler.betrag")));
-            case FRIST, DATUM -> Werte.datum(wert).orElseThrow(() -> abgelehnt(Text.von("fakt.fehler.datum")));
+            case FRIST, DATUM, BESCHEIDDATUM ->
+                Werte.datum(wert).orElseThrow(() -> abgelehnt(Text.von("fakt.fehler.datum")));
             case NUMMER, SONSTIGES -> {
                 if (zeichen.isEmpty()) {
                     throw abgelehnt(Text.von("fakt.fehler.laenge", "hoechstens", WERT_HOECHSTENS));

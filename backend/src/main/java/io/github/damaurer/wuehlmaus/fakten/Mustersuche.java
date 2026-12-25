@@ -15,7 +15,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 /**
- * Sucht IBAN, Steuer-Identifikationsnummer und Steuernummer, sobald der ganze Text eines Dokuments feststeht, und
+ * Sucht IBAN, Steuer-Identifikationsnummer, Steuernummer und {@link Bescheiddatum}, sobald der ganze Text eines Dokuments feststeht, und
  * übernimmt die Daten einer E-Rechnung. Das geht sofort und ohne LLM. Danach kommt {@link Auslesen}.
  */
 @Component
@@ -25,6 +25,9 @@ class Mustersuche implements Auftragsart {
     static final String NAME = "fakten_muster";
 
     static final String DOKUMENT = "dokument";
+
+    /** Danach liest das LLM das Dokument nicht noch einmal. Steht auch in V52__einspruchsfrist.sql. */
+    private static final String NUR_MUSTER = "nur_muster";
 
     /** Dauert nur Millisekunden. Steht auch in V26__fakt.sql. */
     private static final int VORRANG = 2 * NeuerAuftrag.NORMALER_VORRANG;
@@ -68,9 +71,11 @@ class Mustersuche implements Auftragsart {
         }
         Ergebnis rechnung = rechnungsfakten.zu(dokument);
         // Die Daten der Rechnung zuerst. Was die Muster noch einmal finden, übergeht die Datenbank.
-        List<Fakt> alle = Stream.concat(rechnung.fakten().stream(), Muster.in(seiten).stream())
+        List<Fakt> alle = Stream.of(rechnung.fakten(), Muster.in(seiten), Bescheiddatum.in(seiten))
+                .flatMap(List::stream)
                 .toList();
-        boolean mehrZuLesen = !rechnungsfakten.ohneAnsicht(dokument, seiten).isEmpty();
+        boolean mehrZuLesen = !auftrag.angaben().containsKey(NUR_MUSTER)
+                && !rechnungsfakten.ohneAnsicht(dokument, seiten).isEmpty();
         NeuerAuftrag auslesen = Auslesen.beginne(dokument, fassung, aufnahme.altbestand(dokument));
         return () -> {
             if (fakten.speichere(dokument, fassung, alle, rechnung.zugehoerigkeit()) && mehrZuLesen) {

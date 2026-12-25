@@ -46,6 +46,21 @@ const vorbei = {
   dokument: dokument(8, 'Umfrage'),
   angabe: angabe('c', undefined, '23.12.2026'),
 };
+const einspruch = {
+  tag: '2027-01-28',
+  tage: 34,
+  art: 'EINSPRUCH',
+  dokument: dokument(9, 'Steuerbescheid 2025'),
+  angabe: { ...angabe('e', undefined, '21.12.2026'), dokument: 9, art: 'BESCHEIDDATUM' },
+  rechenweg: {
+    bescheid: '2026-12-21',
+    elektronisch: true,
+    bekanntgabe: '2026-12-25',
+    kalendertag: '2027-01-21',
+    zweifel: ['BEREITSTELLUNG_FEHLT', 'BUNDESLAND_FEHLT'],
+    rechtsstand: '2026-12-25',
+  },
+};
 const leer = { fristen: { anzahl: 0, fristen: [] }, bereiche: [] };
 
 @Component({ imports: [RouterOutlet], template: '<router-outlet />' })
@@ -126,6 +141,59 @@ describe('Überblick', () => {
       '12 Dokumente auf Papier',
       'Räume, Schränke und Ordner',
     ]);
+  });
+
+  it('zeigt bei einer Einspruchsfrist den Rechenweg und fragt nach, was fehlt', async () => {
+    await oeffne('/ueberblick');
+    const stand = { ...leer, fristen: { anzahl: 1, fristen: [einspruch] } };
+    await beantworte('/api/ueberblick', stand);
+    await beantworte('/api/bundesland', {});
+    expect(text('app-einspruch dl div')).toEqual([
+      'Datum des Bescheids21. Dezember 2026',
+      'Gilt als bekannt gegeben25. Dezember 2026',
+      'Letzter Tag für den Einspruch28. Januar 2027',
+    ]);
+    expect(text('app-einspruch .hinweis li')).toHaveLength(2);
+    expect(text('app-einspruch')[0]).toContain(
+      'Keine Rechtsauskunft. Rechtsstand 25. Dezember 2026',
+    );
+    // Eine Woche vor dem Ende, und das Ende steht im Titel.
+    expect(links().find((link) => link.includes('google'))).toBe(
+      'https://calendar.google.com/calendar/render?action=TEMPLATE' +
+        '&text=Einspruch+bis+28.+Januar+2027%3A+Steuerbescheid+2025&dates=20270121%2F20270122',
+    );
+
+    const auswahl = seite().querySelector<HTMLSelectElement>('app-bundeslandwahl select')!;
+    expect(auswahl.options).toHaveLength(17);
+    auswahl.value = 'SACHSEN';
+    auswahl.dispatchEvent(new Event('change'));
+    const land = http.expectOne({ method: 'PUT', url: '/api/bundesland' });
+    expect(land.request.body).toEqual({ land: 'SACHSEN' });
+    land.flush(null);
+    await beantworte('/api/ueberblick', stand);
+
+    seite().querySelector<HTMLButtonElement>('app-einspruch > button')!.click();
+    rahmen.detectChanges();
+    const feld = seite().querySelector<HTMLInputElement>('input[type=date]')!;
+    feld.value = '2026-12-20';
+    seite().querySelector<HTMLButtonElement>('app-einspruch form button')!.click();
+    const tag = http.expectOne({ method: 'PUT', url: '/api/dokumente/9/bereitstellung' });
+    expect(tag.request.body).toEqual({ tag: '2026-12-20' });
+    tag.flush(null);
+    await beantworte('/api/ueberblick', {
+      ...leer,
+      fristen: {
+        anzahl: 1,
+        fristen: [
+          {
+            ...einspruch,
+            rechenweg: { ...einspruch.rechenweg, bereitgestellt: '2026-12-20', zweifel: [] },
+          },
+        ],
+      },
+    });
+    expect(text('app-einspruch dl div')[1]).toBe('Zum Abruf bereitgestellt20. Dezember 2026');
+    expect(seite().querySelector('app-einspruch .hinweis, app-bundeslandwahl')).toBeNull();
   });
 
   it('behält die Auswahl der Person in den Bereichen', async () => {

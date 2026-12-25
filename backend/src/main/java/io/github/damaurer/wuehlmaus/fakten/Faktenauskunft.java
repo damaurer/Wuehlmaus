@@ -198,6 +198,31 @@ public class Faktenauskunft {
                 .toList();
     }
 
+    /** Bescheiddaten aus Dokumenten, in denen mindestens eines in dieser Zeit liegt. */
+    List<Fund> bescheiddaten(UUID ich, Vorfilter vorfilter, LocalDate von, LocalDate bis) {
+        List<UUID> ids = jdbc.sql("""
+                        select distinct dokument_id from fakt_geltung
+                         where art = 'bescheiddatum' and vergleichswert collate "C" between ? and ?
+                        """)
+                .params(von.toString(), bis.toString())
+                .query(UUID.class)
+                .list();
+        return bescheiddaten(
+                ich,
+                dokumente.finde(ich, ids, vorfilter).stream().map(Dokument::id).toList());
+    }
+
+    List<Fund> bescheiddaten(UUID ich, Collection<UUID> ids) {
+        List<Zeile> zeilen = jdbc.sql(ABFRAGE + """
+                         where g.dokument_id = any (:dokumente) and g.art = 'bescheiddatum'
+                         order by g.vergleichswert collate "C", d.nummer, g.id
+                        """)
+                .param("dokumente", ids.toArray(UUID[]::new))
+                .query(Faktenauskunft::lies)
+                .list();
+        return sichtbare(ich, zeilen).stream().map(Sichtbar::fund).toList();
+    }
+
     /** Alle Beträge und Fristen dieser Dokumente, wie sie darin aufeinanderfolgen. */
     List<Fund> betraegeUndFristen(UUID ich, Collection<UUID> ids) {
         List<Zeile> zeilen = jdbc.sql(ABFRAGE + """
