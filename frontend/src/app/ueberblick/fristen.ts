@@ -10,12 +10,10 @@ import { type Frist, Fristenliste } from './fristenliste';
 
 const TITEL = {
   ZAHLUNG: angabe('frist.titel.rechnungen'),
-  KUENDIGUNG: angabe('frist.titel.kuendigungen'),
   SONSTIGE: angabe('frist.titel'),
 };
 const ERKLAERUNG = {
   ZAHLUNG: angabe('frist.erklaerung.rechnungen'),
-  KUENDIGUNG: angabe('frist.erklaerung.kuendigungen'),
   SONSTIGE: angabe('frist.erklaerung'),
 };
 

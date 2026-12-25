@@ -277,7 +277,8 @@ class AuftraegeTest {
 
         vorrang.beginne();
         try {
-            warteBis(() -> unterbrochen.get() == 2 && anzahl("bereit") == 2);
+            // Ein Thread, der gerade nachsah, übernimmt womöglich einen davon noch einmal und gibt ihn gleich zurück.
+            warteBis(() -> unterbrochen.get() >= 2 && anzahl("bereit") == 2);
             arbeit = auftrag -> {
                 versuche.add(auftrag.versuch());
                 return () -> hinterlasse(spur);

@@ -412,6 +412,16 @@ warte_auf_ruhe() {
   done
   fehler 'Die Sicherung wird nicht fertig.'
 }
+# Das Ersatzmodell ordnet noch ein, was die Browsertests hochgeladen haben. Was sich nach der Sicherung ändert, fehlt darin.
+warte_auf_hintergrund() {
+  for _ in {1..480}; do
+    offen=$(sql "SELECT count(*) FROM auftrag WHERE zustand IN ('bereit', 'laeuft') AND fruehestens_am <= now()
+             AND (NOT braucht_llm OR art = 'dokument_einordnen')")
+    if [ "$offen" = 0 ]; then return; fi
+    sleep 1
+  done
+  fehler "Die Hintergrundarbeit wird nicht fertig, offen sind noch $offen Aufträge."
+}
 warte_auf_ruhe
 gelungen=$(sql 'SELECT count(*) FROM sicherung WHERE gelungen')
 sichere '"hinweise":\[\]' 'Eine Sicherung im Betrieb scheitert.'
@@ -464,6 +474,7 @@ warte_auf_hinweise '"sicherung.gescheitert".*"sicherung.grund.voll"' 'Ist das Zi
 warte_auf_ruhe
 export WUEHLMAUS_SICHERUNG=$sicherung
 compose up --no-build --wait || fehler 'Mit dem früheren Ziel für die Sicherung wird die Anwendung nicht bereit.'
+warte_auf_hintergrund
 sichere '"hinweise":\[\]' 'Nach einer gelungenen Sicherung bleibt die Warnung stehen.'
 echo 'Ist das Ziel der Sicherung voll oder nicht da, erscheint eine Warnung, bis wieder eine gelingt.'
 
@@ -489,7 +500,11 @@ leere_archiv
 bericht=$(spiele_zurueck) || fehler 'Die Sicherung lässt sich nicht auf ein leeres System zurückspielen.'
 echo "$bericht"
 grep -q 'jede Tabelle hat so viele Zeilen' <<<"$bericht" || fehler 'Nach dem Zurückspielen fehlt der Bericht.'
-[ "$(inhalt)" = "$inhalt_vorher" ] || fehler 'Nach dem Zurückspielen ist nicht alles wie vorher.'
+inhalt_nachher=$(inhalt)
+[ "$inhalt_nachher" = "$inhalt_vorher" ] || {
+  diff <(echo "$inhalt_vorher") <(echo "$inhalt_nachher") >&2
+  fehler 'Nach dem Zurückspielen ist nicht alles wie vorher.'
+}
 compose up --no-build --wait || fehler 'Nach dem Zurückspielen wird die Anwendung nicht bereit.'
 warte_auf_hinweise '"hinweise":\[\]' 'Nach dem Zurückspielen ist etwas nicht zu gebrauchen.' 60
 gefunden=$(angemeldet -f --get --data-urlencode 'frage=Was kosten Müllabfuhr und Kehrdienst?' "$adresse/api/suche")

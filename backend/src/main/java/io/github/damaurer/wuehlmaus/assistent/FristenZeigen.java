@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
-/** Nennt die nächsten Fristen aus den eigenen Dokumenten, auf Wunsch nur Rechnungen, Kündigungstage oder Einspruchsfristen. */
+/** Nennt die nächsten Fristen aus den eigenen Dokumenten, auf Wunsch nur Rechnungen oder Einspruchsfristen. */
 @Component
 class FristenZeigen implements Lesen {
 
@@ -68,15 +68,6 @@ class FristenZeigen implements Lesen {
                     Sprungziel.RECHNUNGEN),
             new Wunsch(
                     Auftrag.muster(
-                            "welche verträge (?:kann|muss|sollte|könnte|können|müssen|sollten) (?:ich|wir)" + BALD
-                                    + " kündigen",
-                            ZEIGE + "(?:(?:die|meine|alle) )?(?:nächsten )?(?:kündigungstage|kündigungsfristen)"
-                                    + "(?: an)?"),
-                    Fristart.KUENDIGUNG,
-                    Text.von("chat.fristen.keineKuendigung"),
-                    Sprungziel.KUENDIGUNGEN),
-            new Wunsch(
-                    Auftrag.muster(
                             "(?:bis wann|wie lange) (?:kann|muss|darf|können|müssen|dürfen) (?:ich|wir)" + BALD + " "
                                     + EINSPRUCH,
                             "(?:bis )?wann (?:endet|läuft|ist)(?: die| meine)? einspruchsfrist" + BALD + "(?: "
@@ -106,8 +97,6 @@ class FristenZeigen implements Lesen {
                 "Welche Rechnungen sind noch offen?",
                 "Welche Rechnungen muss ich noch bezahlen?",
                 "Zeig mir die offenen Rechnungen",
-                "Welche Verträge kann ich bald kündigen?",
-                "Zeig mir die Kündigungsfristen",
                 "Bis wann kann ich gegen den Steuerbescheid Einspruch einlegen?",
                 "Wann endet die Einspruchsfrist?",
                 "Zeig mir die Einspruchsfristen");

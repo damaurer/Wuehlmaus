@@ -203,7 +203,7 @@ describe('Überblick', () => {
     await beantworte('/api/ueberblick?verantwortlich=true', {
       ...leer,
       bereiche: [
-        { art: 'KUENDIGUNGEN', anzahl: 2 },
+        { art: 'VERTRAEGE', anzahl: 2 },
         { art: 'ABHEFTEN', anzahl: 1 },
       ],
     });
@@ -234,6 +234,14 @@ describe('Überblick', () => {
     expect(text('h1')).toEqual(['Rechnungen']);
     expect(text('[role=status]')).toEqual(['1 Frist', '']);
     expect(text('app-fristenliste .was > a')).toEqual(['Reifenwechsel']);
+  });
+
+  it('führt bei einem ausgerechneten Kündigungstag zum Vertrag', async () => {
+    await oeffne('/ueberblick/fristen');
+    const frist = { ...vorbei, tage: 3, art: 'KUENDIGUNG', ausVertrag: true };
+    await beantworte('/api/fristen', { anzahl: 1, fristen: [frist] });
+    expect(text('app-fristenliste .was > p:first-of-type')).toEqual(['Kündigen bis spätestens']);
+    expect(links()[0]).toBe('/ueberblick/vertraege/8');
   });
 
   it('nimmt Erledigtes heraus und holt es auf Wunsch zurück', async () => {

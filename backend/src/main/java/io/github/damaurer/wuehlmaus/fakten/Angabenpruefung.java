@@ -214,6 +214,8 @@ public class Angabenpruefung implements Aktionsart<Angabenpruefung.Angaben> {
             case BETRAG -> Werte.betrag(wert).orElseThrow(() -> abgelehnt(Text.von("fakt.fehler.betrag")));
             case FRIST, DATUM, BESCHEIDDATUM ->
                 Werte.datum(wert).orElseThrow(() -> abgelehnt(Text.von("fakt.fehler.datum")));
+            // Die prüft und ändert jemand in der Vertragsübersicht.
+            case VERTRAG -> throw new NichtGefunden();
             case NUMMER, SONSTIGES -> {
                 if (zeichen.isEmpty()) {
                     throw abgelehnt(Text.von("fakt.fehler.laenge", "hoechstens", WERT_HOECHSTENS));

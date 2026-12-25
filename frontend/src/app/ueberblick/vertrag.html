@@ -1,0 +1,144 @@
+<app-seite [titel]="titel()">
+  <a aktionen app-knopf routerLink="/ueberblick/vertraege">{{ t('vertrag.zurueck') }}</a>
+  <div class="gemeldet">
+    <p #stand role="status" tabindex="-1">{{ t(meldung()) }}</p>
+    @if (entfernt(); as nummer) {
+      <button type="button" app-knopf (click)="nimmWiederAuf(nummer)">
+        {{ t('frist.rueckgaengig') }}
+      </button>
+    }
+  </div>
+  <div role="alert">
+    @if (fehler()) {
+      <p class="hinweis">{{ t(fehler()) }}</p>
+    }
+    @if (fehlt()) {
+      <p>{{ t('fehler.nichtGefunden') }}</p>
+    } @else if (einzelheiten.error(); as grund) {
+      <p class="hinweis">{{ t(fehlertext(grund)) }}</p>
+    }
+  </div>
+
+  @if (einzelheiten.hasValue()) {
+    @let vertrag = einzelheiten.value().vertrag;
+    <section>
+      <p class="neben">{{ wem(vertrag) }}</p>
+      <p class="lage">
+        <strong>{{ lage()[0] }}</strong>
+        @if (lage()[1]; as dann) {
+          <span>{{ dann }}</span>
+        }
+      </p>
+      @if (fehltText(vertrag); as text) {
+        <p class="hinweis">{{ text }}</p>
+      }
+      @if (vertrag.kuendigung?.ungeprueft) {
+        <p class="hinweis">{{ t('vertrag.ungeprueft') }}</p>
+      }
+      @if (vertrag.kuendigung?.laufzeitAngenommen) {
+        <p class="hinweis">{{ t('vertrag.laufzeitAngenommen') }}</p>
+      }
+      @if (vertrag.kuendigung?.bis && !vertrag.kuendigung?.jederzeit) {
+        @if (vertrag.alsFrist) {
+          <p>
+            <a routerLink="/ueberblick/fristen">{{ t('vertrag.stehtUnterFristen') }}</a>
+          </p>
+        }
+        <button type="button" app-knopf (click)="setzeFrist(!vertrag.alsFrist)">
+          {{ t(vertrag.alsFrist ? 'vertrag.keineFrist' : 'vertrag.alsFrist') }}
+        </button>
+      }
+    </section>
+
+    <section>
+      <dl>
+        @for (zeile of zeilen(); track zeile.feld) {
+          <div>
+            <dt>{{ t(zeile.name) }}</dt>
+            <dd>
+              @if (zeile.wert) {
+                <span>{{ zeile.wert }}</span>
+              } @else if (zeile.fehlt) {
+                <span class="fehlt">{{ t('vertrag.fehltHier') }}</span>
+              }
+              @if (zeile.herkunft; as herkunft) {
+                @if (herkunft.dokument) {
+                  <a
+                    class="neben"
+                    [routerLink]="['/dokumente', herkunft.dokument]"
+                    [queryParams]="{
+                      seite: herkunft.seite,
+                      stelle: herkunft.anfang + '-' + herkunft.ende,
+                    }"
+                    >{{ quelle(herkunft) }}</a
+                  >
+                  @if (herkunft.ungeprueft) {
+                    @defer (on viewport) {
+                      <app-ausschnitt
+                        [nummer]="herkunft.dokument"
+                        [seite]="herkunft.seite!"
+                        [anfang]="herkunft.anfang"
+                        [ende]="herkunft.ende"
+                      />
+                    } @placeholder {
+                      <span class="neben">{{ t('fakt.vergleiche') }}</span>
+                    }
+                  }
+                } @else {
+                  <span class="neben">{{ t('vertrag.vonHand') }}</span>
+                }
+              }
+            </dd>
+          </div>
+        }
+      </dl>
+      <button
+        type="button"
+        app-knopf
+        [attr.aria-expanded]="bearbeitet()"
+        (click)="bearbeitet.set(!bearbeitet())"
+      >
+        {{ t('vertrag.aendern') }}
+      </button>
+      @if (bearbeitet()) {
+        <p class="neben">{{ t('vertrag.aendern.hilfe') }}</p>
+        <form [app-formular]="speichere">
+          <app-vertragsfelder [vertrag]="vertrag" />
+          <button type="submit" app-knopf art="haupt">{{ t('allgemein.speichern') }}</button>
+        </form>
+      }
+      <p class="neben">{{ t('vertrag.keineRechtsauskunft') }}</p>
+    </section>
+
+    <section>
+      <h2>{{ t('vertrag.dokumente') }}</h2>
+      <ul class="dokumente">
+        @for (eines of einzelheiten.value().dokumente; track eines.dokument.nummer) {
+          <li>
+            <p>
+              <a [routerLink]="['/dokumente', eines.dokument.nummer]"
+                ><bdi>{{ eines.dokument.titel }}</bdi></a
+              >
+              <span class="neben">{{ beschreibung(eines) }}</span>
+            </p>
+            <button
+              type="button"
+              app-knopf
+              [attr.aria-label]="
+                eines.haupt
+                  ? null
+                  : t('vertrag.gehoertNichtDazu.von', { titel: eines.dokument.titel })
+              "
+              (click)="entferne(eines)"
+            >
+              {{ t(eines.haupt ? 'vertrag.keinVertrag' : 'vertrag.gehoertNichtDazu') }}
+            </button>
+          </li>
+        }
+      </ul>
+      <a routerLink="/dokumente/verlauf" [queryParams]="{ dokument: vertrag.dokument.nummer }">{{
+        t('vertrag.verlauf')
+      }}</a>
+    </section>
+  }
+</app-seite>

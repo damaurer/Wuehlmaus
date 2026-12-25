@@ -166,10 +166,10 @@ public class Faktenauskunft {
         this.zeitzone = zeitzone;
     }
 
-    /** Alle Fakten eines Dokuments, wie sie darin aufeinanderfolgen. */
+    /** Alle Fakten eines Dokuments, wie sie darin aufeinanderfolgen, ohne {@link #vertragsangaben}. */
     public List<Faktangabe> zuDokument(UUID ich, long nummer) {
         return jdbc
-                .sql(ABFRAGE + " where g.dokument_id = ? order by g.seite, g.anfang, g.id")
+                .sql(ABFRAGE + " where g.dokument_id = ? and g.art <> 'vertrag' order by g.seite, g.anfang, g.id")
                 .param(dokumente.finde(ich, nummer).id())
                 .query(Faktenauskunft::lies)
                 .list()
@@ -216,6 +216,18 @@ public class Faktenauskunft {
         List<Zeile> zeilen = jdbc.sql(ABFRAGE + """
                          where g.dokument_id = any (:dokumente) and g.art = 'bescheiddatum'
                          order by g.vergleichswert collate "C", d.nummer, g.id
+                        """)
+                .param("dokumente", ids.toArray(UUID[]::new))
+                .query(Faktenauskunft::lies)
+                .list();
+        return sichtbare(ich, zeilen).stream().map(Sichtbar::fund).toList();
+    }
+
+    /** Was diese Dokumente über Verträge sagen. Den Wert liest {@link Vertragsangabe#aus}. */
+    public List<Fund> vertragsangaben(UUID ich, Collection<UUID> ids) {
+        List<Zeile> zeilen = jdbc.sql(ABFRAGE + """
+                         where g.dokument_id = any (:dokumente) and g.art = 'vertrag'
+                         order by g.dokument_id, g.seite, g.anfang, g.id
                         """)
                 .param("dokumente", ids.toArray(UUID[]::new))
                 .query(Faktenauskunft::lies)

@@ -245,7 +245,7 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
         anzahl: 9,
         fristen: [frist('ZAHLUNG', -2), frist('KUENDIGUNG', 3), einspruch],
       };
-      const bereiche = ['RECHNUNGEN', 'KUENDIGUNGEN', 'ABHEFTEN'].map((art) => ({
+      const bereiche = ['RECHNUNGEN', 'VERTRAEGE', 'ABHEFTEN'].map((art) => ({
         art,
         anzahl: 2,
       }));
@@ -253,7 +253,7 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
         route.fulfill({ json: { fristen, bereiche } }),
       );
       await page.route('**/api/fristen?*', (route) => route.fulfill({ json: fristen }));
-      for (const adresse of ['', '/fristen', '/rechnungen', '/vertraege']) {
+      for (const adresse of ['', '/fristen', '/rechnungen']) {
         await page.goto(`/ueberblick${adresse}?wer=alle`);
         await expect(page.locator('app-fristenliste > ul > li')).toHaveCount(3);
         // Der Ausschnitt lädt erst, wenn seine Stelle zu sehen ist. Am Handy liegt sie weiter unten.
@@ -264,6 +264,78 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
         await istBenutzbar(page, code, richtung);
       }
       await page.unrouteAll();
+
+      const dokument = { id: 'd', nummer: 1, titel: 'Internet', besitzer: [], gemeinsam: true };
+      const vertrag = {
+        dokument: { ...dokument, erstelltAm: '2026-01-02T10:00:00Z' },
+        name: 'Internet',
+        zustand: 'LAEUFT',
+        kosten: { betrag: 1119.85, takt: 'VIER_WOCHEN' },
+        imMonat: 1213.17,
+        beginn: '2025-03-01',
+        verlaengerung: 12,
+        frist: {
+          anzahl: 6,
+          einheit: 'WOCHEN',
+          zeitpunkt: 'TERMIN',
+          termine: [
+            { monat: 1, tag: 31 },
+            { monat: 7, tag: 31 },
+          ],
+        },
+        kuendigung: {
+          bis: '2026-06-19',
+          tage: 12,
+          endet: '2026-07-31',
+          jederzeit: false,
+          laufzeitAngenommen: true,
+          ungeprueft: true,
+        },
+        fehlt: ['KOSTEN', 'BEGINN', 'LAUFZEIT', 'VERLAENGERUNG', 'FRIST'],
+        alsFrist: true,
+        dokumente: 2,
+      };
+      const summen = {
+        haushalt: 1213.17,
+        personen: [{ person: 'Erika', imMonat: 1213.17 }],
+        ohneKosten: 2,
+      };
+      await page.route('**/api/vertraege?*', (route) =>
+        route.fulfill({
+          json: {
+            laufend: [vertrag, { ...vertrag, kuendigung: undefined }],
+            beendet: [{ ...vertrag, zustand: 'VERMUTLICH_BEENDET' }],
+            summen,
+          },
+        }),
+      );
+      await page.route('**/api/vertraege/1', (route) =>
+        route.fulfill({
+          json: {
+            vertrag,
+            herkunft: [
+              { feld: 'KOSTEN', anfang: 0, ende: 0, ungeprueft: false },
+              { feld: 'FRIST', dokument: 1, seite: 1, anfang: 0, ende: 5, ungeprueft: true },
+            ],
+            dokumente: [
+              { dokument: vertrag.dokument, haupt: true },
+              { dokument: { ...vertrag.dokument, nummer: 2 }, haupt: false },
+            ],
+          },
+        }),
+      );
+      await page.goto('/ueberblick/vertraege?wer=alle');
+      await page.locator('main button[aria-expanded]').click();
+      await expect(page.locator('main li')).toHaveCount(3);
+      await istBenutzbar(page, code, richtung);
+      await page.goto('/ueberblick/vertraege/1');
+      await page.locator('main button[aria-expanded]').click();
+      await expect(page.locator('app-vertragsfelder select')).toHaveCount(3);
+      await istBenutzbar(page, code, richtung);
+      await page.unrouteAll();
+      await page.goto('/ueberblick/vertraege/neu');
+      await expect(page.locator('app-vertragsfelder select')).toHaveCount(3);
+      await istBenutzbar(page, code, richtung);
 
       await page.goto('/dokumente?wer=alle&frage=Laubbläser');
       await page

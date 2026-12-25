@@ -11,7 +11,7 @@ enum Sprungziel {
     UEBERBLICK(Text.von("sprung.ueberblick"), "/ueberblick", null),
     FRISTEN(Text.von("sprung.fristen"), "/ueberblick/fristen", null),
     RECHNUNGEN(Text.von("sprung.rechnungen"), "/ueberblick/rechnungen", null),
-    KUENDIGUNGEN(Text.von("sprung.kuendigungen"), "/ueberblick/vertraege", null),
+    VERTRAEGE(Text.von("sprung.vertraege"), "/ueberblick/vertraege", null),
     REGELN(Text.von("sprung.regeln"), "/eingang/regeln", null),
     VERANTWORTLICHE(Text.von("sprung.verantwortliche"), "/eingang/verantwortliche", null),
     VERLAUF(Text.von("sprung.verlauf"), "/dokumente/verlauf", null),

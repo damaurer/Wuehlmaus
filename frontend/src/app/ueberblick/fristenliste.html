@@ -21,14 +21,21 @@
         }}</span>
       </p>
       <div class="was">
-        <a
-          [routerLink]="['/dokumente', frist.dokument.nummer]"
-          [queryParams]="{
-            seite: frist.angabe.seite,
-            stelle: frist.angabe.anfang + '-' + frist.angabe.ende,
-          }"
-          ><bdi>{{ frist.dokument.titel }}</bdi></a
-        >
+        @if (frist.ausVertrag) {
+          <!-- Der Tag ist ausgerechnet und steht so nicht im Dokument. -->
+          <a [routerLink]="['/ueberblick/vertraege', frist.dokument.nummer]"
+            ><bdi>{{ frist.dokument.titel }}</bdi></a
+          >
+        } @else {
+          <a
+            [routerLink]="['/dokumente', frist.dokument.nummer]"
+            [queryParams]="{
+              seite: frist.angabe.seite,
+              stelle: frist.angabe.anfang + '-' + frist.angabe.ende,
+            }"
+            ><bdi>{{ frist.dokument.titel }}</bdi></a
+          >
+        }
         <p>
           <bdi>{{ was(frist) }}</bdi>
           @if (frist.betrag; as betrag) {

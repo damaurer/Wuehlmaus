@@ -78,6 +78,7 @@ class RechteTest {
             "PUT /api/bundesland",
             // Wer sie anlegt, sieht sie auch, siehe NotizenTest.
             "POST /api/notizen",
+            "POST /api/vertraege",
             // Dass Ablageorte nichts über verborgene Dokumente verraten, zeigt PapieroriginaleTest.
             "GET /api/orte",
             "POST /api/orte",
@@ -352,6 +353,36 @@ class RechteTest {
                             List.of(geheim -> put("/api/dokumente/" + geheim.nummer() + "/bereitstellung")
                                     .contentType(MediaType.APPLICATION_JSON)
                                     .content("{}")
+                                    .with(csrf()))),
+                    Map.entry(
+                            "GET /api/vertraege",
+                            List.of(
+                                    geheim -> get("/api/vertraege?alle=true"),
+                                    geheim -> get("/api/vertraege?verantwortlich=true"),
+                                    geheim -> get("/api/vertraege?besitzer=" + geheim.besitzerin()))),
+                    Map.entry(
+                            "GET /api/vertraege/{nummer}", List.of(geheim -> get("/api/vertraege/" + geheim.nummer()))),
+                    // Alles, was hier gesetzt wird, gilt schon. So ändert sich für die anderen Aufrufe nichts.
+                    Map.entry(
+                            "PUT /api/vertraege/{nummer}/angaben",
+                            List.of(geheim -> put("/api/vertraege/" + geheim.nummer() + "/angaben")
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"name\": \"" + INHALT + "\"}")
+                                    .with(csrf()))),
+                    Map.entry(
+                            "PUT /api/vertraege/{nummer}/frist",
+                            List.of(geheim -> put("/api/vertraege/" + geheim.nummer() + "/frist")
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"alsFrist\": true}")
+                                    .with(csrf()))),
+                    Map.entry(
+                            "GET /api/dokumente/{nummer}/vertrag",
+                            List.of(geheim -> get("/api/dokumente/" + geheim.nummer() + "/vertrag"))),
+                    Map.entry(
+                            "PUT /api/dokumente/{nummer}/vertrag",
+                            List.of(geheim -> put("/api/dokumente/" + geheim.nummer() + "/vertrag")
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"zuordnung\": \"AUTOMATISCH\"}")
                                     .with(csrf()))),
                     Map.entry(
                             "GET /api/ueberblick",
@@ -705,6 +736,16 @@ class RechteTest {
                 select ?, 1, 0, 5, 'bescheiddatum', 'Zaunk', current_date::text, 'text'
                 """, dokument);
         daten.aendere("""
+                insert into fakt (dokument_id, seite, anfang, ende, art, wert, vergleichswert, pruefung)
+                select ?, 1, nr, 5, 'vertrag', 'Zaunk', wert, 'text'
+                  from unnest(array['NUMMER 5', 'KOSTEN 10.00 MONAT', 'FRIST 1 MONATE JAHRESENDE'])
+                       with ordinality angabe (wert, nr)
+                """, dokument);
+        daten.aendere("""
+                insert into vertragsdokument (dokument_id, angaben, angaben_am, als_frist)
+                values (?, jsonb_build_object('name', ?::text), current_date, true)
+                """, dokument, INHALT);
+        daten.aendere("""
                 insert into frist_erledigt (dokument_id, art, gelesen) select ?, 'sonstige', (current_date + 40)::text
                 """, dokument);
         daten.aendere("""
@@ -800,6 +841,7 @@ class RechteTest {
                 String inhalt = antwort.getContentAsString(StandardCharsets.UTF_8)
                         .replace("/api/dokumente/" + geheim.nummer(), "/api/dokumente/…")
                         .replace("/api/notizen/" + geheim.nummer(), "/api/notizen/…")
+                        .replace("/api/vertraege/" + geheim.nummer(), "/api/vertraege/…")
                         .replace("/api/papierkorb/" + geheim.nummer(), "/api/papierkorb/…")
                         .replace("/api/suche/" + geheim.nummer(), "/api/suche/…")
                         .replace("/api/ordner/" + geheim.ordnerId(), "/api/ordner/…")

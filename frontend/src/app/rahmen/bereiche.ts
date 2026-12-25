@@ -115,9 +115,18 @@ export const BEREICHE: readonly Bereich[] = [
       },
       {
         path: 'vertraege',
-        title: 'frist.titel.kuendigungen' satisfies Schluessel,
-        data: { art: 'KUENDIGUNG' },
-        loadComponent: () => import('../ueberblick/fristen').then((m) => m.Fristen),
+        title: 'vertrag.titel' satisfies Schluessel,
+        loadComponent: () => import('../ueberblick/vertraege').then((m) => m.Vertraege),
+      },
+      {
+        path: 'vertraege/neu',
+        title: 'vertrag.neu' satisfies Schluessel,
+        loadComponent: () => import('../ueberblick/neuer-vertrag').then((m) => m.NeuerVertrag),
+      },
+      {
+        path: 'vertraege/:nummer',
+        title: 'vertrag.vertrag' satisfies Schluessel,
+        loadComponent: () => import('../ueberblick/vertrag').then((m) => m.Vertragsseite),
       },
     ],
   },

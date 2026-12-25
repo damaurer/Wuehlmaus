@@ -354,6 +354,25 @@ class VerlaufTest {
                     put("/api/dokumente/" + daten.nummer(dokument) + "/bereitstellung"),
                     Map.of("tag", "2026-03-10"));
         });
+        beispiele.put("PUT /api/vertraege/{nummer}/angaben", () -> {
+            UUID dokument = vertrag();
+            return new Beispiel(
+                    dokument,
+                    put("/api/vertraege/" + daten.nummer(dokument) + "/angaben"),
+                    Map.of("kosten", Map.of("betrag", 9.9, "takt", "MONAT")));
+        });
+        beispiele.put("PUT /api/vertraege/{nummer}/frist", () -> {
+            UUID dokument = vertrag();
+            return new Beispiel(
+                    dokument, put("/api/vertraege/" + daten.nummer(dokument) + "/frist"), Map.of("alsFrist", true));
+        });
+        beispiele.put("PUT /api/dokumente/{nummer}/vertrag", () -> {
+            UUID dokument = dokument();
+            return new Beispiel(
+                    dokument,
+                    put("/api/dokumente/" + daten.nummer(dokument) + "/vertrag"),
+                    Map.of("zuordnung", "EIGENER"));
+        });
         Set<String> bekannt = new TreeSet<>(beispiele.keySet());
         bekannt.addAll(KEIN_DOKUMENT);
         bekannt.addAll(RechteTest.OHNE_DOKUMENTE);
@@ -640,6 +659,17 @@ class VerlaufTest {
     private Fund fakt(UUID dokument) {
         return fakten.fund(
                 erika, fakten.zuDokument(erika, daten.nummer(dokument)).getFirst());
+    }
+
+    /** Mit einem Kündigungstag. */
+    private UUID vertrag() {
+        UUID dokument = dokument();
+        daten.aendere("""
+                insert into fakt (dokument_id, seite, anfang, ende, art, wert, vergleichswert, pruefung)
+                values (?, 1, 0, 1, 'vertrag', 'x', 'FRIST 1 MONATE JAHRESENDE', 'text')
+                """, dokument);
+        daten.aendere("insert into vertragsdokument (dokument_id, zuordnung) values (?, 'eigener')", dokument);
+        return dokument;
     }
 
     /** @return Id der Angabe */

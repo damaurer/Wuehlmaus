@@ -23,6 +23,7 @@ let anzahl = 0;
         "
         [attr.spellcheck]="false"
         [attr.list]="vorschlaege().length ? id + '-vorschlaege' : null"
+        [attr.min]="zahl() ? 0 : null"
         [required]="pflicht()"
       />
       @if (vorschlaege().length) {
@@ -59,6 +60,8 @@ export class Eingabe {
   readonly passwort = input(false);
   /** Ein Tag mit dem Kalender des Geräts, der Wert ist `2026-12-31`. */
   readonly datum = input(false);
+  /** Eine ganze Zahl ab 0. */
+  readonly zahl = input(false);
   /** Sagt dem Passwortmanager, was hier hineingehört. */
   readonly autocomplete = input('off');
   readonly mindestens = input(0);
@@ -75,6 +78,12 @@ export class Eingabe {
   protected readonly id = `eingabe-${++anzahl}`;
   protected readonly sichtbar = signal(false);
   protected readonly art = computed(() =>
-    this.datum() ? 'date' : this.passwort() && !this.sichtbar() ? 'password' : 'text',
+    this.datum()
+      ? 'date'
+      : this.zahl()
+        ? 'number'
+        : this.passwort() && !this.sichtbar()
+          ? 'password'
+          : 'text',
   );
 }

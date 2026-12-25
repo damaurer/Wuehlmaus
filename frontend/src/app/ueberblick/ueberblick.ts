@@ -23,7 +23,7 @@ interface Bereichslink {
   readonly wer?: string;
 }
 
-/** Was als Nächstes ansteht, und darunter die Bereiche, in denen etwas offen ist. Leere erscheinen nicht. */
+/** Was als Nächstes ansteht, und darunter die Bereiche, in denen etwas steht. Leere erscheinen nicht. */
 @Component({
   selector: 'app-ueberblick',
   imports: [Fristenliste, Knopf, Personenwahl, RouterLink, Seite, Symbolbild],
@@ -62,10 +62,10 @@ export class Ueberblick {
               adresse: '/ueberblick/rechnungen',
               wer,
             };
-          case 'KUENDIGUNGEN':
+          case 'VERTRAEGE':
             return {
-              name: angabe('frist.titel.kuendigungen'),
-              stand: angabe('ueberblick.kuendigungen', { anzahl }),
+              name: angabe('vertrag.titel'),
+              stand: angabe('ueberblick.vertraege', { anzahl }),
               symbol: 'ueberblick',
               adresse: '/ueberblick/vertraege',
               wer,

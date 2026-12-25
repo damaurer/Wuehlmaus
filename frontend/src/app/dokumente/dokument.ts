@@ -20,6 +20,7 @@ import { OriginalAbschnitt } from './original-abschnitt';
 import { Rechnungsabgleich } from './rechnungsabgleich';
 import { Texte, angabe } from '../sprache/texte';
 import { Umzuege } from './umzuege';
+import { VertragAbschnitt } from './vertrag-abschnitt';
 import { Verlaufsliste, type Verlaufszeile } from './verlaufsliste';
 
 type Quellenart = components['schemas']['Eingang']['quelle'];
@@ -76,6 +77,7 @@ const FAKTEN_ZUERST = 6;
     Seite,
     Umzuege,
     Verlaufsliste,
+    VertragAbschnitt,
   ],
   templateUrl: './dokument.html',
   styleUrl: './dokument.css',
