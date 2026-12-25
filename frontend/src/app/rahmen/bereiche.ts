@@ -90,7 +90,32 @@ export const BEREICHE: readonly Bereich[] = [
       },
     ],
   },
-  { adresse: 'ueberblick', name: 'bereich.ueberblick', menue: true, leiste: true },
+  {
+    adresse: 'ueberblick',
+    name: 'bereich.ueberblick',
+    menue: true,
+    leiste: true,
+    laden: () => import('../ueberblick/ueberblick').then((m) => m.Ueberblick),
+    unterseiten: [
+      {
+        path: 'fristen',
+        title: 'frist.titel' satisfies Schluessel,
+        loadComponent: () => import('../ueberblick/fristen').then((m) => m.Fristen),
+      },
+      {
+        path: 'rechnungen',
+        title: 'frist.titel.rechnungen' satisfies Schluessel,
+        data: { art: 'ZAHLUNG' },
+        loadComponent: () => import('../ueberblick/fristen').then((m) => m.Fristen),
+      },
+      {
+        path: 'vertraege',
+        title: 'frist.titel.kuendigungen' satisfies Schluessel,
+        data: { art: 'KUENDIGUNG' },
+        loadComponent: () => import('../ueberblick/fristen').then((m) => m.Fristen),
+      },
+    ],
+  },
   {
     adresse: 'ablageorte',
     name: 'bereich.ablageorte',

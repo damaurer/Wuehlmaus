@@ -1,0 +1,320 @@
+package io.github.damaurer.wuehlmaus.fakten;
+
+import static io.github.damaurer.wuehlmaus.personen.Testanmeldung.angemeldet;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
+
+import com.jayway.jsonpath.JsonPath;
+import io.github.damaurer.wuehlmaus.Datenbankcontainer;
+import io.github.damaurer.wuehlmaus.api.Deutsch;
+import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
+import io.github.damaurer.wuehlmaus.dokumente.Testdokumente;
+import io.github.damaurer.wuehlmaus.dokumente.Vorfilter;
+import io.github.damaurer.wuehlmaus.fakten.Fristen.Frist;
+import io.github.damaurer.wuehlmaus.fakten.Fristen.Fristart;
+import io.github.damaurer.wuehlmaus.fakten.Fristen.Fristenliste;
+import io.github.damaurer.wuehlmaus.neuigkeiten.Neuigkeitenquelle.Meldung;
+import io.github.damaurer.wuehlmaus.personen.Person.Rolle;
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
+
+/** Welche Fristen anstehen und wer sie sieht, auch im Überblick. */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(Datenbankcontainer.class)
+class FristenTest {
+
+    @Autowired
+    private Fristen fristen;
+
+    @Autowired
+    private EndendeFristen endende;
+
+    @Autowired
+    private MockMvcTester mockMvc;
+
+    @Autowired
+    private JdbcClient jdbc;
+
+    @Autowired
+    private Clock uhr;
+
+    private final List<UUID> angelegt = new ArrayList<>();
+    private Testdokumente daten;
+    private LocalDate heute;
+    private UUID erika;
+    private UUID max;
+
+    @BeforeEach
+    void legeAn() {
+        daten = new Testdokumente(jdbc);
+        heute = LocalDate.now(uhr);
+        erika = daten.person("Erika");
+        max = daten.person("Max");
+    }
+
+    /** Sonst erinnert die App auch die Personen anderer Tests daran. */
+    @AfterEach
+    void raeumeAuf() {
+        aendere("delete from fakt where dokument_id = any (?)", (Object) angelegt.toArray(UUID[]::new));
+        aendere("delete from verantwortung where person_id = any (?)", (Object) new UUID[] {erika, max});
+    }
+
+    @ParameterizedTest
+    @CsvSource(textBlock = """
+                    Kündigung möglich bis,       true,  KUENDIGUNG
+                    Sonderkündigungsrecht bis,   false, KUENDIGUNG
+                    Zahlbar bis,                 false, ZAHLUNG
+                    Zahlungsfrist,               false, ZAHLUNG
+                    Fällig am,                   false, ZAHLUNG
+                    Frist,                       true,  ZAHLUNG
+                    ,                            true,  ZAHLUNG
+                    Frist,                       false, SONSTIGE
+                    ,                            false, SONSTIGE
+                    Anzahl der Stunden bis,      false, SONSTIGE
+                    Widerrufsfrist,              true,  SONSTIGE
+                    Angebot gültig bis,          true,  SONSTIGE
+                    Einspruch bis,               false, SONSTIGE
+                    """)
+    void erkenntWorumEsGeht(@Nullable String bezeichnung, boolean rechnung, Fristart erwartet) {
+        assertThat(Fristen.art(bezeichnung, rechnung)).isEqualTo(erwartet);
+    }
+
+    @Test
+    void zeigtNurWasAnstehtDasNaechsteZuerst() {
+        UUID dokument = dokument(erika, "Brief");
+        frist(dokument, "Zu spät", heute.minusDays(Fristen.TAGE_DANACH + 1));
+        frist(dokument, "Irgendwann", heute.plusDays(400));
+        fakt(dokument, "frist", "Nur ein Monat", heute.plusMonths(2).toString().substring(0, 7));
+        fakt(dokument, "datum", "Kein Auftrag", heute.plusDays(3).toString());
+        frist(dokument, "Antwort bis", heute.plusDays(30));
+        frist(dokument, "Heute", heute);
+        frist(dokument, "Gerade vorbei", heute.minusDays(Fristen.TAGE_DANACH));
+
+        Fristenliste liste = eigene(null);
+        assertThat(liste.anzahl()).isEqualTo(3);
+        assertThat(liste.fristen())
+                .extracting(frist -> frist.angabe().bezeichnung(), Frist::tage)
+                .containsExactly(tuple("Gerade vorbei", -7), tuple("Heute", 0), tuple("Antwort bis", 30));
+        assertThat(liste.erste(1).fristen()).hasSize(1);
+        assertThat(liste.erste(1).anzahl()).isEqualTo(3);
+    }
+
+    @Test
+    void derselbeTagStehtJeDokumentNurEinmalDa() {
+        UUID brief = dokument(erika, "Brief");
+        frist(brief, "Frist", heute.plusDays(5));
+        frist(brief, "Zahlbar bis", heute.plusDays(5));
+        frist(brief, "Bitte zahlen bis", heute.plusDays(5));
+        frist(dokument(erika, "Brief"), "Frist", heute.plusDays(5));
+        assertThat(eigene(null).fristen())
+                .extracting(Frist::art, frist -> frist.angabe().bezeichnung())
+                .containsExactly(tuple(Fristart.ZAHLUNG, "Zahlbar bis"), tuple(Fristart.SONSTIGE, "Frist"));
+    }
+
+    @Test
+    void nenntDenBetragNurWennErFeststeht() {
+        UUID eindeutig = dokument(erika, "Rechnung");
+        frist(eindeutig, "Zahlbar bis", heute.plusDays(1));
+        fakt(eindeutig, "betrag", "Betrag ohne Umsatzsteuer", "100.00");
+        fakt(eindeutig, "betrag", "Rechnungsbetrag", "119.00");
+        UUID angezahlt = dokument(erika, "Rechnung");
+        frist(angezahlt, "Zahlbar bis", heute.plusDays(2));
+        fakt(angezahlt, "betrag", "Rechnungsbetrag", "119.00");
+        fakt(angezahlt, "betrag", "Zahlbetrag", "19.00");
+        UUID mehrdeutig = dokument(erika, "Rechnung");
+        frist(mehrdeutig, "Zahlbar bis", heute.plusDays(3));
+        fakt(mehrdeutig, "betrag", "Gesamtbetrag", "10.00");
+        fakt(mehrdeutig, "betrag", "Rechnungssumme", "20.00");
+        // Die erste Rate ist längst vorbei, trotzdem ist nicht der ganze Betrag fällig.
+        UUID raten = dokument(erika, "Bescheid");
+        frist(raten, "Fällig am", heute.minusDays(100));
+        frist(raten, "Fällig bis", heute.plusDays(4));
+        fakt(raten, "betrag", "Gesamtbetrag", "600.00");
+        UUID bezahlt = dokument(erika, "Rechnung");
+        frist(bezahlt, "Zahlbar bis", heute.plusDays(5));
+        fakt(bezahlt, "betrag", "Rechnungsbetrag", "119.00");
+        fakt(bezahlt, "betrag", "Zahlbetrag", "0.00");
+
+        assertThat(eigene(Fristart.ZAHLUNG).fristen())
+                .extracting(
+                        frist -> frist.dokument().id(),
+                        frist -> frist.betrag() == null ? null : frist.betrag().wert())
+                .containsExactly(
+                        tuple(eindeutig, "119.00"),
+                        tuple(angezahlt, "19.00"),
+                        tuple(mehrdeutig, null),
+                        tuple(raten, null));
+    }
+
+    @Test
+    void ferneKuendigungstageStehenNurUnterAllenFristen() {
+        UUID vertrag = dokument(erika, "Vertrag");
+        frist(vertrag, "Kündigung bis", heute.plusDays(Fristen.KUENDIGUNG_TAGE_VORAUS));
+        frist(vertrag, "Kündigung danach bis", heute.plusDays(Fristen.KUENDIGUNG_TAGE_VORAUS + 1));
+        assertThat(eigene(Fristart.KUENDIGUNG).anzahl()).isOne();
+        assertThat(eigene(null).anzahl()).isEqualTo(2);
+        assertThat(eigene(Fristart.ZAHLUNG).anzahl()).isZero();
+    }
+
+    @Test
+    void eineBerichtigungGiltAuchHier() {
+        UUID dokument = dokument(erika, "Rechnung");
+        frist(dokument, "Zahlbar bis", heute.plusDays(80));
+        String richtig = heute.plusDays(8).toString();
+        aendere(
+                "insert into faktpruefung (dokument_id, art, gelesen, wert, vergleichswert) values (?, 'frist', ?, ?, ?)",
+                dokument,
+                heute.plusDays(80).toString(),
+                richtig,
+                richtig);
+        assertThat(eigene(null).fristen()).extracting(Frist::tage).containsExactly(8);
+    }
+
+    @Test
+    void beginntMitDenEigenenUndKenntAuchDieVerantwortung() {
+        UUID ordner = daten.ordner(null);
+        UUID vonMax = dokument(ordner, max, "Rechnung");
+        frist(vonMax, "Zahlbar bis", heute.plusDays(3));
+        aendere("insert into verantwortung (ordner_id, person_id) values (?, ?)", ordner, erika);
+
+        assertThat(api(erika, "/api/ueberblick"))
+                .bodyJson()
+                .extractingPath("$.fristen.anzahl")
+                .isEqualTo(0);
+        assertThat(api(erika, "/api/ueberblick?besitzer=" + max))
+                .bodyJson()
+                .extractingPath("$.bereiche[?(@.art == 'RECHNUNGEN')].anzahl")
+                .asArray()
+                .containsExactly(1);
+        assertThat(nummern(erika, "/api/fristen?verantwortlich=true")).contains(nummer(vonMax));
+        assertThat(nummern(max, "/api/fristen?verantwortlich=true")).doesNotContain(nummer(vonMax));
+        assertThat(nummern(max, "/api/fristen")).containsExactly(nummer(vonMax));
+        assertThat(nummern(erika, "/api/fristen?alle=true&art=ZAHLUNG")).contains(nummer(vonMax));
+    }
+
+    /** Auch wer sein eigenes Dokument nicht mehr sehen darf, erfährt nichts davon. */
+    @Test
+    void verborgeneDokumenteAendernKeineZahl() {
+        String vorher = text(erika, "/api/ueberblick?alle=true");
+        List<UUID> verborgene = List.of(dokument(erika, "Rechnung"), dokument(erika, "Vertrag"));
+        frist(verborgene.getFirst(), "Zahlbar bis", heute.plusDays(1));
+        frist(verborgene.getLast(), "Kündigung bis", heute.plusDays(1));
+        assertThat(text(erika, "/api/ueberblick?alle=true")).isNotEqualTo(vorher);
+
+        verborgene.forEach(dokument -> daten.beschraenkeDokument(dokument, max));
+        for (String wer : List.of("alle=true", "verantwortlich=true", "besitzer=" + erika, "")) {
+            assertThat(text(erika, "/api/ueberblick?" + wer))
+                    .doesNotContain(
+                            verborgene.getFirst().toString(),
+                            verborgene.getLast().toString());
+        }
+        assertThat(text(erika, "/api/ueberblick?alle=true")).isEqualTo(vorher);
+        assertThat(api(erika, "/api/ueberblick")).bodyJson().isLenientlyEqualTo("""
+                {"fristen": {"anzahl": 0, "fristen": []}, "bereiche": []}""");
+        assertThat(meldung(erika, Instant.EPOCH)).isEmpty();
+        assertThat(meldung(max, Instant.EPOCH)).isPresent();
+    }
+
+    @Test
+    void anJedeFristErinnertDieAppEinmal() {
+        UUID dokument = dokument(erika, "Brief");
+        frist(dokument, "Antwort bis", heute.plusDays(EndendeFristen.TAGE_VORHER));
+        frist(dokument, "Später", heute.plusDays(EndendeFristen.TAGE_VORHER + 1));
+        frist(dokument, "Vorbei", heute.minusDays(1));
+
+        Instant gestern = uhr.instant().minus(Duration.ofDays(1));
+        Meldung meldung = meldung(erika, gestern).orElseThrow();
+        assertThat(Deutsch.von(meldung.text())).isEqualTo("Eine Frist endet in den nächsten 7 Tagen.");
+        assertThat(meldung.adresse()).isEqualTo("/ueberblick?wer=verantwortlich");
+        assertThat(meldung(erika, meldung.bis())).isEmpty();
+
+        // Eine Rechnung, die erst danach kommt, ist neu, obwohl ihre Frist früher endet.
+        frist(dokument(erika, "Rechnung"), "Zahlbar bis", heute.plusDays(2));
+        assertThat(meldung(erika, meldung.bis()).orElseThrow().text().werte()).containsEntry("anzahl", 1L);
+
+        // Ebenso, wer sich erst seitdem darum kümmert.
+        Instant danach = meldung(erika, meldung.bis()).orElseThrow().bis();
+        assertThat(meldung(max, danach)).isEmpty();
+        aendere(
+                "insert into dokument_neu (dokument_id, person_id, seit) values (?, ?, now() + interval '1 second')",
+                dokument,
+                max);
+        assertThat(meldung(max, danach)).isPresent();
+    }
+
+    private Fristenliste eigene(@Nullable Fristart art) {
+        return Zugriff.alsPerson(erika, () -> fristen.liste(erika, Vorfilter.von(erika), art));
+    }
+
+    private Optional<Meldung> meldung(UUID wer, Instant seit) {
+        return Zugriff.alsPerson(wer, () -> endende.meldung(wer, seit));
+    }
+
+    private MvcTestResult api(UUID wer, String adresse) {
+        return mockMvc.get().uri(adresse).with(angemeldet(wer, Rolle.NUTZER)).exchange();
+    }
+
+    private String text(UUID wer, String adresse) {
+        return new String(api(wer, adresse).getResponse().getContentAsByteArray(), StandardCharsets.UTF_8);
+    }
+
+    private List<Integer> nummern(UUID wer, String adresse) {
+        return JsonPath.read(text(wer, adresse), "$.fristen[*].dokument.nummer");
+    }
+
+    private int nummer(UUID dokument) {
+        return Math.toIntExact(daten.nummer(dokument));
+    }
+
+    private UUID dokument(UUID besitzer, String art) {
+        return dokument(daten.ordner(null), besitzer, art);
+    }
+
+    private UUID dokument(UUID ordner, UUID besitzer, String art) {
+        UUID dokument = daten.dokument(ordner, null);
+        angelegt.add(dokument);
+        aendere("insert into dokument_besitzer (dokument_id, person_id) values (?, ?)", dokument, besitzer);
+        aendere(
+                "update dokument set dokumenttyp_id = (select id from dokumenttyp where name = ?) where id = ?",
+                art,
+                dokument);
+        aendere("insert into seite (dokument_id, nr, text, gewinnung) values (?, 1, 'x', 'struktur')", dokument);
+        return dokument;
+    }
+
+    private void frist(UUID dokument, String bezeichnung, LocalDate tag) {
+        fakt(dokument, "frist", bezeichnung, tag.toString());
+    }
+
+    private void fakt(UUID dokument, String art, String bezeichnung, String wert) {
+        aendere("""
+                insert into fakt (dokument_id, seite, anfang, ende, art, bezeichnung, wert, vergleichswert, pruefung)
+                select ?, 1, count(*), count(*) + 1, ?, ?, ?, ?, 'text' from fakt where dokument_id = ?
+                """, dokument, art, bezeichnung, wert, wert, dokument);
+    }
+
+    private void aendere(String befehl, Object... werte) {
+        Zugriff.alsDienst(() -> jdbc.sql(befehl).params(werte).update());
+    }
+}

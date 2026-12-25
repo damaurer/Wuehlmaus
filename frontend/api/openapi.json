@@ -202,7 +202,7 @@
     },
     "/api/dokumente" : {
       "get" : {
-        "operationId" : "liste_7",
+        "operationId" : "liste_8",
         "parameters" : [ {
           "in" : "query",
           "name" : "alle",
@@ -553,7 +553,7 @@
     },
     "/api/dokumente/{nummer}/fakten" : {
       "get" : {
-        "operationId" : "liste_8",
+        "operationId" : "liste_9",
         "parameters" : [ {
           "in" : "path",
           "name" : "nummer",
@@ -1070,6 +1070,57 @@
           }
         },
         "tags" : [ "einrichtung-controller" ]
+      }
+    },
+    "/api/fristen" : {
+      "get" : {
+        "operationId" : "liste_7",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "art",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "KUENDIGUNG", "ZAHLUNG", "SONSTIGE" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "alle",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "in" : "query",
+          "name" : "verantwortlich",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "in" : "query",
+          "name" : "besitzer",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Fristenliste"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "fristen-controller" ]
       }
     },
     "/api/gespraeche" : {
@@ -2828,6 +2879,49 @@
         "tags" : [ "suche-controller" ]
       }
     },
+    "/api/ueberblick" : {
+      "get" : {
+        "operationId" : "zeige",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "alle",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "in" : "query",
+          "name" : "verantwortlich",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "in" : "query",
+          "name" : "besitzer",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Ueberblicksstand"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "ueberblick-controller" ]
+      }
+    },
     "/api/umsortierung" : {
       "delete" : {
         "operationId" : "verwirf",
@@ -3640,6 +3734,20 @@
         },
         "required" : [ "befehle", "ergebnis", "punkt", "text" ]
       },
+      "Bereich" : {
+        "type" : "object",
+        "properties" : {
+          "anzahl" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "art" : {
+            "type" : "string",
+            "enum" : [ "RECHNUNGEN", "KUENDIGUNGEN", "ABHEFTEN" ]
+          }
+        },
+        "required" : [ "anzahl", "art" ]
+      },
       "Beschraenkungswunsch" : {
         "type" : "object",
         "properties" : {
@@ -4259,6 +4367,49 @@
           }
         },
         "required" : [ "text" ]
+      },
+      "Frist" : {
+        "type" : "object",
+        "properties" : {
+          "angabe" : {
+            "$ref" : "#/components/schemas/Faktangabe"
+          },
+          "art" : {
+            "type" : "string",
+            "enum" : [ "KUENDIGUNG", "ZAHLUNG", "SONSTIGE" ]
+          },
+          "betrag" : {
+            "$ref" : "#/components/schemas/Faktangabe"
+          },
+          "dokument" : {
+            "$ref" : "#/components/schemas/Dokument"
+          },
+          "tag" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "tage" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "angabe", "art", "dokument", "tag", "tage" ]
+      },
+      "Fristenliste" : {
+        "type" : "object",
+        "properties" : {
+          "anzahl" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "fristen" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Frist"
+            }
+          }
+        },
+        "required" : [ "anzahl", "fristen" ]
       },
       "Fundstelle" : {
         "type" : "object",
@@ -5762,6 +5913,21 @@
           }
         },
         "required" : [ "dokument", "stellen" ]
+      },
+      "Ueberblicksstand" : {
+        "type" : "object",
+        "properties" : {
+          "bereiche" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Bereich"
+            }
+          },
+          "fristen" : {
+            "$ref" : "#/components/schemas/Fristenliste"
+          }
+        },
+        "required" : [ "bereiche", "fristen" ]
       },
       "Uebersicht" : {
         "type" : "object",

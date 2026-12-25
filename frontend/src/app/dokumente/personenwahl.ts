@@ -4,15 +4,22 @@ import { lies } from '../api/api';
 import { Texte } from '../sprache/texte';
 
 export const ALLE = 'alle';
+/** Worum sich die Person kümmert, wo die Liste sonst mit den eigenen beginnt. */
+export const VERANTWORTLICH = 'verantwortlich';
 
 /** Was die API daraus macht. Was ohne Wahl gilt, hängt von der Liste ab, siehe `fuerMich`. */
 export function vorfilter(wer: string | undefined) {
   return wer === ALLE ? { alle: true } : { besitzer: wer };
 }
 
+/** Dasselbe für Listen mit `fuerMich="danach"`. */
+export function vorfilterMitFuerMich(wer: string | undefined) {
+  return wer === VERANTWORTLICH ? { verantwortlich: true } : vorfilter(wer);
+}
+
 /**
  * Wessen Dokumente eine Liste zeigt: die eigenen, die einer anderen Person oder alle. Bei Hinweisen steht davor,
- * worum sich die Person kümmert.
+ * worum sich die Person kümmert. Manche Listen bieten das erst nach den eigenen an.
  */
 @Component({
   selector: 'app-personenwahl',
@@ -20,11 +27,20 @@ export function vorfilter(wer: string | undefined) {
     <div role="group" [attr.aria-label]="t('suche.wessen')">
       <button
         type="button"
-        [attr.aria-pressed]="!wer() || (!fuerMich() && wer() === ich()?.id)"
+        [attr.aria-pressed]="!wer() || (!zuerstFuerMich() && wer() === ich()?.id)"
         (click)="gewaehlt.emit(null)"
       >
-        {{ t(fuerMich() ? 'suche.fuerMich' : 'suche.meine') }}
+        {{ t(zuerstFuerMich() ? 'suche.fuerMich' : 'suche.meine') }}
       </button>
+      @if (fuerMich() === 'danach') {
+        <button
+          type="button"
+          [attr.aria-pressed]="wer() === verantwortlich"
+          (click)="gewaehlt.emit(verantwortlich)"
+        >
+          {{ t('suche.fuerMich') }}
+        </button>
+      }
       @for (person of personenliste(); track person.id) {
         <button
           type="button"
@@ -70,20 +86,23 @@ export class Personenwahl {
   protected readonly t = inject(Texte).t;
   protected readonly ich = inject(Anmeldung).person;
   protected readonly alle = ALLE;
+  protected readonly verantwortlich = VERANTWORTLICH;
 
-  /** Id einer Person oder `alle`, sonst die eigenen oder mit `fuerMich` die, um die sie sich kümmert. */
+  /** Id einer Person, `alle` oder `verantwortlich`, sonst die eigenen oder mit `fuerMich` die, um die sie sich kümmert. */
   readonly wer = input<string>();
-  readonly fuerMich = input(false);
+  /** `true`: Die Liste beginnt damit. `danach`: Sie beginnt mit den eigenen und bietet es zusätzlich an. */
+  readonly fuerMich = input<boolean | 'danach'>(false);
+  protected readonly zuerstFuerMich = computed(() => this.fuerMich() === true);
   /** `null` für den ersten Knopf. */
   readonly gewaehlt = output<string | null>();
 
   private readonly personen = lies('/api/personen/namen');
-  /** Mit `fuerMich` steht die Person selbst vorn, sonst ist sie schon der erste Knopf. */
+  /** Beginnt die Liste mit `fuerMich`, steht die Person selbst vorn, sonst ist sie schon der erste Knopf. */
   protected readonly personenliste = computed(() => {
     const ich = this.ich()?.id;
     const personen = this.personen.hasValue() ? this.personen.value() : [];
     return [
-      ...personen.filter(({ id }) => this.fuerMich() && id === ich),
+      ...personen.filter(({ id }) => this.zuerstFuerMich() && id === ich),
       ...personen.filter(({ id }) => id !== ich),
     ];
   });

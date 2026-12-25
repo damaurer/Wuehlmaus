@@ -1,0 +1,237 @@
+package io.github.damaurer.wuehlmaus.fakten;
+
+import static java.util.stream.Collectors.groupingBy;
+import static java.util.stream.Collectors.toSet;
+
+import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Dokument;
+import io.github.damaurer.wuehlmaus.dokumente.Vorfilter;
+import io.github.damaurer.wuehlmaus.fakten.Faktenauskunft.Faktangabe;
+import io.github.damaurer.wuehlmaus.fakten.Faktenauskunft.Fund;
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.EnumMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.regex.Pattern;
+import org.jspecify.annotations.Nullable;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+
+/**
+ * Was demnächst zu tun ist, aus den Fristen in den Dokumenten. Ob es schon erledigt ist, weiß die App nicht. Eine
+ * Frist verschwindet deshalb erst einige Tage nach ihrem Ende von selbst.
+ */
+@Component
+public class Fristen {
+
+    /** Mehr zeigt die App nicht auf einmal. */
+    static final int HOECHSTENS = 200;
+
+    /** So lange steht eine abgelaufene Frist noch da, falls sie jemand übersehen hat. */
+    static final int TAGE_DANACH = 7;
+
+    /** Was später endet, steht nicht an. Oft ist es auch nur falsch gelesen. */
+    private static final int TAGE_VORAUS = 365;
+
+    /** So nah muss ein Kündigungstag sein, damit er unter den Verträgen steht. */
+    static final int KUENDIGUNG_TAGE_VORAUS = 90;
+
+    /** Worum es bei einer Frist geht. Steht eine zweimal da, zählt die erste Art, die passt. */
+    public enum Fristart {
+        /** Bis dahin lässt sich ein Vertrag kündigen */
+        KUENDIGUNG,
+        /** Bis dahin ist etwas zu bezahlen */
+        ZAHLUNG,
+        SONSTIGE
+    }
+
+    /**
+     * @param tag an ihm endet die Frist
+     * @param tage bis dahin. 0 ist heute, darunter ist sie vorbei
+     * @param angabe die Frist, wie sie im Dokument steht, mit Fundstelle
+     * @param betrag was zu bezahlen ist. Fehlt, wenn es sich nicht eindeutig sagen lässt
+     */
+    public record Frist(
+            LocalDate tag,
+            int tage,
+            Fristart art,
+            Dokument dokument,
+            Faktangabe angabe,
+            @Nullable Faktangabe betrag) {}
+
+    /**
+     * @param anzahl so viele sind es insgesamt
+     * @param fristen höchstens {@link #HOECHSTENS}, die früheste zuerst
+     */
+    public record Fristenliste(long anzahl, List<Frist> fristen) {
+
+        /** Nur die ersten, die Anzahl bleibt. */
+        public Fristenliste erste(int hoechstens) {
+            return new Fristenliste(anzahl, fristen.stream().limit(hoechstens).toList());
+        }
+    }
+
+    private record Stelle(UUID dokument, String tag) {}
+
+    // Wie das Dokument oder das LLM eine Frist oder einen Betrag nennt.
+    private static final Pattern KUENDIGUNG = muster("kündig");
+    private static final Pattern ZAHLUNG = muster("(?<!an)zahl|anzahlung|fällig|überweis|begleich|skonto");
+    private static final Pattern KEINE_ZAHLUNG =
+            muster("wider|einspruch|einwend|rückgabe|umtausch|garantie|gewähr|reklam|angebot|gültig");
+
+    /** Lieber was noch offen ist als die ganze Rechnung. */
+    private static final List<Pattern> ZU_ZAHLEN = List.of(
+            muster("zahlbetrag|zu zahl|zahlender|nachzahlung|restbetrag|offener betrag|forderung"),
+            muster("(?:rechnungs|gesamt|end|brutto)-?(?:betrag|summe)|^(?:betrag|summe)$"));
+
+    private final Faktenauskunft fakten;
+    private final JdbcClient jdbc;
+    private final Clock uhr;
+
+    Fristen(Faktenauskunft fakten, JdbcClient jdbc, Clock uhr) {
+        this.fakten = fakten;
+        this.jdbc = jdbc;
+        this.uhr = uhr;
+    }
+
+    /** @param art {@code null} für alle. Kündigungstage kommen für sich allein nur, wenn sie nah sind */
+    public Fristenliste liste(UUID ich, Vorfilter vorfilter, @Nullable Fristart art) {
+        return nurArt(alle(ich, vorfilter), art);
+    }
+
+    /** Alle, die ab heute und in höchstens so vielen Tagen enden. */
+    List<Frist> bald(UUID ich, Vorfilter vorfilter, int tageVoraus) {
+        LocalDate heute = LocalDate.now(uhr);
+        return zwischen(ich, vorfilter, heute, heute.plusDays(tageVoraus));
+    }
+
+    /** Für mehrere Listen auf einmal, siehe {@link #nurArt}. */
+    public List<Frist> alle(UUID ich, Vorfilter vorfilter) {
+        LocalDate heute = LocalDate.now(uhr);
+        return zwischen(ich, vorfilter, heute.minusDays(TAGE_DANACH), heute.plusDays(TAGE_VORAUS));
+    }
+
+    public static Fristenliste nurArt(List<Frist> alle, @Nullable Fristart art) {
+        List<Frist> passende = alle.stream()
+                .filter(frist -> art == null || frist.art() == art)
+                .filter(frist -> art != Fristart.KUENDIGUNG || frist.tage() <= KUENDIGUNG_TAGE_VORAUS)
+                .toList();
+        return new Fristenliste(passende.size(), passende).erste(HOECHSTENS);
+    }
+
+    private List<Frist> zwischen(UUID ich, Vorfilter vorfilter, LocalDate von, LocalDate bis) {
+        List<Fund> funde = fakten.fristen(ich, vorfilter, von, bis);
+        Set<UUID> rechnungen = rechnungen(funde);
+        // Oft steht derselbe Tag mehrmals in einem Dokument, zum Beispiel oben und im Text.
+        Map<Stelle, Map<Fristart, Fund>> jeStelle = new LinkedHashMap<>();
+        for (Fund fund : funde) {
+            jeStelle.computeIfAbsent(
+                            new Stelle(fund.dokument().id(), fund.vergleichswert()), s -> new EnumMap<>(Fristart.class))
+                    .putIfAbsent(
+                            art(
+                                    fund.angabe(),
+                                    rechnungen.contains(fund.dokument().id())),
+                            fund);
+        }
+        jeStelle.values().stream().filter(arten -> arten.size() > 1).forEach(arten -> arten.remove(Fristart.SONSTIGE));
+
+        Map<UUID, List<Fund>> angaben = zuZahlungen(ich, jeStelle.values());
+        LocalDate heute = LocalDate.now(uhr);
+        List<Frist> fristen = new ArrayList<>();
+        jeStelle.forEach((stelle, arten) -> arten.forEach((art, fund) -> {
+            LocalDate tag = LocalDate.parse(stelle.tag());
+            Fund betrag = art == Fristart.ZAHLUNG
+                    ? betrag(angaben.getOrDefault(stelle.dokument(), List.of()), rechnungen.contains(stelle.dokument()))
+                    : null;
+            if (betrag == null || new BigDecimal(betrag.vergleichswert()).signum() > 0) {
+                fristen.add(new Frist(
+                        tag,
+                        (int) ChronoUnit.DAYS.between(heute, tag),
+                        art,
+                        fund.dokument(),
+                        fund.angabe(),
+                        betrag == null ? null : betrag.angabe()));
+            }
+        }));
+        return fristen;
+    }
+
+    private Map<UUID, List<Fund>> zuZahlungen(UUID ich, Collection<Map<Fristart, Fund>> fristen) {
+        Set<UUID> dokumente = fristen.stream()
+                .filter(arten -> arten.containsKey(Fristart.ZAHLUNG))
+                .map(arten -> arten.get(Fristart.ZAHLUNG).dokument().id())
+                .collect(toSet());
+        return dokumente.isEmpty()
+                ? Map.of()
+                : fakten.betraegeUndFristen(ich, dokumente).stream()
+                        .collect(groupingBy(fund -> fund.dokument().id()));
+    }
+
+    private Set<UUID> rechnungen(List<Fund> funde) {
+        return funde.isEmpty()
+                ? Set.of()
+                : jdbc.sql("""
+                        select d.id from dokument d join dokumenttyp t on t.id = d.dokumenttyp_id
+                         where d.id = any (?) and t.name in ('Rechnung', 'Mahnung')
+                        """)
+                        .param(funde.stream()
+                                .map(fund -> fund.dokument().id())
+                                .distinct()
+                                .toArray(UUID[]::new))
+                        .query(UUID.class)
+                        .set();
+    }
+
+    /** @param rechnung dann ist jede Frist eine zum Bezahlen, die nicht ausdrücklich etwas anderes sagt */
+    static Fristart art(@Nullable String bezeichnung, boolean rechnung) {
+        String name = bezeichnung == null ? "" : bezeichnung;
+        return KUENDIGUNG.matcher(name).find()
+                ? Fristart.KUENDIGUNG
+                : ZAHLUNG.matcher(name).find()
+                                || rechnung && !KEINE_ZAHLUNG.matcher(name).find()
+                        ? Fristart.ZAHLUNG
+                        : Fristart.SONSTIGE;
+    }
+
+    private static Fristart art(Faktangabe angabe, boolean rechnung) {
+        return art(angabe.bezeichnung(), rechnung);
+    }
+
+    /**
+     * Der eine Betrag, um den es geht. Bei Raten und Skonto gehört zu jedem Tag ein anderer, und welcher, steht nicht
+     * fest. Dann nennt die App lieber keinen.
+     */
+    private static @Nullable Fund betrag(List<Fund> angaben, boolean rechnung) {
+        long tage = angaben.stream()
+                .filter(fund ->
+                        fund.kennung().art() == Faktart.FRIST && art(fund.angabe(), rechnung) == Fristart.ZAHLUNG)
+                .map(Fund::vergleichswert)
+                .distinct()
+                .count();
+        if (tage != 1) {
+            return null;
+        }
+        for (Pattern name : ZU_ZAHLEN) {
+            List<Fund> passende = angaben.stream()
+                    .filter(fund -> fund.kennung().art() == Faktart.BETRAG
+                            && fund.angabe().bezeichnung() != null
+                            && name.matcher(fund.angabe().bezeichnung()).find())
+                    .toList();
+            if (!passende.isEmpty()) {
+                return passende.stream().map(Fund::vergleichswert).distinct().count() == 1 ? passende.getFirst() : null;
+            }
+        }
+        return null;
+    }
+
+    private static Pattern muster(String ausdruck) {
+        return Pattern.compile(ausdruck, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    }
+}

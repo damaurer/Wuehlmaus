@@ -112,6 +112,10 @@ public class Abheften implements Aktionsart<Abheften.Angaben> {
                 ids.stream().filter(gefunden::containsKey).map(gefunden::get).toList());
     }
 
+    public long anzahl(UUID ich, Vorfilter vorfilter) {
+        return offen(ich, vorfilter, null, Instant.EPOCH, Instant.EPOCH).anzahl();
+    }
+
     Offen offen(UUID ich, Vorfilter vorfilter, Instant seit, Instant jetzt) {
         return offen(ich, vorfilter, null, seit, jetzt);
     }

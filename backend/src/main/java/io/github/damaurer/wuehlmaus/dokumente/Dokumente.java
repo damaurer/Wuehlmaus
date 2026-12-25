@@ -629,6 +629,15 @@ public class Dokumente {
                 .list());
     }
 
+    /** Nur die davon, die zum Vorfilter gehören. */
+    public List<Dokument> finde(UUID ich, Collection<UUID> ids, Vorfilter vorfilter) {
+        return mitOriginalen(vorfilter
+                .setze(jdbc.sql(SPALTEN + " from dokument d where d.id = any (:ids) and " + Vorfilter.BEDINGUNG), ich)
+                .param("ids", ids.toArray(UUID[]::new))
+                .query(Dokumente::lies)
+                .list());
+    }
+
     private List<Dokument> mitOriginalen(List<Dokument> dokumente) {
         if (dokumente.isEmpty()) {
             return dokumente;

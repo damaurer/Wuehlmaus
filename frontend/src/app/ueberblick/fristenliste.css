@@ -1,0 +1,49 @@
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  padding: 14px 0;
+  border-top: 1px solid var(--farbe-linie);
+  overflow-wrap: anywhere;
+}
+
+/* Am Handy steht der Tag über dem Text, am PC daneben. */
+.tag {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  flex: 1 0 11rem;
+  align-content: flex-start;
+}
+
+.was {
+  display: flex;
+  flex: 999 1 18rem;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+a {
+  align-self: flex-start;
+  font-weight: 600;
+}
+
+.betrag {
+  font-weight: 600;
+}
+
+.neben {
+  color: var(--farbe-nebentext);
+  font-size: 0.9375rem;
+}
+
+.vorbei {
+  color: var(--farbe-warnung);
+}

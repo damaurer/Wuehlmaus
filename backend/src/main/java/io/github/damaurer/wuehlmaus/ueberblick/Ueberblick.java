@@ -1,0 +1,57 @@
+package io.github.damaurer.wuehlmaus.ueberblick;
+
+import io.github.damaurer.wuehlmaus.dokumente.Abheften;
+import io.github.damaurer.wuehlmaus.dokumente.Vorfilter;
+import io.github.damaurer.wuehlmaus.fakten.Fristen;
+import io.github.damaurer.wuehlmaus.fakten.Fristen.Frist;
+import io.github.damaurer.wuehlmaus.fakten.Fristen.Fristart;
+import io.github.damaurer.wuehlmaus.fakten.Fristen.Fristenliste;
+import java.util.List;
+import java.util.UUID;
+import java.util.stream.Stream;
+import org.springframework.stereotype.Component;
+
+/** Die nächsten Fristen und die Bereiche, in denen gerade etwas offen ist. */
+@Component
+class Ueberblick {
+
+    /** Die übrigen stehen in der ganzen Liste. */
+    static final int FRISTEN = 5;
+
+    enum Bereichsart {
+        RECHNUNGEN,
+        KUENDIGUNGEN,
+        ABHEFTEN
+    }
+
+    /** @param anzahl genau so viele zeigt der Bereich mit demselben Vorfilter */
+    record Bereich(Bereichsart art, long anzahl) {}
+
+    /** @param bereiche nur solche, in denen etwas offen ist, immer in derselben Reihenfolge */
+    record Ueberblicksstand(Fristenliste fristen, List<Bereich> bereiche) {}
+
+    private final Fristen fristen;
+    private final Abheften abheften;
+
+    Ueberblick(Fristen fristen, Abheften abheften) {
+        this.fristen = fristen;
+        this.abheften = abheften;
+    }
+
+    Ueberblicksstand zeige(UUID ich, Vorfilter vorfilter) {
+        List<Frist> alle = fristen.alle(ich, vorfilter);
+        return new Ueberblicksstand(
+                Fristen.nurArt(alle, null).erste(FRISTEN),
+                Stream.of(
+                                new Bereich(
+                                        Bereichsart.RECHNUNGEN,
+                                        Fristen.nurArt(alle, Fristart.ZAHLUNG).anzahl()),
+                                new Bereich(
+                                        Bereichsart.KUENDIGUNGEN,
+                                        Fristen.nurArt(alle, Fristart.KUENDIGUNG)
+                                                .anzahl()),
+                                new Bereich(Bereichsart.ABHEFTEN, abheften.anzahl(ich, vorfilter)))
+                        .filter(bereich -> bereich.anzahl() > 0)
+                        .toList());
+    }
+}
