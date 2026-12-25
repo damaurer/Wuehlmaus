@@ -82,6 +82,9 @@ class VerlaufTest {
             "POST /api/ordner/{id}/beschraenkung/vorschau",
             // Was für einen Ordner gilt, steht am Dokument, siehe BeschraenkungenTest.
             "PUT /api/ordner/{id}/beschraenkung",
+            // Danach gibt es das Dokument und damit seinen Verlauf erst einmal nicht mehr, siehe NotizenTest.
+            "DELETE /api/notizen/{nummer}",
+            "POST /api/notizen/{nummer}/wiederherstellung",
             // Liest die Datei nur noch einmal. Was dabei herauskommt, hat seine eigenen Einträge.
             "POST /api/einlesen/gescheitert/{id}/versuch");
 
@@ -139,6 +142,12 @@ class VerlaufTest {
     private Beschraenkungen beschraenkungen;
 
     @Autowired
+    private Notizen notizen;
+
+    @Autowired
+    private Notizaktionen.Aendern notizaenderung;
+
+    @Autowired
     private List<Aktionsart<?>> aktionsarten;
 
     @Autowired
@@ -169,6 +178,8 @@ class VerlaufTest {
                         erika, kopf(eingeordnet("Bank")), new Verschieben.Ziel(new Besitz(max), null, null)),
                 "datei_zuruecklegen",
                 () -> zuruecklegen.plane(erika, kopf(mitUmgezogenerDatei())),
+                "notiz_aendern",
+                () -> notizaenderung.plane(kopf(notiz()), "Er liegt bei der Bank."),
                 "angabe_pruefen",
                 () -> angabenpruefung.plane(fakt(dokument()), "K-4712"),
                 "nummer_umhaengen",
@@ -182,7 +193,9 @@ class VerlaufTest {
                         null));
         assertThat(aktionsarten)
                 .extracting(Aktionsart::name)
-                .filteredOn(art -> !art.equals("quelle_schalten")) // Betrifft kein Dokument, also auch keinen Verlauf.
+                // Betrifft kein Dokument, oder es gibt davor oder danach keines. Zu Notizen siehe NotizenTest.
+                .filteredOn(art -> !Set.of("quelle_schalten", "notiz_anlegen", "notiz_loeschen")
+                        .contains(art))
                 .containsExactlyInAnyOrderElementsOf(beispiele.keySet());
 
         for (var beispiel : beispiele.entrySet()) {
@@ -230,6 +243,14 @@ class VerlaufTest {
                             dokument,
                             put("/api/dokumente/" + daten.nummer(dokument) + "/angaben"),
                             Map.of("titel", "Alter Brief", "kategorie", "Bank"));
+                },
+                "PUT /api/notizen/{nummer}",
+                () -> {
+                    UUID notiz = notiz();
+                    return new Beispiel(
+                            notiz,
+                            put("/api/notizen/" + daten.nummer(notiz)),
+                            Map.of("bisher", kopf(notiz).notiz(), "text", "Er liegt bei der Bank."));
                 },
                 "PUT /api/dokumente/{nummer}/fakten/{id}/pruefung",
                 () -> {
@@ -514,6 +535,11 @@ class VerlaufTest {
                 values (?, 1, 0, 6, 'nummer', 'Kundennummer', 'K-4711', 'K4711', 'text')
                 """, dokument);
         return dokument;
+    }
+
+    private UUID notiz() {
+        long nummer = alsPerson(erika, () -> notizen.legeAn(erika, "Der Brief liegt im Tresor.", new Besitz(erika)));
+        return alsPerson(erika, () -> dokumente.finde(erika, nummer)).id();
     }
 
     private UUID eingeordnet(String kategorie) {

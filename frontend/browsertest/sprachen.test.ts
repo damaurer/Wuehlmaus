@@ -119,6 +119,19 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
       await expect(original.locator('form input').first()).toBeVisible();
       await istBenutzbar(page, code, richtung);
 
+      await page.goto('/dokumente/notiz');
+      await page.locator('main textarea').fill('Der Ersatzschlüssel hängt im Keller.');
+      await istBenutzbar(page, code, richtung);
+      await page.locator('main button[type=submit]').click();
+      const notiz = page.locator('app-notiz-abschnitt');
+      await notiz.locator('button').first().click();
+      await expect(notiz.locator('textarea')).toBeVisible();
+      await istBenutzbar(page, code, richtung);
+      await notiz.locator('button').last().click();
+      await notiz.locator('button').last().click();
+      await expect(notiz.locator('button')).toHaveCount(1);
+      await istBenutzbar(page, code, richtung);
+
       await page.goto('/ablageorte');
       await page.locator('main button').last().click();
       await page.locator('main input[name=name]').fill(`Haus ${code} ${Date.now()}`);

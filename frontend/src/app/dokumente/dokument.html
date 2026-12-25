@@ -24,7 +24,14 @@
   } @else if (einzelheiten.hasValue()) {
     <div class="spalten">
       <section class="ansicht" [attr.aria-label]="t('dokument.inhalt')">
-        @if (inhalt.hasValue()) {
+        @if (einzelheiten.value().dokument.notiz; as notiz) {
+          <app-notiz-abschnitt
+            [nummer]="nummer()!"
+            [text]="notiz"
+            (veraltet)="ladeNeu()"
+            (entfernt)="geloescht.set($event)"
+          />
+        } @else if (inhalt.hasValue()) {
           @if (unlesbar(); as grund) {
             <p class="hinweis">{{ t(grund) }}</p>
           } @else if (!inhalt.value().ergebnis) {
@@ -58,184 +65,198 @@
         }
       </section>
 
-      <div class="angaben">
-        @if (einzelheiten.value().vermutlichDasselbe.length) {
-          <section>
-            @let satz = teile('dokument.vermutlichDasselbe', 'dokument');
-            @for (anderes of einzelheiten.value().vermutlichDasselbe; track anderes.nummer) {
-              <p class="hinweis">
-                {{ satz.davor
-                }}<a [routerLink]="['/dokumente', anderes.nummer]">{{
-                  t('dokument.vermutlichDasselbe.titel', anderes)
-                }}</a
-                >{{ satz.danach }}
-              </p>
-            }
-          </section>
-        }
-        @if (fakten.hasValue() && fakten.value().length) {
-          <section>
-            <h2>{{ t('fakt.titel') }}</h2>
-            <ul>
-              @for (fakt of gezeigteFakten(); track fakt.id) {
-                <li>
-                  <app-faktkarte [fakt]="fakt" (veraltet)="ladeNeu()" (gezeigt)="zeigeStelle()" />
-                </li>
+      @if (!geloescht()) {
+        <div class="angaben">
+          @if (einzelheiten.value().vermutlichDasselbe.length) {
+            <section>
+              @let satz = teile('dokument.vermutlichDasselbe', 'dokument');
+              @for (anderes of einzelheiten.value().vermutlichDasselbe; track anderes.nummer) {
+                <p class="hinweis">
+                  {{ satz.davor
+                  }}<a [routerLink]="['/dokumente', anderes.nummer]">{{
+                    t('dokument.vermutlichDasselbe.titel', anderes)
+                  }}</a
+                  >{{ satz.danach }}
+                </p>
               }
-            </ul>
-            @if (gezeigteFakten().length < fakten.value().length) {
-              <button type="button" app-knopf (click)="alleFakten.set(true)">
-                {{ t('fakt.alleZeigen', { anzahl: fakten.value().length }) }}
+            </section>
+          }
+          @if (fakten.hasValue() && fakten.value().length) {
+            <section>
+              <h2>{{ t('fakt.titel') }}</h2>
+              <ul>
+                @for (fakt of gezeigteFakten(); track fakt.id) {
+                  <li>
+                    <app-faktkarte [fakt]="fakt" (veraltet)="ladeNeu()" (gezeigt)="zeigeStelle()" />
+                  </li>
+                }
+              </ul>
+              @if (gezeigteFakten().length < fakten.value().length) {
+                <button type="button" app-knopf (click)="alleFakten.set(true)">
+                  {{ t('fakt.alleZeigen', { anzahl: fakten.value().length }) }}
+                </button>
+              }
+            </section>
+          }
+          @if (einzelheiten.value().dokument.notiz === undefined) {
+            <section>
+              <h2>{{ t('dokument.ortDerDatei') }}</h2>
+              <ul>
+                @for (datei of einzelheiten.value().dateien; track datei.pfad + datei.eigene) {
+                  <li>
+                    <p class="pfad">
+                      <bdi>{{ datei.pfad }}</bdi>
+                    </p>
+                    <p class="neben">
+                      {{
+                        datei.quelle
+                          ? t('dokument.quelleUndGroesse', {
+                              quelle: datei.quelle,
+                              groesse: groesse(datei.groesse),
+                            })
+                          : t(
+                              datei.eigene
+                                ? 'dokument.ablageUndGroesse'
+                                : 'dokument.bestandUndGroesse',
+                              { groesse: groesse(datei.groesse) }
+                            )
+                      }}
+                    </p>
+                    @if (datei.duplikat) {
+                      <p class="neben">{{ t('dokument.duplikat') }}</p>
+                    }
+                    @if (datei.vermisstSeit) {
+                      <p class="hinweis">{{ t('dokument.nichtMehrDort') }}</p>
+                    }
+                  </li>
+                }
+              </ul>
+            </section>
+            <section>
+              <app-original-abschnitt
+                [nummer]="nummer()!"
+                [original]="einzelheiten.value().dokument.original"
+                (veraltet)="ladeNeu()"
+              />
+            </section>
+          }
+          <section>
+            <h2>{{ t('dokument.angaben') }}</h2>
+            <dl>
+              <div>
+                <dt>{{ t('dokument.nummer') }}</dt>
+                <dd>{{ nummer() }}</dd>
+              </div>
+              <div>
+                <dt>{{ t('dokument.besitzer') }}</dt>
+                <dd>{{ besitzer() }}</dd>
+              </div>
+              @if (einzelheiten.value().art; as art) {
+                <div>
+                  <dt>{{ t('dokument.art') }}</dt>
+                  <dd>{{ art }}</dd>
+                </div>
+              }
+              @if (einzelheiten.value().dokument.absender; as absender) {
+                <div>
+                  <dt>{{ t('dokument.absender') }}</dt>
+                  <dd>
+                    <bdi>{{ absender }}</bdi>
+                  </dd>
+                </div>
+              }
+              @if (einzelheiten.value().dokument.datum; as datum) {
+                <div>
+                  <dt>{{ t('dokument.datum') }}</dt>
+                  <dd>{{ kalendertag(datum) }}</dd>
+                </div>
+              }
+              @if (einzelheiten.value().kategorie; as kategorie) {
+                <div>
+                  <dt>{{ t('dokument.kategorie') }}</dt>
+                  <dd>{{ kategorie }}</dd>
+                </div>
+              }
+              @if (einzelheiten.value().eingaenge.at(0); as eingang) {
+                <div>
+                  <dt>{{ t('dokument.herkunft') }}</dt>
+                  <dd>{{ t(herkunft(eingang)) }}</dd>
+                </div>
+              }
+              @if (einzelheiten.value().eingeliefertVon; as name) {
+                <div>
+                  <dt>
+                    {{
+                      t(
+                        einzelheiten.value().dokument.notiz === undefined
+                          ? 'dokument.eingeliefertVon'
+                          : 'notiz.geschriebenVon'
+                      )
+                    }}
+                  </dt>
+                  <dd>{{ name }}</dd>
+                </div>
+              }
+            </dl>
+            <!-- Sonst sagt der Inhalt, wie es heißt und wohin es gehört. -->
+            @if (einzelheiten.value().unlesbar) {
+              <button
+                type="button"
+                app-knopf
+                [attr.aria-expanded]="bearbeitet()"
+                (click)="bearbeitet.set(!bearbeitet())"
+              >
+                {{
+                  t(
+                    einzelheiten.value().ordner.length
+                      ? 'dokument.titelAendern'
+                      : 'dokument.titelUndKategorie'
+                  )
+                }}
               </button>
+              @if (bearbeitet()) {
+                <app-angaben-formular
+                  [nummer]="nummer()!"
+                  [titel]="einzelheiten.value().dokument.titel"
+                  [kategorie]="einzelheiten.value().kategorie ?? ''"
+                  [mitKategorie]="!einzelheiten.value().ordner.length"
+                  (gespeichert)="gespeichert()"
+                />
+              }
             }
           </section>
-        }
-        <section>
-          <h2>{{ t('dokument.ortDerDatei') }}</h2>
-          <ul>
-            @for (datei of einzelheiten.value().dateien; track datei.pfad + datei.eigene) {
-              <li>
-                <p class="pfad">
-                  <bdi>{{ datei.pfad }}</bdi>
-                </p>
-                <p class="neben">
-                  {{
-                    datei.quelle
-                      ? t('dokument.quelleUndGroesse', {
-                          quelle: datei.quelle,
-                          groesse: groesse(datei.groesse),
-                        })
-                      : t(
-                          datei.eigene ? 'dokument.ablageUndGroesse' : 'dokument.bestandUndGroesse',
-                          { groesse: groesse(datei.groesse) }
-                        )
-                  }}
-                </p>
-                @if (datei.duplikat) {
-                  <p class="neben">{{ t('dokument.duplikat') }}</p>
-                }
-                @if (datei.vermisstSeit) {
-                  <p class="hinweis">{{ t('dokument.nichtMehrDort') }}</p>
-                }
-              </li>
-            }
-          </ul>
-        </section>
-        <section>
-          <app-original-abschnitt
-            [nummer]="nummer()!"
-            [original]="einzelheiten.value().dokument.original"
-            (veraltet)="ladeNeu()"
-          />
-        </section>
-        <section>
-          <h2>{{ t('dokument.angaben') }}</h2>
-          <dl>
-            <div>
-              <dt>{{ t('dokument.nummer') }}</dt>
-              <dd>{{ nummer() }}</dd>
-            </div>
-            <div>
-              <dt>{{ t('dokument.besitzer') }}</dt>
-              <dd>{{ besitzer() }}</dd>
-            </div>
-            @if (einzelheiten.value().art; as art) {
-              <div>
-                <dt>{{ t('dokument.art') }}</dt>
-                <dd>{{ art }}</dd>
-              </div>
-            }
-            @if (einzelheiten.value().dokument.absender; as absender) {
-              <div>
-                <dt>{{ t('dokument.absender') }}</dt>
-                <dd>
-                  <bdi>{{ absender }}</bdi>
-                </dd>
-              </div>
-            }
-            @if (einzelheiten.value().dokument.datum; as datum) {
-              <div>
-                <dt>{{ t('dokument.datum') }}</dt>
-                <dd>{{ kalendertag(datum) }}</dd>
-              </div>
-            }
-            @if (einzelheiten.value().kategorie; as kategorie) {
-              <div>
-                <dt>{{ t('dokument.kategorie') }}</dt>
-                <dd>{{ kategorie }}</dd>
-              </div>
-            }
-            @if (einzelheiten.value().eingaenge.at(0); as eingang) {
-              <div>
-                <dt>{{ t('dokument.herkunft') }}</dt>
-                <dd>{{ t(herkunft(eingang)) }}</dd>
-              </div>
-            }
-            @if (einzelheiten.value().eingeliefertVon; as name) {
-              <div>
-                <dt>{{ t('dokument.eingeliefertVon') }}</dt>
-                <dd>{{ name }}</dd>
-              </div>
-            }
-          </dl>
-          <!-- Sonst sagt der Inhalt, wie es heißt und wohin es gehört. -->
-          @if (einzelheiten.value().unlesbar) {
-            <button
-              type="button"
-              app-knopf
-              [attr.aria-expanded]="bearbeitet()"
-              (click)="bearbeitet.set(!bearbeitet())"
-            >
-              {{
-                t(
-                  einzelheiten.value().ordner.length
-                    ? 'dokument.titelAendern'
-                    : 'dokument.titelUndKategorie'
-                )
-              }}
-            </button>
-            @if (bearbeitet()) {
-              <app-angaben-formular
-                [nummer]="nummer()!"
-                [titel]="einzelheiten.value().dokument.titel"
-                [kategorie]="einzelheiten.value().kategorie ?? ''"
-                [mitKategorie]="!einzelheiten.value().ordner.length"
-                (gespeichert)="gespeichert()"
-              />
-            }
+          <section>
+            <app-einordnung-abschnitt
+              [nummer]="nummer()!"
+              [ordner]="einzelheiten.value().ordner"
+              [einordnung]="einzelheiten.value().einordnung"
+              (veraltet)="ladeNeu()"
+            />
+          </section>
+          <section>
+            <app-beschraenkung-abschnitt [nummer]="nummer()!" (veraltet)="ladeNeu()" />
+          </section>
+          @if (einzelheiten.value().bewegungen.length) {
+            <app-umzuege
+              [nummer]="nummer()!"
+              [bewegungen]="einzelheiten.value().bewegungen"
+              (veraltet)="ladeNeu()"
+            />
           }
-        </section>
-        <section>
-          <app-einordnung-abschnitt
-            [nummer]="nummer()!"
-            [ordner]="einzelheiten.value().ordner"
-            [einordnung]="einzelheiten.value().einordnung"
-            (veraltet)="ladeNeu()"
-          />
-        </section>
-        <section>
-          <app-beschraenkung-abschnitt [nummer]="nummer()!" (veraltet)="ladeNeu()" />
-        </section>
-        @if (einzelheiten.value().bewegungen.length) {
-          <app-umzuege
-            [nummer]="nummer()!"
-            [bewegungen]="einzelheiten.value().bewegungen"
-            (veraltet)="ladeNeu()"
-          />
-        }
-        <section>
-          <h2>{{ t('dokument.verlauf') }}</h2>
-          <app-verlaufsliste [zeilen]="ereignisse()" (veraltet)="ladeNeu()" />
-          @if (verlauf.error(); as fehler) {
-            <p role="alert">{{ t(fehlertext(fehler)) }}</p>
-          }
-          @if (verlauf.hasValue() && verlauf.value().weitere) {
-            <a routerLink="/dokumente/verlauf" [queryParams]="{ dokument: nummer() }">{{
-              t('verlauf.ganzer')
-            }}</a>
-          }
-        </section>
-      </div>
+          <section>
+            <h2>{{ t('dokument.verlauf') }}</h2>
+            <app-verlaufsliste [zeilen]="ereignisse()" (veraltet)="ladeNeu()" />
+            @if (verlauf.error(); as fehler) {
+              <p role="alert">{{ t(fehlertext(fehler)) }}</p>
+            }
+            @if (verlauf.hasValue() && verlauf.value().weitere) {
+              <a routerLink="/dokumente/verlauf" [queryParams]="{ dokument: nummer() }">{{
+                t('verlauf.ganzer')
+              }}</a>
+            }
+          </section>
+        </div>
+      }
     </div>
   }
 </app-seite>

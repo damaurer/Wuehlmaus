@@ -1,15 +1,15 @@
 import { Component, computed, input, linkedSignal } from '@angular/core';
 import { Symbolbild } from '../bausteine/symbol';
 
-/** Die erste Seite in klein. Nicht jedes Dokument hat ein Bild, dann steht dort ein Symbol. */
+/** Die erste Seite in klein. Nicht jedes Dokument hat ein Bild, Notizen nie, dann steht dort ein Symbol. */
 @Component({
   selector: 'app-vorschaubild',
   imports: [Symbolbild],
   template: `
-    @if (vorhanden()) {
+    @if (vorhanden() && !notiz()) {
       <img [src]="adresse()" alt="" loading="lazy" (error)="vorhanden.set(false)" />
     } @else {
-      <app-symbol name="dokumente" />
+      <app-symbol [name]="notiz() ? 'notiz' : 'dokumente'" />
     }
   `,
   styles: `
@@ -35,6 +35,8 @@ import { Symbolbild } from '../bausteine/symbol';
 })
 export class Vorschaubild {
   readonly nummer = input.required<number>();
+  /** Davon gibt es nie ein Bild. */
+  readonly notiz = input(false);
   // Am Service Worker vorbei, wie alle Aufrufe der API
   protected readonly adresse = computed(
     () => `/api/dokumente/${this.nummer()}/vorschau?ngsw-bypass`,

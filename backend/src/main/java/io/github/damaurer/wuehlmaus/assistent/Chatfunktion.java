@@ -25,6 +25,11 @@ sealed interface Chatfunktion {
      */
     List<String> beispiele();
 
+    /** Dann zählt keine andere, auch wenn die Nachricht ebenso zu ihr passt. Höchstens eine sagt das von sich. */
+    default boolean gehtVor() {
+        return false;
+    }
+
     /**
      * @param gezeigt erscheinen als Karten
      * @param genannt stehen nur im Text. Sieht die Person eines davon nicht mehr, verschwindet er

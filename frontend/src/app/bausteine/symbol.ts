@@ -3,6 +3,7 @@ import { Component, computed, input } from '@angular/core';
 const LINIEN = {
   assistent: 'M4 5h16v11H11l-4 4v-4H4z',
   dokumente: 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6',
+  notiz: 'M5 4h14v11l-5 5H5zM19 15h-5v5M8.5 8.5h7M8.5 12h4',
   erfassen: 'M4 8h4l2-3h4l2 3h4v11H4zM8.5 13a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0',
   eingang: 'M4 13l3-8h10l3 8v6H4zM4 13h5l1 3h4l1-3h5',
   ueberblick: 'M4 5h16v15H4zM4 10h16M8 3v4M16 3v4M8 14h3M14 14h2',

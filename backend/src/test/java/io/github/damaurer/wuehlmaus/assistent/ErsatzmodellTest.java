@@ -201,7 +201,8 @@ class ErsatzmodellTest {
 
     @Test
     void antwortetAuchDasErsatzmodellNichtBrauchbarStehtDaWarum() throws Exception {
-        server.close();
+        // Der Server ist noch da. Fehlte er, hinge der Grund davon ab, ob die App den Ausfall schon bemerkt hat.
+        server.fehlerBeimAntworten = 500;
         ersatz.teile = List.of("Kein JSON");
         Nachricht antwort = frage("Nistkastenrechnung");
         assertThat(antwort.zustand()).isEqualTo(Zustand.GESCHEITERT);

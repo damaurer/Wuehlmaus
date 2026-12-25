@@ -1,4 +1,5 @@
 <app-seite [titel]="t('bereich.dokumente')">
+  <a aktionen app-knopf routerLink="/dokumente/notiz">{{ t('notiz.neu') }}</a>
   <form role="search" (submit)="sucheNach($event, feld.value)">
     <label for="dokumente-frage">{{ t('suche.frage') }}</label>
     <div class="zeile">
@@ -68,7 +69,10 @@
       <ul [attr.aria-label]="t(frage() ? 'suche.gefundene' : 'bereich.dokumente')">
         @for (zeile of zeilen(); track zeile.dokument.id) {
           <li>
-            <app-vorschaubild [nummer]="zeile.dokument.nummer" />
+            <app-vorschaubild
+              [nummer]="zeile.dokument.nummer"
+              [notiz]="zeile.dokument.notiz !== undefined"
+            />
             <div class="text">
               <h2>
                 <a
@@ -89,7 +93,7 @@
               }
               <p class="neben">
                 {{
-                  zeile.seite
+                  zeile.seite && zeile.dokument.notiz === undefined
                     ? t('suche.kurzMitFundstelle', {
                         kurz: kurz(zeile.dokument),
                         seite: zeile.seite,
@@ -97,9 +101,11 @@
                     : kurz(zeile.dokument)
                 }}
               </p>
-              <p class="neben pfad">
-                <bdi>{{ zeile.dokument.pfad ?? t('dokument.nichtMehrAmPlatz') }}</bdi>
-              </p>
+              @if (zeile.dokument.notiz === undefined) {
+                <p class="neben pfad">
+                  <bdi>{{ zeile.dokument.pfad ?? t('dokument.nichtMehrAmPlatz') }}</bdi>
+                </p>
+              }
             </div>
           </li>
         }

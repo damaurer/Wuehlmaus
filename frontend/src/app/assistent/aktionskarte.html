@@ -19,9 +19,11 @@
   @if (aktion().vorschau.hinweis && zustand() === 'OFFEN') {
     <p class="hinweis">{{ t(aktion().vorschau.hinweis) }}</p>
   }
-  <p class="neben">
-    {{ t('aktion.betrifft', { anzahl: aktion().dokumente }) }}
-  </p>
+  @if (aktion().dokumente) {
+    <p class="neben">
+      {{ t('aktion.betrifft', { anzahl: aktion().dokumente }) }}
+    </p>
+  }
   <p #stand class="stand" tabindex="-1" role="status">
     @switch (zustand()) {
       @case ('OFFEN') {

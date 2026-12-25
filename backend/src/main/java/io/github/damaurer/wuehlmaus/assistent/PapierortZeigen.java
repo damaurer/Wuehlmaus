@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
@@ -34,6 +35,8 @@ class PapierortZeigen implements Lesen {
     /** Hier geht es sicher um Papier. Sonst könnte auch etwas gemeint sein, das in einem Dokument steht. */
     private static final Pattern PAPIER = Pattern.compile(
             "\\b(?:papier)?original|papier|abgeheftet|abgelegt|^.{0,20}in welche", Pattern.CASE_INSENSITIVE);
+
+    private static final int NOTIZEN_HOECHSTENS = 3;
 
     private final Dokumente dokumente;
 
@@ -81,6 +84,14 @@ class PapierortZeigen implements Lesen {
                     .filter(dokument -> dokument.titel().regionMatches(true, 0, anfang, 0, anfang.length()))
                     .toList();
         }
+        // In einer Notiz kann stehen, wo etwas liegt. Selbst liegt sie nirgends.
+        List<Dokument> notizen = titel == null
+                ? gemeint.stream().filter(dokument -> dokument.notiz() != null).toList()
+                : dokumente.notizenMit(auftrag.ich(), auftrag.ich(), titel, NOTIZEN_HOECHSTENS);
+        gemeint = gemeint.stream().filter(dokument -> dokument.notiz() == null).toList();
+        if (gemeint.isEmpty() && titel == null && !notizen.isEmpty()) {
+            return new Auskunft(Text.von("chat.papierort.notiz"), notizen, List.of(), null);
+        }
         if (gemeint.isEmpty()) {
             return titel == null ? new Auskunft(Dokumentbezug.unbekannt(BEISPIEL), List.of(), List.of(), null) : null;
         }
@@ -90,6 +101,11 @@ class PapierortZeigen implements Lesen {
         if (gemeint.size() > genannt.size()) {
             saetze.add(Text.von("chat.dokument.weitere"));
         }
-        return new Auskunft(Text.von("chat.papierort", "saetze", saetze), genannt, List.of(), null);
+        if (!notizen.isEmpty()) {
+            saetze.add(Text.von("chat.papierort.auchNotiz"));
+        }
+        List<Dokument> gezeigt =
+                Stream.concat(genannt.stream(), notizen.stream()).toList();
+        return new Auskunft(Text.von("chat.papierort", "saetze", saetze), gezeigt, List.of(), null);
     }
 }
