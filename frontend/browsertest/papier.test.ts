@@ -63,7 +63,7 @@ test('Papier gehört in einen Ordner und liegt erst nach der Bestätigung dort',
   ).toBeVisible();
 
   await page.goto('/eingang');
-  await page.getByRole('link', { name: 'Noch abzuheften' }).click();
+  await page.getByRole('link', { name: 'Noch abzuheften', exact: true }).click();
   await page.getByRole('button', { name: 'Alle', exact: true }).click();
   const blatt = page.getByRole('listitem').filter({ hasText: `Nr. ${nummer}` });
   await expect(page.getByRole('heading', { name: ort })).toBeVisible();
