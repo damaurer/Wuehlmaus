@@ -327,7 +327,22 @@ class RechteTest {
                             List.of(
                                     geheim -> get("/api/fristen?alle=true"),
                                     geheim -> get("/api/fristen?verantwortlich=true"),
-                                    geheim -> get("/api/fristen?besitzer=" + geheim.besitzerin()))),
+                                    geheim -> get("/api/fristen?besitzer=" + geheim.besitzerin()),
+                                    geheim -> get("/api/fristen?alle=true&erledigt=true"),
+                                    geheim -> get("/api/fristen?alle=true&neuSeit=1970-01-01T00:00:00Z"))),
+                    Map.entry(
+                            "PUT /api/dokumente/{nummer}/fristen/{angabe}/erledigt",
+                            // Die Frist hat die Id des Absenders. Offen ist sie schon, so ändert sich für die anderen
+                            // Aufrufe nichts.
+                            List.of(geheim -> put("/api/dokumente/" + geheim.nummer() + "/fristen/" + geheim.absender()
+                                            + "/erledigt")
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"erledigt\": false}")
+                                    .with(csrf()))),
+                    Map.entry(
+                            "GET /api/dokumente/{nummer}/fristen/{angabe}/kalender",
+                            List.of(geheim -> get("/api/dokumente/" + geheim.nummer() + "/fristen/" + geheim.absender()
+                                    + "/kalender"))),
                     Map.entry(
                             "GET /api/ueberblick",
                             List.of(
@@ -665,8 +680,16 @@ class RechteTest {
                 values (?, ?, 1, 0, 5, 'sonstiges', 'Tier', 'Zaunk', 'ZAUNK', 'text')
                 """, dokument, dokument);
         daten.aendere("""
+                insert into fakt (id, dokument_id, seite, anfang, ende, art, bezeichnung, wert, vergleichswert, pruefung)
+                select ?, ?, 1, 0, 5, 'frist', 'Zahlbar bis', 'Zaunk', (current_date + 2)::text, 'text'
+                """, absender, dokument);
+        daten.aendere("""
                 insert into fakt (dokument_id, seite, anfang, ende, art, bezeichnung, wert, vergleichswert, pruefung)
-                select ?, 1, 0, 5, 'frist', 'Zahlbar bis', 'Zaunk', (current_date + 2)::text, 'text'
+                select ?, 1, 0, 5, 'frist', 'Antwort bis', 'Zaunk', (current_date + tage)::text, 'text'
+                  from unnest(array[30, 40]) tage
+                """, dokument);
+        daten.aendere("""
+                insert into frist_erledigt (dokument_id, art, gelesen) select ?, 'sonstige', (current_date + 40)::text
                 """, dokument);
         daten.aendere("""
                 insert into faktpruefung (dokument_id, art, gelesen, wert, vergleichswert)

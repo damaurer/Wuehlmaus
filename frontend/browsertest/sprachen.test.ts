@@ -215,7 +215,20 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
         tage,
         art,
         dokument: { id: 'd', nummer: 1, titel: 'Reifenwechsel', besitzer: [], gemeinsam: true },
-        angabe: { id: art, bezeichnung: 'Zahlbar bis', pruefung: 'OFFEN', seite: 1 },
+        angabe: {
+          id: art,
+          dokument: 1,
+          art: 'FRIST',
+          bezeichnung: 'Zahlbar bis',
+          wert: '09.03.2026',
+          pruefung: 'OFFEN',
+          vomBild: true,
+          personen: [],
+          gemeinsam: true,
+          seite: 1,
+          anfang: 0,
+          ende: 5,
+        },
       });
       const fristen = { anzahl: 9, fristen: [frist('ZAHLUNG', -2), frist('KUENDIGUNG', 3)] };
       const bereiche = ['RECHNUNGEN', 'KUENDIGUNGEN', 'ABHEFTEN'].map((art) => ({
@@ -229,6 +242,7 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
       for (const adresse of ['', '/fristen', '/rechnungen', '/vertraege']) {
         await page.goto(`/ueberblick${adresse}?wer=alle`);
         await expect(page.locator('app-fristenliste li')).toHaveCount(2);
+        await expect(page.locator('app-fristenliste app-faktkarte').first()).toBeVisible();
         await istBenutzbar(page, code, richtung);
       }
       await page.unrouteAll();

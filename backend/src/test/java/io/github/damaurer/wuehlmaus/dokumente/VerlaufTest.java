@@ -336,6 +336,13 @@ class VerlaufTest {
                     post("/api/abheften"),
                     Map.of("zustand", "VERNICHTET", "dokumente", List.of(Map.of("nummer", daten.nummer(dokument)))));
         });
+        beispiele.put("PUT /api/dokumente/{nummer}/fristen/{angabe}/erledigt", () -> {
+            UUID dokument = dokument();
+            return new Beispiel(
+                    dokument,
+                    put("/api/dokumente/" + daten.nummer(dokument) + "/fristen/" + frist(dokument) + "/erledigt"),
+                    Map.of("erledigt", true));
+        });
         Set<String> bekannt = new TreeSet<>(beispiele.keySet());
         bekannt.addAll(KEIN_DOKUMENT);
         bekannt.addAll(RechteTest.OHNE_DOKUMENTE);
@@ -622,6 +629,14 @@ class VerlaufTest {
     private Fund fakt(UUID dokument) {
         return fakten.fund(
                 erika, fakten.zuDokument(erika, daten.nummer(dokument)).getFirst());
+    }
+
+    /** @return Id der Angabe */
+    private UUID frist(UUID dokument) {
+        return daten.neu("""
+                insert into fakt (dokument_id, seite, anfang, ende, art, bezeichnung, wert, vergleichswert, pruefung)
+                values (?, 1, 0, 1, 'frist', 'Antwort bis', '09.03.2031', '2031-03-09', 'text') returning id
+                """, dokument);
     }
 
     private String faktadresse(UUID dokument) {

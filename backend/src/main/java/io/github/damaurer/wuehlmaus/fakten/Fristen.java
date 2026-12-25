@@ -3,30 +3,39 @@ package io.github.damaurer.wuehlmaus.fakten;
 import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.toSet;
 
+import io.github.damaurer.wuehlmaus.api.NichtGefunden;
+import io.github.damaurer.wuehlmaus.dokumente.Dokumente;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Dokument;
 import io.github.damaurer.wuehlmaus.dokumente.Vorfilter;
 import io.github.damaurer.wuehlmaus.fakten.Faktenauskunft.Faktangabe;
 import io.github.damaurer.wuehlmaus.fakten.Faktenauskunft.Fund;
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * Was demnächst zu tun ist, aus den Fristen in den Dokumenten. Ob es schon erledigt ist, weiß die App nicht. Eine
- * Frist verschwindet deshalb erst einige Tage nach ihrem Ende von selbst.
+ * Was demnächst zu tun ist, aus den Fristen in den Dokumenten. Dass es erledigt ist, weiß die App nur, wenn es ihr
+ * jemand sagt. Sonst verschwindet eine Frist erst einige Tage nach ihrem Ende von selbst.
  */
 @Component
 public class Fristen {
@@ -52,11 +61,15 @@ public class Fristen {
         SONSTIGE
     }
 
+    /** @param person wer es gesagt hat. Fehlt, wenn es das Konto nicht mehr gibt */
+    public record Erledigung(@Nullable String person, LocalDate am) {}
+
     /**
      * @param tag an ihm endet die Frist
      * @param tage bis dahin. 0 ist heute, darunter ist sie vorbei
      * @param angabe die Frist, wie sie im Dokument steht, mit Fundstelle
      * @param betrag was zu bezahlen ist. Fehlt, wenn es sich nicht eindeutig sagen lässt
+     * @param erledigt fehlt, solange sie offen ist
      */
     public record Frist(
             LocalDate tag,
@@ -64,7 +77,8 @@ public class Fristen {
             Fristart art,
             Dokument dokument,
             Faktangabe angabe,
-            @Nullable Faktangabe betrag) {}
+            @Nullable Faktangabe betrag,
+            @Nullable Erledigung erledigt) {}
 
     /**
      * @param anzahl so viele sind es insgesamt
@@ -78,7 +92,20 @@ public class Fristen {
         }
     }
 
+    /**
+     * Woran sich eine Frist auch dann wiederfinden lässt, wenn das Dokument neu gelesen ist.
+     *
+     * @param gelesen Vergleichswerte aller Angaben, aus denen sie besteht, sortiert. Nach einer Berichtigung können
+     *     es mehrere sein
+     */
+    record Merkmal(UUID dokument, Fristart art, List<String> gelesen) {}
+
+    /** Eine Frist mit allem, was die Oberfläche nicht braucht. */
+    record Fristfund(Merkmal merkmal, Frist frist) {}
+
     private record Stelle(UUID dokument, String tag) {}
+
+    private record Erledigt(UUID dokument, Fristart art, String gelesen) {}
 
     // Wie das Dokument oder das LLM eine Frist oder einen Betrag nennt.
     private static final Pattern KUENDIGUNG = muster("kündig");
@@ -92,11 +119,13 @@ public class Fristen {
             muster("(?:rechnungs|gesamt|end|brutto)-?(?:betrag|summe)|^(?:betrag|summe)$"));
 
     private final Faktenauskunft fakten;
+    private final Dokumente dokumente;
     private final JdbcClient jdbc;
     private final Clock uhr;
 
-    Fristen(Faktenauskunft fakten, JdbcClient jdbc, Clock uhr) {
+    Fristen(Faktenauskunft fakten, Dokumente dokumente, JdbcClient jdbc, Clock uhr) {
         this.fakten = fakten;
+        this.dokumente = dokumente;
         this.jdbc = jdbc;
         this.uhr = uhr;
     }
@@ -106,16 +135,93 @@ public class Fristen {
         return nurArt(alle(ich, vorfilter), art);
     }
 
-    /** Alle, die ab heute und in höchstens so vielen Tagen enden. */
-    List<Frist> bald(UUID ich, Vorfilter vorfilter, int tageVoraus) {
-        LocalDate heute = LocalDate.now(uhr);
-        return zwischen(ich, vorfilter, heute, heute.plusDays(tageVoraus));
+    /** Was sonst jetzt dastünde, aber schon erledigt ist. */
+    Fristenliste erledigte(UUID ich, Vorfilter vorfilter, @Nullable Fristart art) {
+        return nurArt(
+                imBlick(ich, vorfilter)
+                        .filter(frist -> frist.erledigt() != null)
+                        .toList(),
+                art);
     }
 
-    /** Für mehrere Listen auf einmal, siehe {@link #nurArt}. */
+    /**
+     * Fristen, die erst seitdem gelesen wurden oder um deren Dokument sich die Person erst seitdem kümmert. Was in
+     * wenigen Tagen endet, fehlt, denn daran erinnern schon die {@link EndendeFristen}.
+     */
+    List<Frist> neue(UUID ich, Vorfilter vorfilter, Instant seit) {
+        List<Frist> spaetere = alle(ich, vorfilter).stream()
+                .filter(frist -> frist.tage() > EndendeFristen.TAGE_VORHER)
+                .toList();
+        Set<UUID> neue = neueAngaben(ich, spaetere, seit);
+        return spaetere.stream()
+                .filter(frist -> neue.contains(frist.angabe().id()))
+                .toList();
+    }
+
+    /** Welche Angaben dieser Fristen für die Person nach diesem Zeitpunkt dazukamen. */
+    Set<UUID> neueAngaben(UUID ich, List<Frist> fristen, Instant seit) {
+        return fristen.isEmpty()
+                ? Set.of()
+                : jdbc.sql("""
+                        select f.id from fakt f
+                         where f.id = any (:ids) and (uuid_extract_timestamp(f.id) > :seit or exists (
+                           select from dokument_neu n
+                            where n.dokument_id = f.dokument_id and n.person_id = :ich and n.seit > :seit))
+                        """)
+                        .param(
+                                "ids",
+                                fristen.stream()
+                                        .map(frist -> frist.angabe().id())
+                                        .toArray(UUID[]::new))
+                        .param("ich", ich)
+                        .param("seit", seit.atOffset(ZoneOffset.UTC))
+                        .query(UUID.class)
+                        .set();
+    }
+
+    /** Alle offenen, die ab heute und in höchstens so vielen Tagen enden. */
+    List<Frist> bald(UUID ich, Vorfilter vorfilter, int tageVoraus) {
+        LocalDate heute = LocalDate.now(uhr);
+        return offene(zwischen(ich, vorfilter, heute, heute.plusDays(tageVoraus)));
+    }
+
+    /** Alle offenen, für mehrere Listen auf einmal, siehe {@link #nurArt}. */
     public List<Frist> alle(UUID ich, Vorfilter vorfilter) {
+        return offene(imBlick(ich, vorfilter));
+    }
+
+    /**
+     * Wirft {@link NichtGefunden}, auch wenn das Dokument inzwischen neu gelesen ist und die Angabe deshalb fehlt.
+     *
+     * @param angabe Id der Angabe, mit der die Liste die Frist zeigt
+     */
+    Fristfund finde(UUID ich, long nummer, UUID angabe) {
+        UUID dokument = dokumente.finde(ich, nummer).id();
+        List<Fund> funde = fakten.betraegeUndFristen(ich, Set.of(dokument)).stream()
+                .filter(fund -> fund.kennung().art() == Faktart.FRIST && hatTag(fund))
+                .toList();
+        return ausFunden(ich, funde).stream()
+                .filter(fund -> fund.frist().angabe().id().equals(angabe))
+                .findFirst()
+                .orElseThrow(NichtGefunden::new);
+    }
+
+    private static List<Frist> offene(Stream<Frist> fristen) {
+        return fristen.filter(frist -> frist.erledigt() == null).toList();
+    }
+
+    private Stream<Frist> imBlick(UUID ich, Vorfilter vorfilter) {
         LocalDate heute = LocalDate.now(uhr);
         return zwischen(ich, vorfilter, heute.minusDays(TAGE_DANACH), heute.plusDays(TAGE_VORAUS));
+    }
+
+    private Stream<Frist> zwischen(UUID ich, Vorfilter vorfilter, LocalDate von, LocalDate bis) {
+        return ausFunden(ich, fakten.fristen(ich, vorfilter, von, bis)).stream().map(Fristfund::frist);
+    }
+
+    /** „2026-03“ ist nur ein Monat. */
+    private static boolean hatTag(Fund fund) {
+        return fund.vergleichswert().length() == 10;
     }
 
     public static Fristenliste nurArt(List<Frist> alle, @Nullable Fristart art) {
@@ -126,52 +232,94 @@ public class Fristen {
         return new Fristenliste(passende.size(), passende).erste(HOECHSTENS);
     }
 
-    private List<Frist> zwischen(UUID ich, Vorfilter vorfilter, LocalDate von, LocalDate bis) {
-        List<Fund> funde = fakten.fristen(ich, vorfilter, von, bis);
+    private List<Fristfund> ausFunden(UUID ich, List<Fund> funde) {
         Set<UUID> rechnungen = rechnungen(funde);
         // Oft steht derselbe Tag mehrmals in einem Dokument, zum Beispiel oben und im Text.
-        Map<Stelle, Map<Fristart, Fund>> jeStelle = new LinkedHashMap<>();
+        Map<Stelle, Map<Fristart, List<Fund>>> jeStelle = new LinkedHashMap<>();
         for (Fund fund : funde) {
+            Fristart art =
+                    art(fund.angabe(), rechnungen.contains(fund.dokument().id()));
             jeStelle.computeIfAbsent(
                             new Stelle(fund.dokument().id(), fund.vergleichswert()), s -> new EnumMap<>(Fristart.class))
-                    .putIfAbsent(
-                            art(
-                                    fund.angabe(),
-                                    rechnungen.contains(fund.dokument().id())),
-                            fund);
+                    .computeIfAbsent(art, a -> new ArrayList<>())
+                    .add(fund);
         }
         jeStelle.values().stream().filter(arten -> arten.size() > 1).forEach(arten -> arten.remove(Fristart.SONSTIGE));
 
         Map<UUID, List<Fund>> angaben = zuZahlungen(ich, jeStelle.values());
+        Map<Erledigt, Erledigung> erledigt = erledigt(funde);
         LocalDate heute = LocalDate.now(uhr);
-        List<Frist> fristen = new ArrayList<>();
-        jeStelle.forEach((stelle, arten) -> arten.forEach((art, fund) -> {
+        List<Fristfund> fristen = new ArrayList<>();
+        jeStelle.forEach((stelle, arten) -> arten.forEach((art, gleiche) -> {
+            Fund fund = gleiche.getFirst();
+            Merkmal merkmal = new Merkmal(
+                    stelle.dokument(),
+                    art,
+                    gleiche.stream()
+                            .map(einer -> einer.kennung().gelesen())
+                            .distinct()
+                            .sorted()
+                            .toList());
             LocalDate tag = LocalDate.parse(stelle.tag());
             Fund betrag = art == Fristart.ZAHLUNG
                     ? betrag(angaben.getOrDefault(stelle.dokument(), List.of()), rechnungen.contains(stelle.dokument()))
                     : null;
             if (betrag == null || new BigDecimal(betrag.vergleichswert()).signum() > 0) {
-                fristen.add(new Frist(
-                        tag,
-                        (int) ChronoUnit.DAYS.between(heute, tag),
-                        art,
-                        fund.dokument(),
-                        fund.angabe(),
-                        betrag == null ? null : betrag.angabe()));
+                fristen.add(new Fristfund(
+                        merkmal,
+                        new Frist(
+                                tag,
+                                (int) ChronoUnit.DAYS.between(heute, tag),
+                                art,
+                                fund.dokument(),
+                                fund.angabe(),
+                                betrag == null ? null : betrag.angabe(),
+                                merkmal.gelesen().stream()
+                                        .map(gelesen -> erledigt.get(new Erledigt(stelle.dokument(), art, gelesen)))
+                                        .filter(Objects::nonNull)
+                                        .findFirst()
+                                        .orElse(null))));
             }
         }));
         return fristen;
     }
 
-    private Map<UUID, List<Fund>> zuZahlungen(UUID ich, Collection<Map<Fristart, Fund>> fristen) {
+    private Map<UUID, List<Fund>> zuZahlungen(UUID ich, Collection<Map<Fristart, List<Fund>>> fristen) {
         Set<UUID> dokumente = fristen.stream()
                 .filter(arten -> arten.containsKey(Fristart.ZAHLUNG))
-                .map(arten -> arten.get(Fristart.ZAHLUNG).dokument().id())
+                .map(arten -> arten.get(Fristart.ZAHLUNG).getFirst().dokument().id())
                 .collect(toSet());
         return dokumente.isEmpty()
                 ? Map.of()
                 : fakten.betraegeUndFristen(ich, dokumente).stream()
                         .collect(groupingBy(fund -> fund.dokument().id()));
+    }
+
+    private Map<Erledigt, Erledigung> erledigt(List<Fund> funde) {
+        Map<Erledigt, Erledigung> ergebnis = new HashMap<>();
+        if (!funde.isEmpty()) {
+            jdbc.sql("""
+                            select e.dokument_id, e.art, e.gelesen, e.erledigt_am, p.name
+                              from frist_erledigt e left join person p on p.id = e.person_id
+                             where e.dokument_id = any (?)
+                            """).param(ids(funde)).query(satz -> {
+                ergebnis.put(
+                        new Erledigt(
+                                satz.getObject("dokument_id", UUID.class),
+                                Fristart.valueOf(satz.getString("art").toUpperCase(Locale.ROOT)),
+                                satz.getString("gelesen")),
+                        new Erledigung(
+                                satz.getString("name"),
+                                satz.getObject("erledigt_am", OffsetDateTime.class)
+                                        .atZoneSameInstant(uhr.getZone())
+                                        .toLocalDate()));
+            });
+        }
+        return ergebnis;
+    }
+
+    private static UUID[] ids(List<Fund> funde) {
+        return funde.stream().map(fund -> fund.dokument().id()).distinct().toArray(UUID[]::new);
     }
 
     private Set<UUID> rechnungen(List<Fund> funde) {
@@ -180,13 +328,7 @@ public class Fristen {
                 : jdbc.sql("""
                         select d.id from dokument d join dokumenttyp t on t.id = d.dokumenttyp_id
                          where d.id = any (?) and t.name in ('Rechnung', 'Mahnung')
-                        """)
-                        .param(funde.stream()
-                                .map(fund -> fund.dokument().id())
-                                .distinct()
-                                .toArray(UUID[]::new))
-                        .query(UUID.class)
-                        .set();
+                        """).param(ids(funde)).query(UUID.class).set();
     }
 
     /** @param rechnung dann ist jede Frist eine zum Bezahlen, die nicht ausdrücklich etwas anderes sagt */

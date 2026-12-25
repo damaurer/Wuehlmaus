@@ -710,6 +710,80 @@
         "tags" : [ "fakten-controller" ]
       }
     },
+    "/api/dokumente/{nummer}/fristen/{angabe}/erledigt" : {
+      "put" : {
+        "operationId" : "setzeErledigt",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "angabe",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Fristzustand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "fristen-controller" ]
+      }
+    },
+    "/api/dokumente/{nummer}/fristen/{angabe}/kalender" : {
+      "get" : {
+        "operationId" : "kalender",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "angabe",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "text/calendar;charset=UTF-8" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "fristen-controller" ]
+      }
+    },
     "/api/dokumente/{nummer}/inhalt" : {
       "get" : {
         "operationId" : "inhalt_1",
@@ -1124,6 +1198,22 @@
           "schema" : {
             "type" : [ "string", "null" ],
             "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "erledigt",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "in" : "query",
+          "name" : "neuSeit",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
           }
         } ],
         "responses" : {
@@ -4260,6 +4350,19 @@
         },
         "required" : [ "titel" ]
       },
+      "Erledigung" : {
+        "type" : "object",
+        "properties" : {
+          "am" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "person" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "am" ]
+      },
       "Ersatzstand" : {
         "type" : "object",
         "properties" : {
@@ -4428,6 +4531,9 @@
           "dokument" : {
             "$ref" : "#/components/schemas/Dokument"
           },
+          "erledigt" : {
+            "$ref" : "#/components/schemas/Erledigung"
+          },
           "tag" : {
             "type" : "string",
             "format" : "date"
@@ -4454,6 +4560,15 @@
           }
         },
         "required" : [ "anzahl", "fristen" ]
+      },
+      "Fristzustand" : {
+        "type" : "object",
+        "properties" : {
+          "erledigt" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "erledigt" ]
       },
       "Fundstelle" : {
         "type" : "object",

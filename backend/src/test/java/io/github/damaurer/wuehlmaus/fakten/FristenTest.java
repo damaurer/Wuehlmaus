@@ -22,6 +22,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -49,6 +50,12 @@ class FristenTest {
 
     @Autowired
     private EndendeFristen endende;
+
+    @Autowired
+    private NeueFristen neue;
+
+    @Autowired
+    private Fristerledigung erledigung;
 
     @Autowired
     private MockMvcTester mockMvc;
@@ -263,6 +270,165 @@ class FristenTest {
         assertThat(meldung(max, danach)).isPresent();
     }
 
+    @Test
+    void erledigtesVerschwindetFuerAlleUndLaesstSichWiederOeffnen() throws Exception {
+        UUID dokument = dokument(erika, "Rechnung");
+        frist(dokument, "Zahlbar bis", heute.plusDays(3));
+        frist(dokument, "Kündigung bis", heute.plusDays(3));
+        Frist zahlung = eigene(Fristart.ZAHLUNG).fristen().getFirst();
+
+        setzeErledigt(max, zahlung, true);
+        assertThat(eigene(null).fristen()).extracting(Frist::art).containsExactly(Fristart.KUENDIGUNG);
+        assertThat(meldung(erika, Instant.EPOCH).orElseThrow().text().werte()).containsEntry("anzahl", 1L);
+        assertThat(nummern(erika, "/api/fristen?erledigt=true")).containsExactly(nummer(dokument));
+        assertThat(api(erika, "/api/fristen?erledigt=true"))
+                .bodyJson()
+                .extractingPath("$.fristen[0].erledigt")
+                .isEqualTo(Map.of("person", name(max), "am", heute.toString()));
+
+        // Das zweite Mal ändert nichts und steht auch nicht noch einmal im Verlauf.
+        setzeErledigt(erika, zahlung, true);
+        assertThat(eintraege(dokument)).isOne();
+
+        // Neu gelesen heißt neue Angabe. Erledigt bleibt die Frist trotzdem, auch nach einer Berichtigung.
+        aendere("delete from fakt where dokument_id = ?", dokument);
+        frist(dokument, "Zahlbar bis", heute.plusDays(3));
+        aendere(
+                "insert into faktpruefung (dokument_id, art, gelesen, wert, vergleichswert) values (?, 'frist', ?, ?, ?)",
+                dokument,
+                heute.plusDays(3).toString(),
+                heute.plusDays(5).toString(),
+                heute.plusDays(5).toString());
+        assertThat(eigene(null).anzahl()).isZero();
+
+        Frist wieder = Zugriff.alsPerson(erika, () -> fristen.erledigte(erika, Vorfilter.von(erika), null))
+                .fristen()
+                .getFirst();
+        assertThat(wieder.tage()).isEqualTo(5);
+        setzeErledigt(erika, wieder, false);
+        assertThat(eigene(null).anzahl()).isOne();
+        assertThat(eintraege(dokument)).isEqualTo(2);
+    }
+
+    @Test
+    void neueFristenSchlaegtDieAppEinmalFuerDenKalenderVor() {
+        UUID dokument = dokument(erika, "Brief");
+        frist(dokument, "Bald", heute.plusDays(EndendeFristen.TAGE_VORHER));
+        frist(dokument, "Antwort bis", heute.plusDays(EndendeFristen.TAGE_VORHER + 1));
+        frist(dokument, "Später", heute.plusDays(100));
+
+        Instant gestern = uhr.instant().minus(Duration.ofDays(1));
+        Meldung meldung =
+                Zugriff.alsPerson(erika, () -> neue.meldung(erika, gestern)).orElseThrow();
+        assertThat(Deutsch.von(meldung.text())).isEqualTo("2 neue Fristen: In den Kalender übernehmen?");
+        // Dahinter steht genau das, was die Zeile zählt.
+        assertThat(meldung.adresse()).isEqualTo("/ueberblick/fristen?wer=verantwortlich&neuSeit=" + gestern);
+        assertThat(nummern(erika, "/api/fristen?verantwortlich=true&neuSeit=" + gestern))
+                .hasSize(2);
+        assertThat(Zugriff.alsPerson(erika, () -> neue.meldung(erika, meldung.bis())))
+                .isEmpty();
+    }
+
+    @Test
+    void derKalenderBekommtDenRichtigenTagUndEineErinnerung() {
+        UUID dokument = dokument(erika, "Rechnung");
+        aendere(
+                "update dokument set titel = ? where id = ?",
+                "Größere Reparatur; Rad, Kette und Bremse in der Werkstatt Müller & Söhne",
+                dokument);
+        frist(dokument, "Zahlbar bis", heute.plusDays(10));
+        fakt(dokument, "betrag", "Rechnungsbetrag", "89.50");
+        Frist frist = eigene(null).fristen().getFirst();
+
+        MvcTestResult antwort = api(max, kalender(frist));
+        assertThat(antwort)
+                .hasStatusOk()
+                .hasContentType("text/calendar;charset=UTF-8")
+                .hasHeader("Content-Disposition", "attachment; filename=\"Frist.ics\"");
+        String datei = text(max, kalender(frist));
+        assertThat(datei.split("\r\n"))
+                .allSatisfy(zeile ->
+                        assertThat(zeile.getBytes(StandardCharsets.UTF_8)).hasSizeLessThanOrEqualTo(75));
+        String tag = heute.plusDays(10).toString().replace("-", "");
+        String danach = heute.plusDays(11).toString().replace("-", "");
+        assertThat(datei.replace("\r\n ", "").split("\r\n"))
+                .startsWith("BEGIN:VCALENDAR", "VERSION:2.0")
+                .endsWith("END:VEVENT", "END:VCALENDAR")
+                .contains(
+                        "DTSTART;VALUE=DATE:" + tag,
+                        "DTEND;VALUE=DATE:" + danach,
+                        "SUMMARY:Zahlbar bis: Größere Reparatur\\; Rad\\, Kette und Bremse in der Werkstatt Müller & Söhne",
+                        // Drei Tage vorher um neun
+                        "TRIGGER:-PT63H",
+                        "DESCRIPTION:89.50\\nhttp://nas.fritz.box:8080/dokumente/" + nummer(dokument));
+
+        // Zweimal übernommen ist es derselbe Eintrag, auch mit dem berichtigten Tag.
+        aendere(
+                "insert into faktpruefung (dokument_id, art, gelesen, wert, vergleichswert) values (?, 'frist', ?, ?, ?)",
+                dokument,
+                heute.plusDays(10).toString(),
+                heute.plusDays(1).toString(),
+                heute.plusDays(1).toString());
+        String berichtigt = text(max, kalender(frist));
+        assertThat(zeile(berichtigt, "UID:")).isEqualTo(zeile(datei, "UID:"));
+        assertThat(zeile(berichtigt, "DTSTART"))
+                .endsWith(heute.plusDays(1).toString().replace("-", ""));
+        // Morgen ist es so weit, für früher ist es zu spät.
+        assertThat(zeile(berichtigt, "TRIGGER:")).isEqualTo("TRIGGER:PT9H");
+    }
+
+    @Test
+    void anEineKuendigungErinnertDerKalenderFrueher() {
+        frist(dokument(erika, "Vertrag"), "Kündigung bis", heute.plusDays(60));
+        assertThat(text(erika, kalender(eigene(null).fristen().getFirst()))).contains("TRIGGER:-PT327H\r\n");
+    }
+
+    @Test
+    void ohneTagGibtEsKeinenKalendereintrag() {
+        UUID dokument = dokument(erika, "Vertrag");
+        fakt(dokument, "frist", "Nur ein Monat", heute.plusMonths(2).toString().substring(0, 7));
+        UUID angabe = Zugriff.alsDienst(() -> jdbc.sql("select id from fakt where dokument_id = ?")
+                .param(dokument)
+                .query(UUID.class)
+                .single());
+        assertThat(api(erika, "/api/dokumente/" + nummer(dokument) + "/fristen/" + angabe + "/kalender"))
+                .hasStatus(404);
+    }
+
+    private static String kalender(Frist frist) {
+        return "/api/dokumente/" + frist.dokument().nummer() + "/fristen/"
+                + frist.angabe().id() + "/kalender";
+    }
+
+    private static String zeile(String datei, String anfang) {
+        return datei.lines()
+                .filter(zeile -> zeile.startsWith(anfang))
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private void setzeErledigt(UUID wer, Frist frist, boolean erledigt) {
+        Zugriff.alsPerson(wer, () -> {
+            erledigung.setze(wer, frist.dokument().nummer(), frist.angabe().id(), erledigt);
+            return null;
+        });
+    }
+
+    private String name(UUID person) {
+        return Zugriff.alsDienst(() -> jdbc.sql("select name from person where id = ?")
+                .param(person)
+                .query(String.class)
+                .single());
+    }
+
+    private long eintraege(UUID dokument) {
+        return Zugriff.alsDienst(
+                () -> jdbc.sql("select count(*) from protokoll where dokument_id = ? and art = 'frist_erledigt'")
+                        .param(dokument)
+                        .query(Long.class)
+                        .single());
+    }
+
     private Fristenliste eigene(@Nullable Fristart art) {
         return Zugriff.alsPerson(erika, () -> fristen.liste(erika, Vorfilter.von(erika), art));
     }
@@ -272,7 +438,11 @@ class FristenTest {
     }
 
     private MvcTestResult api(UUID wer, String adresse) {
-        return mockMvc.get().uri(adresse).with(angemeldet(wer, Rolle.NUTZER)).exchange();
+        return mockMvc.get()
+                .uri(adresse)
+                .header("Host", "nas.fritz.box:8080")
+                .with(angemeldet(wer, Rolle.NUTZER))
+                .exchange();
     }
 
     private String text(UUID wer, String adresse) {

@@ -7,12 +7,10 @@ import io.github.damaurer.wuehlmaus.neuigkeiten.Neuigkeitenquelle;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.core.annotation.Order;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /** Fristen, die bald enden, aus Dokumenten, um die sich die Person kümmert. An jede erinnert die App einmal. */
@@ -23,12 +21,10 @@ class EndendeFristen implements Neuigkeitenquelle {
     static final int TAGE_VORHER = 7;
 
     private final Fristen fristen;
-    private final JdbcClient jdbc;
     private final Clock uhr;
 
-    EndendeFristen(Fristen fristen, JdbcClient jdbc, Clock uhr) {
+    EndendeFristen(Fristen fristen, Clock uhr) {
         this.fristen = fristen;
-        this.jdbc = jdbc;
         this.uhr = uhr;
     }
 
@@ -43,24 +39,12 @@ class EndendeFristen implements Neuigkeitenquelle {
         Instant jetzt = uhr.instant();
         List<Frist> bald = fristen.bald(ich, Vorfilter.FUER_MICH, TAGE_VORHER);
         LocalDate schonGemeldetBis = LocalDate.ofInstant(seit, uhr.getZone()).plusDays(TAGE_VORHER);
-        List<UUID> frueher = bald.stream()
+        List<Frist> frueher = bald.stream()
                 .filter(frist -> !frist.tag().isAfter(schonGemeldetBis))
-                .map(frist -> frist.angabe().id())
                 .toList();
-        long seitdemDazu = frueher.isEmpty()
-                ? 0
-                : jdbc.sql("""
-                        select count(*) from fakt f
-                         where f.id = any (:ids) and (uuid_extract_timestamp(f.id) > :seit or exists (
-                           select from dokument_neu n
-                            where n.dokument_id = f.dokument_id and n.person_id = :ich and n.seit > :seit))
-                        """)
-                        .param("ids", frueher.toArray(UUID[]::new))
-                        .param("ich", ich)
-                        .param("seit", seit.atOffset(ZoneOffset.UTC))
-                        .query(Long.class)
-                        .single();
-        long anzahl = bald.size() - frueher.size() + seitdemDazu;
+        long anzahl = bald.size()
+                - frueher.size()
+                + fristen.neueAngaben(ich, frueher, seit).size();
         return anzahl == 0
                 ? Optional.empty()
                 : Optional.of(new Meldung(

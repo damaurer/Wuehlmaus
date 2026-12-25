@@ -1,3 +1,8 @@
+:host {
+  display: block;
+  width: 100%;
+}
+
 ul {
   margin: 0;
   padding: 0;
@@ -30,9 +35,42 @@ li {
   min-width: 0;
 }
 
-a {
+.was > a {
   align-self: flex-start;
   font-weight: 600;
+}
+
+.was > button {
+  align-self: flex-start;
+}
+
+app-faktkarte,
+.knoepfe,
+.was > button {
+  margin-top: 8px;
+}
+
+.knoepfe,
+.gemeldet {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.gemeldet:has(button) {
+  margin-bottom: 16px;
+}
+
+.gemeldet p:empty {
+  position: absolute;
+}
+
+.hinweis {
+  padding: 10px 12px;
+  color: var(--farbe-warnung);
+  background: var(--farbe-warnung-flaeche);
+  border-radius: var(--rundung);
 }
 
 .betrag {
