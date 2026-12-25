@@ -389,6 +389,8 @@ public class Dokumente {
                                  and not (d.beschraenkt and case
                                    when b.von_quelle_id is null then starts_with(b.von_pfad, :offen)
                                    else not starts_with(b.nach_pfad, :beschraenkt) end)
+                                 and not (not d.beschraenkt and b.von_quelle_id is null
+                                          and starts_with(b.von_pfad, :beschraenkt))
                                  and not exists (select from dateibewegung o
                                                   where o.datei_id = f.id and o.zustand = 'geplant') as ruecknehmbar
                           from dateibewegung b join datei f on f.id = b.datei_id join dokument d on d.id = f.dokument_id

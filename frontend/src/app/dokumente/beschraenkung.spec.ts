@@ -84,6 +84,20 @@ describe('Beschränkung', () => {
   const ordner = [{ ordner: 'o1', pfad: ['Erika', 'Arbeit'], regel: OFFEN }];
   const offen = { alle: true, sehen: [], imEingang: false, regel: OFFEN, ordner };
 
+  it('sagt, wenn sich die Datei auch ohne die App öffnen lässt', async () => {
+    const beschraenkt = {
+      alle: false,
+      sehen: ['Erika'],
+      imEingang: false,
+      regel: NUR_ERIKA,
+      ordner,
+    };
+    const ausserhalb = { schluessel: 'beschraenkung.ausserhalb.fremderOrdner', werte: {} };
+    await zeigeAbschnitt({ ...beschraenkt, ausserhalb });
+
+    expect(text()).toContain('kann es dort weiterhin öffnen');
+  });
+
   it('sagt, wer es sieht und wo das eingestellt ist', async () => {
     await zeigeAbschnitt({
       alle: false,

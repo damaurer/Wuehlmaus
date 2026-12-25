@@ -72,11 +72,14 @@ abstract class Ordnerleser implements Dateiquelle {
 
     @Override
     public Pruefsumme pruefsumme(Ablagepfad datei) throws IOException {
-        return erreichbar(() -> {
-            try (InputStream inhalt = Files.newInputStream(findeDatei(datei), LinkOption.NOFOLLOW_LINKS)) {
-                return Pruefsumme.uebertrage(inhalt, OutputStream.nullOutputStream());
-            }
-        });
+        return erreichbar(() -> berechne(datei));
+    }
+
+    /** Wie {@link #pruefsumme}, auch solange die Ablage noch nicht fertig eingerichtet ist. */
+    Pruefsumme berechne(Ablagepfad datei) throws IOException {
+        try (InputStream inhalt = Files.newInputStream(findeDatei(datei), LinkOption.NOFOLLOW_LINKS)) {
+            return Pruefsumme.uebertrage(inhalt, OutputStream.nullOutputStream());
+        }
     }
 
     @Override
@@ -113,6 +116,11 @@ abstract class Ordnerleser implements Dateiquelle {
     Path finde(Ablagepfad gesucht) throws IOException {
         Path pfad = wurzel;
         for (String teil : gesucht.teile()) {
+            Path woanders = pfad.equals(wurzel) ? woanders(teil).orElse(null) : null;
+            if (woanders != null) {
+                pfad = woanders;
+                continue;
+            }
             Path naechster;
             try {
                 naechster = pfad.resolve(teil);
@@ -130,6 +138,11 @@ abstract class Ordnerleser implements Dateiquelle {
             pfad = naechster;
         }
         return pfad;
+    }
+
+    /** Wo dieser oberste Ordner liegt, wenn er nicht in {@link #wurzel} liegt. */
+    Optional<Path> woanders(String oberster) {
+        return Optional.empty();
     }
 
     Path findeDatei(Ablagepfad gesucht) throws IOException {

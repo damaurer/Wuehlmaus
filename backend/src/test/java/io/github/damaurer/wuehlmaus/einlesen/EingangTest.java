@@ -8,6 +8,8 @@ import io.github.damaurer.wuehlmaus.Datenbankcontainer;
 import io.github.damaurer.wuehlmaus.api.Abgelehnt;
 import io.github.damaurer.wuehlmaus.api.Deutsch;
 import io.github.damaurer.wuehlmaus.api.NichtGefunden;
+import io.github.damaurer.wuehlmaus.auftraege.Auftraege;
+import io.github.damaurer.wuehlmaus.auftraege.NeuerAuftrag;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.dokumente.Archivierung;
 import io.github.damaurer.wuehlmaus.dokumente.Dateibewegungen.Zustand;
@@ -24,6 +26,7 @@ import io.github.damaurer.wuehlmaus.dokumente.Zuordnungen.Ziel;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -86,6 +89,9 @@ class EingangTest {
 
     @Autowired
     private Archivierung archivierung;
+
+    @Autowired
+    private Auftraege auftraege;
 
     @Autowired
     private Dokumente dokumente;
@@ -301,6 +307,44 @@ class EingangTest {
                         Abgelehnt.class, e -> assertThat(Deutsch.von(e.text())).contains("beschränkt"));
     }
 
+    /** Wer nur das offene Archiv sieht, findet weder die Datei noch den Namen ihres Ordners. */
+    @Test
+    void auchZurueckgelegtesVerlaesstDasOffeneArchivWennEsBeschraenktWird() throws Exception {
+        String inhalt = lege("Scan " + marke + ".txt", "geheim");
+        UUID dokument = warteAufDokument("Intern/Scan " + marke + ".txt");
+        ordneZu(dokument, "Beitrag " + marke, 1987);
+        String zuerst = "Archiv/Gemeinsam/Versicherung/1987/1987-03-01 Muster AG - Beitrag " + marke + ".txt";
+        warteAufPfad(dokument, zuerst);
+        ordneZu(dokument, "Beitrag " + marke, 1988);
+        warteBis(() -> assertThat(pfad(dokument)).startsWith("Archiv/Gemeinsam/Versicherung/1988/"));
+        assertThat(ablage.resolve("Archiv/Gemeinsam/Versicherung/1987")).doesNotExist();
+        nimmLetzteZurueck(dokument);
+        warteAufPfad(dokument, zuerst);
+
+        daten.beschraenkeDokument(dokument, verwalter);
+        gleicheBereicheAb();
+        warteBis(() -> assertThat(pfad(dokument)).startsWith("Beschränkt/"));
+        assertThat(orte(inhalt)).containsExactly(pfad(dokument));
+        assertThat(ablage.resolve("Archiv/Gemeinsam/Versicherung/1987")).doesNotExist();
+        assertThat(ablage.resolve("Archiv/Gemeinsam/Versicherung/1988")).doesNotExist();
+        for (String ordner : List.of("Beschränkt", "Intern")) {
+            assertThat(PosixFilePermissions.toString(Files.getPosixFilePermissions(ablage.resolve(ordner))))
+                    .isEqualTo("rwx------");
+        }
+
+        // Geöffnet kommt sie wieder ins Archiv, und zu den beschränkten lässt sie sich nicht zurücklegen.
+        daten(() -> jdbc.sql("update dokument set beschraenkt_selbst = false where id = ?")
+                .param(dokument)
+                .update());
+        gleicheBereicheAb();
+        warteBis(() -> assertThat(pfad(dokument)).startsWith("Archiv/Gemeinsam/Versicherung/1988/"));
+        Dateiweg letzte = bewegungen(dokument).getFirst();
+        assertThat(letzte.ruecknehmbar()).isFalse();
+        assertThatThrownBy(() -> nimmZurueck(verwalter, dokument, letzte))
+                .isInstanceOfSatisfying(
+                        Abgelehnt.class, e -> assertThat(Deutsch.von(e.text())).contains("nicht mehr beschränkt"));
+    }
+
     @Test
     void liegtAmAltenOrtEtwasAnderesBleibtAllesWieEsIst() throws Exception {
         String inhalt = lege("Scan " + marke + ".txt", "belegt");
@@ -460,6 +504,10 @@ class EingangTest {
             archivierung.veranlasse(dokument);
             return true;
         });
+    }
+
+    private void gleicheBereicheAb() {
+        daten(() -> auftraege.stelleEin(NeuerAuftrag.fuer("bereiche_abgleichen")));
     }
 
     private void nimmLetzteZurueck(UUID dokument) {

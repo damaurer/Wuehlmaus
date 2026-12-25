@@ -29,6 +29,9 @@ wuehlmaus:
   hauptschluessel: schluessel/hauptschluessel
   # Ordner mit den Dokumenten, siehe docs/entwicklung.md
   ablage: ablage
+  # Eigener Ordner für das offene Archiv, damit es sich getrennt freigeben lässt. Leer: Es liegt in der Ablage.
+  archiv:
+    ordner: ''
   # Vorhandene Dokumente, siehe docs/entwicklung.md. Von selbst ändert sich dort nichts. Leer: keine.
   bestand:
     ordner: ''
@@ -48,6 +51,7 @@ wuehlmaus:
   # Dieselben Ordner, wie sie auf dem Gerät heißen. Nur für Zeilen und Befehle in der Einrichtung.
   auf-dem-geraet:
     ablage: ''
+    archiv: ''
     bestand: ''
     schluessel: ''
     sicherung: ''

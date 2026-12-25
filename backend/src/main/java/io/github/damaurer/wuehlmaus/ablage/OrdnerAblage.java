@@ -17,10 +17,14 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -31,21 +35,34 @@ import org.slf4j.LoggerFactory;
  * <p>Im obersten Ordner liegt eine Datei mit dem Kennzeichen dieser Ablage. Fehlt sie, ist vermutlich
  * die Freigabe nicht eingehängt und der Ordner nur deshalb leer. Dann gilt die Ablage als nicht
  * erreichbar, damit niemand die Dateien für gelöscht hält oder am falschen Ort neue anlegt.
+ *
+ * <p>Das offene Archiv kann in einem eigenen Ordner liegen, damit es sich getrennt freigeben lässt. An den Pfaden
+ * ändert das nichts. Auch dieser Ordner hat ein Kennzeichen, und ein zweites neben dem ersten sagt, dass es ihn gibt.
  */
 final class OrdnerAblage extends Ordnerleser implements Ablage {
 
     static final String KENNZEICHEN = Ablagepfad.EIGENE + "ablage";
 
+    /** Liegt im obersten Ordner, solange das Archiv in einem eigenen liegt. */
+    static final String GETRENNT = Ablagepfad.EIGENE + "archiv-getrennt";
+
     private static final Logger LOG = LoggerFactory.getLogger(OrdnerAblage.class);
     private static final String TEIL = ".teil";
+    private static final Set<PosixFilePermission> NUR_WIR = PosixFilePermissions.fromString("rwx------");
     private static final Duration TEIL_AUFGEGEBEN = Duration.ofDays(1);
 
     private final UUID kennung;
     private final boolean mitVerweisen;
     private final String kennzeichen;
+    private final @Nullable Path archiv;
 
     OrdnerAblage(Path wurzel, UUID kennung) {
         this(wurzel, kennung, true);
+    }
+
+    /** @param archiv eigener Ordner für das offene Archiv, {@code null}, wenn es im obersten liegt */
+    OrdnerAblage(Path wurzel, UUID kennung, @Nullable Path archiv) {
+        this(wurzel, kennung, true, KENNZEICHEN, archiv);
     }
 
     /** Ohne Verweise (Hardlinks) verhält sie sich wie auf einem Dateisystem, das keine kennt. */
@@ -55,7 +72,12 @@ final class OrdnerAblage extends Ordnerleser implements Ablage {
 
     /** @param kennzeichen Name der Datei, an der sich dieser Ordner erkennen lässt */
     OrdnerAblage(Path wurzel, UUID kennung, boolean mitVerweisen, String kennzeichen) {
+        this(wurzel, kennung, mitVerweisen, kennzeichen, null);
+    }
+
+    private OrdnerAblage(Path wurzel, UUID kennung, boolean mitVerweisen, String kennzeichen, @Nullable Path archiv) {
         super(wurzel);
+        this.archiv = archiv;
         this.kennung = kennung;
         this.mitVerweisen = mitVerweisen;
         this.kennzeichen = kennzeichen;
@@ -79,8 +101,42 @@ final class OrdnerAblage extends Ordnerleser implements Ablage {
         Files.writeString(wurzel.resolve(KENNZEICHEN), kennung + "\n", StandardOpenOption.CREATE);
     }
 
+    static String archivkennzeichen(UUID kennung) {
+        return kennung + " archiv";
+    }
+
+    /** Das Archiv ist damit fertig eingerichtet. Kennzeichen, die schon da sind, ersetzt es. */
+    static void trenneArchiv(Path wurzel, Path archiv, UUID kennung) throws IOException {
+        Files.writeString(archiv.resolve(KENNZEICHEN), archivkennzeichen(kennung) + "\n");
+        Files.writeString(wurzel.resolve(GETRENNT), kennung + "\n");
+    }
+
+    @Override
+    Optional<Path> woanders(String oberster) {
+        return oberster.equals(Bereiche.OFFEN) ? Optional.ofNullable(archiv) : Optional.empty();
+    }
+
     @Override
     void pruefeErreichbar() throws AblageNichtErreichbar {
+        pruefeObersten();
+        if (kennzeichen.equals(KENNZEICHEN) && !archivPasst()) {
+            throw new AblageNichtErreichbar("Das offene Archiv ist nicht da, wo es eingestellt ist.");
+        }
+    }
+
+    /** Ob das Archiv dort liegt, wo es eingestellt ist, und fertig eingerichtet ist. */
+    boolean archivPasst() throws AblageNichtErreichbar {
+        if (Files.exists(wurzel.resolve(GETRENNT)) != (archiv != null)) {
+            return false;
+        }
+        try {
+            return archiv == null || liesKennzeichen(archiv).equals(Optional.of(archivkennzeichen(kennung)));
+        } catch (IOException e) {
+            throw new AblageNichtErreichbar("Das offene Archiv lässt sich nicht lesen.");
+        }
+    }
+
+    void pruefeObersten() throws AblageNichtErreichbar {
         boolean passt;
         try {
             passt = liesKennzeichen(wurzel, kennzeichen).equals(Optional.of(kennung.toString()));
@@ -159,6 +215,51 @@ final class OrdnerAblage extends Ordnerleser implements Ablage {
         Path pfad = findeDatei(datei);
         Files.delete(pfad);
         sichere(pfad.getParent());
+        raeumeLeereAuf(datei);
+    }
+
+    /**
+     * Im Archiv und im beschränkten Bereich verschwinden Ordner mit ihrer letzten Datei. Schon ihr Name könnte
+     * verraten, dass es dort etwas gab, was jetzt nicht mehr alle sehen dürfen.
+     */
+    private void raeumeLeereAuf(Ablagepfad datei) throws IOException {
+        String bereich = datei.teile().getFirst();
+        if (!kennzeichen.equals(KENNZEICHEN) || !Bereiche.GEORDNET.contains(bereich)) {
+            return;
+        }
+        Path oberster = finde(new Ablagepfad(bereich));
+        Path ordner = finde(datei).getParent();
+        while (!ordner.equals(oberster)) {
+            try {
+                Files.delete(ordner);
+            } catch (NoSuchFileException e) {
+                // Vielleicht ist nur ein früherer Versuch abgebrochen.
+            } catch (IOException e) {
+                return; // Es liegt noch etwas darin.
+            }
+            ordner = ordner.getParent();
+        }
+    }
+
+    /**
+     * Nimmt allen anderen Konten auf dem Gerät den Zugriff auf Ordner, in denen Beschränktes liegen kann. Das hilft,
+     * wenn jemand die ganze Ablage freigibt. Nicht jeder Speicher kann das.
+     */
+    void schuetze() {
+        for (String name : Bereiche.NUR_FUER_UNS) {
+            Path ordner = wurzel.resolve(name);
+            try {
+                PosixFileAttributeView rechte =
+                        Files.getFileAttributeView(ordner, PosixFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
+                if (rechte != null
+                        && Files.isDirectory(ordner, LinkOption.NOFOLLOW_LINKS)
+                        && !rechte.readAttributes().permissions().equals(NUR_WIR)) {
+                    rechte.setPermissions(NUR_WIR);
+                }
+            } catch (IOException | UnsupportedOperationException e) {
+                LOG.debug("Die Rechte eines Ordners lassen sich nicht einschränken");
+            }
+        }
     }
 
     /** Nicht jeder Speicher kann das. Dann bekommt die Kopie, was er vorgibt. */
@@ -196,6 +297,7 @@ final class OrdnerAblage extends Ordnerleser implements Ablage {
                 kopiere(von, nach);
             }
             sichere(ziel.getParent());
+            raeumeLeereAuf(von);
             return null;
         });
     }
@@ -215,12 +317,14 @@ final class OrdnerAblage extends Ordnerleser implements Ablage {
                     if (pruefsumme(von).equals(inhalt)) {
                         Files.delete(quelle);
                     }
+                    raeumeLeereAuf(von);
                     return null;
                 }
             }
             if (quelleDa || !zielDa) {
                 verschiebe(von, nach);
             }
+            raeumeLeereAuf(von);
             return null;
         });
     }
@@ -247,7 +351,12 @@ final class OrdnerAblage extends Ordnerleser implements Ablage {
             throw new IllegalArgumentException("Das Ziel braucht einen Namen");
         }
         Path pfad = finde(ziel);
-        Files.createDirectories(pfad.getParent());
+        if (!Files.isDirectory(pfad.getParent())) {
+            Files.createDirectories(pfad.getParent());
+            if (kennzeichen.equals(KENNZEICHEN)) {
+                schuetze();
+            }
+        }
         return pfad;
     }
 
@@ -348,10 +457,8 @@ final class OrdnerAblage extends Ordnerleser implements Ablage {
 
     /** Für Unterordner, die auf einem anderen Datenträger liegen. Die Quelle geht erst nach der Prüfung. */
     private void kopiere(Ablagepfad von, Ablagepfad nach) throws IOException {
-        Pruefsumme summe;
-        try (InputStream inhalt = lies(von)) {
-            summe = schreibe(nach, inhalt);
-        }
+        Pruefsumme summe = pruefsumme(von);
+        kopiereAus(this, von, nach, summe);
         if (!pruefsumme(nach).equals(summe) || !pruefsumme(von).equals(summe)) {
             throw new FileSystemException(
                     von.wert(), nach.wert(), "Die Kopie stimmt nicht überein, die Quelle bleibt stehen");

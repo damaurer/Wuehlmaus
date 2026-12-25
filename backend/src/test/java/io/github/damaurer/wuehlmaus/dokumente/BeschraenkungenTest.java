@@ -231,6 +231,30 @@ class BeschraenkungenTest {
     }
 
     @Test
+    void sagtWennDieDateiOhneDieAppErreichbarBleibt() throws Exception {
+        assertThat(sichtbarkeit(dokument).ausserhalb()).isNull();
+        UUID quelle = Zugriff.alsDienst(() -> jdbc.sql("select id from quelle where art = 'bestand' limit 1")
+                .query(UUID.class)
+                .optional()
+                .orElseGet(() -> jdbc.sql("insert into quelle (art, name) values ('bestand', 'Bestand') returning id")
+                        .query(UUID.class)
+                        .single()));
+        daten.aendere("""
+                insert into datei (dokument_id, quelle_id, pfad, sha256, groesse, mime)
+                values (?, ?, ?, sha256('x'), 1, 'application/pdf')
+                """, dokument, quelle, dokument + ".pdf");
+        assertThat(sichtbarkeit(dokument).ausserhalb())
+                .as("Es dürfen ohnehin alle")
+                .isNull();
+
+        assertThat(Deutsch.von(vorschau(Sichtziel.dokument(dokument), Sichtregel.OFFEN, nur(erika))
+                        .hinweis()))
+                .contains("weiterhin öffnen");
+        beschraenke(erika, dokument, Sichtregel.OFFEN, nur(erika), false, 204);
+        assertThat(Deutsch.von(sichtbarkeit(dokument).ausserhalb())).contains("weiterhin öffnen");
+    }
+
+    @Test
     void amDokumentStehtEsImVerlaufUndGehtNurMitNachfrageZurueck() throws Exception {
         beschraenke(erika, dokument, Sichtregel.OFFEN, nur(erika), false, 204);
         Verlaufseintrag eintrag = verlauf().getFirst();

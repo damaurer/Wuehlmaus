@@ -31,6 +31,7 @@ class Geraetepruefung implements Einrichtungsschritt {
 
     enum Punkt {
         ABLAGE,
+        ARCHIV,
         BESTAND,
         HAUPTSCHLUESSEL,
         ZUGRIFF,
@@ -56,6 +57,7 @@ class Geraetepruefung implements Einrichtungsschritt {
             List<String> befehle) {}
 
     private static final String ABLAGE_BEISPIEL = "/mnt/nas/wuehlmaus";
+    private static final String ARCHIV_BEISPIEL = "/mnt/nas/archiv";
     private static final String BESTAND_BEISPIEL = "/mnt/nas/dokumente";
 
     private final Dateiablage dateiablage;
@@ -63,6 +65,7 @@ class Geraetepruefung implements Einrichtungsschritt {
     private final Zugaenge zugaenge;
     private final Zugriffssperre sperre;
     private final String ablageOrdner;
+    private final String archivOrdner;
     private final String bestandOrdner;
     private final String schluesselOrdner;
 
@@ -73,6 +76,7 @@ class Geraetepruefung implements Einrichtungsschritt {
             Zugaenge zugaenge,
             Zugriffssperre sperre,
             @Value("${wuehlmaus.auf-dem-geraet.ablage}") String ablageOrdner,
+            @Value("${wuehlmaus.auf-dem-geraet.archiv}") String archivOrdner,
             @Value("${wuehlmaus.auf-dem-geraet.bestand}") String bestandOrdner,
             @Value("${wuehlmaus.auf-dem-geraet.schluessel}") String schluesselOrdner) {
         this.dateiablage = dateiablage;
@@ -80,6 +84,7 @@ class Geraetepruefung implements Einrichtungsschritt {
         this.zugaenge = zugaenge;
         this.sperre = sperre;
         this.ablageOrdner = Geraetebefehle.nurOrdner(ablageOrdner);
+        this.archivOrdner = Geraetebefehle.nurOrdner(archivOrdner);
         this.bestandOrdner = bestandOrdner;
         this.schluesselOrdner = schluesselOrdner;
     }
@@ -101,11 +106,11 @@ class Geraetepruefung implements Einrichtungsschritt {
     }
 
     private List<Befund> pruefe(boolean verschluesselt) {
-        return List.of(ablage(), bestand(), hauptschluessel(), zugriff(), verschluesselung(verschluesselt));
+        return List.of(ablage(), archiv(), bestand(), hauptschluessel(), zugriff(), verschluesselung(verschluesselt));
     }
 
     private Befund ablage() {
-        Optional<Text> problem = dateiablage.hinweis();
+        Optional<Text> problem = dateiablage.hinweis().filter(text -> !betrifftArchiv(text));
         if (problem.isPresent()) {
             List<String> befehle = switch (problem.get().schluessel()) {
                 case "ablage.keineRechte" -> ablageOrdner.isEmpty() ? List.of() : List.of(gibRechte(ablageOrdner));
@@ -128,6 +133,39 @@ class Geraetepruefung implements Einrichtungsschritt {
                 Text.von("geraetepruefung.ablageVolume"),
                 "WUEHLMAUS_ABLAGE=" + ABLAGE_BEISPIEL,
                 List.of("sudo mkdir -p " + ABLAGE_BEISPIEL, gibRechte(ABLAGE_BEISPIEL), STARTE));
+    }
+
+    private static boolean betrifftArchiv(Text problem) {
+        return problem.schluessel().startsWith("ablage.archiv");
+    }
+
+    /** Der eigene Ordner für das offene Archiv. */
+    private Befund archiv() {
+        Optional<Text> problem = dateiablage.hinweis().filter(Geraetepruefung::betrifftArchiv);
+        if (problem.isPresent()) {
+            List<String> befehle = switch (problem.get().schluessel()) {
+                case "ablage.archivKeineRechte" ->
+                    archivOrdner.isEmpty() ? List.of() : List.of(gibRechte(archivOrdner));
+                case "ablage.archivFehlt", "ablage.archivLeer" -> List.of(STARTE_BACKEND_NEU);
+                case "ablage.archivNichtEingestellt" -> List.of(STARTE);
+                default -> List.of();
+            };
+            return new Befund(
+                    Punkt.ARCHIV,
+                    Ergebnis.FEHLT,
+                    problem.get(),
+                    archivOrdner.isEmpty() ? null : "WUEHLMAUS_ARCHIV=" + archivOrdner,
+                    befehle);
+        }
+        if (!archivOrdner.isEmpty()) {
+            return gut(Punkt.ARCHIV, Text.von("geraetepruefung.archivOrdner", "ordner", archivOrdner));
+        }
+        return new Befund(
+                Punkt.ARCHIV,
+                Ergebnis.FREIWILLIG,
+                Text.von("geraetepruefung.archivFehlt"),
+                "WUEHLMAUS_ARCHIV=" + ARCHIV_BEISPIEL,
+                List.of("sudo mkdir -p " + ARCHIV_BEISPIEL, gibRechte(ARCHIV_BEISPIEL), STARTE));
     }
 
     private Befund bestand() {

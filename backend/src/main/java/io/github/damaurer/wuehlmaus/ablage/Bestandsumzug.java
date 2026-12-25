@@ -55,15 +55,9 @@ public class Bestandsumzug {
             }
             Files.writeString(wurzel.resolve(KENNZEICHEN), kennung + "\n");
         }
-        Path ablage = dateiablage.ordner().wurzel;
-        for (Path ordner : List.of(
-                ablage,
-                ablage.resolve("Eingang"),
-                ablage.resolve("Intern"),
-                ablage.resolve("Archiv"),
-                ablage.resolve("Beschränkt"),
-                ablage.resolve("Duplikate"))) {
-            if (Files.exists(ordner.resolve(KENNZEICHEN))) {
+        OrdnerAblage ablage = dateiablage.ordner();
+        for (String ordner : List.of("", "Eingang", "Intern", Bereiche.OFFEN, Bereiche.BESCHRAENKT, "Duplikate")) {
+            if (Files.exists(ablage.finde(new Ablagepfad(ordner)).resolve(KENNZEICHEN))) {
                 Files.delete(wurzel.resolve(KENNZEICHEN));
                 return false;
             }

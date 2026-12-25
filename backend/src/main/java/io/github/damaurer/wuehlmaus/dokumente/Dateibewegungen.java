@@ -498,6 +498,9 @@ public class Dateibewegungen {
         if (weg.beschraenkt() && offenerOrt) {
             return new Hindernis(Text.von("bewegung.fehler.beschraenkt"));
         }
+        if (!weg.beschraenkt() && weg.vonQuelle() == null && weg.von().startsWith(Ordnerschema.BESCHRAENKT + "/")) {
+            return new Hindernis(Text.von("bewegung.fehler.offen"));
+        }
         if ((weg.vonQuelle() != null || weg.nachQuelle() != null) && !bestand.beschreibbar()) {
             return new Hindernis(Text.von("bewegung.fehler.bestandNurLesend"));
         }

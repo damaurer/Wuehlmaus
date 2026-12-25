@@ -24,7 +24,7 @@ WORKDIR /opt/wuehlmaus
 COPY --from=bau /bau/schichten/dependencies/ ./
 COPY --from=bau /bau/schichten/application/ ./
 # Ein neues Volume übernimmt den Besitzer dieser Ordner.
-RUN install -d -o 10001 -g 10001 ablage ziele modelle sicherung
+RUN install -d -o 10001 -g 10001 ablage archiv ziele modelle sicherung
 # Ohne den Umweg über das Perl-Skript in /usr/bin, das zwischen mehreren Versionen wählt
 ENV WUEHLMAUS_SICHERUNG_PG_DUMP=/usr/lib/postgresql/18/bin/pg_dump \
     WUEHLMAUS_SICHERUNG_PG_RESTORE=/usr/lib/postgresql/18/bin/pg_restore

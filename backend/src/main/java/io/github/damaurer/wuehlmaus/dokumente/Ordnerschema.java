@@ -1,6 +1,7 @@
 package io.github.damaurer.wuehlmaus.dokumente;
 
 import io.github.damaurer.wuehlmaus.ablage.Ablagepfad;
+import io.github.damaurer.wuehlmaus.ablage.Bereiche;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -34,8 +35,8 @@ public class Ordnerschema {
     /** Hier liegen Dateien, deren Inhalt es schon gibt. */
     static final Ablagepfad DUPLIKATE = new Ablagepfad("Duplikate");
 
-    static final String OFFEN = "Archiv";
-    static final String BESCHRAENKT = "Beschränkt";
+    static final String OFFEN = Bereiche.OFFEN;
+    static final String BESCHRAENKT = Bereiche.BESCHRAENKT;
     static final String GEMEINSAM = "Gemeinsam";
     static final String OHNE_JAHR = "Ohne Jahr";
 
