@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 
 import { Knopf } from '../bausteine/knopf';
 import { type Dokument, besitzerVon } from './besitzer';
+import { beschreibe } from './original';
 import { Vorschaubild } from './vorschaubild';
 import { Texte } from '../sprache/texte';
 
@@ -23,9 +24,8 @@ export class Dokumentkarte {
   /** Mit der besten Stelle zur Frage. Dort öffnet sich das Dokument. */
   readonly seite = input<number>();
   readonly frage = input<string>();
-  /** Wo das Original auf Papier liegt. */
-  readonly papierort = input<string>();
 
+  protected readonly beschreibe = beschreibe;
   protected readonly tag = this.texte.tag;
   protected readonly kalendertag = this.texte.kalendertag;
   protected readonly besitzer = computed(() => besitzerVon(this.dokument(), this.texte));

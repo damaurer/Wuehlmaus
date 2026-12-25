@@ -17,6 +17,7 @@ const vorschlag = (nummer: number, titel: string, mehr: object = {}) => ({
     gemeinsam: false,
     erstelltAm: '2026-01-02T10:00:00Z',
     besitzer: ['Erika'],
+    original: { zustand: 'UNBEKANNT', fragen: false, ort: [], ortEntfernt: false },
   },
   ordner: ['Erika', 'Bank', '2025'],
   einordnung: {

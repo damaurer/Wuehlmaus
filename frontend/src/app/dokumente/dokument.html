@@ -112,6 +112,13 @@
           </ul>
         </section>
         <section>
+          <app-original-abschnitt
+            [nummer]="nummer()!"
+            [original]="einzelheiten.value().dokument.original"
+            (veraltet)="ladeNeu()"
+          />
+        </section>
+        <section>
           <h2>{{ t('dokument.angaben') }}</h2>
           <dl>
             <div>

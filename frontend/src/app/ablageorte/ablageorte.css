@@ -1,0 +1,103 @@
+.neben {
+  color: var(--farbe-nebentext);
+}
+
+[role='status']:focus {
+  outline: none;
+}
+
+[role='status']:empty,
+[role='alert']:empty {
+  display: none;
+}
+
+.meldung {
+  padding: 10px 12px;
+  color: var(--farbe-haupt);
+  background: var(--farbe-auswahl);
+  border-radius: var(--rundung);
+}
+
+.hinweis {
+  padding: 10px 12px;
+  color: var(--farbe-warnung);
+  background: var(--farbe-warnung-flaeche);
+  border-radius: var(--rundung);
+}
+
+ul {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Auch zehn Ebenen passen so auf ein schmales Handy. */
+ul ul {
+  width: auto;
+  margin-inline-start: 8px;
+  padding-inline-start: 8px;
+  border-inline-start: 1px solid var(--farbe-linie);
+}
+
+.ort {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 10px;
+  width: 100%;
+  min-height: var(--bedienhoehe);
+  padding: 4px 8px;
+  color: inherit;
+  text-align: start;
+  background: none;
+  border: 0;
+  border-radius: var(--rundung);
+  font: inherit;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.ort bdi {
+  font-weight: 500;
+}
+
+.ort .neben {
+  font-size: 0.875rem;
+}
+
+.ort[aria-expanded='true'] {
+  background: var(--farbe-auswahl);
+}
+
+.bearbeiten {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 10px 8px 14px;
+}
+
+.knoepfe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.feld {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  font-weight: 500;
+}
+
+select {
+  width: 100%;
+  min-height: var(--bedienhoehe);
+  padding: 0 10px;
+  color: inherit;
+  background: var(--farbe-grund);
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--rundung);
+  font: inherit;
+}

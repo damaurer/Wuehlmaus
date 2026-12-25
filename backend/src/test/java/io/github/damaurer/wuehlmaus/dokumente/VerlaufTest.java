@@ -250,6 +250,14 @@ class VerlaufTest {
                                     "nachher",
                                     new Sichtregel(true, List.of(erika), List.of())));
                 },
+                "PUT /api/dokumente/{nummer}/original",
+                () -> {
+                    UUID dokument = dokument();
+                    return new Beispiel(
+                            dokument,
+                            put("/api/dokumente/" + daten.nummer(dokument) + "/original"),
+                            Map.of("zustand", "VERNICHTET"));
+                },
                 "POST /api/dokumente/{nummer}/bewegungen/{bewegung}/ruecknahme",
                 () -> {
                     UUID dokument = mitUmgezogenerDatei();

@@ -1,6 +1,7 @@
 package io.github.damaurer.wuehlmaus.dokumente;
 
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
+import java.util.Objects;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -60,6 +61,15 @@ public final class Testdokumente {
         for (UUID person : personen) {
             aendere("insert into zugriff (dokument_id, person_id) values (?, ?)", dokument, person);
         }
+    }
+
+    /** Je Name ein Ort im vorigen, der erste ganz oben. */
+    public UUID ort(String... namen) {
+        UUID ort = null;
+        for (String name : namen) {
+            ort = neu("insert into ort (eltern_id, name, art) values (?, ?, 'sonstiges') returning id", ort, name);
+        }
+        return Objects.requireNonNull(ort);
     }
 
     public long nummer(UUID dokument) {

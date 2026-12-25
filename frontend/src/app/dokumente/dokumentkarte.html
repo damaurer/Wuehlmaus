@@ -46,7 +46,7 @@
       </div>
       <div>
         <dt>{{ t('dokument.originalAufPapier') }}</dt>
-        <dd>{{ papierort() ?? t('dokument.ortNichtErfasst') }}</dd>
+        <dd>{{ t(beschreibe(dokument().original)) }}</dd>
       </div>
     </dl>
     <div class="knoepfe">

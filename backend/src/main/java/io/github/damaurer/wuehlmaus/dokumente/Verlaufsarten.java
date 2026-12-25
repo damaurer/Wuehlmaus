@@ -2,6 +2,7 @@ package io.github.damaurer.wuehlmaus.dokumente;
 
 import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.dokumente.Beschraenkungen.Sichtregel;
+import io.github.damaurer.wuehlmaus.dokumente.Papieroriginale.Originalstand;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
@@ -451,6 +452,57 @@ class Verlaufsarten {
                     Objects.requireNonNull(eintrag.vorher()),
                     eintrag.id(),
                     sichtBestaetigt);
+        }
+    }
+
+    @Component
+    static class OriginalGeaendert implements Verlaufsart<Originalstand> {
+
+        private final Papieroriginale originale;
+
+        OriginalGeaendert(Papieroriginale originale) {
+            this.originale = originale;
+        }
+
+        @Override
+        public String art() {
+            return Papieroriginale.GEAENDERT;
+        }
+
+        @Override
+        public Class<Originalstand> stand() {
+            return Originalstand.class;
+        }
+
+        @Override
+        public Text text(Eintrag<Originalstand> eintrag) {
+            return Text.von("verlauf.original", "stand", originale.beschreibe(eintrag.nachher()));
+        }
+
+        @Override
+        public String gegenstand(Eintrag<Originalstand> eintrag) {
+            return "original";
+        }
+
+        @Override
+        public boolean ruecknehmbar() {
+            return true;
+        }
+
+        @Override
+        public @Nullable Hindernis hindernis(UUID ich, Eintrag<Originalstand> eintrag) {
+            if (!originale.stand(eintrag.dokument()).equals(eintrag.nachher())) {
+                return Hindernis.inzwischenAnders();
+            }
+            return originale.ortVorhanden(Objects.requireNonNull(eintrag.vorher()))
+                    ? null
+                    : new Hindernis(Text.von("original.fehler.ortWeg"));
+        }
+
+        /** Auch wer es wann bestätigt hatte, gilt danach wieder. */
+        @Override
+        public void nimmZurueck(UUID ich, Eintrag<Originalstand> eintrag, boolean sichtBestaetigt) {
+            originale.setze(ich, eintrag.dokument(), Objects.requireNonNull(eintrag.vorher()), eintrag.id());
         }
     }
 

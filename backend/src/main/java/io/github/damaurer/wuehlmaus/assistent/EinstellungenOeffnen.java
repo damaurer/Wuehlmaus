@@ -47,6 +47,13 @@ class EinstellungenOeffnen implements Springen {
             "(?:(?:den|die|meinen?|unseren?|alle)(?: vorhandenen| alten)? )?(?:bestand|altbestand"
                     + "|(?:vorhandenen|alten) (?:dokumente|dateien|unterlagen)|dokumentenbestand)";
 
+    /** Den Ordner in der App meint „Lege einen Ordner an“ meistens, deshalb zählt er hier nicht. */
+    private static final String MOEBEL =
+            "(?:einen?|den|die|das) (?:neuen? |neues )?(?:schrank|regal|raum|zimmer|fach|kiste|papierordner|ablageort)";
+
+    private static final String ABLAGEORTE =
+            "(?:(?:die|alle|unsere|meine) )?(?:ablageorte|papierordner|schränke|räume)";
+
     private static final String AENDERUNG =
             "(?:(?:das|es|alles)|(?:die|deine|meine) (?:letzten? )?änderung(?:en)?|die letzte aktion)";
 
@@ -166,6 +173,16 @@ class EinstellungenOeffnen implements Springen {
                     true),
             new Weg(
                     Auftrag.muster(
+                            ANFANG + "(?:lege?|erstelle?) (?:bitte )?" + MOEBEL + "(?: [\\p{L}\\d -]{1,60})?(?: an)?",
+                            ANFANG + MOEBEL + "(?: [\\p{L}\\d -]{1,60})? (?:anlegen|erstellen)",
+                            ANFANG + "(?:öffne|zeige?|ändere|verwalte)(?: mir)?(?: bitte)? " + ABLAGEORTE + "(?: an)?",
+                            ANFANG + ABLAGEORTE + " (?:öffnen|zeigen|anzeigen|ändern|verwalten|anlegen)",
+                            "(?:welche ablageorte gibt es|wo (?:sind|finde ich) (?:die )?ablageorte)"),
+                    Text.von("chat.weg.ablageorte"),
+                    Sprungziel.ABLAGEORTE,
+                    false),
+            new Weg(
+                    Auftrag.muster(
                             "einstellungen",
                             ANFANG + "(?:öffne|zeige?)(?: mir)?(?: bitte)? (?:die |deine )?einstellungen(?: an)?",
                             ANFANG + "(?:die )?einstellungen (?:öffnen|zeigen|anzeigen|ändern)",
@@ -209,6 +226,9 @@ class EinstellungenOeffnen implements Springen {
                 "Sortiere meinen Bestand um",
                 "Kannst du die alten Dokumente neu ordnen?",
                 "Nimm die Umsortierung zurück",
+                "Zeig mir die Ablageorte",
+                "Lege einen neuen Schrank im Keller an",
+                "Wo kann ich die Ablageorte ändern?",
                 "Öffne die Einrichtung",
                 "Setze die Einrichtung fort",
                 "Mach jetzt eine Sicherung",

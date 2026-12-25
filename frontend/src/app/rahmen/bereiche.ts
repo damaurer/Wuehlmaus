@@ -76,7 +76,13 @@ export const BEREICHE: readonly Bereich[] = [
     ],
   },
   { adresse: 'ueberblick', name: 'bereich.ueberblick', menue: true, leiste: true },
-  { adresse: 'ablageorte', name: 'bereich.ablageorte', menue: true, leiste: false },
+  {
+    adresse: 'ablageorte',
+    name: 'bereich.ablageorte',
+    menue: true,
+    leiste: false,
+    laden: () => import('../ablageorte/ablageorte').then((m) => m.Ablageorte),
+  },
   { adresse: 'quellen', name: 'bereich.quellen', menue: true, leiste: false },
   {
     adresse: 'einstellungen',
