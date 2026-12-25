@@ -36,6 +36,12 @@ wuehlmaus:
     # So lange muss eine neue Datei unverändert bleiben, bis sie als vollständig gilt.
     # Gilt auch für den Eingang.
     ruhe: 30s
+    # Fehlt einer Datei erkennbar das Ende, wartet sie höchstens so lange. Danach gilt sie als beschädigt.
+    unvollstaendig: 1h
+  # Ordner, unter dem die Verwalter in der App überwachte Ordner auswählen. Leer: keiner.
+  # Takt, Durchsicht und Ruhe gelten wie beim Bestand.
+  quellen:
+    ordner: ''
   # Dieselben Ordner, wie sie auf dem Gerät heißen. Nur für Zeilen und Befehle in der Einrichtung.
   auf-dem-geraet:
     ablage: ''

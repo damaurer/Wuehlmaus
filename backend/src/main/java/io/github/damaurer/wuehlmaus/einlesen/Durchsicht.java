@@ -10,14 +10,11 @@ import io.github.damaurer.wuehlmaus.auftraege.Auftragsart;
 import io.github.damaurer.wuehlmaus.auftraege.NeuerAuftrag;
 import io.github.damaurer.wuehlmaus.dokumente.Archivierung;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumentaufnahme;
-import io.github.damaurer.wuehlmaus.dokumente.Dokumentaufnahme.BekannteDatei;
+import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Quellenart;
 import io.github.damaurer.wuehlmaus.dokumente.Umsortierungslauf;
 import io.github.damaurer.wuehlmaus.personen.Konten;
-import java.io.IOException;
-import java.nio.file.NoSuchFileException;
 import java.time.Duration;
 import java.time.LocalTime;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -43,10 +40,18 @@ class Durchsicht implements Auftragsart {
     private final Dokumentaufnahme aufnahme;
     private final Auftraege auftraege;
     private final Konten konten;
+    private final Quellenverzeichnis verzeichnis;
 
     private volatile int nichtLesbar;
 
-    Durchsicht(Bestandsordner bestand, Funde funde, Dokumentaufnahme aufnahme, Auftraege auftraege, Konten konten) {
+    Durchsicht(
+            Bestandsordner bestand,
+            Funde funde,
+            Dokumentaufnahme aufnahme,
+            Auftraege auftraege,
+            Konten konten,
+            Quellenverzeichnis verzeichnis) {
+        this.verzeichnis = verzeichnis;
         this.bestand = bestand;
         this.funde = funde;
         this.aufnahme = aufnahme;
@@ -84,7 +89,7 @@ class Durchsicht implements Auftragsart {
         Optional<Dateiquelle> quelle = bestand.quelle();
         boolean nachts = !auftrag.angaben().containsKey(ORDNER);
         // Bis zur Zuordnung sieht ein Dokument nur, wer es eingeliefert hat. Das ist hier der Verwalter.
-        if (quelle.isEmpty() || konten.ersterVerwalter().isEmpty()) {
+        if (quelle.isEmpty() || konten.ersterVerwalter().isEmpty() || !verzeichnis.aktiv(Quellenart.BESTAND)) {
             return nachts ? this::versucheErneut : Abschluss.NICHTS;
         }
         Ablagepfad ordner = new Ablagepfad(auftrag.angaben().getOrDefault(ORDNER, ""));
@@ -94,7 +99,7 @@ class Durchsicht implements Auftragsart {
             lauf.sieDurch(ordner);
             lauf.speichere();
             if (nachts) {
-                sucheVermisste(quelle.get(), quelleId);
+                Abgleich.sucheVermisste(aufnahme, quelle.get(), quelleId);
             }
         } catch (AblageNichtErreichbar e) {
             // Den Hinweis dazu gibt die Bestandsueberwachung. Was schon gemerkt ist, bleibt.
@@ -119,28 +124,5 @@ class Durchsicht implements Auftragsart {
         auftraege.versucheAlleErneut(Dateiaufnahme.NAME);
         auftraege.versucheAlleErneut(Archivierung.NAME);
         auftraege.versucheAlleErneut(Umsortierungslauf.NAME);
-    }
-
-    private void sucheVermisste(Dateiquelle quelle, UUID quelleId) throws AblageNichtErreichbar, InterruptedException {
-        UUID letzte = new UUID(0, 0);
-        List<BekannteDatei> bekannte = aufnahme.vorhandene(quelleId, letzte, Rundgang.SCHUB);
-        while (!bekannte.isEmpty()) {
-            for (BekannteDatei datei : bekannte) {
-                if (Thread.interrupted()) {
-                    throw new InterruptedException();
-                }
-                try {
-                    quelle.angaben(datei.pfad());
-                } catch (AblageNichtErreichbar e) {
-                    throw e;
-                } catch (NoSuchFileException e) {
-                    aufnahme.vermisse(datei.id());
-                } catch (IOException e) {
-                    // Nicht lesbar heißt nicht, dass sie fehlt.
-                }
-            }
-            letzte = bekannte.getLast().id();
-            bekannte = aufnahme.vorhandene(quelleId, letzte, Rundgang.SCHUB);
-        }
     }
 }

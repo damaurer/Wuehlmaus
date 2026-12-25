@@ -40,6 +40,8 @@ import org.springframework.transaction.support.TransactionTemplate;
             "wuehlmaus.bestand.takt=100ms",
             "wuehlmaus.bestand.durchsicht=500ms",
             "wuehlmaus.bestand.ruhe=200ms",
+            // Hier soll auch Beschädigtes gleich ankommen.
+            "wuehlmaus.bestand.unvollstaendig=0s",
             "wuehlmaus.auftraege.nachfrage=50ms"
         })
 @Import(Datenbankcontainer.class)

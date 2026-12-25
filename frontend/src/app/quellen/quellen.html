@@ -1,0 +1,161 @@
+<app-seite [titel]="t('bereich.quellen')">
+  <div>
+    <p class="neben">{{ t('quellen.erklaerung') }}</p>
+    @if (!istVerwalter()) {
+      <p class="neben">{{ t('quellen.nurVerwalter') }}</p>
+    }
+  </div>
+  <p #status role="status" tabindex="-1" [class.meldung]="meldung()">{{ t(meldung()) }}</p>
+  @if (quellen.error()) {
+    <p role="alert">{{ t('quellen.nichtGeladen') }}</p>
+  }
+  @if (quellen.hasValue()) {
+    <ul>
+      @for (quelle of quellen.value(); track quelle.id) {
+        <li>
+          <div class="kopf">
+            <h2>
+              <bdi>{{ name(quelle) }}</bdi>
+            </h2>
+            <span class="zustand" [class.gestoert]="quelle.problem" [class.ab]="!quelle.aktiv">{{
+              t(zustand(quelle))
+            }}</span>
+            @if (istVerwalter()) {
+              <label class="schalter">
+                <input
+                  #schalter
+                  type="checkbox"
+                  role="switch"
+                  [attr.aria-label]="t('quellen.aktivVon', { name: name(quelle) })"
+                  [checked]="quelle.aktiv"
+                  (change)="schalte(quelle, schalter)"
+                />
+                {{ t('quellen.aktiv') }}
+              </label>
+            }
+          </div>
+          @if (quelle.problem; as problem) {
+            <p class="hinweis">{{ t(problem) }}</p>
+          }
+          @if (!istFest(quelle)) {
+            <p class="neben">
+              <bdi>{{ t(ort(quelle)) }}</bdi>
+            </p>
+            <p class="neben">{{ t(gehoert(quelle)) }}</p>
+          }
+          <p>{{ t('quellen.dokumente', { anzahl: quelle.dokumente, neu: quelle.neu }) }}</p>
+          @if (quelle.person && quelle.person.id !== anmeldung.person()?.id) {
+            <p class="neben klein">
+              {{ t('quellen.dokumente.nurSichtbare', { name: quelle.person.name }) }}
+            </p>
+          }
+          @if (quelle.gescheitert) {
+            <p>
+              <a routerLink="/dokumente/einlesen">{{
+                t('quellen.gescheitert', { anzahl: quelle.gescheitert })
+              }}</a>
+            </p>
+          }
+          <p class="neben klein">
+            @if (quelle.letztesDokumentAm; as am) {
+              <span>{{ t('quellen.letztesDokument', { zeitpunkt: zeitpunkt(am) }) }}</span>
+            }
+            <span>{{
+              quelle.nachgesehenAm
+                ? t('quellen.nachgesehen', { zeitpunkt: zeitpunkt(quelle.nachgesehenAm) })
+                : t('quellen.nochNie')
+            }}</span>
+          </p>
+          @if (istVerwalter() && !istFest(quelle)) {
+            <button
+              type="button"
+              app-knopf
+              [attr.aria-label]="t('quellen.aendernVon', { name: quelle.name })"
+              [attr.aria-expanded]="offen() === quelle.id"
+              (click)="oeffne(quelle.id)"
+            >
+              {{ t('quellen.aendern') }}
+            </button>
+            @if (offen() === quelle.id && personen.hasValue()) {
+              <form [app-formular]="speichere(quelle)">
+                <ng-container [ngTemplateOutlet]="felder" [ngTemplateOutletContext]="{ quelle }" />
+                <button type="submit" app-knopf>{{ t('quellen.speichern') }}</button>
+              </form>
+            }
+          }
+        </li>
+      }
+    </ul>
+  }
+  @if (istVerwalter()) {
+    <button
+      type="button"
+      app-knopf
+      [attr.aria-expanded]="offen() === 'neu'"
+      (click)="oeffne('neu')"
+    >
+      {{ t('quellen.hinzufuegen') }}
+    </button>
+    @if (offen() === 'neu' && personen.hasValue()) {
+      <form [app-formular]="legeAn">
+        <fieldset>
+          <legend>{{ t('quellen.art') }}</legend>
+          <label>
+            <input
+              type="radio"
+              name="art"
+              [checked]="art() === 'EINGANGSORDNER'"
+              (change)="art.set('EINGANGSORDNER')"
+            />
+            <span
+              >{{ t('quellen.art.neu') }}
+              <span class="neben">{{ t('quellen.art.neu.erklaerung') }}</span></span
+            >
+          </label>
+          <label>
+            <input
+              type="radio"
+              name="art"
+              [checked]="art() === 'ORDNER'"
+              (change)="art.set('ORDNER')"
+            />
+            <span
+              >{{ t('quellen.art.vorhanden') }}
+              <span class="neben">{{ t('quellen.art.vorhanden.erklaerung') }}</span></span
+            >
+          </label>
+        </fieldset>
+        @if (art() === 'ORDNER') {
+          <app-quellordner />
+        }
+        <ng-container [ngTemplateOutlet]="felder" [ngTemplateOutletContext]="{}" />
+        <button type="submit" app-knopf>{{ t('quellen.speichern') }}</button>
+      </form>
+    }
+  }
+</app-seite>
+
+<ng-template #felder let-quelle="quelle">
+  <app-eingabe
+    [titel]="t('quellen.name')"
+    feld="name"
+    [hoechstens]="60"
+    [hilfe]="t('quellen.name.hilfe')"
+    [wert]="quelle?.name ?? ''"
+  />
+  <label class="feld">
+    {{ t('quellen.besitz') }}
+    <select name="besitz">
+      <option value="INHALT">{{ t('quellen.besitz.inhalt') }}</option>
+      <option value="GEMEINSAM" [selected]="quelle?.besitz === 'GEMEINSAM'">
+        {{ t('quellen.besitz.gemeinsam') }}
+      </option>
+      @for (person of personen.value() ?? []; track person.id) {
+        <option [value]="person.id" [selected]="quelle?.person?.id === person.id">
+          {{ person.name }}
+        </option>
+      }
+    </select>
+    <span class="neben">{{ t('quellen.besitz.hilfe') }}</span>
+  </label>
+</ng-template>

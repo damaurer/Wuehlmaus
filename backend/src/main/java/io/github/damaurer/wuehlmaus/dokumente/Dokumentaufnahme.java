@@ -121,7 +121,7 @@ public class Dokumentaufnahme {
                          where pfad in (:pfade)
                            and (quelle_id = :quelle
                              or ablage_id is not null and exists (
-                               select from quelle where id = :quelle and art = 'eingang'))
+                               select from quelle where id = :quelle and art in ('eingang', 'eingangsordner')))
                            and geaendert_am is not null and vermisst_seit is null
                         union all
                         select b.nach_pfad, f.groesse, f.geaendert_am
@@ -129,7 +129,7 @@ public class Dokumentaufnahme {
                          where b.nach_pfad in (:pfade) and b.zustand = 'geplant' and f.geaendert_am is not null
                            and (b.nach_quelle_id = :quelle
                              or b.nach_quelle_id is null and exists (
-                               select from quelle where id = :quelle and art = 'eingang'))
+                               select from quelle where id = :quelle and art in ('eingang', 'eingangsordner')))
                         """)
                 .param("quelle", quelle)
                 .param("pfade", dateien.stream().map(d -> d.pfad().wert()).toList())

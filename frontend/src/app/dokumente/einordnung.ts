@@ -37,6 +37,8 @@ export function begruende({ art, text }: Grund): Angabe {
       return angabe('einordnung.grund.aehnliche');
     case 'REGEL':
       return angabe('einordnung.grund.regel');
+    case 'QUELLE':
+      return angabe('einordnung.grund.quelle', { text: text ?? '' });
     case 'LIEBER_BESCHRAENKT':
       return angabe('einordnung.grund.lieberBeschraenkt');
     case 'LLM_UNSICHER':

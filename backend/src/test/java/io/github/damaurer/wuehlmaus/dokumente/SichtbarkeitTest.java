@@ -314,7 +314,8 @@ class SichtbarkeitTest {
     }
 
     private void legeAb(UUID dokument, String pfad) {
-        UUID quelle = daten.neu("insert into quelle (art, name) values ('ordner', 'Test') returning id");
+        UUID quelle = daten.neu(
+                "insert into quelle (art, name, pfad) select 'ordner', id, id from gen_random_uuid() id returning id");
         daten.aendere("""
                 insert into datei (dokument_id, quelle_id, pfad, sha256, groesse, mime)
                 values (?, ?, ?, sha256('x'), 1, 'application/pdf')

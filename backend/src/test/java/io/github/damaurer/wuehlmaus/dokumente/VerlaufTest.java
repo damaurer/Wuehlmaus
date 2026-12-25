@@ -180,7 +180,10 @@ class VerlaufTest {
                         List.of(Sichtziel.dokument(dokument())),
                         new Sichtregel(true, List.of(erika), List.of()),
                         null));
-        assertThat(aktionsarten).extracting(Aktionsart::name).containsExactlyInAnyOrderElementsOf(beispiele.keySet());
+        assertThat(aktionsarten)
+                .extracting(Aktionsart::name)
+                .filteredOn(art -> !art.equals("quelle_schalten")) // Betrifft kein Dokument, also auch keinen Verlauf.
+                .containsExactlyInAnyOrderElementsOf(beispiele.keySet());
 
         for (var beispiel : beispiele.entrySet()) {
             Plan<?> plan = alsPerson(erika, beispiel.getValue());

@@ -146,7 +146,7 @@ describe('Dokumente', () => {
     dokument,
     ordner: [] as string[],
     dateien: [{ pfad: dokument.pfad, eigene: false, duplikat: false, groesse: 26_400 }],
-    eingaenge: [{ quelle: 'BESTAND', am: '2026-01-02T10:00:00Z' }],
+    eingaenge: [{ quelle: 'BESTAND', name: 'Bestand', am: '2026-01-02T10:00:00Z' }],
     bewegungen: [],
     vermutlichDasselbe: [],
   };

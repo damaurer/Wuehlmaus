@@ -67,7 +67,7 @@ public final class Namen {
     }
 
     /** @param belegt Namen, die es an dieser Stelle schon gibt */
-    static String ordner(String name, Collection<String> belegt) {
+    public static String ordner(String name, Collection<String> belegt) {
         String bereinigt = bereinige(name);
         return freier(bereinigt.isEmpty() ? "Ohne Namen" : bereinigt, "", ORDNER_HOECHSTENS, belegt);
     }
