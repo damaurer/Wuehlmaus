@@ -41,8 +41,8 @@ public final class LlmAttrappe implements AutoCloseable {
     /** Ab so vielen Token übersieht das Modell den Anfang, obwohl der Server ihn gelesen hat. */
     volatile int unaufmerksamAb = Integer.MAX_VALUE;
 
-    volatile String modell = "probe";
-    volatile String schluessel;
+    public volatile String modell = "probe";
+    public volatile String schluessel;
     public volatile int fehlerBeimAntworten;
     /** Schickt jeden Aufruf mit 307 an diese Adresse weiter. */
     volatile URI weiterleitung;
@@ -82,14 +82,14 @@ public final class LlmAttrappe implements AutoCloseable {
         this(0);
     }
 
-    LlmAttrappe(int port) throws IOException {
+    public LlmAttrappe(int port) throws IOException {
         server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), port), 0);
         server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
         server.createContext("/", this::antworte);
         server.start();
     }
 
-    int port() {
+    public int port() {
         return server.getAddress().getPort();
     }
 

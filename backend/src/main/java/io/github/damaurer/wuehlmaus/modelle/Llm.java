@@ -142,6 +142,16 @@ public class Llm implements LlmBereitschaft, SmartLifecycle {
         return stand().zustand() == Zustand.BEREIT;
     }
 
+    /** Ob der Verwalter eines angegeben hat, auch wenn es gerade nicht antwortet. */
+    boolean eingestellt() {
+        return stand().zustand() != Zustand.NICHT_EINGESTELLT;
+    }
+
+    /** Aufrufen, wenn es nicht geantwortet hat. Dann ist schneller bekannt, ob es ausgefallen ist. */
+    public void pruefeGleich() {
+        anstoss.release();
+    }
+
     /** Warum das eingestellte LLM nicht zu gebrauchen ist. Leer, wenn keines eingestellt ist. */
     public Optional<Text> hinweis() {
         Stand stand = stand();

@@ -139,10 +139,10 @@ warte_auf_hinweise() { # Muster, Fehlertext, Sekunden; die Ablage wird alle 10 S
   done
   fehler "$2"
 }
-warte_auf_hinweise '"hinweise":\[\]' 'Das eingebaute Modell wird nicht bereit.' 600
+warte_auf_hinweise '"hinweise":\[\]' 'Die eingebauten Modelle werden nicht bereit.' 600
 compose exec -T modell-laden bash -c '! pidof java && [ ! -e /opt/wuehlmaus/ablage/.wuehlmaus-ablage ]' >/dev/null ||
-  fehler 'Der Container, der das Modell lädt, läuft danach weiter oder sieht die Dokumente.'
-echo 'Das eingebaute Modell wird einmal geladen und ist bereit, die Anwendung läuft schon vorher.'
+  fehler 'Der Container, der die Modelle lädt, läuft danach weiter oder sieht die Dokumente.'
+echo 'Die eingebauten Modelle werden einmal geladen und sind bereit, die Anwendung läuft schon vorher.'
 
 java_angaben=$(compose exec -T backend java -XshowSettings:properties -version 2>&1)
 grep -q 'sun.jnu.encoding = UTF-8' <<<"$java_angaben" ||
@@ -181,17 +181,19 @@ direkt ausgang "$geraet" "$WUEHLMAUS_PORT" || fehler 'Die Gegenprobe scheitert: 
 for rechner in "$geraet" 1.1.1.1 example.com; do
   [ "$(ueber_ausgang "$rechner" "$WUEHLMAUS_PORT")" = 2 ] || fehler "Der Ausgang lässt $rechner durch."
 done
-for dienst in datenbank backend modell; do
+for dienst in datenbank backend modell ersatzmodell; do
   for netz in aussen heimnetz intern ausgang modell; do
     if direkt "$dienst" "$(geraet_in "$netz")" "$WUEHLMAUS_PORT"; then fehler "$dienst kommt am Ausgang vorbei zum Gerät."; fi
   done
   if direkt "$dienst" 1.1.1.1 443; then fehler "$dienst kommt am Ausgang vorbei ins Internet."; fi
 done
-direkt modell 127.0.0.1 8080 || fehler 'Die Gegenprobe scheitert: Im Container des Modells geht keine Verbindung.'
-for rechner in datenbank ausgang example.com; do
-  if compose exec -T modell getent hosts "$rechner" >/dev/null; then fehler "Das eingebaute Modell findet $rechner."; fi
+for dienst in modell ersatzmodell; do
+  direkt "$dienst" 127.0.0.1 8080 || fehler "Die Gegenprobe scheitert: Im Container $dienst geht keine Verbindung."
+  for rechner in datenbank ausgang example.com; do
+    if compose exec -T "$dienst" getent hosts "$rechner" >/dev/null; then fehler "$dienst findet $rechner."; fi
+  done
 done
-echo 'Das eingebaute Modell hat keinen Weg ins Internet, zum Gerät, zur Datenbank und zum Ausgang.'
+echo 'Die eingebauten Modelle haben keinen Weg ins Internet, zum Gerät, zur Datenbank und zum Ausgang.'
 [ "$(sende DELETE /api/llm '')" = 204 ] || fehler 'Das LLM lässt sich nicht entfernen.'
 [ "$(ueber_ausgang host.docker.internal "$WUEHLMAUS_PORT")" = 2 ] ||
   fehler 'Ein entferntes Ziel bleibt über den Ausgang erreichbar.'
@@ -333,7 +335,7 @@ if grep -E 'geheim-(eins|zwei|drei|vier|fuenf)' <<<"$protokoll"; then fehler 'Im
 if grep -qF -e "$code" -e "$frueher" <<<"$protokoll"; then fehler 'Der Einrichtungscode steht im Protokoll.'; fi
 echo 'Fehlerantworten sind einheitlich, das Protokoll enthält keine Inhalte.'
 
-for dienst in datenbank backend ausgang modell modell-laden heimnetz-ipv6 frontend; do
+for dienst in datenbank backend ausgang modell ersatzmodell modell-laden heimnetz-ipv6 frontend; do
   container=$(compose ps --quiet "$dienst")
   ports=$(docker port "$container")
   netze=$(docker inspect --format '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}} {{end}}' "$container")
@@ -345,7 +347,7 @@ for dienst in datenbank backend ausgang modell modell-laden heimnetz-ipv6 fronte
       datenbank) erlaubt='wuehlmaus-pruefung_intern ' ;;
       backend) erlaubt='wuehlmaus-pruefung_ausgang wuehlmaus-pruefung_intern wuehlmaus-pruefung_modell ' ;;
       ausgang) erlaubt='wuehlmaus-pruefung_ausgang wuehlmaus-pruefung_aussen ' ;;
-      modell) erlaubt='wuehlmaus-pruefung_modell ' ;;
+      modell | ersatzmodell) erlaubt='wuehlmaus-pruefung_modell ' ;;
       modell-laden) erlaubt='wuehlmaus-pruefung_aussen ' ;;
       heimnetz-ipv6) erlaubt='none ' ;;
     esac
@@ -431,8 +433,8 @@ sql "CREATE TABLE neustart_pruefung AS SELECT 'noch da' AS inhalt"
 compose down
 compose up --no-build --wait || fehler 'Die Container werden nach dem Neustart nicht bereit.'
 [ "$(sql 'SELECT inhalt FROM neustart_pruefung')" = 'noch da' ] || fehler 'Der Neustart hat Daten verloren.'
-warte_auf_hinweise '"hinweise":\[\]' 'Nach dem Neustart fehlt die Dateiablage oder das eingebaute Modell.' 60
-if compose logs modell-laden | grep -q 'geladen von'; then fehler 'Das Modell wird bei jedem Start neu geladen.'; fi
+warte_auf_hinweise '"hinweise":\[\]' 'Nach dem Neustart fehlt die Dateiablage oder ein eingebautes Modell.' 60
+if compose logs modell-laden | grep -q 'geladen von'; then fehler 'Die Modelle werden bei jedem Start neu geladen.'; fi
 angemeldet -f "$adresse/api/personen" >/dev/null || fehler 'Der Neustart hat Geräte abgemeldet.'
 [ "$(sende POST /api/anmeldung/ersteinrichtung "$(konto "$code")")" = 409 ] || fehler 'Nach dem Neustart ist die Ersteinrichtung wieder offen.'
 echo 'Die Daten sind nach dem Neustart noch da, Geräte bleiben angemeldet.'

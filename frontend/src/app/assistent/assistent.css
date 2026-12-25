@@ -159,6 +159,12 @@ summary {
   border-radius: var(--rundung);
 }
 
+.ersatz {
+  padding: 10px 12px;
+  border: 1px solid var(--farbe-linie);
+  border-radius: var(--rundung);
+}
+
 form {
   position: sticky;
   bottom: calc(var(--leistenhoehe) + env(safe-area-inset-bottom));

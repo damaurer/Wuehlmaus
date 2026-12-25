@@ -40,6 +40,10 @@ export class Einstellungen {
     this.zustand.hasValue() ? this.zustand.value().hinweise : [],
   );
 
+  protected readonly ersatzmodell = computed(() =>
+    this.zustand.hasValue() ? this.zustand.value().ersatzmodell : undefined,
+  );
+
   protected readonly meldung = computed((): Schluessel => {
     if (this.zustand.isLoading()) {
       return 'zustand.wirdGeprueft';

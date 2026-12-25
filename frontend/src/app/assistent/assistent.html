@@ -145,6 +145,9 @@
                   <p class="hinweis">{{ t('chat.abgebrochen') }}</p>
                 }
               }
+              @if (nachricht.ersatzmodell) {
+                <p class="neben">{{ t('chat.vomErsatzmodell') }}</p>
+              }
               @if (fakten.weitere.length) {
                 <details>
                   <summary>
@@ -235,6 +238,9 @@
         </div>
       }
 
+      @if (ersatzmodell(); as aktiv) {
+        <p class="ersatz neben" role="status">{{ t(aktiv) }}</p>
+      }
       @if (!fehlt()) {
         <form (submit)="$event.preventDefault(); frage(feld)">
           <p role="status" [class.unsichtbar]="!laufend()">{{ t(meldung()) }}</p>

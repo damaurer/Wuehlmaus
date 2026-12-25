@@ -119,6 +119,9 @@ async function aendere(
   expect(erlaubt).toContain(antwort.status());
 }
 
+const zustandDesLlm = async (page: Page) =>
+  (await (await page.request.get('/api/llm')).json()).zustand;
+
 /** Das Konto legt `deploy/pruefung/betrieb.sh` an. */
 test.beforeEach(async ({ page }) => {
   await page.goto('/assistent');
@@ -131,11 +134,7 @@ test.beforeEach(async ({ page }) => {
     modell: 'probe',
     ausserhalbBestaetigt: false,
   });
-  await expect
-    .poll(async () => (await (await page.request.get('/api/llm')).json()).zustand, {
-      timeout: 25_000,
-    })
-    .toBe('BEREIT');
+  await expect.poll(() => zustandDesLlm(page), { timeout: 25_000 }).toBe('BEREIT');
 });
 
 test.afterEach(async ({ page }) => {
@@ -236,7 +235,26 @@ test('passende Dokumente stehen da, bevor das LLM antwortet, und auch ganz ohne'
   await schreibe(page, 'Gebührenbescheid');
   await expect(nachrichten(page)).toHaveCount(4);
   await expect(karte).toBeVisible();
-  await expect(antwort).toContainText('LLM');
+});
+
+test('fällt das LLM aus, antwortet das Ersatzmodell, danach wieder das LLM', async ({ page }) => {
+  test.setTimeout(180_000); // Ohne Grafikkarte dauert eine Antwort, und die Rückkehr fällt erst nach 30 Sekunden auf.
+  const vomErsatz = nachrichten(page).last().getByText('Diese Antwort kommt vom Ersatzmodell.');
+  const { port } = llm.address() as AddressInfo;
+  llm.closeAllConnections();
+  await new Promise((weiter) => llm.close(weiter));
+  await schreibe(page, 'Bis wann ist der Gebührenbescheid zu bezahlen?');
+  await expect(vomErsatz).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByText('Ersatzmodell aktiv')).toBeVisible();
+  await passtInDieBreite(page);
+
+  await new Promise<void>((weiter) => llm.listen(port, '0.0.0.0', weiter));
+  await expect.poll(() => zustandDesLlm(page), { timeout: 45_000 }).toBe('BEREIT');
+  await schreibe(page, 'Wer bist du?');
+  await expect(nachrichten(page)).toHaveCount(4);
+  await expect(nachrichten(page).last()).toContainText(KURZ);
+  await expect(vomErsatz).toHaveCount(0);
+  await expect(page.getByText('Ersatzmodell aktiv')).toHaveCount(0);
 });
 
 test('eine Antwort verweist auf ihr Dokument und markiert, was dort nicht steht', async ({

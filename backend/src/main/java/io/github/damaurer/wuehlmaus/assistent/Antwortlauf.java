@@ -26,7 +26,7 @@ class Antwortlauf {
 
     private final UUID gespraech;
     private final UUID nachricht;
-    private final CompletableFuture<Void> geschrieben = new CompletableFuture<>();
+    private final CompletableFuture<Void> abbruch = new CompletableFuture<>();
     private final StringBuilder text = new StringBuilder();
     private @Nullable List<Karte> karten;
     private boolean abgebrochen;
@@ -78,12 +78,12 @@ class Antwortlauf {
             abgebrochen = true;
             grund = hinweis;
         }
-        geschrieben.complete(null);
+        abbruch.complete(null);
     }
 
-    /** Endet mit dem letzten Wort des LLM, seinem Fehler oder sobald jemand abbricht. */
-    CompletableFuture<Void> geschrieben() {
-        return geschrieben;
+    /** Endet, sobald jemand abbricht, sonst nie. */
+    CompletableFuture<Void> abbruch() {
+        return abbruch;
     }
 
     synchronized boolean abgebrochen() {

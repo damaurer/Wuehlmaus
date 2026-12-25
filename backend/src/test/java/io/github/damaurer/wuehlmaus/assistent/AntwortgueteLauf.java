@@ -12,6 +12,7 @@ import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Karte;
 import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Nachricht;
 import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Zustand;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
+import io.github.damaurer.wuehlmaus.modelle.Ersatzmodell;
 import io.github.damaurer.wuehlmaus.modelle.Llm;
 import io.github.damaurer.wuehlmaus.personen.Person;
 import io.github.damaurer.wuehlmaus.personen.Testanmeldung;
@@ -47,7 +48,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Stellt dem Assistenten alle Fragen des Testsatzes, mit echter Suche und einem echten LLM, siehe
- * docs/entwicklung.md. Läuft nur, wenn man ihn mit {@code -Dtest} nennt.
+ * docs/entwicklung.md. Läuft nur, wenn man ihn mit {@code -Dtest} nennt. Mit WUEHLMAUS_TEST_ERSATZMODELL statt
+ * WUEHLMAUS_TEST_LLM ist kein LLM eingestellt, und das Ersatzmodell antwortet.
  */
 @EnabledIfSystemProperty(named = "test", matches = "AntwortgueteLauf")
 @SpringBootTest(properties = {"wuehlmaus.llm.nachsehen=1s", "wuehlmaus.llm.textlaenge-messen=1s"})
@@ -57,9 +59,28 @@ class AntwortgueteLauf {
 
     private static final Suchtestsatz TESTSATZ = new Suchtestsatz();
 
+    private static final @Nullable String ERSATZMODELL = System.getenv("WUEHLMAUS_TEST_ERSATZMODELL");
+
+    /** Verstehen die festen Regeln nicht. Das Ersatzmodell soll nachfragen lassen, statt etwas zu behaupten. */
+    private static final List<String> UNKLARE_AUFTRAEGE = List.of(
+            "Dokument 12 kann weg",
+            "Der Mietvertrag gehört eigentlich zu Mira",
+            "Erinnere mich am 15. Januar daran, die Klassenfahrt zu bezahlen",
+            "Die Stromrechnung soll bitte in den Ordner Haus",
+            "Füll mir den Antrag auf Kindergeld für Lina aus",
+            "Mira soll sich ab jetzt um alle Versicherungen kümmern");
+
+    /** Die Ergebnisse stehen in keinem Dokument. */
+    private static final Map<String, String> RECHENFRAGEN = Map.of(
+            "Was kosten Jonas' und mein Mobilfunkvertrag im Monat zusammen?",
+            "34,98 EUR",
+            "Um wie viel Euro steigt unsere Grundmiete?",
+            "45,00 EUR");
+
     @DynamicPropertySource
     static void adresse(DynamicPropertyRegistry angaben) {
         angaben.add("wuehlmaus.eingebautes-modell.adresse", TESTSATZ::adresse);
+        angaben.add("wuehlmaus.ersatzmodell.adresse", () -> ERSATZMODELL == null ? "" : ERSATZMODELL);
     }
 
     @AfterAll
@@ -75,6 +96,9 @@ class AntwortgueteLauf {
 
     @Autowired
     private Llm llm;
+
+    @Autowired
+    private Ersatzmodell ersatzmodell;
 
     @Autowired
     private Gespraeche gespraeche;
@@ -93,24 +117,9 @@ class AntwortgueteLauf {
 
     @Test
     void schreibtDenBericht() throws Exception {
-        String ziel = System.getenv("WUEHLMAUS_TEST_LLM");
-        assertThat(ziel)
-                .as("WUEHLMAUS_TEST_LLM nennt Adresse und Modell, getrennt durch ein Leerzeichen")
-                .matches(".+ .+");
-        String[] angaben = ziel.split(" ");
         Map<String, UUID> personen = TESTSATZ.legeAn(anwendung);
-        mockMvc.perform(put("/api/llm")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(new JsonMapper()
-                                .writeValueAsString(Map.of(
-                                        "adresse", angaben[0], "modell", angaben[1], "ausserhalbBestaetigt", true)))
-                        .with(Testanmeldung.angemeldet(personen.get("Jonas"), Person.Rolle.VERWALTER))
-                        .with(csrf()))
-                .andExpect(status().isNoContent());
-        while (!llm.bereit()) {
-            Thread.sleep(500);
-        }
-        Path datei = Path.of("target", "testsatz", angaben[1].replaceAll("[^A-Za-z0-9.]+", "-"), "assistent.md");
+        String modell = ERSATZMODELL == null ? stelleLlmEin(personen.get("Jonas")) : warteAufErsatzmodell();
+        Path datei = Path.of("target", "testsatz", modell.replaceAll("[^A-Za-z0-9.]+", "-"), "assistent.md");
         Files.createDirectories(datei.getParent());
         String nur = System.getenv("WUEHLMAUS_TEST_FRAGEN");
         List<Ergebnis> ergebnisse = new ArrayList<>();
@@ -122,7 +131,7 @@ class AntwortgueteLauf {
             Testfrage frage = fragen.get(i);
             ergebnisse.add(stelle(personen.get(frage.von()), null, frage));
             zeige(String.valueOf(i + 1), ergebnisse.getLast());
-            Files.writeString(datei, bericht(angaben[1], ergebnisse));
+            Files.writeString(datei, bericht(modell, ergebnisse));
         }
         List<Ergebnis> inGespraechen = new ArrayList<>();
         Path zuGespraechen = datei.resolveSibling("gespraeche.md");
@@ -144,10 +153,63 @@ class AntwortgueteLauf {
                 gespraech = ergebnis.gespraech();
                 inGespraechen.add(ergebnis);
                 zeige(nr, ergebnis);
-                Files.writeString(zuGespraechen, bericht(angaben[1], inGespraechen));
+                Files.writeString(zuGespraechen, bericht(modell, inGespraechen));
             }
         }
+        if (ERSATZMODELL != null && (nur == null || nur.contains("A"))) {
+            for (String auftrag : UNKLARE_AUFTRAEGE) {
+                Nachricht antwort = frage(personen.get("Jonas"), null, auftrag)
+                        .nachrichten()
+                        .getLast();
+                System.out.printf(
+                        "A %s %s %s%n",
+                        antwort.eigenerText() == null ? "FALSCH" : "richtig",
+                        auftrag,
+                        antwort.eigenerText() == null
+                                ? antwort.text()
+                                : antwort.eigenerText().schluessel());
+            }
+            RECHENFRAGEN.forEach((frage, ergebnis) -> {
+                try {
+                    Nachricht antwort = frage(personen.get("Mira"), null, frage)
+                            .nachrichten()
+                            .getLast();
+                    System.out.printf(
+                            "R %s %s %s%n",
+                            Vergleich.enthaelt(antwort.text(), ergebnis) ? "richtig" : "FALSCH", frage, antwort.text());
+                } catch (InterruptedException e) {
+                    throw new IllegalStateException(e);
+                }
+            });
+        }
         System.out.println("Der Bericht liegt unter " + datei.toAbsolutePath());
+    }
+
+    private String warteAufErsatzmodell() throws InterruptedException {
+        while (!ersatzmodell.bereit()) {
+            Thread.sleep(500);
+        }
+        return "ersatzmodell";
+    }
+
+    private String stelleLlmEin(UUID verwalter) throws Exception {
+        String ziel = System.getenv("WUEHLMAUS_TEST_LLM");
+        assertThat(ziel)
+                .as("WUEHLMAUS_TEST_LLM nennt Adresse und Modell, getrennt durch ein Leerzeichen")
+                .matches(".+ .+");
+        String[] angaben = ziel.split(" ");
+        mockMvc.perform(put("/api/llm")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(new JsonMapper()
+                                .writeValueAsString(Map.of(
+                                        "adresse", angaben[0], "modell", angaben[1], "ausserhalbBestaetigt", true)))
+                        .with(Testanmeldung.angemeldet(verwalter, Person.Rolle.VERWALTER))
+                        .with(csrf()))
+                .andExpect(status().isNoContent());
+        while (!llm.bereit()) {
+            Thread.sleep(500);
+        }
+        return angaben[1];
     }
 
     private static void zeige(String nr, Ergebnis ergebnis) {
@@ -162,15 +224,8 @@ class AntwortgueteLauf {
 
     /** @param bisher {@code null} beginnt ein neues Gespräch */
     private Ergebnis stelle(UUID ich, @Nullable UUID bisher, Testfrage frage) throws InterruptedException {
-        Gespraech gespraech = Zugriff.alsPerson(ich, () -> gespraeche.frage(ich, bisher, frage.frage()));
-        Nachricht antwort;
-        do {
-            Thread.sleep(100);
-            antwort = Zugriff.alsPerson(ich, () -> gespraeche.lies(ich, gespraech.id()))
-                    .nachrichten()
-                    .getLast();
-        } while (antwort.zustand() == Zustand.LAEUFT);
-        Nachricht fertig = antwort;
+        Gespraech gespraech = frage(ich, bisher, frage.frage());
+        Nachricht fertig = gespraech.nachrichten().getLast();
         List<String> quellen = fertig.karten().stream()
                 .filter(Karte::quelle)
                 .map(karte -> TESTSATZ.namen().get(karte.dokument().id()))
@@ -191,6 +246,18 @@ class AntwortgueteLauf {
                                 .map(name -> Testsatz.dokument(name).text())
                                 .collect(Collectors.joining("\n")));
         return new Ergebnis(gespraech.id(), frage, fertig, richtig, quellen, falsch);
+    }
+
+    /** Wartet, bis die Antwort da ist. */
+    private Gespraech frage(UUID ich, @Nullable UUID bisher, String frage) throws InterruptedException {
+        UUID id = Zugriff.alsPerson(ich, () -> gespraeche.frage(ich, bisher, frage))
+                .id();
+        Gespraech gespraech;
+        do {
+            Thread.sleep(100);
+            gespraech = Zugriff.alsPerson(ich, () -> gespraeche.lies(ich, id));
+        } while (gespraech.nachrichten().getLast().zustand() == Zustand.LAEUFT);
+        return gespraech;
     }
 
     private static String bericht(String modell, List<Ergebnis> ergebnisse) {

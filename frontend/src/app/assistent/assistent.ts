@@ -77,6 +77,11 @@ export class Assistent {
     const id = this.id();
     return id ? { pfad: { id } } : undefined;
   });
+  private readonly zustand = lies('/api/zustand');
+  /** Warum gerade das Ersatzmodell antwortet. */
+  protected readonly ersatzmodell = computed(() =>
+    this.zustand.hasValue() ? this.zustand.value().ersatzmodell : undefined,
+  );
   protected readonly fehlt = computed(() => {
     const fehler = this.quelle.error();
     return fehler instanceof HttpErrorResponse && (fehler.status === 404 || fehler.status === 400);
@@ -341,6 +346,7 @@ export class Assistent {
   }
 
   private uebernimm(antwort: Nachricht) {
+    this.zustand.reload();
     this.ersetze(antwort.id, () => antwort);
     this.meldung.set(
       angabe(antwort.zustand === 'FERTIG' ? 'chat.antwortDa' : 'chat.antwortUnvollstaendig'),

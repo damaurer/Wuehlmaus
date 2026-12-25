@@ -96,6 +96,11 @@ class Funktionskatalog {
                 : null;
     }
 
+    /** Klingt nach einem Auftrag, aber keiner Funktion ist klar, was sie tun soll. */
+    Text rueckfrage() {
+        return Text.von("chat.auftragUnklar", "beispiele", beispiele(funktionen));
+    }
+
     private static @Nullable Ergebnis frage(Chatfunktion funktion, Auftrag auftrag) {
         return switch (funktion) {
             case Lesen lesen -> {
