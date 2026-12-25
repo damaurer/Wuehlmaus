@@ -200,7 +200,8 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
         });
       });
       await page.goto('/quellen/uebersprungen');
-      await page.locator('main li button').nth(1).click();
+      // Diesen Knopf gibt es erst mit der Liste der Absender, die manchmal nach den E-Mails kommt.
+      await page.locator('main li button[aria-expanded]').first().click();
       await expect(page.locator('main li [role=group]')).toBeVisible();
       await istBenutzbar(page, code, richtung);
       await page.unrouteAll();
