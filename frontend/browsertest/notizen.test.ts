@@ -10,7 +10,7 @@ async function oeffne(page: Page, adresse: string) {
 
 async function schreibe(page: Page, text: string) {
   await page.locator('textarea').fill(text);
-  await page.locator('main form button').last().click();
+  await page.getByRole('button', { name: 'Senden' }).click();
 }
 
 test('eine Notiz schreiben, finden, ändern, löschen und zurückholen', async ({ page }, {
@@ -72,6 +72,8 @@ test('der Chat merkt sich etwas, findet es wieder und vergisst es auf Wunsch', a
   }).toPass();
   await expect(gefunden.getByText(`Der ${wort} liegt im Tresor.`).first()).toBeVisible();
 
+  // Ein neues Gespräch: Im bisherigen schreibt vielleicht noch das LLM.
+  await page.goto('/assistent');
   await schreibe(page, `Lösche die Notiz „${wort}“`);
   await karte.getByRole('button', { name: 'Ausführen' }).click();
   await expect(karte.getByRole('button', { name: 'Rückgängig machen' })).toBeVisible();
