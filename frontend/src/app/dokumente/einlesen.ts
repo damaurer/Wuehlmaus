@@ -1,5 +1,6 @@
 import { Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { Anmeldung } from '../anmeldung/anmeldung';
 import type { Schluessel } from '../../sprachen/sprachen';
 import { Aenderung, fehlertext, lies } from '../api/api';
 import type { components } from '../api/beschreibung';
@@ -35,6 +36,7 @@ const GRUENDE: Record<Eintrag['grund'], Schluessel> = {
 export class Einlesen {
   private readonly texte = inject(Texte);
   protected readonly t = this.texte.t;
+  protected readonly anmeldung = inject(Anmeldung);
   private readonly aenderung = inject(Aenderung);
   private readonly ueberschrift = viewChild<ElementRef<HTMLElement>>('ueberschrift');
 

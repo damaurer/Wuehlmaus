@@ -16,6 +16,7 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.PosixFileAttributeView;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
@@ -41,6 +42,7 @@ final class OrdnerAblage extends Ordnerleser implements Ablage {
 
     private final UUID kennung;
     private final boolean mitVerweisen;
+    private final String kennzeichen;
 
     OrdnerAblage(Path wurzel, UUID kennung) {
         this(wurzel, kennung, true);
@@ -48,14 +50,24 @@ final class OrdnerAblage extends Ordnerleser implements Ablage {
 
     /** Ohne Verweise (Hardlinks) verhält sie sich wie auf einem Dateisystem, das keine kennt. */
     OrdnerAblage(Path wurzel, UUID kennung, boolean mitVerweisen) {
+        this(wurzel, kennung, mitVerweisen, KENNZEICHEN);
+    }
+
+    /** @param kennzeichen Name der Datei, an der sich dieser Ordner erkennen lässt */
+    OrdnerAblage(Path wurzel, UUID kennung, boolean mitVerweisen, String kennzeichen) {
         super(wurzel);
         this.kennung = kennung;
         this.mitVerweisen = mitVerweisen;
+        this.kennzeichen = kennzeichen;
     }
 
     static Optional<String> liesKennzeichen(Path wurzel) throws IOException {
+        return liesKennzeichen(wurzel, KENNZEICHEN);
+    }
+
+    static Optional<String> liesKennzeichen(Path wurzel, String name) throws IOException {
         try {
-            return Optional.of(Files.readString(wurzel.resolve(KENNZEICHEN), StandardCharsets.ISO_8859_1)
+            return Optional.of(Files.readString(wurzel.resolve(name), StandardCharsets.ISO_8859_1)
                     .strip());
         } catch (NoSuchFileException e) {
             return Optional.empty();
@@ -71,12 +83,12 @@ final class OrdnerAblage extends Ordnerleser implements Ablage {
     void pruefeErreichbar() throws AblageNichtErreichbar {
         boolean passt;
         try {
-            passt = liesKennzeichen(wurzel).equals(Optional.of(kennung.toString()));
+            passt = liesKennzeichen(wurzel, kennzeichen).equals(Optional.of(kennung.toString()));
         } catch (IOException e) {
             throw new AblageNichtErreichbar("Die Dateiablage lässt sich nicht lesen.");
         }
         if (!passt) {
-            throw new AblageNichtErreichbar("Im Ordner der Dateiablage fehlt das Kennzeichen dieser Installation.");
+            throw new AblageNichtErreichbar("Im Ordner fehlt das Kennzeichen dieser Installation.");
         }
     }
 
@@ -103,6 +115,69 @@ final class OrdnerAblage extends Ordnerleser implements Ablage {
                 Files.deleteIfExists(teil);
             }
         });
+    }
+
+    /**
+     * Holt eine Datei aus einem anderen Ordner als Kopie, samt Zeitpunkt der letzten Änderung und, wo es das
+     * gibt, den Rechten. Unter ihrem Namen erscheint sie erst, wenn sie vollständig ist und genau diesen Inhalt
+     * hat.
+     *
+     * @throws InhaltGeaendert wenn die Quelle etwas anderes enthält. Dann entsteht nichts
+     */
+    void kopiereAus(OrdnerAblage andere, Ablagepfad von, Ablagepfad nach, Pruefsumme inhalt) throws IOException {
+        Path quelle = andere.findeDatei(von);
+        Path ziel = findeZiel(nach);
+        if (Files.exists(ziel, LinkOption.NOFOLLOW_LINKS)) {
+            throw new FileAlreadyExistsException(nach.wert());
+        }
+        raeumeTeileAuf(ziel.getParent());
+        Path teil = ziel.resolveSibling(Ablagepfad.EIGENE + UUID.randomUUID() + TEIL);
+        try {
+            try (InputStream strom = Files.newInputStream(quelle, LinkOption.NOFOLLOW_LINKS);
+                    FileChannel kanal =
+                            FileChannel.open(teil, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
+                if (!Pruefsumme.uebertrage(strom, Channels.newOutputStream(kanal))
+                        .equals(inhalt)) {
+                    throw new InhaltGeaendert(von);
+                }
+                kanal.force(true);
+            }
+            uebertrageMerkmale(quelle, teil);
+            verlege(teil, ziel);
+            sichere(ziel.getParent());
+        } finally {
+            Files.deleteIfExists(teil);
+        }
+    }
+
+    boolean gibtEs(Ablagepfad datei) throws IOException {
+        return Files.isRegularFile(finde(datei), LinkOption.NOFOLLOW_LINKS);
+    }
+
+    /** Nur aufzurufen, wenn der Inhalt nachweislich noch woanders liegt. */
+    void entferne(Ablagepfad datei) throws IOException {
+        Path pfad = findeDatei(datei);
+        Files.delete(pfad);
+        sichere(pfad.getParent());
+    }
+
+    /** Nicht jeder Speicher kann das. Dann bekommt die Kopie, was er vorgibt. */
+    private static void uebertrageMerkmale(Path quelle, Path ziel) {
+        try {
+            PosixFileAttributeView rechte =
+                    Files.getFileAttributeView(quelle, PosixFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
+            if (rechte != null) {
+                Files.setPosixFilePermissions(ziel, rechte.readAttributes().permissions());
+            }
+        } catch (IOException | UnsupportedOperationException e) {
+            LOG.debug("Die Rechte einer Datei lassen sich nicht übernehmen");
+        }
+        try {
+            // Zuletzt, damit nichts danach den Zeitpunkt wieder ändert
+            Files.setLastModifiedTime(ziel, Files.getLastModifiedTime(quelle, LinkOption.NOFOLLOW_LINKS));
+        } catch (IOException e) {
+            LOG.debug("Der Zeitpunkt der letzten Änderung lässt sich nicht übernehmen");
+        }
     }
 
     @Override

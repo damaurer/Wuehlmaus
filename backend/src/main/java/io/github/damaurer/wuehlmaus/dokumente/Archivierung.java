@@ -30,8 +30,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Bringt die Datei eines zugeordneten Dokuments an ihren Ort im Archiv und auf Wunsch wieder zurück.
  *
- * <p>Das betrifft nur Dateien in der eigenen Ablage. Was im Ordner mit vorhandenen Dokumenten liegt, bleibt
- * dort.
+ * <p>Das betrifft nur Dateien in der eigenen Ablage. Was im Ordner mit vorhandenen Dokumenten liegt, holt erst
+ * die {@link Umsortierung} dorthin.
  */
 @Component
 public class Archivierung implements Auftragsart {

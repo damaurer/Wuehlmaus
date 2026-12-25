@@ -109,7 +109,7 @@ public class Dokumentaufnahme {
     /**
      * Welche dieser Dateien genau so, mit gleicher Größe und gleichem Zeitpunkt, schon aufgenommen sind.
      *
-     * <p>Dazu gehört auch, was gerade in den Eingang zurückgelegt wird: Dort liegt die Datei schon, bevor ihr
+     * <p>Dazu gehört auch, was gerade in den Eingang oder den Bestand zurückgelegt wird: Dort liegt die Datei schon, bevor ihr
      * neuer Pfad eingetragen ist. Beides fragt eine einzige Abfrage, sonst fiele der Augenblick dazwischen durch.
      */
     public Set<Ablagepfad> unveraenderte(UUID quelle, Collection<Eintrag.Datei> dateien) {
@@ -127,7 +127,9 @@ public class Dokumentaufnahme {
                         select b.nach_pfad, f.groesse, f.geaendert_am
                           from dateibewegung b join datei f on f.id = b.datei_id
                          where b.nach_pfad in (:pfade) and b.zustand = 'geplant' and f.geaendert_am is not null
-                           and exists (select from quelle where id = :quelle and art = 'eingang')
+                           and (b.nach_quelle_id = :quelle
+                             or b.nach_quelle_id is null and exists (
+                               select from quelle where id = :quelle and art = 'eingang'))
                         """)
                 .param("quelle", quelle)
                 .param("pfade", dateien.stream().map(d -> d.pfad().wert()).toList())

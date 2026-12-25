@@ -1,5 +1,6 @@
 package io.github.damaurer.wuehlmaus.dokumente;
 
+import io.github.damaurer.wuehlmaus.ablage.Bestandsordner;
 import io.github.damaurer.wuehlmaus.api.Abgelehnt;
 import io.github.damaurer.wuehlmaus.api.NichtGefunden;
 import io.github.damaurer.wuehlmaus.api.Text;
@@ -126,11 +127,12 @@ public class Dokumente {
     public record Eingang(Quellenart quelle, Instant am) {}
 
     /**
-     * Ein Umzug der Datei in der eigenen Ablage.
+     * Ein Umzug der Datei in der eigenen Ablage oder zwischen ihr und dem Ordner mit vorhandenen Dokumenten.
      *
      * @param am wann sie umgezogen ist, sonst wann es geplant wurde
      * @param person Name, fehlt, wenn es von selbst geschah
      * @param ruecknehmbar sie lässt sich an den alten Ort zurücklegen
+     * @param vonBestand sie lag im Ordner mit vorhandenen Dokumenten, ebenso {@code nachBestand}
      */
     public record Dateiweg(
             UUID id,
@@ -139,7 +141,9 @@ public class Dokumente {
             Dateibewegungen.Zustand zustand,
             Instant am,
             @Nullable String person,
-            boolean ruecknehmbar) {}
+            boolean ruecknehmbar,
+            boolean vonBestand,
+            boolean nachBestand) {}
 
     /**
      * @param art zum Beispiel Rechnung, fehlt, solange keine feststeht
@@ -176,6 +180,7 @@ public class Dokumente {
     private final Archivierung archivierung;
     private final Aehnliche aehnliche;
     private final Protokoll protokoll;
+    private final Bestandsordner bestand;
 
     Dokumente(
             JdbcClient jdbc,
@@ -184,7 +189,9 @@ public class Dokumente {
             Einordnungen einordnungen,
             Archivierung archivierung,
             Aehnliche aehnliche,
-            Protokoll protokoll) {
+            Protokoll protokoll,
+            Bestandsordner bestand) {
+        this.bestand = bestand;
         this.protokoll = protokoll;
         this.archivierung = archivierung;
         this.aehnliche = aehnliche;
@@ -311,8 +318,13 @@ public class Dokumente {
         return jdbc.sql("""
                         select b.id, b.von_pfad as von, b.nach_pfad as nach, b.zustand,
                                coalesce(b.ausgefuehrt_am, b.geplant_am) as am, p.name as person,
+                               b.von_quelle_id is not null as von_bestand, b.nach_quelle_id is not null as nach_bestand,
                                b.zustand = 'ausgefuehrt' and f.pfad = b.nach_pfad
-                                 and not (d.beschraenkt and starts_with(b.von_pfad, :offen))
+                                 and f.quelle_id is not distinct from b.nach_quelle_id
+                                 and (:beschreibbar or num_nonnulls(b.von_quelle_id, b.nach_quelle_id) = 0)
+                                 and not (d.beschraenkt and case
+                                   when b.von_quelle_id is null then starts_with(b.von_pfad, :offen)
+                                   else not starts_with(b.nach_pfad, :beschraenkt) end)
                                  and not exists (select from dateibewegung o
                                                   where o.datei_id = f.id and o.zustand = 'geplant') as ruecknehmbar
                           from dateibewegung b join datei f on f.id = b.datei_id join dokument d on d.id = f.dokument_id
@@ -320,6 +332,8 @@ public class Dokumente {
                          where d.id = :dokument and
                         """ + SICHTBAR + " order by am desc, b.id desc")
                 .param("offen", Ordnerschema.OFFEN + "/")
+                .param("beschraenkt", Ordnerschema.BESCHRAENKT + "/")
+                .param("beschreibbar", bestand.beschreibbar())
                 .param("dokument", dokument)
                 .param("ich", ich)
                 .query((satz, zeile) -> new Dateiweg(
@@ -330,7 +344,9 @@ public class Dokumente {
                                 satz.getString("zustand").toUpperCase(Locale.ROOT)),
                         satz.getObject("am", OffsetDateTime.class).toInstant(),
                         satz.getString("person"),
-                        satz.getBoolean("ruecknehmbar")))
+                        satz.getBoolean("ruecknehmbar"),
+                        satz.getBoolean("von_bestand"),
+                        satz.getBoolean("nach_bestand")))
                 .list();
     }
 

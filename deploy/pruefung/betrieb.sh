@@ -270,6 +270,44 @@ echo 'Im Browser antwortet der Assistent Wort für Wort und nennt gespeicherte N
 [ "$(bestand_stand)" = "$bestand_vorher" ] || fehler 'Das Einlesen hat den Bestand verändert.'
 echo 'Vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, ihr Ordner bleibt unverändert.'
 
+umsortierung() { angemeldet -f "$adresse/api/umsortierung" | sed -n "s/$1/\\1/p"; }
+warte_auf_umsortierung() { # Muster, Fehlertext
+  for _ in {1..60}; do
+    if umsortierung '\(.*\)' | grep -q "$1"; then return; fi
+    sleep 1
+  done
+  umsortierung '\(.*\)' >&2
+  fehler "$2"
+}
+gib_frei() {
+  sende POST "/api/umsortierung/$(umsortierung '.*"aktuell":{"id":"\([^"]*\)".*')/freigabe" \
+    "{\"dateien\": $(umsortierung '.*"aktuell":{[^}]*"offen":\([0-9]*\).*')}"
+}
+# Die Zeitpunkte der Ordner ändern sich mit jeder Datei, die hinein- oder hinausgeht.
+bestand_dateien() { bestand_stand | sed -E 's/^(d[^ ]*) [0-9]+ [0-9.]+ /\1 /'; }
+sql "UPDATE dokument SET ordner_id = (SELECT id FROM ordner WHERE NOT beschraenkt ORDER BY id DESC LIMIT 1)
+       WHERE ordner_id IS NULL AND id IN (SELECT dokument_id FROM datei WHERE pfad IN ('Rechnung.txt', 'Bescheid.pdf'))"
+[ "$(sende POST /api/umsortierung '')" = 204 ] || fehler 'Die Vorschau zum Umsortieren beginnt nicht.'
+warte_auf_umsortierung '"beschreibbar":false.*"phase":"VORSCHAU"' 'Die Vorschau zum Umsortieren entsteht nicht.'
+[ "$(gib_frei)" = 409 ] || fehler 'Umsortieren geht ohne Schreibrecht.'
+chmod -R a+rwX "$WUEHLMAUS_BESTAND"
+bestand_vorher=$(bestand_dateien)
+WUEHLMAUS_BESTAND_RECHTE=rw compose up --no-build --wait || fehler 'Mit Schreibrecht im Bestand wird das Backend nicht bereit.'
+warte_auf_umsortierung '"beschreibbar":true.*"phase":"VORSCHAU"' 'Das Schreibrecht im Bestand kommt nicht an.'
+[ "$(bestand_dateien)" = "$bestand_vorher" ] || fehler 'Ohne Freigabe ändert sich der Bestand.'
+[ "$(gib_frei)" = 204 ] || fehler 'Die Vorschau lässt sich nicht freigeben.'
+warte_auf_umsortierung '"phase":"FERTIG"' 'Die vorhandenen Dokumente ziehen nicht um.'
+[ ! -e "$WUEHLMAUS_BESTAND/Rechnung.txt" ] || fehler 'Eine freigegebene Datei ist nicht umgezogen.'
+[ -e "$WUEHLMAUS_BESTAND/Verträge/Müller.txt" ] || fehler 'Eine Datei ist umgezogen, die der Verwalter nicht sehen darf.'
+[ "$(sende POST "/api/umsortierung/$(umsortierung '.*"aktuell":{"id":"\([^"]*\)".*')/ruecknahme" '')" = 204 ] ||
+  fehler 'Das Umsortieren lässt sich nicht zurücknehmen.'
+warte_auf_umsortierung '"phase":"ZURUECKGENOMMEN"' 'Die vorhandenen Dokumente kommen nicht zurück.'
+[ "$(bestand_dateien)" = "$bestand_vorher" ] || {
+  diff <(echo "$bestand_vorher") <(bestand_dateien) >&2
+  fehler 'Nach dem Zurücknehmen ist der Bestand anders als vorher.'
+}
+echo 'Vorhandene Dokumente ziehen erst mit Schreibrecht und Freigabe um und liegen nach dem Zurücknehmen Datei für Datei wie vorher.'
+
 kopfzeilen() { curl -fsS -o /dev/null -D - "$adresse$1" | tr -d '\r'; }
 kopfzeilen /api/zustand | grep -qix 'cache-control: no-store' || fehler 'Geräte dürfen API-Antworten aufheben.'
 kopfzeilen /manifest.webmanifest | grep -qi '^content-type: application/manifest+json' ||

@@ -11,6 +11,7 @@ import io.github.damaurer.wuehlmaus.auftraege.NeuerAuftrag;
 import io.github.damaurer.wuehlmaus.dokumente.Archivierung;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumentaufnahme;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumentaufnahme.BekannteDatei;
+import io.github.damaurer.wuehlmaus.dokumente.Umsortierungslauf;
 import io.github.damaurer.wuehlmaus.personen.Konten;
 import java.io.IOException;
 import java.nio.file.NoSuchFileException;
@@ -117,6 +118,7 @@ class Durchsicht implements Auftragsart {
     private void versucheErneut() {
         auftraege.versucheAlleErneut(Dateiaufnahme.NAME);
         auftraege.versucheAlleErneut(Archivierung.NAME);
+        auftraege.versucheAlleErneut(Umsortierungslauf.NAME);
     }
 
     private void sucheVermisste(Dateiquelle quelle, UUID quelleId) throws AblageNichtErreichbar, InterruptedException {

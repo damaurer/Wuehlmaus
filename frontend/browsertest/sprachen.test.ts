@@ -140,6 +140,13 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
       await expect(page.locator('main li .vorschau p').first()).toBeVisible();
       await istBenutzbar(page, code, richtung);
 
+      // Hier steht auch, was am Gerät einzustellen ist, denn der Bestand ist nur lesend eingehängt.
+      await page.goto('/dokumente/umsortieren');
+      await page.locator('main button').first().click();
+      await expect(page.locator('main section h2').first()).toBeVisible();
+      await expect(page.locator('main code').first()).toBeVisible();
+      await istBenutzbar(page, code, richtung);
+
       await page.goto('/eingang/regeln');
       await page.locator('main li button').first().click();
       await expect(page.locator('main li select')).toBeVisible();

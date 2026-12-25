@@ -11,15 +11,17 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
- * Der Ordner mit Dokumenten, die es schon vor der Wühlmaus gab. Sie liest ihn nur.
+ * Der Ordner mit Dokumenten, die es schon vor der Wühlmaus gab. Hierüber liest sie ihn nur, etwas daraus
+ * umziehen lässt allein {@link Bestandsumzug}.
  *
- * <p>Ein Kennzeichen wie in der Dateiablage kann hier nicht liegen. Ein leerer Ordner gilt deshalb als
+ * <p>Ein Kennzeichen wie in der Dateiablage liegt hier nur nach dem Umsortieren. Ein leerer Ordner gilt deshalb als
  * nicht erreichbar: Meistens ist die Freigabe nicht eingehängt oder der Pfad falsch.
  */
 @Component
 public class Bestandsordner {
 
     private final @Nullable Leser leser;
+    private volatile boolean beschreibbar;
 
     /** @param ordner leer, wenn es keinen Bestand gibt */
     Bestandsordner(@Value("${wuehlmaus.bestand.ordner}") String ordner) {
@@ -38,11 +40,30 @@ public class Bestandsordner {
         if (leser == null) {
             return Optional.empty();
         }
+        beschreibbar = Files.isWritable(leser.wurzel);
         try {
             return leser.istLeer() ? Optional.of(Text.von("bestand.leer")) : Optional.empty();
         } catch (IOException e) {
             return Optional.of(Text.von("bestand.nichtLesbar"));
         }
+    }
+
+    /**
+     * Ob die Wühlmaus hier auch schreiben dürfte. So ist es nur, wenn der Verwalter es für das Umsortieren
+     * eingestellt hat. Antwortet sofort mit dem Stand vom letzten {@link #sucheProblem}.
+     */
+    public boolean beschreibbar() {
+        return beschreibbar;
+    }
+
+    void pruefeErreichbar() throws AblageNichtErreichbar {
+        if (leser != null) {
+            leser.pruefeErreichbar();
+        }
+    }
+
+    Optional<Path> wurzel() {
+        return Optional.ofNullable(leser).map(ordner -> ordner.wurzel);
     }
 
     private static final class Leser extends Ordnerleser {
