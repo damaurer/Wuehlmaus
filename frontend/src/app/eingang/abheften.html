@@ -8,7 +8,12 @@
   <p class="nur-am-bildschirm">{{ t('abheften.erklaerung') }}</p>
   <p class="nur-gedruckt">{{ t('abheften.laufzettel', { tag: heute }) }}</p>
 
-  <app-personenwahl class="nur-am-bildschirm" [wer]="wer()" (gewaehlt)="waehlePerson($event)" />
+  <app-personenwahl
+    class="nur-am-bildschirm"
+    [fuerMich]="true"
+    [wer]="wer()"
+    (gewaehlt)="waehlePerson($event)"
+  />
 
   <div class="ergebnis">
     <div #meldung class="meldung" tabindex="-1">

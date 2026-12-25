@@ -11,7 +11,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 /**
- * Eigene und gemeinsame Dokumente, deren Papier noch niemand abgeheftet hat. Es gibt dafür keine Frist und keine
+ * Dokumente, um die sich die Person kümmert und deren Papier noch niemand abgeheftet hat. Es gibt dafür keine Frist und keine
  * stille Annahme, deshalb erinnert die App immer wieder daran.
  */
 @Component
@@ -38,7 +38,7 @@ class AbzuheftendesPapier implements Neuigkeitenquelle {
     @Override
     public Optional<Meldung> meldung(UUID ich, Instant seit) {
         Instant jetzt = uhr.instant();
-        Abheften.Offen offen = abheften.offen(ich, ich, seit, jetzt);
+        Abheften.Offen offen = abheften.offen(ich, Vorfilter.FUER_MICH, seit, jetzt);
         return offen.anzahl() == 0 || !offen.neu() && seit.plus(ERINNERUNG).isAfter(jetzt)
                 ? Optional.empty()
                 : Optional.of(new Meldung(

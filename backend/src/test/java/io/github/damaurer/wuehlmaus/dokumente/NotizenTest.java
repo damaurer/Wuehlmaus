@@ -284,7 +284,7 @@ class NotizenTest {
     }
 
     private List<Long> nummern(UUID ich) {
-        return Zugriff.alsPerson(ich, () -> dokumente.liste(ich, null, null, null, 0)).dokumente().stream()
+        return Zugriff.alsPerson(ich, () -> dokumente.liste(ich, Vorfilter.ALLE, null, null, 0)).dokumente().stream()
                 .map(Dokument::nummer)
                 .toList();
     }

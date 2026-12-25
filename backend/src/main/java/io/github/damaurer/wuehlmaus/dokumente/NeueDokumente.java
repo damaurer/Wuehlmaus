@@ -12,7 +12,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
-/** Eigene und gemeinsame Dokumente, die seit dem letzten Besuch dazukamen. */
+/** Dokumente, um die sich die Person kümmert und die seit dem letzten Besuch dazukamen. */
 @Component
 @Order(1)
 class NeueDokumente implements Neuigkeitenquelle {
@@ -35,16 +35,14 @@ class NeueDokumente implements Neuigkeitenquelle {
     /** Zählt dasselbe, was {@link Dokumente#liste} mit {@code neuSeit} zeigt. */
     @Override
     public Optional<Meldung> meldung(UUID ich, Instant seit) {
-        Zahlen zahlen = jdbc.sql(
-                        """
+        Zahlen zahlen = Vorfilter.FUER_MICH
+                .setze(jdbc.sql("""
                         select count(*) as neu, count(*) filter (where exists (
                                  select from zuordnung z where z.dokument_id = d.id and z.unsicher and %s)) as unsicher,
                                max(n.seit) as zuletzt
                           from dokument d join dokument_neu n on n.dokument_id = d.id
-                         where n.person_id = :ich and n.seit > :seit and %s and %s and %s
-                        """.formatted(Einordnungen.OFFEN, Dokumente.SICHTBAR, Dokumente.BRAUCHBAR, Dokumente.GEHOERT))
-                .param("ich", ich)
-                .param("besitzer", ich)
+                         where n.person_id = :ich and n.seit > :seit and %s and %s
+                        """.formatted(Einordnungen.OFFEN, Vorfilter.BEDINGUNG, Dokumente.BRAUCHBAR)), ich)
                 .param("seit", seit.atOffset(ZoneOffset.UTC))
                 .param("jetzt", einordnungen.jetzt())
                 .query(Zahlen.class)

@@ -135,6 +135,9 @@ class VorschlaegeTest {
         maxName = "Max" + zusatz;
         erika = daten.person(erikasName);
         max = daten.person(maxName);
+        // Ohne Regel sehen alle auch die Vorschläge früherer Tests.
+        daten.aendere(
+                "update zuordnung set zustand = 'automatisch', entschieden_am = now() where zustand = 'vorgeschlagen'");
     }
 
     @Test
@@ -293,7 +296,11 @@ class VorschlaegeTest {
         uhr.vor = Duration.ofDays(2);
         UUID spaet = vorgeschlagen(erika, "Bank", false);
 
-        var eigene = liste(erika, "").vorschlaege().stream()
+        assertThat(liste(erika, "").vorschlaege())
+                .extracting(vorschlag -> vorschlag.dokument().id())
+                .as("ohne Regel kümmern sich alle um alles")
+                .containsExactlyInAnyOrder(unsicher, fremd, frueh, spaet);
+        var eigene = liste(erika, "?besitzer=" + erika).vorschlaege().stream()
                 .filter(vorschlag -> !vorschlag.dokument().gemeinsam())
                 .toList();
         assertThat(eigene).extracting(vorschlag -> vorschlag.dokument().id()).containsExactly(unsicher, frueh, spaet);
@@ -305,7 +312,7 @@ class VorschlaegeTest {
                 .contains(fremd)
                 .doesNotContain(frueh);
         assertThat(liste(erika, "?alle=true").anzahl().offen())
-                .isGreaterThan(liste(erika, "").anzahl().offen());
+                .isGreaterThan(liste(erika, "?besitzer=" + erika).anzahl().offen());
 
         daten.beschraenkeDokument(unsicher, erika);
         assertThat(liste(max, "?alle=true").vorschlaege())

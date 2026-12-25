@@ -17,7 +17,7 @@
     </div>
   </form>
 
-  <app-personenwahl [wer]="wer()" (gewaehlt)="waehle({ wer: $event })" />
+  <app-personenwahl [fuerMich]="!!neuSeit()" [wer]="wer()" (gewaehlt)="waehle({ wer: $event })" />
 
   @if (ordner(); as ordner) {
     <div class="ordner">

@@ -151,6 +151,16 @@
                 <dt>{{ t('dokument.besitzer') }}</dt>
                 <dd>{{ besitzer() }}</dd>
               </div>
+              <div>
+                <dt>{{ t('dokument.verantwortlich') }}</dt>
+                <dd>
+                  {{
+                    einzelheiten.value().verantwortlich.length
+                      ? aufzaehlung(einzelheiten.value().verantwortlich)
+                      : t('dokument.verantwortlich.alle')
+                  }}
+                </dd>
+              </div>
               @if (einzelheiten.value().art; as art) {
                 <div>
                   <dt>{{ t('dokument.art') }}</dt>

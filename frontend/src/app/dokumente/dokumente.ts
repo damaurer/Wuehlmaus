@@ -15,7 +15,7 @@ const JE_TEIL = 50;
 
 /**
  * Dokumente suchen und durchblättern. Was gewählt ist, steht in der Adresse, damit „Zurück“ dorthin
- * führt: `frage`, `wer` (Id einer Person oder `alle`, sonst die eigenen), `ordner`, `neuSeit` und
+ * führt: `frage`, `wer` (Id einer Person oder `alle`, sonst die eigenen, bei `neuSeit` die, um die sie sich kümmert), `ordner`, `neuSeit` und
  * `teil` der Liste. Eine Frage gilt immer für alle Ordner und auch für ältere Dokumente.
  */
 @Component({

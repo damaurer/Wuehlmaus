@@ -3,6 +3,7 @@ package io.github.damaurer.wuehlmaus.assistent;
 import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.assistent.Chatfunktion.Lesen;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Dokument;
+import io.github.damaurer.wuehlmaus.dokumente.Vorfilter;
 import io.github.damaurer.wuehlmaus.dokumente.Vorschlaege;
 import io.github.damaurer.wuehlmaus.dokumente.Vorschlaege.Vorschlag;
 import io.github.damaurer.wuehlmaus.dokumente.Vorschlaege.Vorschlagsliste;
@@ -11,7 +12,7 @@ import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
-/** Nennt die eigenen Dokumente, deren Ordner noch ein Vorschlag ist. */
+/** Nennt Dokumente, um die sich die Person kümmert und deren Ordner noch ein Vorschlag ist. */
 @Component
 class NeuesZeigen implements Lesen {
 
@@ -51,7 +52,7 @@ class NeuesZeigen implements Lesen {
         if (!auftrag.passtZu(MUSTER)) {
             return null;
         }
-        Vorschlagsliste liste = vorschlaege.liste(auftrag.ich(), auftrag.ich(), null, 0);
+        Vorschlagsliste liste = vorschlaege.liste(auftrag.ich(), Vorfilter.FUER_MICH, null, 0);
         long offen = liste.anzahl().offen();
         if (offen == 0) {
             return new Auskunft(Text.von("chat.neu.nichts"), List.of(), List.of(), null);

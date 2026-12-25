@@ -4,7 +4,7 @@ import { lies } from '../api/api';
 
 const TAKT = 60_000;
 
-/** Wie viele Vorschläge zu den eigenen Dokumenten offen sind, für den Zähler im Menü. */
+/** Wie viele Vorschläge offen sind, um die sich die Person kümmert, für den Zähler im Menü. */
 @Injectable({ providedIn: 'root' })
 export class OffeneVorschlaege {
   private readonly dokument = inject(DOCUMENT);

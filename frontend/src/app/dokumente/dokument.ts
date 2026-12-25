@@ -88,6 +88,7 @@ export class Dokumentseite {
   protected readonly herkunft = herkunft;
   protected readonly fehlertext = fehlertext;
   protected readonly teile = this.texte.teile;
+  protected readonly aufzaehlung = this.texte.aufzaehlung;
   protected readonly kalendertag = this.texte.kalendertag;
   /** Bei einer Adresse ohne Nummer gibt es nichts zu laden. */
   protected readonly nummer = computed(() => {

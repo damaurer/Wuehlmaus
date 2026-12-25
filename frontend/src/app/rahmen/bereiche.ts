@@ -83,6 +83,11 @@ export const BEREICHE: readonly Bereich[] = [
         title: 'abheften.titel' satisfies Schluessel,
         loadComponent: () => import('../eingang/abheften').then((m) => m.Abheften),
       },
+      {
+        path: 'verantwortliche',
+        title: 'verantwortung.titel' satisfies Schluessel,
+        loadComponent: () => import('../eingang/verantwortliche').then((m) => m.Verantwortliche),
+      },
     ],
   },
   { adresse: 'ueberblick', name: 'bereich.ueberblick', menue: true, leiste: true },

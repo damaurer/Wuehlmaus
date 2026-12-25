@@ -80,6 +80,8 @@ class RechteTest {
             // Dass dort nur sichtbare Dokumente stehen und zählen, zeigt EtikettenTest.
             "GET /api/orte/{nummer}/inhalt",
             "GET /api/orte/etiketten",
+            // Nur für den Verwalter. Dass auch er nichts Verborgenes erfährt, zeigt VerantwortlicheTest.
+            "PUT /api/verantwortliche/arten/{id}",
             // Hängt von den Regeln aller ab und lässt sich hier nicht vergleichen. Dass verborgene Dokumente nicht
             // auf der Liste stehen, zeigt AbheftenTest.
             "GET /api/abheften",
@@ -194,6 +196,15 @@ class RechteTest {
                             "PUT /api/dokumente/{nummer}/beschraenkung",
                             List.of(geheim ->
                                     beschraenke(put("/api/dokumente/" + geheim.nummer() + "/beschraenkung")))),
+                    Map.entry("GET /api/verantwortliche", List.of(geheim -> get("/api/verantwortliche"))),
+                    // Eingestellt ist nichts. Das erfährt nur die Besitzerin.
+                    Map.entry(
+                            "PUT /api/verantwortliche/ordner/{id}",
+                            List.of(geheim -> put("/api/verantwortliche/ordner/" + geheim.ordnerId())
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"vorher\": {\"personen\": [], \"gruppen\": []},"
+                                            + " \"nachher\": {\"personen\": [], \"gruppen\": []}}")
+                                    .with(csrf()))),
                     Map.entry("GET /api/ordner", List.of(geheim -> get("/api/ordner"))),
                     Map.entry(
                             "POST /api/ordner/{id}/beschraenkung/vorschau",
@@ -424,7 +435,8 @@ class RechteTest {
             assertThat(antworten(unbefugt, geheim)).isEqualTo(unbefugtVorher);
             // Gegenprobe: Bei der Besitzerin macht das Dokument in jeder Antwort einen Unterschied.
             antworten(besitzerin, geheim).forEach((aufruf, antwort) -> {
-                if (geheim.ordner() != null || !aufruf.contains("/api/ordner")) {
+                if (geheim.ordner() != null
+                        || !aufruf.contains("/api/ordner") && !aufruf.contains("/api/verantwortliche/ordner")) {
                     assertThat(antwort).as(aufruf).isNotEqualTo(besitzerinVorher.get(aufruf));
                 }
             });
@@ -562,7 +574,7 @@ class RechteTest {
                 });
     }
 
-    /** Solche Funktionen umgehen den Zeilenschutz und müssen die Rechte selbst prüfen. Das zeigen SucheTest, EinlesestandTest, GespraecheTest und NotizenImChatTest, PostfaecherTest. */
+    /** Solche Funktionen umgehen den Zeilenschutz und müssen die Rechte selbst prüfen. Das zeigen SucheTest, EinlesestandTest, GespraecheTest, NotizenImChatTest, PostfaecherTest und VerantwortlicheTest. */
     @Test
     void funktionenOhneZeilenschutzSindAufgenommen() {
         Set<String> geprueft = Set.of(
@@ -573,7 +585,10 @@ class RechteTest {
                 "nachrichtentext",
                 "selbst_geloescht",
                 "gestoerte_postfaecher",
-                "nachgeholte_postfaecher");
+                "nachgeholte_postfaecher",
+                "ordner_verantwortliche",
+                "typ_verantwortliche",
+                "beschraenkte_mit_verantwortlichen");
         assertThat(Zugriff.alsDienst(() -> jdbc.sql("""
                                 select p.proname from pg_proc p
                                  where p.pronamespace = 'public'::regnamespace and p.prosecdef
@@ -721,6 +736,7 @@ class RechteTest {
                         .replace("/api/notizen/" + geheim.nummer(), "/api/notizen/…")
                         .replace("/api/suche/" + geheim.nummer(), "/api/suche/…")
                         .replace("/api/ordner/" + geheim.ordnerId(), "/api/ordner/…")
+                        .replace("/api/verantwortliche/ordner/" + geheim.ordnerId(), "/api/verantwortliche/ordner/…")
                         .replace("/api/regeln/" + geheim.id(), "/api/regeln/…")
                         .replace("/api/papierregeln/" + geheim.id(), "/api/papierregeln/…")
                         .replace("/gescheitert/" + geheim.id(), "/gescheitert/…")

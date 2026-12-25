@@ -271,8 +271,10 @@ class SichtbarkeitTest {
                 .query(Long.class)
                 .single());
 
-        Dokumente.Dokumentliste erste = Zugriff.alsPerson(max, () -> dokumente.liste(max, lena, null, null, 0));
-        Dokumente.Dokumentliste zweite = Zugriff.alsPerson(max, () -> dokumente.liste(max, lena, null, null, 1));
+        Dokumente.Dokumentliste erste =
+                Zugriff.alsPerson(max, () -> dokumente.liste(max, Vorfilter.von(lena), null, null, 0));
+        Dokumente.Dokumentliste zweite =
+                Zugriff.alsPerson(max, () -> dokumente.liste(max, Vorfilter.von(lena), null, null, 1));
 
         assertThat(erste.gesamt()).isEqualTo(51 + gemeinsame);
         assertThat(erste.dokumente()).hasSize(50);
@@ -323,7 +325,9 @@ class SichtbarkeitTest {
     }
 
     private List<UUID> imOrdner(String verzeichnis) {
-        return Zugriff.alsPerson(max, () -> dokumente.liste(max, null, verzeichnis, null, 0)).dokumente().stream()
+        return Zugriff.alsPerson(max, () -> dokumente.liste(max, Vorfilter.ALLE, verzeichnis, null, 0))
+                .dokumente()
+                .stream()
                 .map(Dokumente.Dokument::id)
                 .toList();
     }
@@ -357,7 +361,9 @@ class SichtbarkeitTest {
     }
 
     private List<UUID> liste(UUID ich, UUID besitzer, Set<UUID> nur) {
-        return Zugriff.alsPerson(ich, () -> dokumente.liste(ich, besitzer, null, null, 0)).dokumente().stream()
+        return Zugriff.alsPerson(ich, () -> dokumente.liste(ich, Vorfilter.von(besitzer), null, null, 0))
+                .dokumente()
+                .stream()
                 .map(Dokumente.Dokument::id)
                 .filter(nur::contains)
                 .toList();

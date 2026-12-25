@@ -7,6 +7,7 @@ import io.github.damaurer.wuehlmaus.dokumente.Dokumente;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Dokument;
 import io.github.damaurer.wuehlmaus.dokumente.Papieroriginale;
 import io.github.damaurer.wuehlmaus.dokumente.Papieroriginale.Originalzustand;
+import io.github.damaurer.wuehlmaus.dokumente.Vorfilter;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -99,7 +100,7 @@ class AbheftenImChat implements Chatfunktion.Aendern {
 
     /** Zuerst zählt, was die App gerade gezeigt hat. Passt die Zahl nicht, fragt sie nach, statt zu raten. */
     private Vorbereitung ausDerListe(Auftrag auftrag, String was, Originalzustand zustand) {
-        Abheftliste liste = abheften.liste(auftrag.ich(), auftrag.ich());
+        Abheftliste liste = abheften.liste(auftrag.ich(), Vorfilter.FUER_MICH);
         List<Dokument> offen = liste.dokumente();
         if (offen.isEmpty()) {
             return nurText(Text.von("chat.abheften.nichts"));
@@ -162,7 +163,7 @@ class AbheftenImChat implements Chatfunktion.Aendern {
 
     /** Sagt, wie viele es sind, und bittet um die Nummer. */
     private Vorbereitung welche(Auftrag auftrag) {
-        long anzahl = abheften.liste(auftrag.ich(), auftrag.ich()).anzahl();
+        long anzahl = abheften.liste(auftrag.ich(), Vorfilter.FUER_MICH).anzahl();
         return nurText(
                 anzahl == 0
                         ? Dokumentbezug.unbekannt(BEISPIEL)

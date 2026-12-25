@@ -356,28 +356,28 @@ So wechselst du den Schlüssel, ohne Zugangsdaten neu einzugeben:
 
 Jedes Paket direkt unter `io.github.damaurer.wuehlmaus` ist ein Modul. Wofür es da ist, steht in seiner `package-info.java`.
 
-| Modul              | Inhalt                                                                                                                                                                                                                                                        |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `personen`         | Konten, Gruppen, Anmeldung und Sitzungen. Hier steht auch, welche Adressen ohne Anmeldung gehen                                                                                                                                                               |
-| `dokumente`        | Dokumente, [Notizen](#notizen), Kategorien, Ordner und Dateinamen, das Verschieben und Umsortieren der Dateien, wer was sehen darf, der [Verlauf](#verlauf) wo das [Original auf Papier](#original-auf-papier) liegt und was noch [abzuheften](#abheften) ist |
-| `zugaenge`         | Verschlüsselte Zugangsdaten für fremde Dienste, erlaubte Ziele und der Weg nach außen                                                                                                                                                                         |
-| `modelle`          | Eingestelltes LLM samt Verbindungstest, das eingebaute Modell für die Suche und das Ersatzmodell                                                                                                                                                              |
-| `auftraege`        | Warteschlange für Hintergrundarbeit und tägliche Aufgaben                                                                                                                                                                                                     |
-| `ablage`           | Wo die Dateien liegen: auflisten, lesen, schreiben, verschieben                                                                                                                                                                                               |
-| `einlesen`         | Dateien in Quellen finden und zu Dokumenten machen                                                                                                                                                                                                            |
-| `hochladen`        | Dateien aus dem Browser annehmen, ZIP-Archive entpacken und [Dokumente daraus machen](#hochladen)                                                                                                                                                             |
-| `postfaecher`      | Postfächer verbinden, nur lesend abrufen und aus ihren Nachrichten [Dokumente machen](#postfächer)                                                                                                                                                            |
-| `texte`            | Text je Seite, Vorschaubild und die Daten von E-Rechnungen aus den Dateien gewinnen, Seiten als Bild zeigen                                                                                                                                                   |
-| `suche`            | Suchindex, also Text in Abschnitten mit Volltext und Vektor, und die Suche darin                                                                                                                                                                              |
-| `einordnung`       | Bestimmt mit dem LLM oder notfalls dem Ersatzmodell Art, Absender, Datum, Titel und Ordner jedes Dokuments                                                                                                                                                    |
-| `fakten`           | Liest Nummern, Beträge und Fristen aus den Dokumenten, jeweils mit Fundstelle, und sagt, welcher Wert heute gilt                                                                                                                                              |
-| `aktionen`         | Bestätigungskarten: Änderungen aus dem Chat vorbereiten, ausführen und zurücknehmen                                                                                                                                                                           |
-| `neuigkeiten`      | Was eine Person beim Öffnen der App erfährt und was davon sie schon kennt                                                                                                                                                                                     |
-| `assistent`        | Gespräche mit dem Assistenten und die Antworten des LLM                                                                                                                                                                                                       |
-| `einrichtung`      | Schritte nach dem ersten Konto und was davon offen ist                                                                                                                                                                                                        |
-| `sicherung`        | Tägliche verschlüsselte [Sicherung](#sicherung) von Datenbank und Dateiablage                                                                                                                                                                                 |
-| `betrieb`          | Zustand der Anwendung, Prüfung des Geräts und Protokolldateien                                                                                                                                                                                                |
-| `datenbank`, `api` | Grundlage für alle anderen                                                                                                                                                                                                                                    |
+| Modul              | Inhalt                                                                                                                                                                                                                                                                                                     |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `personen`         | Konten, Gruppen, Anmeldung und Sitzungen. Hier steht auch, welche Adressen ohne Anmeldung gehen                                                                                                                                                                                                            |
+| `dokumente`        | Dokumente, [Notizen](#notizen), Kategorien, Ordner und Dateinamen, das Verschieben und Umsortieren der Dateien, wer was sehen darf, wer sich worum [kümmert](#verantwortliche), der [Verlauf](#verlauf), wo das [Original auf Papier](#original-auf-papier) liegt und was noch [abzuheften](#abheften) ist |
+| `zugaenge`         | Verschlüsselte Zugangsdaten für fremde Dienste, erlaubte Ziele und der Weg nach außen                                                                                                                                                                                                                      |
+| `modelle`          | Eingestelltes LLM samt Verbindungstest, das eingebaute Modell für die Suche und das Ersatzmodell                                                                                                                                                                                                           |
+| `auftraege`        | Warteschlange für Hintergrundarbeit und tägliche Aufgaben                                                                                                                                                                                                                                                  |
+| `ablage`           | Wo die Dateien liegen: auflisten, lesen, schreiben, verschieben                                                                                                                                                                                                                                            |
+| `einlesen`         | Dateien in Quellen finden und zu Dokumenten machen                                                                                                                                                                                                                                                         |
+| `hochladen`        | Dateien aus dem Browser annehmen, ZIP-Archive entpacken und [Dokumente daraus machen](#hochladen)                                                                                                                                                                                                          |
+| `postfaecher`      | Postfächer verbinden, nur lesend abrufen und aus ihren Nachrichten [Dokumente machen](#postfächer)                                                                                                                                                                                                         |
+| `texte`            | Text je Seite, Vorschaubild und die Daten von E-Rechnungen aus den Dateien gewinnen, Seiten als Bild zeigen                                                                                                                                                                                                |
+| `suche`            | Suchindex, also Text in Abschnitten mit Volltext und Vektor, und die Suche darin                                                                                                                                                                                                                           |
+| `einordnung`       | Bestimmt mit dem LLM oder notfalls dem Ersatzmodell Art, Absender, Datum, Titel und Ordner jedes Dokuments                                                                                                                                                                                                 |
+| `fakten`           | Liest Nummern, Beträge und Fristen aus den Dokumenten, jeweils mit Fundstelle, und sagt, welcher Wert heute gilt                                                                                                                                                                                           |
+| `aktionen`         | Bestätigungskarten: Änderungen aus dem Chat vorbereiten, ausführen und zurücknehmen                                                                                                                                                                                                                        |
+| `neuigkeiten`      | Was eine Person beim Öffnen der App erfährt und was davon sie schon kennt                                                                                                                                                                                                                                  |
+| `assistent`        | Gespräche mit dem Assistenten und die Antworten des LLM                                                                                                                                                                                                                                                    |
+| `einrichtung`      | Schritte nach dem ersten Konto und was davon offen ist                                                                                                                                                                                                                                                     |
+| `sicherung`        | Tägliche verschlüsselte [Sicherung](#sicherung) von Datenbank und Dateiablage                                                                                                                                                                                                                              |
+| `betrieb`          | Zustand der Anwendung, Prüfung des Geräts und Protokolldateien                                                                                                                                                                                                                                             |
+| `datenbank`, `api` | Grundlage für alle anderen                                                                                                                                                                                                                                                                                 |
 
 - **Von außen nutzbar** ist nur, was öffentlich direkt im Paket des Moduls liegt. Unterpakete sind sein Inneres. `ModulgrenzenTest` lässt den Build scheitern, wenn ein Modul in das Innere eines anderen greift oder zwei Module im Kreis voneinander abhängen.
 - **Eine Funktion, ein Ort:** Was ein Klick, der Chat und ein Hintergrundauftrag auslösen können, steht in einer Klasse des Moduls. Controller rufen sie nur auf.
@@ -415,8 +415,8 @@ Alle sehen alles, außer etwas ist beschränkt. Eingestellt wird das in `ordner.
 - **Im Eingang** (`ordner_id` leer) sieht ein Dokument nur, wer es eingeliefert hat.
 - **Im Zweifel zu:** Ist etwas beschränkt und niemand mehr berechtigt, sieht es niemand.
 - **Gelöschtes** (`geloescht_am`) sieht niemand, siehe [Notizen](#notizen).
-- **Gruppen** wirken sofort und ohne neue Anmeldung: Wer entfernt wird, verliert den Zugriff in derselben Transaktion. Eine Gruppe, an der noch eine Beschränkung oder Zuständigkeit hängt, lässt sich nicht löschen, das verhindert der Fremdschlüssel. Eine neue Tabelle mit `gruppe_id` braucht deshalb ebenfalls `on delete restrict`. Wer gesperrt wird, bleibt in seinen Gruppen.
-- **Besitzer und Verantwortung geben keinen Zugriff.** Besitzer bestimmen nur den Vorfilter „eigene“. Beim Einstellen sind sie trotzdem geschützt, siehe unten.
+- **Gruppen** wirken sofort und ohne neue Anmeldung: Wer entfernt wird, verliert den Zugriff in derselben Transaktion. Eine Gruppe, an der noch eine Beschränkung oder [Verantwortung](#verantwortliche) hängt, lässt sich nicht löschen, das verhindert der Fremdschlüssel. Eine neue Tabelle mit `gruppe_id` braucht deshalb ebenfalls `on delete restrict`. Wer gesperrt wird, bleibt in seinen Gruppen.
+- **Besitzer und [Verantwortung](#verantwortliche) geben keinen Zugriff.** Besitzer bestimmen nur den Vorfilter „eigene“, Verantwortung nur, wer Hinweise bekommt. Beim Einstellen sind sie trotzdem geschützt, siehe unten.
 
 Was daraus folgt, rechnen Trigger bei jeder Änderung aus. Das Ergebnis steht in `beschraenkt`, `ordner_sichtbar` und `dokument_sichtbar` und lässt sich von Hand nicht ändern. Deshalb hat `wm_dienst` an `dokument` und `ordner` nur Rechte auf einzelne Spalten: Eine neue Spalte braucht `grant update (spalte)`.
 
@@ -446,6 +446,24 @@ Eingestellt wird es am Dokument unter „Wer es sieht“, für Ordner auch unter
 | `GET /gruppen/namen`                                                                          | Gruppen samt Mitgliedern zum Auswählen, für alle Angemeldeten      |
 
 `RechteTest` ist Pflicht für alles Neue. Er schlägt fehl, solange eine neue Adresse in keiner seiner beiden Listen steht. Adressen, die von Dokumenten abhängen, müssen Unbefugten genauso antworten, als gäbe es das Dokument nicht. Lesbare Tabellen findet er selbst und verlangt für jede einen Testdatensatz. Testdaten legt `Testdokumente` an.
+
+### Verantwortliche
+
+Wer sich um ein Dokument kümmert, bekommt dazu die [Neuigkeiten](#neuigkeiten), die [Vorschläge](#vorschläge) im Eingang samt Zähler und was [abzuheften](#abheften) ist. Eingestellt wird es unter „Eingang“, „Verantwortliche“ für Ordner und für Arten von Dokumenten, gespeichert in `verantwortung`. Alles dazu steht in `Verantwortliche`.
+
+- **Ohne Regel** kümmern sich alle, die das Dokument sehen. Besitzer zählen dabei nicht.
+- **Ordner:** Eine Regel gilt auch für alles darunter. Hat ein Unterordner eine eigene, zählt dort nur diese. Sagen Ordner und Art Verschiedenes, kümmern sich alle Genannten.
+- **Kein Einblick:** Wer verantwortlich ist, sieht deshalb nicht mehr. Darf keine der genannten Personen ein Dokument sehen, kümmern sich alle, die es sehen dürfen. Gesperrte Konten und leere Gruppen zählen wie niemand.
+- **Ändern** darf für einen Ordner jeder, der ihn sieht, für eine Art nur der Verwalter. Die Seite nennt nur Ordner und Arten, zu denen die Person ein Dokument sieht. Von anderen erfährt auch der Verwalter nichts.
+- **Warnung:** Dürfen Genannte den Ordner oder ein Dokument dieser Art nicht sehen, fragt die API mit 409 nach und speichert erst mit `bestaetigt`. Bei einer Art zählt nur, was die Person selbst sieht. Hat inzwischen jemand etwas anderes eingestellt, kommt 412.
+- **Neuer Hinweis:** Er wählt Dokumente mit `Vorfilter.FUER_MICH` aus, immer zusammen mit `Dokumente.SICHTBAR`. Für jede Person zugleich rechnet es `Verantwortliche.jePerson`.
+- **Geschwindigkeit:** Die Bedingung rechnet die Regeln je Abfrage einmal aus, nicht je Dokument. Bei 20.000 offenen Vorschlägen dauert der Zähler etwa 0,1 Sekunden.
+
+| Adresse unter `/api`               | Zweck                                                                          |
+| ---------------------------------- | ------------------------------------------------------------------------------ |
+| `GET /verantwortliche`             | Ordner und Arten mit ihren Regeln und wer von den Genannten keinen Zugriff hat |
+| `PUT /verantwortliche/ordner/{id}` | Für einen Ordner einstellen, `vorher` und `nachher` sind vollständige Regeln   |
+| `PUT /verantwortliche/arten/{id}`  | Dasselbe für eine Art                                                          |
 
 ## Ordner und Dateinamen
 
@@ -950,12 +968,12 @@ Eine Einordnung wirkt sofort und bleibt sieben Tage ein Vorschlag (`Zuordnungen.
 - **Ordnerweise:** Die Liste nennt jeden Ordner mit offenen Vorschlägen und wie viele es sind. Mit `ordner` zeigt sie nur einen davon.
 - **Rückgängig** gehen Verschieben und Bestätigen im [Verlauf](#verlauf), das Verschieben auch auf der Karte im Chat. Der frühere Stand kommt als Kopie zurück, samt laufender Frist.
 
-| Adresse unter `/api`             | Zweck                                                               |
-| -------------------------------- | ------------------------------------------------------------------- |
-| `GET /vorschlaege`               | Offene Vorschläge, erst unsichere, dann die mit der kürzesten Frist |
-| `GET /vorschlaege/anzahl`        | Zähler im Menü, nur zu den eigenen Dokumenten                       |
-| `POST /vorschlaege/bestaetigung` | Einen oder mehrere bestätigen                                       |
-| `POST /dokumente/verschiebung`   | Ein oder mehrere Dokumente in einen anderen Ordner legen            |
+| Adresse unter `/api`             | Zweck                                                                                                                                    |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /vorschlaege`               | Offene Vorschläge, ohne Angabe die, um die sich die Person [kümmert](#verantwortliche), erst unsichere, dann die mit der kürzesten Frist |
+| `GET /vorschlaege/anzahl`        | Zähler im Menü, nur worum sich die Person [kümmert](#verantwortliche)                                                                    |
+| `POST /vorschlaege/bestaetigung` | Einen oder mehrere bestätigen                                                                                                            |
+| `POST /dokumente/verschiebung`   | Ein oder mehrere Dokumente in einen anderen Ordner legen                                                                                 |
 
 ## Wenn das LLM fehlt
 
@@ -1024,13 +1042,13 @@ Zu jedem Dokument kann stehen, wo das Papier liegt. Die Orte dafür bilden einen
 - **Rechte:** Die Liste und ihre Anzahl enthalten nur Sichtbares. Eine Regel zu einer Kategorie, die es für die Person nicht gibt, sieht sie nicht.
 - **Der Laufzettel** ist dieselbe Seite, gedruckt. `nur-am-bildschirm` und `nur-gedruckt` in `abheften.css` sagen, was wo steht. Menü und Hinweise blendet `app.css` beim Drucken überall aus.
 
-| Adresse unter `/api`                 | Zweck                                                                                       |
-| ------------------------------------ | ------------------------------------------------------------------------------------------- |
-| `GET /abheften`                      | Was noch abzuheften ist, die ersten 200 nach Orten. Ohne Angabe eigene und gemeinsame       |
-| `POST /abheften`                     | Sagen, wo mehrere liegen oder dass sie vernichtet sind                                      |
-| `GET /papierregeln`                  | Alle Regeln, die die Person sehen darf                                                      |
-| `POST /papierregeln`                 | Anlegen. 409 fragt nach, wenn dasselbe bisher woandershin gehört, `ersetzen` ändert es dann |
-| `POST /papierregeln/{id}/entfernung` | Entfernen                                                                                   |
+| Adresse unter `/api`                 | Zweck                                                                                                              |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| `GET /abheften`                      | Was noch abzuheften ist, die ersten 200 nach Orten. Ohne Angabe, worum sich die Person [kümmert](#verantwortliche) |
+| `POST /abheften`                     | Sagen, wo mehrere liegen oder dass sie vernichtet sind                                                             |
+| `GET /papierregeln`                  | Alle Regeln, die die Person sehen darf                                                                             |
+| `POST /papierregeln`                 | Anlegen. 409 fragt nach, wenn dasselbe bisher woandershin gehört, `ersetzen` ändert es dann                        |
+| `POST /papierregeln/{id}/entfernung` | Entfernen                                                                                                          |
 
 ## Etiketten
 
@@ -1111,7 +1129,7 @@ Wer die App öffnet oder zu ihr zurückkehrt, sieht oben je Bereich höchstens e
 
 | Quelle                   | Zählt                                                                                              | Führt zu               |
 | ------------------------ | -------------------------------------------------------------------------------------------------- | ---------------------- |
-| `NeueDokumente`          | eigene und gemeinsame Dokumente, die dazukamen                                                     | `/dokumente?neuSeit=…` |
+| `NeueDokumente`          | Dokumente, die dazukamen und um die sich die Person [kümmert](#verantwortliche)                    | `/dokumente?neuSeit=…` |
 | `EndendeVorschlaege`     | offene [Vorschläge](#vorschläge), die in höchstens zwei Tagen als angenommen gelten                | `/eingang`             |
 | `AbzuheftendesPapier`    | alles, was noch [abzuheften](#abheften) ist, sobald ein Ordner dazu feststeht und dann wöchentlich | `/eingang/abheften`    |
 | `NachgeholtePostfaecher` | [ältere E-Mails](#ältere-e-mails), sobald ein Postfach damit fertig ist                            | `/quellen`             |
@@ -1119,8 +1137,8 @@ Wer die App öffnet oder zu ihr zurückkehrt, sieht oben je Bereich höchstens e
 
 - **Neuer Bereich:** eine Bean vom Typ `Neuigkeitenquelle` in dem Modul, dem die Daten gehören. Sie liefert Satz, Adresse und Zeitpunkt, mehr ist nicht nötig. Sie zählt nur, was die Person sehen darf, und nennt keine Titel.
 - **Gesehen:** Antippen oder Schließen merkt sich in `neuigkeit_gesehen` je Person und Art, bis wohin sie alles kennt. Den Zeitpunkt nennt die Zeile selbst (`bis`). Was zwischen Anzeige und Antippen dazukam, erscheint deshalb noch. Anzeigen allein ändert nichts, denn wer die App nur kurz öffnet, hat vielleicht nicht hingesehen. Ohne Eintrag gilt `person.angelegt_am`.
-- **Neu für wen:** `dokument_neu` hält fest, seit wann ein Dokument eine Person betrifft. Der Eintrag entsteht, wenn sie es einliefert, wenn es ihr oder allen zugeordnet wird und wenn es jemand später zu ihr verschiebt. Gemeinsame betreffen schon alle. Je Person gibt es ihn nur einmal, danach meldet die App das Dokument nicht noch einmal. Wer es selbst verschiebt, bekommt keine Meldung darüber.
-- **Rechte** gelten beim Lesen: Darf die Person ein Dokument nicht mehr sehen oder betrifft es sie nicht mehr, zählt es nicht mit.
+- **Neu für wen:** `dokument_neu` hält fest, seit wann sich eine Person um ein Dokument [kümmert](#verantwortliche). Der Eintrag entsteht, wenn sie es einliefert, wenn es eingeordnet wird und wenn sie später durch Verschieben oder eine andere Art dazukommt. Je Person gibt es ihn nur einmal, danach meldet die App das Dokument nicht noch einmal. Wer es selbst verschiebt, bekommt keine Meldung darüber. Eine neue Regel macht ältere Dokumente nicht neu, offene Vorschläge und Abzuheftendes erscheinen aber sofort.
+- **Rechte** gelten beim Lesen: Darf die Person ein Dokument nicht mehr sehen oder kümmert sie sich nicht mehr darum, zählt es nicht mit.
 - **Dieselbe Bedingung:** `NeueDokumente` und `Dokumente.liste` mit `neuSeit` müssen dasselbe auswählen, sonst stimmt die Zahl nicht mit der Liste überein.
 
 | Adresse unter `/api`        | Zweck                        |
@@ -1244,7 +1262,7 @@ So gut wie alles, was die App kann, soll auch per Nachricht gehen. Der `Funktion
 | `Aendern`  | nur eine [Bestätigungskarte](#änderungen-aus-dem-chat) vorbereiten | `Umbenennen`, `VerschiebenImChat`, `NotizAnlegen`, `NotizBearbeiten`, `ZuruecklegenImChat`, `AngabePruefen`, `NummerUmhaengen`, `BeschraenkenImChat`, `AbheftenImChat`, `QuelleSchalten` |
 | `Springen` | nur an eine Stelle der App führen (`Sprungziel`)                   | `EinstellungenOeffnen`                                                                                                                                                                   |
 
-- **Nur als Sprung** gibt es alles Heikle: Zugangsdaten, Konten und Gruppen, Wechsel der Ablage, Sicherung zurückspielen. Endgültiges Löschen gibt es im Chat gar nicht.
+- **Nur als Sprung** gibt es alles Heikle: Zugangsdaten, Konten und Gruppen, Verantwortliche, Wechsel der Ablage, Sicherung zurückspielen. Endgültiges Löschen gibt es im Chat gar nicht.
 - **Neue Funktion:** eine Bean im Modul `assistent`, die `Lesen`, `Aendern` oder `Springen` umsetzt. Mehr ist nicht nötig. Was sie sagt, ist ein `Text`. `FunktionskatalogTest` prüft von selbst, dass ihre `beispiele()` genau sie meinen und dass sie keine Frage des Testsatzes für sich hält. Was sie tut, steht wie sonst im Modul, dem es gehört.
 - **Feste Regeln, kein LLM:** Welche Funktion gemeint ist, folgt allein aus der Nachricht der Person. Das LLM bekommt keine Funktionen angeboten, seine Antwort ist nur Text. Deshalb kann ein Dokument mit eingebauten Anweisungen nichts auslösen, auch wenn das LLM sie befolgt (`AnweisungenInDokumentenTest`).
 - **Im Zweifel eine Frage:** Eine Funktion meldet sich nur, wenn sie sicher gemeint ist. „Zeig mir den Mietvertrag“ bleibt eine Suche, „Öffne den Mietvertrag“ zeigt das Dokument mit diesem Titel.

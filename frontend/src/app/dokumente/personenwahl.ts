@@ -5,26 +5,33 @@ import { Texte } from '../sprache/texte';
 
 export const ALLE = 'alle';
 
-/** Was die API daraus macht. Ohne Wahl sind es die eigenen Dokumente. */
+/** Was die API daraus macht. Was ohne Wahl gilt, hängt von der Liste ab, siehe `fuerMich`. */
 export function vorfilter(wer: string | undefined) {
   return wer === ALLE ? { alle: true } : { besitzer: wer };
 }
 
-/** Wessen Dokumente eine Liste zeigt: die eigenen, die einer anderen Person oder alle. */
+/**
+ * Wessen Dokumente eine Liste zeigt: die eigenen, die einer anderen Person oder alle. Bei Hinweisen steht davor,
+ * worum sich die Person kümmert.
+ */
 @Component({
   selector: 'app-personenwahl',
   template: `
     <div role="group" [attr.aria-label]="t('suche.wessen')">
-      <button type="button" [attr.aria-pressed]="!wer()" (click)="gewaehlt.emit(null)">
-        {{ t('suche.meine') }}
+      <button
+        type="button"
+        [attr.aria-pressed]="!wer() || (!fuerMich() && wer() === ich()?.id)"
+        (click)="gewaehlt.emit(null)"
+      >
+        {{ t(fuerMich() ? 'suche.fuerMich' : 'suche.meine') }}
       </button>
-      @for (person of andere(); track person.id) {
+      @for (person of personenliste(); track person.id) {
         <button
           type="button"
           [attr.aria-pressed]="wer() === person.id"
           (click)="gewaehlt.emit(person.id)"
         >
-          <bdi>{{ person.name }}</bdi>
+          <bdi>{{ person.id === ich()?.id ? t('suche.meine') : person.name }}</bdi>
         </button>
       }
       <button type="button" [attr.aria-pressed]="wer() === alle" (click)="gewaehlt.emit(alle)">
@@ -61,16 +68,23 @@ export function vorfilter(wer: string | undefined) {
 })
 export class Personenwahl {
   protected readonly t = inject(Texte).t;
-  private readonly ich = inject(Anmeldung).person;
+  protected readonly ich = inject(Anmeldung).person;
   protected readonly alle = ALLE;
 
-  /** Id einer Person oder `alle`, sonst die eigenen. */
+  /** Id einer Person oder `alle`, sonst die eigenen oder mit `fuerMich` die, um die sie sich kümmert. */
   readonly wer = input<string>();
-  /** `null` für die eigenen. */
+  readonly fuerMich = input(false);
+  /** `null` für den ersten Knopf. */
   readonly gewaehlt = output<string | null>();
 
   private readonly personen = lies('/api/personen/namen');
-  protected readonly andere = computed(() =>
-    this.personen.hasValue() ? this.personen.value().filter((p) => p.id !== this.ich()?.id) : [],
-  );
+  /** Mit `fuerMich` steht die Person selbst vorn, sonst ist sie schon der erste Knopf. */
+  protected readonly personenliste = computed(() => {
+    const ich = this.ich()?.id;
+    const personen = this.personen.hasValue() ? this.personen.value() : [];
+    return [
+      ...personen.filter(({ id }) => this.fuerMich() && id === ich),
+      ...personen.filter(({ id }) => id !== ich),
+    ];
+  });
 }

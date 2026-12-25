@@ -47,13 +47,13 @@ class AbheftenController {
         this.regeln = regeln;
     }
 
-    /** Ohne Angabe nur die eigenen Dokumente. {@code alle} geht vor {@code besitzer}. */
+    /** Ohne Angabe nur, worum sich die Person kümmert. {@code alle} geht vor {@code besitzer}. */
     @GetMapping("/abheften")
     Abheftliste liste(
             @AuthenticationPrincipal Angemeldet ich,
             @RequestParam(defaultValue = "false") boolean alle,
             @RequestParam(required = false) @Nullable UUID besitzer) {
-        return abheften.liste(ich.id(), alle ? null : besitzer == null ? ich.id() : besitzer);
+        return abheften.liste(ich.id(), Vorfilter.fuerHinweise(alle, besitzer));
     }
 
     /** Geht mit denselben Zuständen wie {@code PUT /dokumente/{nummer}/original}. */

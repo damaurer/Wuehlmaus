@@ -7,6 +7,7 @@ import io.github.damaurer.wuehlmaus.auftraege.Auftrag;
 import io.github.damaurer.wuehlmaus.auftraege.Auftragsart.Abschluss;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente;
+import io.github.damaurer.wuehlmaus.dokumente.Vorfilter;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -303,7 +304,7 @@ class BestandTest {
     private List<UUID> sichtbare(UUID person) {
         return Zugriff.alsPerson(
                 person,
-                () -> dokumente.liste(person, null, null, null, 0).dokumente().stream()
+                () -> dokumente.liste(person, Vorfilter.ALLE, null, null, 0).dokumente().stream()
                         .map(Dokumente.Dokument::id)
                         .toList());
     }

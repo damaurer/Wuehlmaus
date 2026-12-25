@@ -104,10 +104,12 @@ describe('Dokumente', () => {
     expect(text('.ordner p')).toEqual([
       'Neu für dich seit 2. Januar 2026. Passt ein Ordner nicht, ändere ihn im Eingang.',
     ]);
+    expect(knopf('Für mich').getAttribute('aria-pressed')).toBe('true');
 
     knopf('Auch ältere zeigen').click();
     await beantworte('/api/dokumente?seite=0', { gesamt: 2, dokumente: [dokument] });
     expect(text('.ordner')).toEqual([]);
+    expect(knopf('Meine').getAttribute('aria-pressed')).toBe('true');
 
     // Was kein Zeitpunkt ist, zählt nicht.
     await TestBed.inject(Router).navigateByUrl('/dokumente?neuSeit=gestern&teil=2');
@@ -149,6 +151,7 @@ describe('Dokumente', () => {
     eingaenge: [{ quelle: 'BESTAND', name: 'Bestand', am: '2026-01-02T10:00:00Z' }],
     bewegungen: [],
     vermutlichDasselbe: [],
+    verantwortlich: [],
   };
   const inhalt = { ergebnis: 'GELESEN', unvollstaendig: false, seiten: 3, alsBild: true };
 
@@ -269,6 +272,7 @@ describe('Dokumente', () => {
     expect(text('dd')).toEqual([
       '7',
       'Erika, Max',
+      'Alle, die es sehen',
       'Bescheid',
       'Finanzamt',
       '3. August 2025',
@@ -298,6 +302,7 @@ describe('Dokumente', () => {
     };
     const ordner = ['Erika', 'Bank', '2025'];
     await beantworte('/api/dokumente/7', { ...einzelheiten, ordner, einordnung });
+    expect(text('dl div')).toContain('Kümmert sich Alle, die es sehen');
     knopf('Passt so').click();
     const anfrage = await beantworte('/api/vorschlaege/bestaetigung', null);
     expect(anfrage.request.body).toEqual({ dokumente: [{ nummer: 7, einordnung: 'e7' }] });
@@ -354,7 +359,9 @@ describe('Dokumente', () => {
         { pfad: 'Duplikate/b.pdf', eigene: true, duplikat: true, groesse: 26_400 },
       ],
       vermutlichDasselbe: [{ nummer: 1234, titel: 'Scan 12' }],
+      verantwortlich: ['Erika', 'Max'],
     });
+    expect(text('dl div')).toContain('Kümmert sich Erika und Max');
     expect(text('li .neben').filter((zeile) => zeile.startsWith('Duplikat'))).toHaveLength(1);
     expect(text('.hinweis')).toEqual(['Vermutlich dasselbe wie „Scan 12“ (Nummer 1234)']);
     expect(seite().querySelector('.hinweis a')?.getAttribute('href')).toBe('/dokumente/1234');

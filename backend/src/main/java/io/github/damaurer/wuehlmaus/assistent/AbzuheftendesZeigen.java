@@ -5,12 +5,13 @@ import io.github.damaurer.wuehlmaus.assistent.Chatfunktion.Lesen;
 import io.github.damaurer.wuehlmaus.dokumente.Abheften;
 import io.github.damaurer.wuehlmaus.dokumente.Abheften.Abheftliste;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Dokument;
+import io.github.damaurer.wuehlmaus.dokumente.Vorfilter;
 import java.util.List;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
-/** Nennt das eigene Papier, das noch in seinen Ordner muss. */
+/** Nennt das Papier, um das sich die Person kümmert und das noch in seinen Ordner muss. */
 @Component
 class AbzuheftendesZeigen implements Lesen {
 
@@ -50,7 +51,7 @@ class AbzuheftendesZeigen implements Lesen {
         if (!auftrag.passtZu(MUSTER)) {
             return null;
         }
-        Abheftliste liste = abheften.liste(auftrag.ich(), auftrag.ich());
+        Abheftliste liste = abheften.liste(auftrag.ich(), Vorfilter.FUER_MICH);
         if (liste.anzahl() == 0) {
             return new Auskunft(Text.von("chat.abheften.nichts"), List.of(), List.of(), Sprungziel.ABHEFTEN);
         }
