@@ -134,6 +134,8 @@ class PapierkorbTest {
         List<String> vorher = tabellenMit(bleibt.toString());
 
         rufe(erika, delete("/api/dokumente/" + nummer), null, 204);
+        // Danach heißt die Datei anders als in früheren Fehlermeldungen.
+        warteBis(() -> pfad(dokument).startsWith("Beschränkt/"));
         rufe(erika, delete("/api/papierkorb/" + nummer), null, 204);
         assertThat(papierkorb(erika)).noneMatch(eintrag -> eintrag.nummer() == nummer);
         rufe(erika, post("/api/papierkorb/" + nummer + "/wiederherstellung"), null, 404);

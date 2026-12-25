@@ -72,7 +72,13 @@ begin
   if not found then
     return false;
   end if;
-  select coalesce(array_agg(pfad), '{}') into pfade from datei where dokument_id = p_dokument;
+  -- Auch frühere Pfade: Fehlermeldungen nennen den, unter dem die Datei damals lag.
+  select coalesce(array_agg(pfad), '{}') into pfade from (
+    select pfad from datei where dokument_id = p_dokument
+    union select unnest(array[b.von_pfad, b.nach_pfad]) from dateibewegung b join datei f on f.id = b.datei_id
+           where f.dokument_id = p_dokument
+    union select e.pfad from email e join email_dokument x on x.email_id = e.id where x.dokument_id = p_dokument) p
+   where pfad is not null;
 
   -- Im Chat bleiben die Fragen stehen, die jemand selbst geschrieben hat. Alles, was daraus entstand, geht.
   delete from aktion where p_dokument = any (dokumente) or angaben::text like '%' || p_dokument || '%';
@@ -88,9 +94,8 @@ begin
 
   update protokoll set vorher = null, nachher = null where dokument_id = p_dokument;
   delete from auftrag where art <> 'dokument_entfernen'
-     and (angaben::text like '%' || p_dokument || '%' or einmalig like '%' || p_dokument || '%'
-          or zustand in ('fertig', 'gescheitert')
-             and exists (select from unnest(pfade) p where strpos(letzter_fehler, p) > 0));
+     and (angaben::text like '%' || p_dokument || '%' or einmalig like '%' || p_dokument || '%');
+  update auftrag set letzter_fehler = null where exists (select from unnest(pfade) p where strpos(letzter_fehler, p) > 0);
 
   -- Von einem Archiv bleibt der Name, solange noch etwas anderes daraus da ist.
   with weg as (delete from hochladung_datei where dokument_id = p_dokument returning hochladung_id, nr)
