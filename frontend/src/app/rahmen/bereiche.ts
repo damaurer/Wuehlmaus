@@ -92,6 +92,19 @@ export const BEREICHE: readonly Bereich[] = [
     menue: true,
     leiste: false,
     laden: () => import('../ablageorte/ablageorte').then((m) => m.Ablageorte),
+    unterseiten: [
+      {
+        path: 'etiketten',
+        title: 'etikett.titel' satisfies Schluessel,
+        loadComponent: () => import('../ablageorte/etiketten').then((m) => m.Etiketten),
+      },
+      {
+        // Steht so auf gedruckten Etiketten und darf sich deshalb nie ändern.
+        path: ':nummer',
+        title: 'ortsinhalt.titel' satisfies Schluessel,
+        loadComponent: () => import('../ablageorte/ortsinhalt').then((m) => m.Ortsinhalt),
+      },
+    ],
   },
   {
     adresse: 'quellen',

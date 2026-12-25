@@ -80,18 +80,7 @@
       </div>
       @if (offen()) {
         <form class="nur-am-bildschirm" [app-formular]="liegtWoanders">
-          @if (orte.error(); as grund) {
-            <p role="alert">{{ t(fehlertext(grund)) }}</p>
-          }
-          <label class="feld">
-            {{ t('abheften.woLiegtEs') }}
-            <select name="ort" required>
-              <option value="">{{ t('original.ortWaehlen') }}</option>
-              @for (ort of zurWahl(); track ort.id) {
-                <option [value]="ort.id">{{ ort.text }}</option>
-              }
-            </select>
-          </label>
+          <app-ortswahl [titel]="t('abheften.woLiegtEs')" />
           <button type="submit" app-knopf>{{ t('abheften.liegtDort') }}</button>
         </form>
       }

@@ -1,4 +1,11 @@
 <app-seite [titel]="t('bereich.ablageorte')">
+  <a aktionen app-knopf routerLink="/ablageorte/etiketten">{{ t('etikett.titel') }}</a>
+  <button aktionen type="button" app-knopf [attr.aria-expanded]="scannt()" (click)="scanne()">
+    {{ t('ort.scannen') }}
+  </button>
+  @if (scannt()) {
+    <app-etikett-leser (gelesen)="oeffneInhalt($event)" />
+  }
   <p class="neben">{{ t('ort.erklaerung') }}</p>
   <p #status role="status" tabindex="-1" [class.meldung]="meldung()">{{ t(meldung()) }}</p>
   @if (orte.error()) {
@@ -49,6 +56,12 @@
         @if (gewaehlt() === ort.id) {
           <div class="bearbeiten">
             <div class="knoepfe">
+              <a
+                app-knopf
+                [routerLink]="['/ablageorte', ort.nummer]"
+                [attr.aria-label]="t('ort.inhaltZeigenVon', { name: ort.name })"
+                >{{ t('ort.inhaltZeigen') }}</a
+              >
               <button
                 type="button"
                 app-knopf

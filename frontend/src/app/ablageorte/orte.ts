@@ -45,16 +45,18 @@ export function ortspfad(namen: readonly string[]) {
   return namen.join(' › ');
 }
 
+type Auswahlort = Pick<Ort, 'id' | 'nummer' | 'art'> & { text: string };
+
 /**
  * Alle Orte zur Auswahl, jeder vor denen, die in ihm liegen. Der innerste steht vorn: „Ordner 5, Schrank 2,
  * Zuhause“. Am Handy ist das Ende abgeschnitten.
  */
 export function zurAuswahl(orte: readonly Ort[]) {
   const kinder = nachEltern(orte);
-  const reihe = (eltern: string | undefined, aussen: string[]): { id: string; text: string }[] =>
-    (kinder.get(eltern) ?? []).flatMap(({ id, name }) => {
+  const reihe = (eltern: string | undefined, aussen: string[]): Auswahlort[] =>
+    (kinder.get(eltern) ?? []).flatMap(({ id, nummer, art, name }) => {
       const namen = [name, ...aussen];
-      return [{ id, text: namen.join(', ') }, ...reihe(id, namen)];
+      return [{ id, nummer, art, text: namen.join(', ') }, ...reihe(id, namen)];
     });
   return reihe(undefined, []);
 }

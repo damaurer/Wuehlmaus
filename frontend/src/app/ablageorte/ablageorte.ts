@@ -10,6 +10,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 import type { Schluessel } from '../../sprachen/sprachen';
 import { Aenderung, fehlertext, lies } from '../api/api';
 import { Eingabe } from '../bausteine/eingabe';
@@ -17,19 +18,30 @@ import { Formular } from '../bausteine/formular';
 import { Knopf } from '../bausteine/knopf';
 import { Seite } from '../bausteine/seite';
 import { type Angabe, Texte, angabe } from '../sprache/texte';
+import { EtikettLeser } from './etikett-leser';
 import { ARTEN, type Ort, type Ortsart, nachEltern, vorschlagFuer } from './orte';
 import { PapierregelnAbschnitt } from './papierregeln-abschnitt';
 
 /** Wo im Haushalt Papier liegt: Räume, Schränke und Ordner anlegen und ändern. */
 @Component({
   selector: 'app-ablageorte',
-  imports: [Eingabe, Formular, Knopf, NgTemplateOutlet, PapierregelnAbschnitt, Seite],
+  imports: [
+    Eingabe,
+    EtikettLeser,
+    Formular,
+    Knopf,
+    NgTemplateOutlet,
+    PapierregelnAbschnitt,
+    RouterLink,
+    Seite,
+  ],
   templateUrl: './ablageorte.html',
   styleUrl: './ablageorte.css',
 })
 export class Ablageorte {
   protected readonly t = inject(Texte).t;
   private readonly aenderung = inject(Aenderung);
+  private readonly router = inject(Router);
   private readonly injector = inject(Injector);
 
   protected readonly orte = lies('/api/orte');
@@ -46,6 +58,16 @@ export class Ablageorte {
   protected readonly rueckfrage = signal<Angabe | undefined>(undefined);
   protected readonly meldung = signal<Angabe | undefined>(undefined);
   private readonly status = viewChild.required<ElementRef<HTMLElement>>('status');
+
+  protected readonly scannt = signal(false);
+
+  protected scanne() {
+    this.scannt.update((scannt) => !scannt);
+  }
+
+  protected oeffneInhalt(nummer: number) {
+    void this.router.navigate(['/ablageorte', nummer]);
+  }
 
   protected artname({ art }: Ort) {
     return ARTEN[art];

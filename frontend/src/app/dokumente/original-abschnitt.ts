@@ -9,10 +9,9 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import type { Schluessel } from '../../sprachen/sprachen';
-import { zurAuswahl } from '../ablageorte/orte';
-import { Aenderung, fehlertext, lies } from '../api/api';
+import { Ortswahl } from '../ablageorte/ortswahl';
+import { Aenderung, fehlertext } from '../api/api';
 import { Formular } from '../bausteine/formular';
 import { Knopf } from '../bausteine/knopf';
 import { type Angabe, Texte, angabe } from '../sprache/texte';
@@ -31,7 +30,7 @@ const WAHL: [Zustand, Schluessel][] = [
 /** Wo das Original auf Papier liegt. Wer es hier angibt, bestätigt es damit. */
 @Component({
   selector: 'app-original-abschnitt',
-  imports: [Formular, Knopf, RouterLink],
+  imports: [Formular, Knopf, Ortswahl],
   template: `
     <h2 #ueberschrift tabindex="-1">{{ t('dokument.originalAufPapier') }}</h2>
     <p role="status" class="neben">{{ t(meldung()) }}</p>
@@ -92,27 +91,7 @@ const WAHL: [Zustand, Schluessel][] = [
           }
         </fieldset>
         @if (zustand() === 'BESTAETIGT') {
-          @if (orte.error(); as grund) {
-            <p role="alert">{{ t(fehlertext(grund)) }}</p>
-          }
-          @if (orte.hasValue()) {
-            @if (zurWahl().length) {
-              <div class="feld">
-                <label for="original-ort">{{ t('original.ort') }}</label>
-                <select id="original-ort" name="ort" required>
-                  <option value="">{{ t('original.ortWaehlen') }}</option>
-                  @for (ort of zurWahl(); track ort.id) {
-                    <option [value]="ort.id" [selected]="ort.id === original().ortId">
-                      {{ ort.text }}
-                    </option>
-                  }
-                </select>
-              </div>
-            } @else {
-              <p>{{ t('original.keineOrte') }}</p>
-            }
-            <a routerLink="/ablageorte">{{ t('original.zuDenOrten') }}</a>
-          }
+          <app-ortswahl [titel]="t('original.ort')" [bisher]="original().ortId" />
         }
         <button type="submit" app-knopf>{{ t('allgemein.speichern') }}</button>
       </form>
@@ -152,25 +131,6 @@ const WAHL: [Zustand, Schluessel][] = [
       margin: 0;
       accent-color: var(--farbe-haupt);
     }
-    .feld {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      width: 100%;
-    }
-    .feld label {
-      font-weight: 500;
-    }
-    select {
-      width: 100%;
-      min-height: var(--bedienhoehe);
-      padding: 0 10px;
-      color: inherit;
-      background: var(--farbe-grund);
-      border: 1px solid var(--farbe-rand);
-      border-radius: var(--rundung);
-      font: inherit;
-    }
   `,
 })
 export class OriginalAbschnitt {
@@ -181,7 +141,6 @@ export class OriginalAbschnitt {
   private readonly aenderung = inject(Aenderung);
   protected readonly beschreibe = beschreibe;
   protected readonly ortVon = ortVon;
-  protected readonly fehlertext = fehlertext;
   protected readonly wahl = WAHL;
 
   readonly nummer = input.required<number>();
@@ -204,12 +163,6 @@ export class OriginalAbschnitt {
     computation: () => undefined,
   });
   private readonly ueberschrift = viewChild.required<ElementRef<HTMLElement>>('ueberschrift');
-
-  /** Erst wenn jemand einen Ort wählen will. */
-  protected readonly orte = lies('/api/orte', () => (this.offen() ? {} : undefined));
-  protected readonly zurWahl = computed(() =>
-    zurAuswahl(this.orte.hasValue() ? this.orte.value() : []),
-  );
 
   protected oeffne() {
     this.meldung.set(undefined);

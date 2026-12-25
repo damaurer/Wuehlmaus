@@ -77,6 +77,9 @@ class RechteTest {
             "POST /api/orte",
             "PUT /api/orte/{id}",
             "POST /api/orte/{id}/entfernung",
+            // Dass dort nur sichtbare Dokumente stehen und zählen, zeigt EtikettenTest.
+            "GET /api/orte/{nummer}/inhalt",
+            "GET /api/orte/etiketten",
             // Hängt von den Regeln aller ab und lässt sich hier nicht vergleichen. Dass verborgene Dokumente nicht
             // auf der Liste stehen, zeigt AbheftenTest.
             "GET /api/abheften",

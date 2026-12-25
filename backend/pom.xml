@@ -20,6 +20,7 @@
         <java.version>25</java.version>
         <spring-modulith.version>2.2.0</spring-modulith.version>
         <spring-ai.version>2.1.1</spring-ai.version>
+        <zxing.version>3.5.4</zxing.version>
         <bouncycastle.version>1.87</bouncycastle.version>
         <tika.version>4.3.0</tika.version>
         <commons-compress.version>1.28.0</commons-compress.version>
@@ -152,6 +153,12 @@
             <groupId>org.apache.commons</groupId>
             <artifactId>commons-compress</artifactId>
             <version>${commons-compress.version}</version>
+        </dependency>
+        <dependency>
+            <!-- Rechnet QR-Codes für Etiketten. Das PDF dazu schreibt PDFBox, das Tika mitbringt -->
+            <groupId>com.google.zxing</groupId>
+            <artifactId>core</artifactId>
+            <version>${zxing.version}</version>
         </dependency>
         <dependency>
             <!-- Rechnet Argon2 für Spring Security -->

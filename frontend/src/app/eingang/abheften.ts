@@ -9,7 +9,8 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { ortspfad, zurAuswahl } from '../ablageorte/orte';
+import { ortspfad } from '../ablageorte/orte';
+import { Ortswahl } from '../ablageorte/ortswahl';
 import { Aenderung, fehlertext, lies } from '../api/api';
 import { Formular } from '../bausteine/formular';
 import { Knopf } from '../bausteine/knopf';
@@ -24,7 +25,7 @@ import { type Angabe, Texte, angabe } from '../sprache/texte';
  */
 @Component({
   selector: 'app-abheften',
-  imports: [Formular, Knopf, Personenwahl, RouterLink, Seite],
+  imports: [Formular, Knopf, Ortswahl, Personenwahl, RouterLink, Seite],
   templateUrl: './abheften.html',
   styleUrls: ['./eingang.css', './abheften.css'],
 })
@@ -67,10 +68,6 @@ export class Abheften {
   );
   /** Das Formular für einen anderen Platz ist offen. */
   protected readonly offen = signal(false);
-  protected readonly orte = lies('/api/orte', () => (this.offen() ? {} : undefined));
-  protected readonly zurWahl = computed(() =>
-    zurAuswahl(this.orte.hasValue() ? this.orte.value() : []),
-  );
 
   protected readonly laeuft = signal(false);
   /** Was zuletzt geschah. */

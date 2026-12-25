@@ -1,0 +1,165 @@
+<app-seite [titel]="da()?.ort?.name ?? t('ortsinhalt.titel')">
+  <a aktionen app-knopf routerLink="/ablageorte">{{ t('ortsinhalt.zuDenOrten') }}</a>
+  @if (da(); as da) {
+    <a
+      aktionen
+      app-knopf
+      routerLink="/ablageorte/etiketten"
+      [queryParams]="{ ort: da.ort.nummer }"
+      >{{ t('ort.etikettDrucken') }}</a
+    >
+  }
+
+  @if (da(); as da) {
+    @if (da.pfad.length > 1) {
+      <p class="neben">
+        <bdi>{{ ortspfad(da.pfad) }}</bdi>
+      </p>
+    }
+  }
+  <div #meldung class="meldung" tabindex="-1">
+    <p role="status">
+      @if (ergebnis(); as text) {
+        <strong>{{ t(text) }}</strong>
+      }
+    </p>
+    <div role="alert">
+      @if (fehlt()) {
+        <p>{{ t('ortsinhalt.gibtEsNicht') }}</p>
+      } @else if (fehler() ?? (inhalt.error() ? fehlertext(inhalt.error()) : undefined); as text) {
+        <p class="hinweis">{{ t(text) }}</p>
+      }
+    </div>
+  </div>
+
+  @if (!fehlt()) {
+    <app-personenwahl [wer]="wer()" (gewaehlt)="waehlePerson($event)" />
+  }
+
+  @if (da(); as da) {
+    @if (offene().length) {
+      <section>
+        <h2>{{ t('ortsinhalt.fehltNoch') }}</h2>
+        <p class="neben">
+          {{ t('ortsinhalt.fehltNochErklaerung') }}
+          @if (da.fehltNoch.anzahl > offene().length) {
+            {{ t('abheften.erste', { hoechstens: offene().length }) }}
+          }
+        </p>
+        <div class="auswahl" [class.haftet]="gewaehlt().size" [attr.aria-busy]="laeuft()">
+          <label>
+            <input
+              #alleFeld
+              type="checkbox"
+              [checked]="gewaehlt().size === offene().length"
+              [indeterminate]="gewaehlt().size > 0 && gewaehlt().size < offene().length"
+              (change)="kreuzeAn(offene(), alleFeld.checked)"
+            />
+            <span>{{ t('eingang.alleWaehlen') }}</span>
+          </label>
+          @if (gewaehlt().size) {
+            <button
+              type="button"
+              app-knopf
+              art="haupt"
+              [attr.aria-disabled]="laeuft()"
+              (click)="bestaetige()"
+            >
+              {{ t('ortsinhalt.bestaetigen', { anzahl: gewaehlt().size }) }}
+            </button>
+          }
+        </div>
+        <ul>
+          @for (dokument of offene(); track dokument.id) {
+            <li>
+              <label class="kreuz">
+                <input
+                  #feld
+                  type="checkbox"
+                  [attr.aria-label]="t('eingang.waehlen', { titel: dokument.titel })"
+                  [checked]="gewaehlt().has(dokument.nummer)"
+                  (change)="kreuzeAn([dokument], feld.checked)"
+                />
+              </label>
+              <ng-container [ngTemplateOutlet]="zeile" [ngTemplateOutletContext]="{ dokument }" />
+            </li>
+          }
+        </ul>
+      </section>
+    }
+
+    <section>
+      <h2>{{ t('ortsinhalt.liegtHier') }}</h2>
+      <p class="neben">{{ t(anzahl()) }}</p>
+      @if (da.liegtHier.dokumente.length) {
+        <ul>
+          @for (dokument of da.liegtHier.dokumente; track dokument.id) {
+            <li>
+              <ng-container [ngTemplateOutlet]="zeile" [ngTemplateOutletContext]="{ dokument }" />
+            </li>
+          }
+        </ul>
+      }
+      @if (da.weitere) {
+        <button type="button" app-knopf (click)="waehlePerson(alle)">
+          {{ t('ortsinhalt.weitere', { anzahl: da.weitere }) }}
+        </button>
+      }
+    </section>
+
+    @if (anzahlTeile() > 1) {
+      <nav [attr.aria-label]="t('allgemein.teileDerListe')">
+        @if (teil() > 1) {
+          <a
+            app-knopf
+            routerLink="."
+            queryParamsHandling="merge"
+            [queryParams]="{ teil: teil() - 1 }"
+            >{{ t('allgemein.neuere') }}</a
+          >
+        }
+        <span>{{ t('allgemein.teilVon', { teil: teil(), teile: anzahlTeile() }) }}</span>
+        @if (teil() < anzahlTeile()) {
+          <a
+            app-knopf
+            routerLink="."
+            queryParamsHandling="merge"
+            [queryParams]="{ teil: teil() + 1 }"
+            >{{ t('allgemein.aeltere') }}</a
+          >
+        }
+      </nav>
+    }
+
+    @if (darin().length) {
+      <section>
+        <h2>{{ t('ortsinhalt.darin') }}</h2>
+        <ul>
+          @for (ort of darin(); track ort.id) {
+            <li>
+              <a [routerLink]="['/ablageorte', ort.nummer]"
+                ><bdi>{{ ort.name }}</bdi></a
+              >
+            </li>
+          }
+        </ul>
+      </section>
+    }
+  }
+</app-seite>
+
+<ng-template #zeile let-dokument="dokument">
+  <div class="text">
+    <h3>
+      <a [routerLink]="['/dokumente', dokument.nummer]"
+        ><bdi>{{ dokument.titel }}</bdi></a
+      >
+    </h3>
+    <p class="neben">
+      {{ t('abheften.nummer', { nummer: '' + dokument.nummer }) }} · {{ kurz(dokument) }}
+      @if (genauer(dokument); as ort) {
+        · {{ t('ortsinhalt.in', { ort }) }}
+      }
+    </p>
+  </div>
+</ng-template>

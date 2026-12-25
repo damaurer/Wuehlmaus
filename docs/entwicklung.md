@@ -479,7 +479,7 @@ Bereich/Besitzer/Kategorie/Jahr/Datum Absender - Titel
 | `app/anmeldung/`            | Wer angemeldet ist, und alles, was vor dem Menü steht                                                                                                                                                                                                                                                                                                                                                            |
 | `app/einrichtung/`          | Die [Einrichtung](#einrichtung) nach dem ersten Konto, die Prüfung des Geräts und die offenen Punkte in den Einstellungen                                                                                                                                                                                                                                                                                        |
 | `app/dokumente/`            | Suche, Trefferliste, die Karte eines gefundenen Dokuments (`app-dokumentkarte`), die eines ausgelesenen Werts (`app-faktkarte`) mit seinem Ausschnitt aus dem Bild und der Auswahl, wem eine Nummer gehört (`app-inhaberwahl`), Betrachter, die Seite eines Dokuments, der [Verlauf](#verlauf) (`app-verlaufsliste`), [wer etwas sieht](#beschränken) (`app-beschraenkung-formular`) und der Stand des Einlesens |
-| `app/ablageorte/`           | Orte anlegen und ändern, an denen [Papier](#original-auf-papier) liegt, und was [wohin gehört](#abheften)                                                                                                                                                                                                                                                                                                        |
+| `app/ablageorte/`           | Orte anlegen und ändern, an denen [Papier](#original-auf-papier) liegt, und was [wohin gehört](#abheften), [Etiketten](#etiketten) drucken und scannen (`app-etikett-leser`, `app-ortswahl`) und was an einem Ort liegt                                                                                                                                                                                          |
 | `app/eingang/`              | Offene [Vorschläge](#vorschläge), ihr Zähler im Menü, die [gelernten Regeln](#gelernte-regeln) und was noch [abzuheften](#abheften) ist. Das Formular für einen anderen Ordner (`app-ordnerwahl`) liegt bei den Dokumenten                                                                                                                                                                                       |
 | `app/hochladen/`            | Dateien auswählen, hineinziehen und [übertragen](#hochladen), für Eingang und Chat                                                                                                                                                                                                                                                                                                                               |
 | `app/neuigkeiten/`          | Die Zeilen über jeder Ansicht mit dem, was [seit dem letzten Besuch](#neuigkeiten) dazukam                                                                                                                                                                                                                                                                                                                       |
@@ -983,13 +983,13 @@ Im Chat wartet niemand, dort antwortet sofort das [Ersatzmodell](#wenn-das-ersat
 
 Zu jedem Dokument kann stehen, wo das Papier liegt. Die Orte dafür bilden einen Baum, den alle gemeinsam unter „Ablageorte“ pflegen. Welche Arten von Orten ineinander liegen, ist frei, höchstens zehn Ebenen.
 
-| Tabelle oder Sicht | Inhalt                                                                           |
-| ------------------ | -------------------------------------------------------------------------------- |
-| `ort`              | Der Baum, jeder Ort mit Name und Art. Entferntes bleibt mit `entfernt_am` stehen |
-| `original`         | Was ein Mensch zu einem Dokument gesagt hat, höchstens eine Zeile je Dokument    |
-| `papierregel`      | Was wohin gehört, siehe [Abheften](#abheften)                                    |
-| `papierart`        | Ob es nach Datei und Herkunft Papier gibt                                        |
-| `original_geltung` | Was gilt, auch wenn niemand etwas gesagt hat. Nur hier liest die App             |
+| Tabelle oder Sicht | Inhalt                                                                                                                      |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `ort`              | Der Baum, jeder Ort mit Name, Art und der Nummer für sein [Etikett](#etiketten). Entferntes bleibt mit `entfernt_am` stehen |
+| `original`         | Was ein Mensch zu einem Dokument gesagt hat, höchstens eine Zeile je Dokument                                               |
+| `papierregel`      | Was wohin gehört, siehe [Abheften](#abheften)                                                                               |
+| `papierart`        | Ob es nach Datei und Herkunft Papier gibt                                                                                   |
+| `original_geltung` | Was gilt, auch wenn niemand etwas gesagt hat. Nur hier liest die App                                                        |
 
 | Zustand                       | Bedeutung                                                                                           |
 | ----------------------------- | --------------------------------------------------------------------------------------------------- |
@@ -1031,6 +1031,22 @@ Zu jedem Dokument kann stehen, wo das Papier liegt. Die Orte dafür bilden einen
 | `GET /papierregeln`                  | Alle Regeln, die die Person sehen darf                                                      |
 | `POST /papierregeln`                 | Anlegen. 409 fragt nach, wenn dasselbe bisher woandershin gehört, `ersetzen` ändert es dann |
 | `POST /papierregeln/{id}/entfernung` | Entfernen                                                                                   |
+
+## Etiketten
+
+Jeder Ort hat eine Nummer, und die steht als QR-Code auf seinem Etikett. Wer ihn mit dem Handy scannt, kommt nach der Anmeldung zu `/ablageorte/{nummer}`: Dort steht, was laut Wühlmaus in dem Ordner liegt, auch in Registern darin, und was noch hineingehört. Mehrere Blätter lassen sich dort auf einmal bestätigen.
+
+- **Der Code enthält nur** die Adresse der Wühlmaus und die Nummer. Ohne Anmeldung sieht jede Nummer gleich aus, auch eine, die es nicht gibt (`EtikettenTest`, `etiketten.test.ts`).
+- **Gedruckt bleibt gedruckt:** Der Weg `/ablageorte/{nummer}` darf sich nie ändern, und `ort.nummer` wird nie neu vergeben. Das Etikett eines entfernten Orts sagt, dass es ihn nicht mehr gibt.
+- **Adresse:** Im Code steht die, unter der die Wühlmaus beim Drucken geöffnet ist. Die Ansicht zeigt sie und warnt bei `localhost`. Ändert sie sich später, etwa von HTTP auf HTTPS oder auf einen Namen, muss die alte dorthin weiterleiten, sonst findet die Kamera-App nicht mehr hin.
+- **In der Wühlmaus scannen** geht unter „Ablageorte“ und überall, wo sich ein Ort wählen lässt (`app-ortswahl`). Dort zählt nur die Nummer, deshalb gehen auch Etiketten mit einer alten Adresse. Die Kamera gibt der Browser nur über HTTPS oder auf `localhost` frei. Sonst liest die App ein Foto. Bilder verlassen das Gerät dabei nicht (`QrLeser`).
+- **Das PDF** schreibt `Etiketten` mit 16 Etiketten je Blatt, 46 mal 66 Millimeter mit Schnittmarken, damit sie auch auf schmale Ordnerrücken passen. Die Schrift kann lateinische, griechische und kyrillische Zeichen, andere werden zu Fragezeichen.
+- **Rechte:** Liste und Anzahl enthalten nur Sichtbares. Zuerst stehen dort nur eigene und gemeinsame Dokumente, darunter, wie viele es noch gibt.
+
+| Adresse unter `/api`          | Zweck                                                                          |
+| ----------------------------- | ------------------------------------------------------------------------------ |
+| `GET /orte/{nummer}/inhalt`   | Was dort und darin liegt, je Seite 50, und was hingehört, aber unbestätigt ist |
+| `GET /orte/etiketten?ort=1,2` | Das PDF, höchstens 320 Etiketten in dieser Reihenfolge                         |
 
 ## Notizen
 

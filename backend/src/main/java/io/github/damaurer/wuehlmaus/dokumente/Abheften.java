@@ -34,7 +34,7 @@ public class Abheften implements Aktionsart<Abheften.Angaben> {
     public static final int HOECHSTENS = 200;
 
     /**
-     * Für Abfragen mit den Parametern {@code ich} und {@code besitzer}. Trifft dieselben Dokumente wie die Sicht
+     * Für Abfragen mit den Parametern {@code ich}, {@code besitzer} und {@code ort}. Trifft dieselben Dokumente wie die Sicht
      * {@code original_geltung}, rechnet die Regeln aber nur einmal je Ordner aus statt für jedes Dokument.
      */
     private static final String WELCHE = """
@@ -42,6 +42,7 @@ public class Abheften implements Aktionsart<Abheften.Angaben> {
              join papierart p on p.dokument_id = d.id
              left join original o on o.dokument_id = d.id
             where coalesce(o.zustand = 'unbekannt', p.auf_papier)
+              and (cast(:ort as uuid) is null or ziel.ort_id in (select orte_in(:ort)))
               and\s""" + Dokumente.SICHTBAR + " and " + Dokumente.GEHOERT;
 
     private static final String ZIEL = """
@@ -88,10 +89,16 @@ public class Abheften implements Aktionsart<Abheften.Angaben> {
 
     /** @param besitzer nur Dokumente dieser Person samt den gemeinsamen, {@code null} für alle */
     public Abheftliste liste(UUID ich, @Nullable UUID besitzer) {
+        return liste(ich, besitzer, null);
+    }
+
+    /** @param ort nur was dorthin oder in etwas darin gehört, {@code null} für überall */
+    Abheftliste liste(UUID ich, @Nullable UUID besitzer, @Nullable UUID ort) {
         List<UUID> ids = jdbc.sql(
                         ZIEL + "select d.id" + WELCHE + " order by ziel.ort, ziel.ort_id, d.nummer limit :hoechstens")
                 .param("ich", ich)
                 .param("besitzer", besitzer)
+                .param("ort", ort)
                 .param("hoechstens", HOECHSTENS)
                 .query(UUID.class)
                 .list();
@@ -99,13 +106,22 @@ public class Abheften implements Aktionsart<Abheften.Angaben> {
                 dokumente.finde(ich, ids).stream().collect(Collectors.toMap(Dokument::id, Function.identity()));
         long anzahl = ids.size() < HOECHSTENS
                 ? ids.size()
-                : offen(ich, besitzer, Instant.EPOCH, Instant.EPOCH).anzahl();
+                : offen(ich, besitzer, ort, Instant.EPOCH, Instant.EPOCH).anzahl();
         return new Abheftliste(
                 anzahl,
                 ids.stream().filter(gefunden::containsKey).map(gefunden::get).toList());
     }
 
     Offen offen(UUID ich, @Nullable UUID besitzer, Instant seit, Instant jetzt) {
+        return offen(ich, besitzer, null, seit, jetzt);
+    }
+
+    /** Wie viele Dokumente, die die Person sieht, dorthin gehören, egal wessen. */
+    long offenAn(UUID ich, UUID ort) {
+        return offen(ich, null, ort, Instant.EPOCH, Instant.EPOCH).anzahl();
+    }
+
+    private Offen offen(UUID ich, @Nullable UUID besitzer, @Nullable UUID ort, Instant seit, Instant jetzt) {
         return jdbc.sql(ZIEL + """
                         select count(*) as anzahl, coalesce(bool_or(exists (
                           select from zuordnung z
@@ -115,6 +131,7 @@ public class Abheften implements Aktionsart<Abheften.Angaben> {
                         """ + WELCHE)
                 .param("ich", ich)
                 .param("besitzer", besitzer)
+                .param("ort", ort)
                 .param("seit", seit.atOffset(ZoneOffset.UTC))
                 .param("jetzt", jetzt.atOffset(ZoneOffset.UTC))
                 .query(Offen.class)
