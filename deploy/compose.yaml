@@ -1,6 +1,6 @@
 # Nur das Frontend ist im Heimnetz erreichbar. Nach außen kommt nur der Ausgang, und er lässt nur Ziele
-# durch, die in den Einstellungen stehen. Backend, Datenbank und eingebautes Modell haben keinen eigenen
-# Weg hinaus. Einzige Ausnahme ist "modell-laden": Der Container holt beim ersten Start das Modell.
+# durch, die in den Einstellungen stehen. Backend, Datenbank und eingebaute Modelle haben keinen eigenen
+# Weg hinaus. Einzige Ausnahme ist "modell-laden": Der Container holt beim ersten Start die Modelle.
 name: wuehlmaus
 
 x-absicherung: &absicherung
@@ -10,6 +10,7 @@ x-absicherung: &absicherung
   security_opt: ['no-new-privileges:true']
 
 x-modelldatei: &modelldatei /opt/wuehlmaus/modelle/bge-m3-q8_0.gguf
+x-ersatzdatei: &ersatzdatei /opt/wuehlmaus/modelle/gemma-4-e2b-it-qat-q4_0.gguf
 
 services:
   datenbank:
@@ -60,6 +61,7 @@ services:
       WUEHLMAUS_AUSGANG_PROXY: ausgang:1080
       WUEHLMAUS_AUSGANG_ZIELE: /opt/wuehlmaus/ziele/ziele
       WUEHLMAUS_EINGEBAUTES_MODELL_ADRESSE: http://modell:8080/v1
+      WUEHLMAUS_ERSATZMODELL_ADRESSE: http://ersatzmodell:8080/v1
     volumes:
       # Bewusst kein Volume wie die Datenbank: Der Schlüssel gehört nicht in deren Sicherung.
       - ${WUEHLMAUS_SCHLUESSEL:-./schluessel}:/opt/wuehlmaus/schluessel:ro
@@ -171,7 +173,52 @@ services:
     healthcheck:
       disable: true # Das Backend sieht selbst nach und läuft auch ohne das Modell.
 
-  # Lädt das Modell einmal herunter. Hat Internet, aber keinen Zugang zu Dokumenten, Datenbank und Backend.
+  # Antwortet im Chat, wenn kein eingestelltes LLM zu gebrauchen ist, nur mit dem Prozessor.
+  ersatzmodell:
+    <<: *absicherung
+    image: wuehlmaus-modell # dasselbe Programm, nur mit einem anderen Modell
+    pull_policy: never
+    user: '10001:10001'
+    init: true
+    entrypoint:
+      - bash
+      - -c
+      - 'until [ -f "$$0" ]; do sleep 2; done; exec /app/llama-server --model "$$0" "$$@"'
+      - *ersatzdatei
+    command:
+      - --alias
+      - ersatzmodell
+      # Eine Antwort nach der anderen. Platz für 1.500 Token Fundstellen, eine lange Frage und die Antwort.
+      - --parallel
+      - '1'
+      - --ctx-size
+      - '6144'
+      - --cache-ram
+      - '0'
+      # Braucht wach rund 4,7 GB Arbeitsspeicher, schlafend unter 0,2 GB. Eine Frage weckt es in Sekunden.
+      - --sleep-idle-seconds
+      - '600'
+      # Verbietet das Zeichen, mit dem das Modell laut nachzudenken beginnt. Es tut das manchmal trotz Verbot, und
+      # für die Antwort bliebe dann kein Platz. "--reasoning off" und "reasoning_effort" genügen dafür nicht.
+      - --logit-bias
+      - 100-100
+      - --host
+      - 0.0.0.0
+      - --port
+      - '8080'
+      - --no-ui
+      - --log-verbosity # nur Warnungen und Fehler
+      - '2'
+    volumes:
+      - modelle:/opt/wuehlmaus/modelle:ro
+    tmpfs:
+      - /tmp
+    networks:
+      - modell
+    healthcheck:
+      disable: true # wie beim Modell für die Suche
+
+  # Lädt beide Modelle einmal herunter. Hat Internet, aber keinen Zugang zu Dokumenten, Datenbank und Backend.
   # Danach schläft der Container nur noch: Einen beendeten hielte "docker compose up --wait" für einen Fehler.
   modell-laden:
     <<: *absicherung
@@ -189,6 +236,9 @@ services:
       - https://huggingface.co/ggml-org/bge-m3-Q8_0-GGUF/resolve/9eba04c5d75ba5a1595e45de734d36bef4e5cb98/bge-m3-q8_0.gguf
       - aa473d51f451a22f0fcf39ba3330c14bed38a385712b1113440f69df4047a173
       - *modelldatei
+      - https://huggingface.co/google/gemma-4-E2B-it-qat-q4_0-gguf/resolve/675cff42a74c774d6cb76f76d8eacb49b48c9b93/gemma-4-E2B_q4_0-it.gguf
+      - fa401b55b07ee70a54c6dae3903c783a6e65064312529ea57175cb5f8dec6634
+      - *ersatzdatei
     volumes:
       - modelle:/opt/wuehlmaus/modelle
     tmpfs:

@@ -15,7 +15,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
 /**
- * Lädt die Datei des eingebauten Modells einmal in ihren Speicherbereich.
+ * Lädt die Dateien der eingebauten Modelle einmal in ihren Speicherbereich.
  *
  * <p>Läuft mit {@link #main} in einem eigenen Container. Nur er hat dafür Internet, und er sieht
  * weder Dokumente noch Datenbank. Kommt ohne Spring und andere Bibliotheken aus.
@@ -44,16 +44,26 @@ final class Modelldownload {
         teil = ziel.resolveSibling(ziel.getFileName() + ".teil");
     }
 
-    /** Angaben: Adresse, Prüfsumme und Zieldatei. Nach einem Fehler versucht es der Container später noch einmal. */
+    /**
+     * Angaben: je Modell Adresse, Prüfsumme und Zieldatei. Nach einem Fehler versucht es der Container später
+     * noch einmal.
+     */
     public static void main(String[] angaben) {
-        try {
-            new Modelldownload(URI.create(angaben[0]), angaben[1], Path.of(angaben[2])).lade();
-            System.out.println("Das eingebaute Modell ist da");
-        } catch (FalscherInhalt e) {
-            // Endet ohne Fehler, sonst lüde der Container dasselbe immer wieder.
-            System.err.println(e.getMessage());
-        } catch (IOException e) {
-            System.err.println("Das Laden ist unterbrochen und geht bald weiter: " + e);
+        boolean unterbrochen = false;
+        for (int i = 0; i + 2 < angaben.length; i += 3) {
+            Path ziel = Path.of(angaben[i + 2]);
+            try {
+                new Modelldownload(URI.create(angaben[i]), angaben[i + 1], ziel).lade();
+                System.out.println("Das Modell ist da: " + ziel.getFileName());
+            } catch (FalscherInhalt e) {
+                // Gilt nicht als unterbrochen, sonst lüde der Container dasselbe immer wieder.
+                System.err.println(e.getMessage());
+            } catch (IOException e) {
+                System.err.println("Das Laden ist unterbrochen und geht bald weiter: " + e);
+                unterbrochen = true;
+            }
+        }
+        if (unterbrochen) {
             System.exit(1);
         }
     }
@@ -63,7 +73,7 @@ final class Modelldownload {
         if (Files.exists(ziel)) {
             return;
         }
-        System.out.println("Das eingebaute Modell wird geladen von " + quelle);
+        System.out.println("Ein Modell wird geladen von " + quelle);
         uebertrage(Files.exists(teil) ? Files.size(teil) : 0);
         if (!sha256.equals(pruefsumme())) {
             Files.delete(teil);

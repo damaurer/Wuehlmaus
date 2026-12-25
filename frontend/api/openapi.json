@@ -3417,6 +3417,9 @@
           "eigenerText" : {
             "$ref" : "#/components/schemas/Text"
           },
+          "ersatzmodell" : {
+            "type" : "boolean"
+          },
           "erstelltAm" : {
             "type" : "string",
             "format" : "date-time"
@@ -3470,7 +3473,7 @@
             "enum" : [ "LAEUFT", "FERTIG", "ABGEBROCHEN", "GESCHEITERT" ]
           }
         },
-        "required" : [ "auftrag", "erstelltAm", "fakten", "id", "karten", "rolle", "text", "umgehaengte", "unbelegt", "zustand" ]
+        "required" : [ "auftrag", "ersatzmodell", "erstelltAm", "fakten", "id", "karten", "rolle", "text", "umgehaengte", "unbelegt", "zustand" ]
       },
       "NeueGruppe" : {
         "type" : "object",
@@ -4384,6 +4387,9 @@
         "properties" : {
           "bereit" : {
             "type" : "boolean"
+          },
+          "ersatzmodell" : {
+            "$ref" : "#/components/schemas/Text"
           },
           "hinweise" : {
             "type" : "array",

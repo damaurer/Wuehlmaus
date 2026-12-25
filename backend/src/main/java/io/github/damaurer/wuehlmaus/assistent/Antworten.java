@@ -3,7 +3,10 @@ package io.github.damaurer.wuehlmaus.assistent;
 import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Nachricht;
 import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Zustand;
+import io.github.damaurer.wuehlmaus.assistent.Grundlagen.Grundlage;
+import io.github.damaurer.wuehlmaus.assistent.Grundlagen.Lesestoff;
 import io.github.damaurer.wuehlmaus.auftraege.Chatvorrang;
+import io.github.damaurer.wuehlmaus.modelle.Ersatzmodell;
 import io.github.damaurer.wuehlmaus.modelle.Llm;
 import io.github.damaurer.wuehlmaus.modelle.LlmNichtBereit;
 import java.time.Duration;
@@ -12,8 +15,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -26,7 +36,8 @@ import org.springframework.context.SmartLifecycle;
 import org.springframework.stereotype.Component;
 
 /**
- * Lässt das LLM antworten, unabhängig davon, ob das Gerät der Person noch verbunden ist.
+ * Lässt das LLM antworten, unabhängig davon, ob das Gerät der Person noch verbunden ist. Ist keines zu
+ * gebrauchen, springt das Ersatzmodell ein.
  *
  * <p>Endet als Erstes, wenn das Backend stoppt: Der Webserver wartet sonst auf offene Verbindungen.
  */
@@ -41,9 +52,12 @@ class Antworten implements SmartLifecycle {
     /** Kleine Modelle wiederholen sich manchmal ohne Ende. */
     private static final int ZEICHEN_HOECHSTENS = 20_000;
 
+    private static final Duration NACHSEHEN = Duration.ofSeconds(1);
+
     private static final Duration GEDULD_BEIM_BEENDEN = Duration.ofSeconds(5);
 
     private static final Text UNVOLLSTAENDIG = Text.von("chat.hinweis.unvollstaendig");
+    private static final Text KEINE_ANTWORT = Text.von("chat.hinweis.keineAntwort");
     private static final Text BEENDET = Text.von("chat.hinweis.beendet");
 
     private static final String ANWEISUNG = """
@@ -63,18 +77,40 @@ class Antworten implements SmartLifecycle {
             - Auf Grüße und Fragen zu dir selbst antworte ohne Textstellen.
             """.formatted(Antwortpruefung.NICHTS_GEFUNDEN);
 
+    /**
+     * @param text leer, wenn es keinen gibt oder {@code eigenerText} an seine Stelle tritt
+     * @param eigenerText was die App selbst antwortet
+     * @param belege womit die Angaben im Text zu vergleichen sind
+     * @param bekannt Nummern daraus gelten als belegt
+     */
+    record Ergebnis(
+            String text,
+            @Nullable Text eigenerText,
+            Zustand zustand,
+            @Nullable Text hinweis,
+            boolean ersatzmodell,
+            Vorlage belege,
+            String bekannt) {}
+
     /** Schreibt das Ergebnis in die Datenbank und liefert die Nachricht, wie sie jetzt ist. */
     interface Abschluss {
-        Nachricht speichere(String text, Zustand zustand, @Nullable Text hinweis);
+        Nachricht speichere(Ergebnis ergebnis);
     }
 
+    /** Das eingestellte LLM ist ausgefallen, bevor das erste Wort kam. */
+    private static final class Ausgefallen extends RuntimeException {}
+
     private final Llm llm;
+    private final Ersatzmodell ersatzmodell;
+    private final Funktionskatalog funktionskatalog;
     private final Chatvorrang vorrang;
     private final Map<UUID, Antwortlauf> laeufe = new ConcurrentHashMap<>();
     private volatile boolean laeuft;
 
-    Antworten(Llm llm, Chatvorrang vorrang) {
+    Antworten(Llm llm, Ersatzmodell ersatzmodell, Funktionskatalog funktionskatalog, Chatvorrang vorrang) {
         this.llm = llm;
+        this.ersatzmodell = ersatzmodell;
+        this.funktionskatalog = funktionskatalog;
         this.vorrang = vorrang;
     }
 
@@ -110,19 +146,30 @@ class Antworten implements SmartLifecycle {
                 .forEach(lauf -> lauf.brichAb(null));
     }
 
-    /**
-     * Läuft bis zum Ende der Antwort und wirft nichts.
-     *
-     * @param verlauf bisherige Fragen und Antworten, zuletzt die Frage, um die es geht
-     */
-    void antworte(Antwortlauf lauf, List<Message> verlauf, Abschluss abschluss) {
+    /** Läuft bis zum Ende der Antwort und wirft nichts. */
+    void antworte(Antwortlauf lauf, Grundlage grundlage, Abschluss abschluss) {
+        if (!laeuft) {
+            lauf.brichAb(BEENDET);
+        }
+        Ergebnis ergebnis = mitLlm(lauf, grundlage.llm());
+        // Hat das LLM schon etwas geschrieben, bleibt es dabei: Mitten in einer Antwort wechselt das Modell nie.
+        if (ergebnis.zustand() == Zustand.GESCHEITERT && ergebnis.text().isEmpty() && ersatzmodell.bereit()) {
+            ergebnis = mitErsatzmodell(lauf, grundlage.ersatz()).orElse(ergebnis);
+        }
+        try {
+            lauf.beende(abschluss.speichere(ergebnis));
+        } finally {
+            vergiss(lauf);
+        }
+    }
+
+    private Ergebnis mitLlm(Antwortlauf lauf, Lesestoff lesestoff) {
         Zustand zustand = Zustand.GESCHEITERT;
         Text hinweis = null;
         try {
-            if (!laeuft) {
-                lauf.brichAb(BEENDET);
-            }
-            String schluss = lasseSchreiben(llm.modell(), lauf, verlauf);
+            ChatModel modell = llm.modell();
+            String schluss =
+                    lasseSchreiben(modell, ANWEISUNG, lesestoff, lauf, lauf::ergaenze, () -> pruefeAusfall(lauf));
             if (lauf.abgebrochen()) {
                 zustand = Zustand.ABGEBROCHEN;
                 hinweis = lauf.grund();
@@ -138,40 +185,109 @@ class Antworten implements SmartLifecycle {
             hinweis = e.text();
         } catch (RuntimeException e) {
             LOG.warn("Das LLM hat eine Antwort nicht zu Ende gebracht", e);
-            hinweis = lauf.text().isBlank() ? Text.von("chat.hinweis.keineAntwort") : UNVOLLSTAENDIG;
+            llm.pruefeGleich();
+            hinweis = lauf.text().isBlank() ? KEINE_ANTWORT : UNVOLLSTAENDIG;
         }
-        try {
-            lauf.beende(abschluss.speichere(lauf.text().strip(), zustand, hinweis));
-        } finally {
-            vergiss(lauf);
+        return new Ergebnis(
+                lauf.text().strip(), null, zustand, hinweis, false, lesestoff.vorlage(), lesestoff.bekannt());
+    }
+
+    /** Ein Rechner, der mitten in einer Anfrage ausgeht, meldet sich nicht ab. Das merkt nur, wer nachsieht. */
+    private void pruefeAusfall(Antwortlauf lauf) {
+        if (lauf.text().isEmpty() && !llm.bereit() && ersatzmodell.bereit()) {
+            throw new Ausgefallen();
         }
     }
 
-    /** @return warum das LLM aufhörte, meist {@code STOP}. Leer, wenn es das nicht sagte */
-    private static String lasseSchreiben(ChatModel modell, Antwortlauf lauf, List<Message> verlauf) {
-        List<Message> nachrichten = new ArrayList<>(verlauf);
-        nachrichten.addFirst(new SystemMessage(ANWEISUNG));
+    /**
+     * Seine Antwort erscheint erst, wenn sie vollständig und geprüft ist.
+     *
+     * @return leer, wenn auch das nichts brachte
+     */
+    private Optional<Ergebnis> mitErsatzmodell(Antwortlauf lauf, Lesestoff lesestoff) {
+        StringBuffer geschrieben = new StringBuffer();
+        Optional<Ersatzantwort> antwort = Optional.empty();
+        try {
+            lasseSchreiben(
+                    ersatzmodell.modell(Ersatzantwort.SCHEMA),
+                    Ersatzantwort.ANWEISUNG,
+                    lesestoff,
+                    lauf,
+                    geschrieben::append,
+                    () -> {});
+            if (lauf.abgebrochen()) {
+                return Optional.of(new Ergebnis(
+                        "", null, Zustand.ABGEBROCHEN, lauf.grund(), true, Vorlage.LEER, lesestoff.bekannt()));
+            }
+            antwort = Ersatzantwort.lies(geschrieben.toString(), lesestoff.vorlage(), lesestoff.auftrag())
+                    .filter(a -> a.auftrag() || !a.text().isBlank());
+        } catch (RuntimeException e) {
+            LOG.warn("Das Ersatzmodell hat nicht geantwortet", e);
+        }
+        return antwort.map(a -> new Ergebnis(
+                a.text(),
+                a.auftrag() ? funktionskatalog.rueckfrage() : null,
+                Zustand.FERTIG,
+                a.hinweis(),
+                true,
+                a.belege(),
+                lesestoff.bekannt() + "\n" + a.gerechnet()));
+    }
+
+    /**
+     * @param schreibe bekommt jedes Stück der Antwort
+     * @param nachsehen läuft währenddessen immer wieder. Eine Ausnahme daraus beendet das Warten
+     * @return warum das Modell aufhörte, meist {@code STOP}. Leer, wenn es das nicht sagte
+     */
+    private static String lasseSchreiben(
+            ChatModel modell,
+            String anweisung,
+            Lesestoff lesestoff,
+            Antwortlauf lauf,
+            Consumer<String> schreibe,
+            Runnable nachsehen) {
+        List<Message> nachrichten = new ArrayList<>(lesestoff.nachrichten());
+        nachrichten.addFirst(new SystemMessage(anweisung));
         AtomicReference<String> schluss = new AtomicReference<>("");
+        AtomicInteger zeichen = new AtomicInteger();
+        CompletableFuture<Void> geschrieben = new CompletableFuture<>();
+        lauf.abbruch().thenRun(() -> geschrieben.complete(null));
         modell.stream(new Prompt(nachrichten))
                 .timeout(PAUSE_HOECHSTENS)
-                // Die Verbindung zum LLM lässt sich nur aus dem Thread sauber trennen, der daraus liest. Deshalb
+                // Die Verbindung zum Modell lässt sich nur aus dem Thread sauber trennen, der daraus liest. Deshalb
                 // endet sie erst mit dem nächsten Wort, die Antwort dagegen sofort.
-                .takeWhile(teil -> !lauf.abgebrochen())
+                .takeWhile(teil -> !geschrieben.isDone())
                 .subscribe(
                         teil -> {
-                            lauf.ergaenze(text(teil));
+                            String text = text(teil);
+                            schreibe.accept(text);
                             String grund = schluss(teil);
                             if (grund != null && !grund.isBlank()) {
                                 schluss.set(grund);
                             }
-                            if (lauf.text().length() > ZEICHEN_HOECHSTENS) {
+                            if (zeichen.addAndGet(text.length()) > ZEICHEN_HOECHSTENS) {
                                 lauf.brichAb(Text.von("chat.hinweis.zuLang"));
                             }
                         },
-                        fehler -> lauf.geschrieben().completeExceptionally(fehler),
-                        () -> lauf.geschrieben().complete(null));
-        lauf.geschrieben().join();
-        return schluss.get();
+                        geschrieben::completeExceptionally,
+                        () -> geschrieben.complete(null));
+        try {
+            while (true) {
+                try {
+                    geschrieben.get(NACHSEHEN.toMillis(), TimeUnit.MILLISECONDS);
+                    return schluss.get();
+                } catch (TimeoutException e) {
+                    nachsehen.run();
+                }
+            }
+        } catch (ExecutionException e) {
+            throw new CompletionException(e.getCause());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new CompletionException(e);
+        } finally {
+            geschrieben.cancel(false);
+        }
     }
 
     private static @Nullable String schluss(ChatResponse teil) {

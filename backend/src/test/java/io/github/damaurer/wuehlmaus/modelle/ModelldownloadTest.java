@@ -105,6 +105,19 @@ class ModelldownloadTest {
         assertThat(ordner).isEmptyDirectory();
     }
 
+    @Test
+    void laedtMehrereAuchWennEinesFalschIst() throws Exception {
+        String summe =
+                HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(INHALT));
+        String quelle = "http://127.0.0.1:" + server.getAddress().getPort() + "/modell.gguf";
+        Path falsch = ordner.resolve("falsch.gguf");
+
+        Modelldownload.main(new String[] {quelle, "00".repeat(32), falsch.toString(), quelle, summe, ziel.toString()});
+
+        assertThat(ziel).hasBinaryContent(INHALT);
+        assertThat(falsch).doesNotExist();
+    }
+
     private void brichAb() {
         sendetHoechstens = 200_000;
         assertThatIOException().isThrownBy(download::lade);

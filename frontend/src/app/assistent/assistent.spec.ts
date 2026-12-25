@@ -572,4 +572,24 @@ describe('Assistent', () => {
       expect.stringContaining('gehört Max und Erika'),
     ]);
   });
+
+  it('sagt, dass das Ersatzmodell antwortet, solange es das tut', async () => {
+    await oeffne('/assistent?gespraech=g1');
+    await beantworte('GET', '/api/gespraeche/g1', gespraech);
+    const aktiv = 'Ersatzmodell aktiv: Es ist kein LLM eingestellt.';
+    const zustand = { bereit: true, hinweise: [] };
+    await beantworte('GET', '/api/zustand', { ...zustand, ersatzmodell: wortlaut(aktiv) });
+    expect(text('.ersatz')).toEqual([aktiv]);
+    expect(text('li .neben')).not.toContain('Diese Antwort kommt vom Ersatzmodell.');
+
+    const antwort = { ...offen, zustand: 'FERTIG', text: 'Am 3. März.', ersatzmodell: true };
+    Strom.alle[0].schicke('ende', antwort);
+    await zeichne();
+    expect(text('li .neben')).toContain('Diese Antwort kommt vom Ersatzmodell.');
+
+    // Nach jeder Antwort sieht die Seite nach, ob das LLM zurück ist.
+    await beantworte('GET', '/api/zustand', zustand);
+    expect(text('.ersatz')).toEqual([]);
+    expect(text('li .neben')).toContain('Diese Antwort kommt vom Ersatzmodell.');
+  });
 });

@@ -11,10 +11,12 @@ import io.github.damaurer.wuehlmaus.suche.Suche;
 import io.github.damaurer.wuehlmaus.suche.Suche.Marke;
 import io.github.damaurer.wuehlmaus.suche.Suche.Treffer;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -51,7 +53,30 @@ class Grundlagen {
 
     private static final int MINDESTENS = 2_500;
 
+    /** Rund 1.500 Token. Mit mehr verliert das Ersatzmodell den Überblick und braucht zu lange. */
+    private static final int ERSATZ_STELLEN = 3_750;
+
+    /** Reicht für die vorige Runde. Worum es bei einer Nachfrage geht, sagt schon die App. */
+    private static final int ERSATZ_VERLAUF = 1_000;
+
     private static final DateTimeFormatter TAG = DateTimeFormatter.ofPattern("dd.MM.yyyy");
+
+    private static final List<String> MONATE = List.of(
+            "januar",
+            "februar",
+            "märz",
+            "april",
+            "mai",
+            "juni",
+            "juli",
+            "august",
+            "september",
+            "oktober",
+            "november",
+            "dezember");
+
+    private static final Pattern MONATSENDE = Pattern.compile(
+            "\\bEnde (" + String.join("|", MONATE) + ") (\\d{4})\\b", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
     /** Hier ist nichts zu suchen, auch wenn „Danke“ in manchem Brief steht. */
     private static final Pattern NUR_HOEFLICH = Pattern.compile(
@@ -63,16 +88,23 @@ class Grundlagen {
     record Runde(UUID antwort, String frage, String text, List<Marke> unbelegt) {}
 
     /**
-     * @param karten die gefundenen Dokumente, ihre Nummern sind die der Vorlage
-     * @param nachrichten für das LLM, zuletzt die Frage mit den Textstellen
+     * Was ein Modell zu lesen bekommt.
+     *
+     * @param auftrag wonach gesucht ist, fehlt bei einem Gruß
+     * @param nachrichten zuletzt die Frage mit den Textstellen
      * @param bekannt Nummern daraus gelten in der Antwort als belegt
+     */
+    record Lesestoff(Vorlage vorlage, @Nullable Suchauftrag auftrag, List<Message> nachrichten, String bekannt) {}
+
+    /**
+     * @param karten die gefundenen Dokumente, ihre Nummern sind die der Vorlagen
+     * @param ersatz kürzer, für das Ersatzmodell
      * @param gesucht fehlt, wenn es nichts zu suchen gab
      */
     record Grundlage(
             List<Karte> karten,
-            Vorlage vorlage,
-            List<Message> nachrichten,
-            String bekannt,
+            Lesestoff llm,
+            Lesestoff ersatz,
             @Nullable Gesucht gesucht) {}
 
     private final JdbcClient jdbc;
@@ -105,6 +137,7 @@ class Grundlagen {
                     ? List.of()
                     : suche.passende(ich, deutung.ohneNamen(auftrag), auftrag.bei(), auftrag.jahre(), DOKUMENTE);
             Vorlage vorlage = Vorlage.aus(treffer, Math.min(STELLEN_HOECHSTENS, zeichen));
+            Vorlage fuerErsatz = Vorlage.aus(treffer, ERSATZ_STELLEN);
             int rest = zeichen - vorlage.alles().length();
             List<Runde> runden = letzte(frueher, Math.min(VERLAUF_HOECHSTENS, rest));
             // Erst merken, dann verwenden: Sonst ließe sich eine Antwort aus einem Dokument nicht mehr sperren.
@@ -117,15 +150,32 @@ class Grundlagen {
                     .list();
             return new Grundlage(
                     speichere(antwort, treffer),
-                    vorlage,
-                    nachrichten(ich, frage, kontext(auftrag, gesucht, vorlage), vorlage, runden),
-                    bekannt(frage, runden),
+                    lesestoff(ich, frage, auftrag, kontext(auftrag, gesucht, vorlage), vorlage, runden),
+                    lesestoff(
+                            ich,
+                            frage,
+                            auftrag,
+                            kontext(auftrag, gesucht, fuerErsatz) + monatsende(auftrag),
+                            fuerErsatz,
+                            letzte(runden, ERSATZ_VERLAUF)),
                     gesucht);
         } catch (RuntimeException e) {
             LOG.warn("Zu einer Frage ließen sich keine Dokumente suchen", e);
-            return new Grundlage(
-                    List.of(), Vorlage.LEER, List.of(new UserMessage(frage)), bekannt(frage, List.of()), null);
+            Lesestoff nurFrage =
+                    new Lesestoff(Vorlage.LEER, null, List.of(new UserMessage(frage)), bekannt(frage, List.of()));
+            return new Grundlage(List.of(), nurFrage, nurFrage, null);
         }
+    }
+
+    private Lesestoff lesestoff(
+            UUID ich,
+            String frage,
+            @Nullable Suchauftrag auftrag,
+            String kontext,
+            Vorlage vorlage,
+            List<Runde> runden) {
+        return new Lesestoff(
+                vorlage, auftrag, nachrichten(ich, frage, kontext, vorlage, runden), bekannt(frage, runden));
     }
 
     Fragedeutung deutung(UUID ich) {
@@ -248,6 +298,27 @@ class Grundlagen {
                         .distinct()
                         .collect(Collectors.joining(", "));
         return fehlt.isEmpty() ? "" : "\n\nHinweis der App: In keiner Textstelle steht " + fehlt + ".";
+    }
+
+    /** Das Ersatzmodell nimmt sonst für Ende September gern den Kontostand vom 1. September. */
+    static String monatsende(@Nullable Suchauftrag auftrag) {
+        return auftrag == null
+                ? ""
+                : MONATSENDE
+                        .matcher(auftrag.text())
+                        .results()
+                        .map(monat -> "\n\n%s ist der %s."
+                                .formatted(
+                                        monat.group(),
+                                        YearMonth.of(
+                                                        Integer.parseInt(monat.group(2)),
+                                                        MONATE.indexOf(monat.group(1)
+                                                                        .toLowerCase(Locale.GERMAN))
+                                                                + 1)
+                                                .atEndOfMonth()
+                                                .format(TAG)))
+                        .distinct()
+                        .collect(Collectors.joining());
     }
 
     /** Zahlen, die in einer früheren Antwort nicht belegt waren, sind es auch jetzt nicht. */

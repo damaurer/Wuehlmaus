@@ -123,10 +123,14 @@ final class Verbindung {
 
     /** {@code stream} benutzt den Client für fortlaufende Antworten, {@code call} den anderen. */
     ChatModel chatModell(boolean zusatzangaben) {
+        return chatModell(angaben(zusatzangaben).build());
+    }
+
+    ChatModel chatModell(OpenAiChatOptions angaben) {
         return OpenAiChatModel.builder()
                 .openAiClient(client)
                 .openAiClientAsync(asyncClient)
-                .options(angaben(zusatzangaben).build())
+                .options(angaben)
                 .build();
     }
 

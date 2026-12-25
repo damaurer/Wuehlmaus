@@ -15,6 +15,7 @@ import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.assistent.Antwortlauf.Stand;
 import io.github.damaurer.wuehlmaus.assistent.Funktionskatalog.Ergebnis;
 import io.github.damaurer.wuehlmaus.assistent.Grundlagen.Grundlage;
+import io.github.damaurer.wuehlmaus.assistent.Grundlagen.Lesestoff;
 import io.github.damaurer.wuehlmaus.assistent.Grundlagen.Runde;
 import io.github.damaurer.wuehlmaus.assistent.Sprungziel.Sprung;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
@@ -66,6 +67,8 @@ public class Gespraeche {
 
     private static final int FRAGE_HOECHSTENS = 4000;
     private static final int TITEL_HOECHSTENS = 80;
+
+    private static final Lesestoff LEER = new Lesestoff(Vorlage.LEER, null, List.of(), "");
 
     private static final Text NICHT_MEHR_VERFUEGBAR = Text.von("chat.hinweis.nichtMehrVerfuegbar");
 
@@ -143,6 +146,7 @@ public class Gespraeche {
      *     Datenbank
      * @param umgehaengte Nummern in {@code text}, von denen jemand gesagt hat, dass sie anderen gehören als denen,
      *     nach denen gefragt war
+     * @param ersatzmodell das Ersatzmodell hat geantwortet, nicht das eingestellte LLM
      */
     public record Nachricht(
             UUID id,
@@ -160,7 +164,8 @@ public class Gespraeche {
             @Nullable Aktionskarte aktion,
             @Nullable Sprung sprung,
             List<Faktantwort> fakten,
-            List<Faktangabe> umgehaengte) {}
+            List<Faktangabe> umgehaengte,
+            boolean ersatzmodell) {}
 
     /**
      * @param weiterer nicht die Antwort selbst, etwa ein älterer Wert
@@ -268,9 +273,10 @@ public class Gespraeche {
                     lauf[0].zeige(grundlage.karten());
                     antworten.antworte(
                             lauf[0],
-                            grundlage.nachrichten(),
-                            (inhalt, zustand, hinweis) -> mitUmgehaengten(
-                                    ich, ergebnis.id(), speichere(antwort, inhalt, zustand, hinweis, grundlage)));
+                            grundlage,
+                            fertig -> fertig.eigenerText() == null
+                                    ? mitUmgehaengten(ich, ergebnis.id(), speichere(antwort, fertig, grundlage))
+                                    : frageZurueck(ich, ergebnis.id(), antwort.id(), fertig.eigenerText()));
                     return null;
                 });
             } finally {
@@ -330,10 +336,9 @@ public class Gespraeche {
             LOG.error("Ein Auftrag aus dem Chat ist gescheitert", e);
             lauf.beende(speichere(
                     antwort,
-                    "",
-                    Zustand.GESCHEITERT,
-                    Text.von("fehler.unbekannt"),
-                    new Grundlage(List.of(), Vorlage.LEER, List.of(), "", null)));
+                    new Antworten.Ergebnis(
+                            "", null, Zustand.GESCHEITERT, Text.von("fehler.unbekannt"), false, Vorlage.LEER, ""),
+                    new Grundlage(List.of(), LEER, LEER, null)));
         }
         return true;
     }
@@ -482,10 +487,11 @@ public class Gespraeche {
     }
 
     /** Vergleicht die Antwort vorher mit den Textstellen, auch wenn sie nicht vollständig ist. */
-    private Nachricht speichere(
-            Nachricht antwort, String text, Zustand zustand, @Nullable Text hinweis, Grundlage grundlage) {
+    private Nachricht speichere(Nachricht antwort, Antworten.Ergebnis ergebnis, Grundlage grundlage) {
         Antwortpruefung pruefung =
-                Antwortpruefung.pruefe(text.replace("\0", ""), grundlage.vorlage(), grundlage.bekannt());
+                Antwortpruefung.pruefe(ergebnis.text().replace("\0", ""), ergebnis.belege(), ergebnis.bekannt());
+        Zustand zustand = ergebnis.zustand();
+        Text hinweis = ergebnis.hinweis();
         Nachricht fertig = new Nachricht(
                 antwort.id(),
                 antwort.rolle(),
@@ -508,12 +514,13 @@ public class Gespraeche {
                 null,
                 null,
                 List.of(),
-                List.of());
+                List.of(),
+                ergebnis.ersatzmodell());
         try {
             transaktion.executeWithoutResult(status -> {
                 jdbc.sql("""
                                 update nachricht set text = :text, zustand = :zustand, hinweis = :hinweis::jsonb,
-                                       beleglage = :beleglage, unbelegt = :unbelegt
+                                       beleglage = :beleglage, unbelegt = :unbelegt, ersatzmodell = :ersatzmodell
                                  where id = :id
                                 """)
                         .param("text", fertig.text())
@@ -525,6 +532,7 @@ public class Gespraeche {
                                 fertig.unbelegt().stream()
                                         .flatMap(marke -> Stream.of(marke.anfang(), marke.ende()))
                                         .toArray(Integer[]::new))
+                        .param("ersatzmodell", fertig.ersatzmodell())
                         .param("id", antwort.id())
                         .update();
                 jdbc.sql("update nachricht_dokument set quelle = true where nachricht_id = ? and nr = any (?)")
@@ -550,8 +558,24 @@ public class Gespraeche {
                     null,
                     null,
                     List.of(),
-                    List.of());
+                    List.of(),
+                    fertig.ersatzmodell());
         }
+    }
+
+    /** Statt einer Antwort. Was die App vorher gesucht hat, gehört dann nicht dazu. */
+    private Nachricht frageZurueck(UUID ich, UUID gespraech, UUID antwort, Text rueckfrage) {
+        transaktion.executeWithoutResult(status -> {
+            jdbc.sql("delete from nachricht_dokument where nachricht_id = ?")
+                    .param(antwort)
+                    .update();
+            jdbc.sql("""
+                            update nachricht set text = ?, zustand = 'fertig', auftrag = true, ersatzmodell = true,
+                                   gesucht = null, gesucht_bei = null
+                             where id = ?
+                            """).params(json.writeValueAsString(rueckfrage), antwort).update();
+        });
+        return finde(ich, gespraech, antwort);
     }
 
     private Nachricht finde(UUID ich, UUID gespraech, UUID nachricht) {
@@ -585,7 +609,8 @@ public class Gespraeche {
                                 n.aktion(),
                                 n.sprung(),
                                 n.fakten(),
-                                n.umgehaengte())
+                                n.umgehaengte(),
+                                n.ersatzmodell())
                         : n)
                 .toList();
     }
@@ -593,6 +618,7 @@ public class Gespraeche {
     private List<Nachricht> ausDatenbank(UUID ich, UUID gespraech) {
         List<Nachricht> nachrichten = jdbc.sql("""
                         select n.id, n.rolle, n.zustand, n.hinweis, n.erstellt_am, n.beleglage, n.unbelegt, n.auftrag,
+                               n.ersatzmodell,
                                n.sprung,
                                nachrichtentext(n.id) as text, n.gesucht, coalesce(n.gesucht_bei, '{}') as gesucht_bei,
                                array(select p.name from person p where p.id = any (n.gesucht_bei)
@@ -635,7 +661,8 @@ public class Gespraeche {
                         zurAktion.get(n.id()),
                         n.sprung(),
                         fakten.getOrDefault(n.id(), List.of()),
-                        umgehaengte.getOrDefault(n.id(), List.of())))
+                        umgehaengte.getOrDefault(n.id(), List.of()),
+                        n.ersatzmodell()))
                 .toList();
     }
 
@@ -766,7 +793,8 @@ public class Gespraeche {
                         n.aktion(),
                         n.sprung(),
                         n.fakten(),
-                        umgehaengte);
+                        umgehaengte,
+                        n.ersatzmodell());
     }
 
     /** Siehe {@link Auftrag#genannte}. Nach einer Antwort des LLM ist nicht mehr klar, was gemeint wäre. */
@@ -855,7 +883,8 @@ public class Gespraeche {
                     null,
                     null,
                     List.of(),
-                    List.of());
+                    List.of(),
+                    zeile.getBoolean("ersatzmodell"));
         }
         boolean eigener = rolle == Rolle.WUEHLMAUS && zeile.getBoolean("auftrag");
         String lage = zeile.getString("beleglage");
@@ -878,7 +907,8 @@ public class Gespraeche {
                 null,
                 Sprungziel.aus(zeile.getString("sprung")),
                 List.of(),
-                List.of());
+                List.of(),
+                zeile.getBoolean("ersatzmodell"));
     }
 
     private static Instant zeit(ResultSet zeile, String spalte) throws SQLException {

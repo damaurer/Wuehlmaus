@@ -43,6 +43,9 @@
     @for (hinweis of hinweise(); track $index) {
       <p class="hinweis">{{ t(hinweis) }}</p>
     }
+    @if (ersatzmodell(); as aktiv) {
+      <p>{{ t(aktiv) }}</p>
+    }
     <button type="button" app-knopf (click)="zustand.reload()">
       {{ t('zustand.erneutPruefen') }}
     </button>
