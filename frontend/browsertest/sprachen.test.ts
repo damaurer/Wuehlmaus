@@ -230,7 +230,21 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
           ende: 5,
         },
       });
-      const fristen = { anzahl: 9, fristen: [frist('ZAHLUNG', -2), frist('KUENDIGUNG', 3)] };
+      const einspruch = {
+        ...frist('EINSPRUCH', 20),
+        rechenweg: {
+          bescheid: '2026-02-05',
+          elektronisch: true,
+          bekanntgabe: '2026-02-09',
+          kalendertag: '2026-03-02',
+          zweifel: ['UNGEPRUEFT', 'MEHRERE_TAGE', 'BEREITSTELLUNG_FEHLT', 'BUNDESLAND_FEHLT'],
+          rechtsstand: '2026-12-25',
+        },
+      };
+      const fristen = {
+        anzahl: 9,
+        fristen: [frist('ZAHLUNG', -2), frist('KUENDIGUNG', 3), einspruch],
+      };
       const bereiche = ['RECHNUNGEN', 'KUENDIGUNGEN', 'ABHEFTEN'].map((art) => ({
         art,
         anzahl: 2,
@@ -241,10 +255,12 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
       await page.route('**/api/fristen?*', (route) => route.fulfill({ json: fristen }));
       for (const adresse of ['', '/fristen', '/rechnungen', '/vertraege']) {
         await page.goto(`/ueberblick${adresse}?wer=alle`);
-        await expect(page.locator('app-fristenliste li')).toHaveCount(2);
+        await expect(page.locator('app-fristenliste > ul > li')).toHaveCount(3);
         // Der Ausschnitt lädt erst, wenn seine Stelle zu sehen ist. Am Handy liegt sie weiter unten.
         await page.locator('app-fristenliste .knoepfe').first().scrollIntoViewIfNeeded();
         await expect(page.locator('app-fristenliste app-faktkarte').first()).toBeVisible();
+        await page.locator('app-einspruch > button').click();
+        await expect(page.locator('app-einspruch input[type=date]')).toBeVisible();
         await istBenutzbar(page, code, richtung);
       }
       await page.unrouteAll();
