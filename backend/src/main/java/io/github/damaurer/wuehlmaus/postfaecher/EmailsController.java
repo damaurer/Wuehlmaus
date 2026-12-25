@@ -41,6 +41,9 @@ class EmailsController {
      * @param ausgelassen Anhänge, deren Format die Wühlmaus nicht liest. Sie stecken noch in der Originalnachricht
      * @param original ob die Person die Originalnachricht herunterladen darf. Das darf nur, wem das Postfach gehört,
      *     denn darin können noch andere Anhänge stecken
+     * @param postfach das eigene Postfach, solange es verbunden ist
+     * @param adresse die des Absenders. Fehlt wie {@code postfach}, wenn die Person dazu keine Regel festlegen kann
+     * @param absenderEinlesen welche Regel sie für den Absender festgelegt hat
      */
     record Email(
             UUID id,
@@ -48,7 +51,10 @@ class EmailsController {
             @Nullable String betreff,
             @Nullable Instant gesendetAm,
             int ausgelassen,
-            boolean original) {}
+            boolean original,
+            @Nullable UUID postfach,
+            @Nullable String adresse,
+            @Nullable Boolean absenderEinlesen) {}
 
     private record Datei(
             String pfad, long groesse, @Nullable String betreff) {}
@@ -67,7 +73,10 @@ class EmailsController {
     @GetMapping
     List<Email> alle(@AuthenticationPrincipal Angemeldet ich, @PathVariable long nummer) {
         return jdbc.sql("""
-                        select e.*, e.person_id = :ich as original from email e
+                        select e.*, e.person_id = :ich as original, q.id as postfach, r.einlesen as regel from email e
+                          left join quelle q on q.id = e.postfach_id and q.person_id = :ich and q.getrennt_am is null
+                                                and e.adresse is not null
+                          left join absenderregel r on r.postfach_id = q.id and r.adresse = e.adresse
                          where (e.person_id = :ich or not e.nur_fuer_mich)
                            and exists (select from email_dokument where email_id = e.id and dokument_id = :dokument)
                          order by e.gesendet_am desc nulls last, e.id
@@ -76,13 +85,17 @@ class EmailsController {
                 .param("dokument", dokumente.finde(ich.id(), nummer).id())
                 .query((satz, zeile) -> {
                     var am = satz.getObject("gesendet_am", OffsetDateTime.class);
+                    UUID postfach = satz.getObject("postfach", UUID.class);
                     return new Email(
                             satz.getObject("id", UUID.class),
                             satz.getString("absender"),
                             satz.getString("betreff"),
                             am == null ? null : am.toInstant(),
                             satz.getInt("ausgelassen"),
-                            satz.getBoolean("original"));
+                            satz.getBoolean("original"),
+                            postfach,
+                            postfach == null ? null : satz.getString("adresse"),
+                            satz.getObject("regel", Boolean.class));
                 })
                 .list();
     }

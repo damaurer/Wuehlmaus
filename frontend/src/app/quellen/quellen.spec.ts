@@ -50,6 +50,7 @@ describe('Quellen', () => {
     nurFuerMich: true,
     laeuft: false,
     zuGross: 0,
+    uebersprungen: 3,
   };
 
   async function starte(
@@ -205,6 +206,10 @@ describe('Quellen', () => {
       postfaecher: [angaben],
     });
     expect(zeilen()[3]).toContain('Dokumente daraus siehst nur du.');
+    expect(zeilen()[3]).toContain('3 E-Mails übersprungen');
+    expect(seite.querySelector('app-postfach-abschnitt a')?.getAttribute('href')).toBe(
+      '/quellen/uebersprungen?postfach=q4',
+    );
     expect(seite.querySelectorAll('[role=switch]')).toHaveLength(1);
     await klicke('erika@example.org jetzt abrufen');
     http.expectOne({ method: 'POST', url: '/api/postfaecher/q4/abruf' }).flush(null);

@@ -3,6 +3,7 @@ package io.github.damaurer.wuehlmaus.postfaecher;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Auftrag;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Fehler;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Fehlerart;
+import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Gewuenscht;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Kopf;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Ordnerstand;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Verschluesselung;
@@ -15,6 +16,7 @@ import jakarta.mail.MessagingException;
 import jakarta.mail.Session;
 import jakarta.mail.UIDFolder;
 import jakarta.mail.search.ComparisonTerm;
+import jakarta.mail.search.MessageIDTerm;
 import jakarta.mail.search.ReceivedDateTerm;
 import java.io.BufferedOutputStream;
 import java.io.DataInputStream;
@@ -48,6 +50,7 @@ import javax.net.ssl.SSLSocketFactory;
 import org.eclipse.angus.mail.imap.IMAPFolder;
 import org.eclipse.angus.mail.imap.IMAPMessage;
 import org.eclipse.angus.mail.imap.IMAPStore;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Ein einzelner Abruf im {@link Abholer}.
@@ -58,6 +61,7 @@ import org.eclipse.angus.mail.imap.IMAPStore;
 final class Postfachleser {
 
     private static final int GEDULD_MILLIS = 60_000;
+    private static final int NACHRICHT_ID_HOECHSTENS = 1000;
 
     /** Manche Server nennen den Zweck eines Ordners nicht. Dann bleibt nur der Name, auch in den Sprachen der Anbieter. */
     private static final Pattern UNGELESEN = Pattern.compile(
@@ -136,6 +140,7 @@ final class Postfachleser {
             if (auftrag.nurPruefen()) {
                 return;
             }
+            holeGewuenschte(postfach);
             for (Folder einer : ordner) {
                 lies((IMAPFolder) einer);
             }
@@ -193,15 +198,85 @@ final class Postfachleser {
         return bekannt || UNGELESEN.matcher(name.strip()).matches();
     }
 
-    private void lies(IMAPFolder ordner) throws MessagingException, IOException {
+    /** Erst dort, wo sie zuletzt lagen, dann überall, auch in Spam und Papierkorb. */
+    private void holeGewuenschte(IMAPStore postfach) throws MessagingException, IOException {
+        List<Gewuenscht> offene = new ArrayList<>(auftrag.gewuenschte());
+        for (String name : offene.stream()
+                .map(gewuenscht -> gewuenscht.fundort().name())
+                .distinct()
+                .toList()) {
+            hole((IMAPFolder) postfach.getFolder(name), offene, Postfachleser::amFundort);
+        }
+        for (Folder ordner :
+                offene.isEmpty() ? new Folder[0] : postfach.getDefaultFolder().list("*")) {
+            if (!offene.isEmpty() && (ordner.getType() & Folder.HOLDS_MESSAGES) != 0) {
+                hole((IMAPFolder) ordner, offene, Postfachleser::nachId);
+            }
+        }
+        for (Gewuenscht verschwunden : offene) {
+            aus.writeByte(Abrufsprache.NICHT_GEFUNDEN);
+            Abrufsprache.schreibe(aus, verschwunden);
+        }
+        aus.flush();
+    }
+
+    private interface Suche {
+        Message[] finde(IMAPFolder ordner, Gewuenscht gewuenscht) throws MessagingException;
+    }
+
+    /** @param offene ohne die, die hier liegen */
+    private void hole(IMAPFolder ordner, List<Gewuenscht> offene, Suche suche) throws MessagingException, IOException {
+        if (!oeffne(ordner)) {
+            return;
+        }
+        try {
+            for (Gewuenscht gewuenscht : List.copyOf(offene)) {
+                for (Message gefunden : suche.finde(ordner, gewuenscht)) {
+                    if (gefunden != null && schluessel((IMAPMessage) gefunden).equals(gewuenscht.schluessel())) {
+                        gibWeiter(
+                                (IMAPMessage) gefunden,
+                                new Ordnerstand(
+                                        ordner.getFullName(), ordner.getUIDValidity(), ordner.getUID(gefunden)));
+                        offene.remove(gewuenscht);
+                        break;
+                    }
+                }
+            }
+        } finally {
+            ordner.close(false);
+        }
+    }
+
+    private static Message[] amFundort(IMAPFolder ordner, Gewuenscht gewuenscht) throws MessagingException {
+        Ordnerstand fundort = gewuenscht.fundort();
+        return fundort.name().equals(ordner.getFullName()) && fundort.gueltigkeit() == ordner.getUIDValidity()
+                ? new Message[] {ordner.getMessageByUID(fundort.letzteUid())}
+                : new Message[0];
+    }
+
+    private static Message[] nachId(IMAPFolder ordner, Gewuenscht gewuenscht) throws MessagingException {
+        return gewuenscht.nachrichtId() == null
+                ? new Message[0]
+                : ordner.search(new MessageIDTerm(gewuenscht.nachrichtId()));
+    }
+
+    /** @return ob es ihn noch gibt */
+    private static boolean oeffne(IMAPFolder ordner) throws MessagingException {
         try {
             ordner.open(Folder.READ_ONLY);
+            return true;
         } catch (MessagingException e) {
             // Gerade gelöscht oder umbenannt. Fehlt die ganze Verbindung, scheitert auch der nächste.
             if (ordner.getStore().isConnected()) {
-                return;
+                return false;
             }
             throw e;
+        }
+    }
+
+    private void lies(IMAPFolder ordner) throws MessagingException, IOException {
+        if (!oeffne(ordner)) {
+            return;
         }
         try {
             long gueltigkeit = ordner.getUIDValidity();
@@ -275,8 +350,10 @@ final class Postfachleser {
                 aus,
                 new Kopf(
                         schluessel(nachricht),
+                        nachrichtId(nachricht),
                         stand,
                         Nachrichtenteile.absender(nachricht),
+                        Nachrichtenteile.adresse(nachricht),
                         Nachrichtenteile.betreff(nachricht),
                         gesendet == null ? null : gesendet.toInstant(),
                         nachricht.getSizeLong()));
@@ -305,6 +382,12 @@ final class Postfachleser {
         } finally {
             Files.deleteIfExists(original);
         }
+    }
+
+    /** Sehr lange sind nur Unfug. */
+    private static @Nullable String nachrichtId(IMAPMessage nachricht) throws MessagingException {
+        String id = nachricht.getMessageID();
+        return id == null || id.length() > NACHRICHT_ID_HOECHSTENS ? null : Nachrichtenteile.sauber(id, id.length());
     }
 
     /**

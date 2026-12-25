@@ -520,6 +520,12 @@ postfach_stand() { # Anzahl und ungelesene
   curl -sS --max-time 10 --user "$anmeldung" --request 'STATUS INBOX (MESSAGES UNSEEN)' \
     "imap://$post:3143" | tr -d '\r'
 }
+schicke_werbung() {
+  printf '%s\r\n' 'From: Laden <neues@example.com>' 'To: erika@example.org' 'Subject: Neues im Herbst' \
+    'List-Unsubscribe: <https://example.com/ab>' 'Message-ID: <werbung@example.com>' '' 'Bunte Schuhe' |
+    curl -sS --max-time 10 --mail-from neues@example.com --mail-rcpt erika@example.org \
+      --upload-file - "smtp://$post:3025" || fehler 'Der erfundene Mailserver nimmt keine Werbung an.'
+}
 schicke() { # Betreff; mit einem PDF und einem Bild, das ein fremder Server nachladen ließe
   {
     printf '%s\n' 'From: Stadtwerke <rechnung@example.com>' 'To: erika@example.org' "Subject: $1" \
@@ -552,6 +558,7 @@ ENDE
 compose --file compose.yaml --file "$zertifikat/compose.yaml" up --no-build --no-deps --wait abholer ||
   fehler 'Der Abholer startet nicht neu.'
 [ "$(verbinde)" = 204 ] || fehler 'Ein Postfach lässt sich nicht verbinden.'
+schicke_werbung
 schicke 'Deine Rechnung'
 postfach_vorher=$(postfach_stand)
 rufe_ab() {
@@ -562,12 +569,22 @@ rufe_ab
 warte_auf_quelle postfach 'Aus einer E-Mail entsteht kein Dokument.'
 rufe_ab
 sleep 15 # Der zweite Abruf ist jetzt sicher vorbei.
-[ "$(sql "SELECT string_agg(betreff, ',') FROM email WHERE betreff IS NOT NULL")" = 'Deine Rechnung' ] ||
+[ "$(sql "SELECT string_agg(betreff, ',') FROM email WHERE ergebnis = 'aufgenommen'")" = 'Deine Rechnung' ] ||
   fehler 'Eine E-Mail fehlt oder kommt doppelt.'
 [ "$(aus_quelle postfach)" = 1 ] || fehler 'Eine E-Mail wird zweimal eingelesen.'
-grep -q 'MESSAGES 1 UNSEEN 1' <<<"$postfach_vorher" || fehler "Die Gegenprobe scheitert, im Postfach steht: $postfach_vorher"
+uebersprungen=/api/postfaecher/$(sql 'SELECT id FROM postfach')/uebersprungen
+angemeldet -f "$adresse$uebersprungen" | grep -q '"betreff":"Neues im Herbst".*"grund":"NEWSLETTER"' ||
+  fehler 'Werbung steht nicht in der Liste der übersprungenen E-Mails.'
+[ "$(sende POST "$uebersprungen/$(sql 'SELECT id FROM email WHERE uid IS NOT NULL')/einlesen" '')" = 204 ] ||
+  fehler 'Eine übersprungene E-Mail lässt sich nicht doch einlesen.'
+for _ in {1..60}; do
+  [ "$(aus_quelle postfach)" = 2 ] && break
+  sleep 1
+done
+[ "$(aus_quelle postfach)" = 2 ] || fehler 'Eine übersprungene E-Mail wird auch auf Wunsch nicht eingelesen.'
+grep -q 'MESSAGES 2 UNSEEN 2' <<<"$postfach_vorher" || fehler "Die Gegenprobe scheitert, im Postfach steht: $postfach_vorher"
 [ "$(postfach_stand)" = "$postfach_vorher" ] || fehler 'Der Abruf hat das Postfach verändert.'
-if compose logs | grep -E 'nur-erfunden|Deine Rechnung|erika@'; then fehler 'Im Protokoll steht etwas aus dem Postfach.'; fi
+if compose logs | grep -E 'nur-erfunden|Deine Rechnung|Neues im Herbst|erika@|neues@'; then fehler 'Im Protokoll steht etwas aus dem Postfach.'; fi
 export WUEHLMAUS_ABHOLER=0
 compose up --no-build --wait || fehler 'Ohne Abholer wird die Anwendung nicht bereit.'
 [ -z "$(compose ps --quiet abholer)" ] || fehler 'Der Abholer läuft, obwohl er abgeschaltet ist.'
@@ -575,7 +592,7 @@ angemeldet -f "$adresse/api/postfaecher" | grep -q '"moeglich":false' || fehler 
 export WUEHLMAUS_ABHOLER=1
 compose up --no-build --wait || fehler 'Mit Abholer wird die Anwendung nicht wieder bereit.'
 docker rm --force --volumes "$mailserver" >/dev/null
-echo 'Eine Rechnung aus einem Postfach wird genau einmal zum Dokument, das Postfach bleibt unverändert, und ohne geprüftes Zertifikat bekommt der Mailserver keine Anmeldung. Der Abholer lässt sich abschalten.'
+echo 'Eine Rechnung aus einem Postfach wird genau einmal zum Dokument, Werbung steht in der Liste und lässt sich doch einlesen, das Postfach bleibt unverändert, und ohne geprüftes Zertifikat bekommt der Mailserver keine Anmeldung. Der Abholer lässt sich abschalten.'
 
 # Die Prüfung hat das erste Konto angelegt, es steht deshalb in der Liste oben.
 sql "UPDATE person SET aktiv = false WHERE anmeldename = 'pruefung'"

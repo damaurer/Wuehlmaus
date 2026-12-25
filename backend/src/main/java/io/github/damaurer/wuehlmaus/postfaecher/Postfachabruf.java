@@ -6,6 +6,7 @@ import io.github.damaurer.wuehlmaus.postfaecher.Abholung.Gescheitert;
 import io.github.damaurer.wuehlmaus.postfaecher.Abholung.Nachricht;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Auftrag;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Fehlerart;
+import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Gewuenscht;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Kopf;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Ordnerstand;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Verschluesselung;
@@ -204,6 +205,7 @@ class Postfachabruf implements SmartLifecycle {
                 passwort,
                 faellig.verbundenAm().minus(SPIELRAUM),
                 staende(postfach),
+                gewuenschte(postfach),
                 false);
         try {
             abholung.rufeAb(auftrag, empfaenger(postfach));
@@ -235,6 +237,11 @@ class Postfachabruf implements SmartLifecycle {
             }
 
             @Override
+            public void nichtGefunden(Gewuenscht gewuenscht) {
+                aufnahme.nichtGefunden(postfach, gewuenscht);
+            }
+
+            @Override
             public void stand(Ordnerstand stand) {
                 aufnahme.stand(postfach, stand);
             }
@@ -248,11 +255,26 @@ class Postfachabruf implements SmartLifecycle {
                 .list();
     }
 
+    private List<Gewuenscht> gewuenschte(Postfach postfach) {
+        return jdbc.sql(
+                        "select * from email where postfach_id = ? and uid is not null and wunsch = 'offen' order by id")
+                .param(postfach.id())
+                .query((satz, zeile) -> new Gewuenscht(
+                        satz.getString("schluessel"),
+                        new Ordnerstand(satz.getString("ordner"), satz.getLong("gueltigkeit"), satz.getLong("uid")),
+                        satz.getString("nachricht_id")))
+                .list();
+    }
+
+    /** Kam während des Abrufs noch ein Wunsch dazu, folgt der nächste sofort. */
     private void vermerke(Postfach postfach, @Nullable Fehlerart fehler) {
         Duration pause = fehler == Fehlerart.ANMELDUNG ? NACH_FALSCHER_ANMELDUNG : abstand;
         jdbc.sql("""
                         update postfach
-                           set naechster_abruf_am = now() + :sekunden * interval '1 second', fehler = :fehler,
+                           set naechster_abruf_am = case when :fehler::text is null and exists (
+                                     select from email where postfach_id = :id and uid is not null and wunsch = 'offen')
+                                   then now() else now() + :sekunden * interval '1 second' end,
+                               fehler = :fehler,
                                fehler_seit = case when :fehler::text is not null then coalesce(fehler_seit, now()) end
                          where id = :id and zugang_id = :zugang
                         """)

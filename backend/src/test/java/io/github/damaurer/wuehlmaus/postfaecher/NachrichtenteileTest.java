@@ -11,6 +11,7 @@ import java.util.Base64;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class NachrichtenteileTest {
@@ -117,6 +118,20 @@ class NachrichtenteileTest {
             for (int nr = 0; nr < teile.inhalt().anhaenge().size(); nr++) {
                 teile.oeffne(nr).readAllBytes();
             }
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            List-Unsubscribe: <mailto:ab@example.com> | true
+            List-Id: Neues <neues.example.com>        | true
+            Precedence: Bulk                          | true
+            Precedence: first-class                   | false
+            Subject: List-Unsubscribe                 | false
+            """)
+    void newsletterVerratenSichAmKopf(String zeile, boolean newsletter) throws IOException {
+        try (var teile = teile(zeile + "\n\nHallo")) {
+            assertThat(teile.inhalt().newsletter()).isEqualTo(newsletter);
         }
     }
 

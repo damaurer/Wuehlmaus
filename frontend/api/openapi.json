@@ -148,7 +148,7 @@
     },
     "/api/dokumente" : {
       "get" : {
-        "operationId" : "liste_4",
+        "operationId" : "liste_5",
         "parameters" : [ {
           "in" : "query",
           "name" : "alle",
@@ -499,7 +499,7 @@
     },
     "/api/dokumente/{nummer}/fakten" : {
       "get" : {
-        "operationId" : "liste_5",
+        "operationId" : "liste_6",
         "parameters" : [ {
           "in" : "path",
           "name" : "nummer",
@@ -1434,7 +1434,7 @@
     },
     "/api/neuigkeiten" : {
       "get" : {
-        "operationId" : "liste_3",
+        "operationId" : "liste_4",
         "responses" : {
           "200" : {
             "content" : {
@@ -1993,6 +1993,155 @@
           }
         },
         "tags" : [ "postfaecher-controller" ]
+      }
+    },
+    "/api/postfaecher/{id}/absender" : {
+      "get" : {
+        "operationId" : "absender",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Absenderregel"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "uebersprungene-controller" ]
+      },
+      "put" : {
+        "operationId" : "merkeAbsender",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NeueAbsenderregel"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "uebersprungene-controller" ]
+      }
+    },
+    "/api/postfaecher/{id}/absender/{regel}" : {
+      "delete" : {
+        "operationId" : "vergissAbsender",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "regel",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "uebersprungene-controller" ]
+      }
+    },
+    "/api/postfaecher/{id}/uebersprungen" : {
+      "get" : {
+        "operationId" : "liste_3",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "vor",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Uebersprungenseite"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "uebersprungene-controller" ]
+      }
+    },
+    "/api/postfaecher/{id}/uebersprungen/{email}/einlesen" : {
+      "post" : {
+        "operationId" : "liesDochEin",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "email",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "uebersprungene-controller" ]
       }
     },
     "/api/quellen" : {
@@ -2772,6 +2921,22 @@
   },
   "components" : {
     "schemas" : {
+      "Absenderregel" : {
+        "type" : "object",
+        "properties" : {
+          "adresse" : {
+            "type" : "string"
+          },
+          "einlesen" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "adresse", "einlesen", "id" ]
+      },
       "Aehnliches" : {
         "type" : "object",
         "properties" : {
@@ -3366,6 +3531,12 @@
           "absender" : {
             "type" : "string"
           },
+          "absenderEinlesen" : {
+            "type" : "boolean"
+          },
+          "adresse" : {
+            "type" : "string"
+          },
           "ausgelassen" : {
             "type" : "integer",
             "format" : "int32"
@@ -3383,6 +3554,10 @@
           },
           "original" : {
             "type" : "boolean"
+          },
+          "postfach" : {
+            "type" : "string",
+            "format" : "uuid"
           }
         },
         "required" : [ "ausgelassen", "id", "original" ]
@@ -3999,6 +4174,17 @@
         },
         "required" : [ "auftrag", "ersatzmodell", "erstelltAm", "fakten", "id", "karten", "rolle", "text", "umgehaengte", "unbelegt", "zustand" ]
       },
+      "NeueAbsenderregel" : {
+        "type" : "object",
+        "properties" : {
+          "adresse" : {
+            "type" : "string"
+          },
+          "einlesen" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "NeueGruppe" : {
         "type" : "object",
         "properties" : {
@@ -4365,6 +4551,10 @@
           "rechner" : {
             "type" : "string"
           },
+          "uebersprungen" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
           "verbundenAm" : {
             "type" : "string",
             "format" : "date-time"
@@ -4378,7 +4568,7 @@
             "format" : "int64"
           }
         },
-        "required" : [ "adresse", "benutzer", "id", "laeuft", "nurFuerMich", "port", "rechner", "verbundenAm", "verschluesselung", "zuGross" ]
+        "required" : [ "adresse", "benutzer", "id", "laeuft", "nurFuerMich", "port", "rechner", "uebersprungen", "verbundenAm", "verschluesselung", "zuGross" ]
       },
       "Postfachangaben" : {
         "type" : "object",
@@ -4860,6 +5050,52 @@
           }
         },
         "required" : [ "schritte", "testLaeuft", "zustand" ]
+      },
+      "Uebersprungen" : {
+        "type" : "object",
+        "properties" : {
+          "absender" : {
+            "type" : "string"
+          },
+          "adresse" : {
+            "type" : "string"
+          },
+          "betreff" : {
+            "type" : "string"
+          },
+          "gesendetAm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "grund" : {
+            "type" : "string",
+            "enum" : [ "KEIN_BELEG", "NEWSLETTER", "WERBUNG", "ABSENDER", "ZU_GROSS" ]
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "wunsch" : {
+            "type" : "string",
+            "enum" : [ "OFFEN", "NICHT_GEFUNDEN" ]
+          }
+        },
+        "required" : [ "grund", "id" ]
+      },
+      "Uebersprungenseite" : {
+        "type" : "object",
+        "properties" : {
+          "emails" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Uebersprungen"
+            }
+          },
+          "weitere" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "emails", "weitere" ]
       },
       "Umsortierungslage" : {
         "type" : "object",

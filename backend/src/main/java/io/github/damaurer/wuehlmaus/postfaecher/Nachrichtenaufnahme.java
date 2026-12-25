@@ -9,17 +9,22 @@ import io.github.damaurer.wuehlmaus.dokumente.Anlagenaufnahme.Anlage;
 import io.github.damaurer.wuehlmaus.dokumente.Ordnerschema;
 import io.github.damaurer.wuehlmaus.postfaecher.Abholung.Nachricht;
 import io.github.damaurer.wuehlmaus.postfaecher.Abholung.Teil;
+import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Gewuenscht;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Kopf;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Ordnerstand;
+import io.github.damaurer.wuehlmaus.postfaecher.Uebersprungene.Grund;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.time.ZoneOffset;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -52,34 +57,50 @@ class Nachrichtenaufnahme {
         this.dateiablage = dateiablage;
     }
 
-    /** Ob die Nachricht noch nie angesehen wurde und nicht zu groß ist. Sonst ist sie damit erledigt. */
+    /** Was mit einer Nachricht zu tun ist, bevor ihr Inhalt zählt. */
+    private enum Lage {
+        NEU,
+        ERLEDIGT,
+        /** Übersprungen, soll aber doch eingelesen werden */
+        GEWUENSCHT
+    }
+
+    /** Ob ihr Inhalt gebraucht wird. Sonst ist die Nachricht damit erledigt. */
     boolean will(Postfach postfach, Kopf kopf) {
-        if (bekannt(postfach, kopf)) {
+        Lage lage = lage(postfach, kopf);
+        if (lage == Lage.ERLEDIGT) {
             // Der Stand des Ordners folgt am Ende. Bis dahin genügt es, wenn sie noch einmal vorbeikommt.
             return false;
         }
-        if (kopf.groesse() <= Abrufsprache.NACHRICHT_HOECHSTENS) {
-            return true;
+        if (kopf.groesse() > Abrufsprache.NACHRICHT_HOECHSTENS) {
+            ueberspringe(postfach, kopf, lage, Grund.ZU_GROSS);
+            return false;
         }
-        transaktion.executeWithoutResult(status -> {
-            vermerke(postfach, kopf, "zu_gross", sperre(postfach));
-            setzeStand(postfach, kopf.stand());
-        });
-        return false;
+        if (lage == Lage.NEU && Boolean.FALSE.equals(absenderEinlesen(postfach, kopf))) {
+            ueberspringe(postfach, kopf, lage, Grund.ABSENDER);
+            return false;
+        }
+        return true;
     }
 
     void nimm(Postfach postfach, Kopf kopf, Nachricht nachricht) throws IOException, InterruptedException {
         List<Teil> dokumente = nachricht.anhaenge();
-        // Kein Anhang lässt sich lesen: Dann ist die Nachricht das Dokument, und es bleibt nicht unbemerkt.
-        boolean selbst = dokumente.isEmpty()
-                && (nachricht.ausgelassen() > 0 || Belegerkennung.istBeleg(kopf.betreff(), nachricht.text()));
-        if (dokumente.isEmpty() && !selbst) {
-            transaktion.executeWithoutResult(status -> {
-                vermerke(postfach, kopf, "kein_beleg", sperre(postfach));
-                setzeStand(postfach, kopf.stand());
-            });
-            return;
+        Lage lage = lage(postfach, kopf);
+        // Was die Person selbst will, zählt mehr als alles, was in der Nachricht steht.
+        if (lage != Lage.GEWUENSCHT && !Boolean.TRUE.equals(absenderEinlesen(postfach, kopf))) {
+            Optional<Grund> grund = Werbeerkennung.grund(
+                    kopf.betreff(),
+                    nachricht.text(),
+                    dokumente.stream().map(Teil::name).toList(),
+                    nachricht.ausgelassen(),
+                    nachricht.newsletter());
+            if (grund.isPresent()) {
+                ueberspringe(postfach, kopf, lage, grund.get());
+                return;
+            }
         }
+        // Lässt sich kein Anhang lesen, ist die Nachricht das Dokument, und es bleibt nicht unbemerkt.
+        boolean selbst = dokumente.isEmpty();
         Teil original = nachricht.original();
         String betreff = kopf.betreff() == null ? "E-Mail" : kopf.betreff();
         if (selbst) {
@@ -108,8 +129,15 @@ class Nachrichtenaufnahme {
                         .params(email, dokument)
                         .update();
             });
-            setzeStand(postfach, kopf.stand());
+            setzeStand(postfach, kopf, lage);
         });
+    }
+
+    void nichtGefunden(Postfach postfach, Gewuenscht gewuenscht) {
+        jdbc.sql("""
+                        update email set wunsch = 'nicht_gefunden'
+                         where postfach_id = ? and schluessel = ? and wunsch = 'offen'
+                        """).params(postfach.id(), gewuenscht.schluessel()).update();
     }
 
     void stand(Postfach postfach, Ordnerstand stand) {
@@ -119,11 +147,31 @@ class Nachrichtenaufnahme {
         });
     }
 
-    private boolean bekannt(Postfach postfach, Kopf kopf) {
-        return jdbc.sql("select exists (select from email where postfach_id = ? and schluessel = ?)")
+    private Lage lage(Postfach postfach, Kopf kopf) {
+        return jdbc.sql("select coalesce(wunsch = 'offen', false) from email where postfach_id = ? and schluessel = ?")
                 .params(postfach.id(), kopf.schluessel())
                 .query(Boolean.class)
-                .single();
+                .optional()
+                .map(gewuenscht -> gewuenscht ? Lage.GEWUENSCHT : Lage.ERLEDIGT)
+                .orElse(Lage.NEU);
+    }
+
+    /** @return leer ohne Regel für diesen Absender */
+    private @Nullable Boolean absenderEinlesen(Postfach postfach, Kopf kopf) {
+        return kopf.adresse() == null
+                ? null
+                : jdbc.sql("select einlesen from absenderregel where postfach_id = ? and adresse = ?")
+                        .params(postfach.id(), kopf.adresse())
+                        .query(Boolean.class)
+                        .optional()
+                        .orElse(null);
+    }
+
+    private void ueberspringe(Postfach postfach, Kopf kopf, Lage lage, Grund grund) {
+        transaktion.executeWithoutResult(status -> {
+            vermerke(postfach, kopf, grund, sperre(postfach));
+            setzeStand(postfach, kopf, lage);
+        });
     }
 
     /** @return ob nur die Person die Dokumente daraus sehen soll */
@@ -138,39 +186,66 @@ class Nachrichtenaufnahme {
                 .orElseThrow(NichtMehrGefragt::new);
     }
 
-    private void vermerke(Postfach postfach, Kopf kopf, String ergebnis, boolean nurFuerSie) {
+    /** Damit steht sie in der Liste der {@link Uebersprungene übersprungenen}. */
+    private void vermerke(Postfach postfach, Kopf kopf, Grund grund, boolean nurFuerSie) {
         jdbc.sql("""
-                        insert into email (postfach_id, schluessel, ergebnis, person_id, nur_fuer_mich)
-                        values (?, ?, ?, ?, ?)
+                        insert into email (postfach_id, schluessel, ergebnis, person_id, nur_fuer_mich, absender, adresse,
+                                           betreff, gesendet_am, nachricht_id, ordner, gueltigkeit, uid)
+                        values (:postfach, :schluessel, :ergebnis, :person, :nurFuerSie, :absender, :adresse,
+                                :betreff, :gesendetAm, :nachrichtId, :ordner, :gueltigkeit, :uid)
+                        on conflict (postfach_id, schluessel) do update set ergebnis = excluded.ergebnis, wunsch = null
                         """)
-                .params(postfach.id(), kopf.schluessel(), ergebnis, postfach.person(), nurFuerSie)
+                .params(angaben(postfach, kopf, nurFuerSie))
+                .param("ergebnis", grund.gespeichert())
+                .param("nachrichtId", kopf.nachrichtId())
+                .param("ordner", kopf.stand().name())
+                .param("gueltigkeit", kopf.stand().gueltigkeit())
+                .param("uid", kopf.stand().letzteUid())
                 .update();
     }
 
     private UUID vermerke(
             Postfach postfach, Kopf kopf, boolean nurFuerSie, Ablagepfad pfad, Teil original, int ausgelassen) {
         return jdbc.sql("""
-                        insert into email (postfach_id, schluessel, ergebnis, person_id, nur_fuer_mich, absender, betreff,
-                                           gesendet_am, ausgelassen, pfad, sha256, groesse)
-                        values (:postfach, :schluessel, 'aufgenommen', :person, :nurFuerSie, :absender, :betreff,
-                                :gesendetAm, :ausgelassen, :pfad, decode(:sha256, 'hex'), :groesse)
+                        insert into email (postfach_id, schluessel, ergebnis, person_id, nur_fuer_mich, absender, adresse,
+                                           betreff, gesendet_am, ausgelassen, pfad, sha256, groesse)
+                        values (:postfach, :schluessel, 'aufgenommen', :person, :nurFuerSie, :absender, :adresse,
+                                :betreff, :gesendetAm, :ausgelassen, :pfad, decode(:sha256, 'hex'), :groesse)
+                        on conflict (postfach_id, schluessel) do update
+                          set ergebnis = excluded.ergebnis, nur_fuer_mich = excluded.nur_fuer_mich, gelesen_am = now(),
+                              ausgelassen = excluded.ausgelassen, pfad = excluded.pfad, sha256 = excluded.sha256,
+                              groesse = excluded.groesse, nachricht_id = null, ordner = null, gueltigkeit = null,
+                              uid = null, wunsch = null
                         returning id
                         """)
-                .param("postfach", postfach.id())
-                .param("schluessel", kopf.schluessel())
-                .param("person", postfach.person())
-                .param("nurFuerSie", nurFuerSie)
-                .param("absender", kopf.absender())
-                .param("betreff", kopf.betreff())
-                .param(
-                        "gesendetAm",
-                        kopf.gesendetAm() == null ? null : kopf.gesendetAm().atOffset(ZoneOffset.UTC))
+                .params(angaben(postfach, kopf, nurFuerSie))
                 .param("ausgelassen", ausgelassen)
                 .param("pfad", pfad.wert())
                 .param("sha256", original.inhalt().sha256())
                 .param("groesse", original.groesse())
                 .query(UUID.class)
                 .single();
+    }
+
+    private static Map<String, @Nullable Object> angaben(Postfach postfach, Kopf kopf, boolean nurFuerSie) {
+        Map<String, @Nullable Object> angaben = new HashMap<>();
+        angaben.put("postfach", postfach.id());
+        angaben.put("schluessel", kopf.schluessel());
+        angaben.put("person", postfach.person());
+        angaben.put("nurFuerSie", nurFuerSie);
+        angaben.put("absender", kopf.absender());
+        angaben.put("adresse", kopf.adresse());
+        angaben.put("betreff", kopf.betreff());
+        angaben.put(
+                "gesendetAm",
+                kopf.gesendetAm() == null ? null : kopf.gesendetAm().atOffset(ZoneOffset.UTC));
+        return angaben;
+    }
+
+    private void setzeStand(Postfach postfach, Kopf kopf, Lage lage) {
+        if (lage != Lage.GEWUENSCHT) { // Die liegt weiter vorn. Ihr Ordner ist längst weiter gelesen.
+            setzeStand(postfach, kopf.stand());
+        }
     }
 
     private void setzeStand(Postfach postfach, Ordnerstand stand) {
