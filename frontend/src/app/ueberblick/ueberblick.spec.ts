@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component } from '@angular/core';
-import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { type ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testing';
 import { Router, RouterOutlet, provideRouter } from '@angular/router';
 import { Anmeldung } from '../anmeldung/anmeldung';
 import { routes } from '../app.routes';
@@ -103,13 +103,18 @@ describe('Überblick', () => {
     });
 
     expect(text('app-fristenliste li')).toEqual([
-      '23. Dezember 2026Seit 2 Tagen vorbeiUmfrageFristAutohaus Beispiel · Erika',
+      '23. Dezember 2026Seit 2 Tagen vorbeiUmfrageFristAutohaus Beispiel · Erika Erledigt',
       '31. Dezember 2026In 6 TagenReifenwechselZahlbar bis · 64,00 €Autohaus Beispiel · Erika' +
-        'Von einem Bild abgelesen und noch nicht geprüft. Sieh im Dokument nach.',
+        'Der Betrag ist von einem Bild abgelesen und noch nicht geprüft. Sieh im Dokument nach.' +
+        'In den KalenderGoogle Kalender Erledigt',
     ]);
     expect(links()).toEqual([
       '/dokumente/8?seite=2&stelle=10-20',
       '/dokumente/7?seite=2&stelle=10-20',
+      // Was vorbei ist, braucht keinen Eintrag mehr.
+      '/api/dokumente/7/fristen/a/kalender?ngsw-bypass',
+      'https://calendar.google.com/calendar/render?action=TEMPLATE' +
+        '&text=Zahlbar+bis%3A+Reifenwechsel&dates=20261231%2F20270101',
       '/ueberblick/fristen',
       '/ueberblick/rechnungen',
       // Diese Liste beginnt sonst mit etwas anderem, und die Zahl stimmte nicht.
@@ -144,7 +149,7 @@ describe('Überblick', () => {
   it('erklärt, warum nichts dasteht, und bietet alle Dokumente an', async () => {
     await oeffne('/ueberblick');
     await beantworte('/api/ueberblick', leer);
-    expect(text('[role=status]')).toEqual(['Hier steht gerade nichts an.']);
+    expect(text('[role=status]')).toEqual(['Hier steht gerade nichts an.', '']);
     // Ohne Bereiche bleibt nur der Weg zu den Ablageorten, und den braucht es nur am Handy.
     expect(seite().querySelectorAll('section')[1].classList).toContain('nur-schmal');
 
@@ -159,7 +164,71 @@ describe('Überblick', () => {
     await oeffne('/ueberblick/rechnungen?wer=m');
     await beantworte('/api/fristen?art=ZAHLUNG&besitzer=m', { anzahl: 1, fristen: [rechnung] });
     expect(text('h1')).toEqual(['Rechnungen']);
-    expect(text('[role=status]')).toEqual(['1 Frist']);
-    expect(text('app-fristenliste a')).toEqual(['Reifenwechsel']);
+    expect(text('[role=status]')).toEqual(['1 Frist', '']);
+    expect(text('app-fristenliste .was > a')).toEqual(['Reifenwechsel']);
+  });
+
+  it('nimmt Erledigtes heraus und holt es auf Wunsch zurück', async () => {
+    await oeffne('/ueberblick/fristen');
+    await beantworte('/api/fristen', { anzahl: 1, fristen: [rechnung] });
+    const setze = async (knopf: string, erledigt: boolean, danach: object[]) => {
+      seite().querySelector<HTMLElement>(knopf)!.click();
+      const anfrage = http.expectOne('/api/dokumente/7/fristen/a/erledigt');
+      expect(anfrage.request.method).toBe('PUT');
+      expect(anfrage.request.body).toEqual({ erledigt });
+      anfrage.flush(null);
+      await beantworte('/api/fristen', { anzahl: danach.length, fristen: danach });
+    };
+
+    await setze('[aria-label="Erledigt: Zahlbar bis, Reifenwechsel"]', true, []);
+    expect(text('app-fristenliste [role=status]')).toEqual(['Erledigt: Reifenwechsel']);
+    expect(document.activeElement).toBe(seite().querySelector('app-fristenliste [role=status]'));
+    await setze('.gemeldet button', false, [rechnung]);
+    expect(text('app-fristenliste [role=status]')).toEqual(['Wieder offen: Reifenwechsel']);
+    expect(text('app-fristenliste .was > a')).toEqual(['Reifenwechsel']);
+  });
+
+  it('zeigt auch die erledigten', async () => {
+    await oeffne('/ueberblick/fristen?erledigt=true');
+    const erledigt = { person: 'Max', am: '2026-12-24' };
+    await beantworte('/api/fristen?erledigt=true', {
+      anzahl: 1,
+      fristen: [{ ...rechnung, erledigt }],
+    });
+    expect(text('app-fristenliste .was')[0]).toContain('Erledigt am 24. Dezember 2026 von Max');
+    expect(text('app-fristenliste button')).toEqual(['Wieder öffnen']);
+  });
+
+  it('zeigt nach der Meldung nur, was neu ist', async () => {
+    await oeffne('/ueberblick/fristen?wer=verantwortlich&neuSeit=2026-12-20T10:00:00Z');
+    await beantworte('/api/fristen?verantwortlich=true&neuSeit=2026-12-20T10:00:00Z', {
+      anzahl: 1,
+      fristen: [rechnung],
+    });
+    expect(seite().textContent).toContain('Neu für dich seit 20.');
+    const alle = [...seite().querySelectorAll('button')].find((k) =>
+      k.textContent?.includes('Alle Fristen zeigen'),
+    )!;
+    alle.click();
+    await beantworte('/api/fristen?verantwortlich=true', { anzahl: 1, fristen: [rechnung] });
+  });
+
+  it('zeigt bei einem Scan den Ausschnitt zum Vergleichen', async () => {
+    await oeffne('/ueberblick/fristen');
+    const scan = {
+      ...vorbei,
+      angabe: { ...angabe('c', undefined, '23.12.2026', 'OFFEN'), dokument: 8 },
+    };
+    await beantworte('/api/fristen', { anzahl: 1, fristen: [scan] });
+    const [block] = await rahmen.getDeferBlocks();
+    await block.render(DeferBlockState.Complete);
+    await beantworte('/api/dokumente/8/seiten/2', {
+      text: 'Antwort: 23.12.2026 bitte',
+      woerter: [[9, 19, 1000, 1000, 2000, 1200]],
+    });
+    expect(seite().querySelector('app-ausschnitt img')?.getAttribute('src')).toBe(
+      '/api/dokumente/8/seiten/2/bild?ngsw-bypass',
+    );
+    expect(text('app-faktkarte button')).toEqual(['Bestätigen', 'Berichtigen', 'Kopieren']);
   });
 });

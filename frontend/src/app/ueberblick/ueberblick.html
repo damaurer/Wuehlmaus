@@ -17,7 +17,10 @@
     </div>
     @if (fristen(); as liste) {
       @if (liste.anzahl) {
-        <app-fristenliste [fristen]="liste.fristen" />
+        <p class="neben">{{ t('frist.kalender.hilfe') }}</p>
+      }
+      <app-fristenliste [fristen]="liste.fristen" (geaendert)="uebersicht.reload()" />
+      @if (liste.anzahl) {
         @if (liste.anzahl > liste.fristen.length) {
           <a app-knopf routerLink="/ueberblick/fristen" [queryParams]="{ wer: wer() }">{{
             t('ueberblick.alleFristen', { anzahl: liste.anzahl })

@@ -1,8 +1,9 @@
+import { readFile } from 'node:fs/promises';
 import { type Page, expect, test } from '@playwright/test';
 
 const PASSWORT = 'nur-fuer-die-pruefung';
 
-/** Noch so weit weg, dass keine Zeile über der Ansicht daran erinnert. Die käme anderen Tests in die Quere. */
+/** So weit weg, dass die App die Frist als neu meldet und nicht schon an ihr Ende erinnert. */
 const TAGE = 30;
 
 async function passtInDieBreite(page: Page) {
@@ -75,7 +76,29 @@ test('eine Rechnung steht mit Frist und Betrag im Überblick', async ({ page }, 
   await expect(page.getByRole('heading', { name: 'Rechnungen', level: 1 })).toBeFocused();
   await expect(eintrag).toContainText('89,50');
   await passtInDieBreite(page);
-  await eintrag.getByRole('link').click();
+
+  // Die Meldung führt genau zu dem, was neu ist, und ist danach weg. Andere Tests erwarten sie nicht.
+  const meldung = page.getByRole('link', { name: 'In den Kalender übernehmen?' });
+  await meldung.click();
+  await expect(page.getByRole('heading', { name: 'Fristen', level: 1 })).toBeFocused();
+  await expect(meldung).toHaveCount(0);
+  const [datei] = await Promise.all([
+    page.waitForEvent('download'),
+    eintrag.getByRole('link', { name: 'In den Kalender' }).click(),
+  ]);
+  expect(datei.suggestedFilename()).toBe('Frist.ics');
+  const inhalt = await readFile(await datei.path(), 'utf8');
+  const [tag] = new Date(Date.now() + TAGE * 86_400_000).toISOString().split('T');
+  expect(inhalt).toContain(`DTSTART;VALUE=DATE:${tag.replaceAll('-', '')}`);
+  expect(inhalt).toContain('TRIGGER:-PT63H');
+  await passtInDieBreite(page);
+
+  await eintrag.getByRole('button', { name: 'Erledigt' }).click();
+  await expect(eintrag).toHaveCount(0);
+  await page.getByRole('button', { name: 'Rückgängig' }).click();
+  await expect(eintrag).toBeVisible();
+
+  await eintrag.getByRole('link', { name, exact: true }).click();
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
 
   await page.goto('/assistent');

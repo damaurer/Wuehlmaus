@@ -39,6 +39,9 @@ class EinstellungenOeffnen implements Springen {
     private static final String SICHERUNG =
             "(?:(?:die|der|das|eine?|meine?|unsere) )?(?:sicherung(?:en)?|backups?|datensicherung)";
 
+    private static final String FRIST = "(?:(?:die|diese|eine|meine|unsere|alle) )?(?:neuen? |nächsten? )?frist(?:en)?";
+    private static final String KALENDER = "(?:(?:den|meinen|unseren|dem|meinem) )?(?:handy-?|google[ -]?)?kalender";
+
     private static final String REGELN = "(?:(?:die|deine|meine) )?(?:gelernten? )?regeln";
 
     private static final String VERANTWORTLICHE =
@@ -139,6 +142,20 @@ class EinstellungenOeffnen implements Springen {
                             ANFANG + ABLAGE + " (?:ändern|wechseln|verlegen)"),
                     Text.von("chat.weg.ablage"),
                     null,
+                    false),
+            new Weg(
+                    Auftrag.muster(
+                            ANFANG
+                                    + "(?:trage?|übernimm|übertrage?|speichere?|setze?|packe?|schreibe?) (?:mir )?(?:bitte )?"
+                                    + FRIST + " (?:in|im) " + KALENDER + "(?: ein)?",
+                            ANFANG + FRIST + " (?:in|im) " + KALENDER
+                                    + " (?:eintragen|übernehmen|übertragen|speichern|haben)",
+                            "wie (?:kommen|kommt|bekomme ich|kriege ich) " + FRIST + " in " + KALENDER,
+                            ANFANG + "(?:hake?|markiere?|kennzeichne?) (?:bitte )?" + FRIST + " (?:ab|als erledigt)",
+                            FRIST + " (?:ist|sind|habe ich|haben wir) (?:schon |bereits |jetzt )?erledigt",
+                            "welche fristen (?:sind|habe ich|haben wir) (?:schon |bereits )?erledigt"),
+                    Text.von("chat.weg.fristen"),
+                    Sprungziel.FRISTEN,
                     false),
             new Weg(
                     Auftrag.muster(
@@ -322,6 +339,9 @@ class EinstellungenOeffnen implements Springen {
         return List.of(
                 "Öffne die Einstellungen.",
                 "Wo sind die Einstellungen?",
+                "Trag die Fristen in meinen Kalender ein",
+                "Wie kommen die Fristen in den Kalender?",
+                "Die Frist ist erledigt",
                 "Wie kann ich mein Passwort ändern?",
                 "Ändere mein Passwort auf [Passwort entfernt]",
                 "Lege ein Konto für Lina an",

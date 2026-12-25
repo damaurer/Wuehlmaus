@@ -40,7 +40,7 @@ export class Ueberblick {
   protected readonly alle = ALLE;
   protected readonly wer = computed(() => this.angaben().get('wer') ?? undefined);
 
-  private readonly uebersicht = lies('/api/ueberblick', () => ({
+  protected readonly uebersicht = lies('/api/ueberblick', () => ({
     suche: vorfilterMitFuerMich(this.wer()),
   }));
   protected readonly fehler = this.uebersicht.error;

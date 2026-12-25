@@ -1,0 +1,115 @@
+<div class="gemeldet">
+  <p #stand role="status" tabindex="-1">{{ t(meldung()) }}</p>
+  @if (zuletzt(); as frist) {
+    <button type="button" app-knopf (click)="setzeErledigt(frist, false)">
+      {{ t('frist.rueckgaengig') }}
+    </button>
+  }
+</div>
+@if (fehler()) {
+  <p role="alert" class="hinweis">{{ t(fehler()) }}</p>
+}
+<ul>
+  @for (frist of fristen(); track frist.angabe.id) {
+    <li>
+      <p class="tag">
+        <strong>{{ texte.kalendertag(frist.tag) }}</strong>
+        <span class="neben" [class.vorbei]="frist.tage < 0 && !frist.erledigt">{{
+          frist.tage < 0
+            ? t('frist.vorbei', { tage: -frist.tage })
+            : t('frist.in', { tage: frist.tage })
+        }}</span>
+      </p>
+      <div class="was">
+        <a
+          [routerLink]="['/dokumente', frist.dokument.nummer]"
+          [queryParams]="{
+            seite: frist.angabe.seite,
+            stelle: frist.angabe.anfang + '-' + frist.angabe.ende,
+          }"
+          ><bdi>{{ frist.dokument.titel }}</bdi></a
+        >
+        <p>
+          <bdi>{{ was(frist) }}</bdi>
+          @if (frist.betrag; as betrag) {
+            · <bdi class="betrag">{{ betrag.wert }}</bdi>
+          }
+        </p>
+        <p class="neben">{{ wem(frist) }}</p>
+        @if (frist.betrag?.pruefung === 'OFFEN') {
+          <p class="neben">{{ t('frist.abgelesen') }}</p>
+        }
+        @if (frist.erledigt; as erledigt) {
+          <p class="neben">
+            {{
+              erledigt.person
+                ? t('frist.erledigtVon', {
+                    tag: texte.kalendertag(erledigt.am),
+                    person: erledigt.person,
+                  })
+                : t('frist.erledigtAm', { tag: texte.kalendertag(erledigt.am) })
+            }}
+          </p>
+          <button
+            type="button"
+            app-knopf
+            [attr.aria-label]="t('frist.wiederOeffnen.von', namen(frist))"
+            (click)="setzeErledigt(frist, false)"
+          >
+            {{ t('frist.wiederOeffnen') }}
+          </button>
+        } @else {
+          @if (frist.angabe.pruefung === 'OFFEN' || berichtigt() === frist.angabe.id) {
+            <!-- Erst zu sehen, dann geladen: Jeder Ausschnitt braucht das Bild einer ganzen Seite. -->
+            @defer (on viewport) {
+              <app-faktkarte
+                [fakt]="frist.angabe"
+                [gross]="true"
+                (veraltet)="berichtigt.set(undefined); geaendert.emit()"
+              />
+            } @placeholder {
+              <p class="neben">{{ t('fakt.vergleiche') }}</p>
+            }
+          }
+          <div class="knoepfe">
+            @if (frist.tage >= 0) {
+              <a
+                app-knopf
+                download
+                [href]="kalenderdatei(frist)"
+                [attr.aria-label]="t('frist.kalender.von', namen(frist))"
+                >{{ t('frist.kalender') }}</a
+              >
+              <a
+                app-knopf
+                target="_blank"
+                rel="noopener noreferrer"
+                [href]="google(frist, was(frist))"
+                [attr.aria-label]="t('frist.google.von', namen(frist))"
+                >{{ t('frist.google') }}</a
+              >
+            }
+            <button
+              type="button"
+              app-knopf
+              [attr.aria-label]="t('frist.erledigen.von', namen(frist))"
+              (click)="setzeErledigt(frist, true)"
+            >
+              {{ t('frist.erledigen') }}
+            </button>
+            @if (berichtigbar(frist) && berichtigt() !== frist.angabe.id) {
+              <button
+                type="button"
+                app-knopf
+                [attr.aria-label]="t('frist.berichtigenVon', namen(frist))"
+                (click)="berichtigt.set(frist.angabe.id)"
+              >
+                {{ t('fakt.berichtigen') }}
+              </button>
+            }
+          </div>
+        }
+      </div>
+    </li>
+  }
+</ul>

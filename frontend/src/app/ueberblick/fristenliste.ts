@@ -1,61 +1,90 @@
-import { Component, inject, input } from '@angular/core';
+import { Component, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { Aenderung, fehlertext } from '../api/api';
 import type { components } from '../api/beschreibung';
+import { Knopf } from '../bausteine/knopf';
 import { besitzerVon } from '../dokumente/besitzer';
-import { Texte } from '../sprache/texte';
+import { Faktkarte } from '../dokumente/faktkarte';
+import { type Angabe, Texte, angabe } from '../sprache/texte';
+import { googleKalender } from './google-kalender';
 
 export type Frist = components['schemas']['Frist'];
 
-/** Fristen untereinander, jede mit dem Link zu ihrer Stelle im Dokument. */
+/**
+ * Fristen untereinander, jede mit dem Link zu ihrer Stelle im Dokument. Offene lassen sich in den Kalender
+ * übernehmen, und was von einem Bild abgelesen ist, zeigt den Ausschnitt zum Vergleichen.
+ */
 @Component({
   selector: 'app-fristenliste',
-  imports: [RouterLink],
-  template: `
-    <ul>
-      @for (frist of fristen(); track frist.angabe.id) {
-        <li>
-          <p class="tag">
-            <strong>{{ texte.kalendertag(frist.tag) }}</strong>
-            <span class="neben" [class.vorbei]="frist.tage < 0">{{
-              frist.tage < 0
-                ? t('frist.vorbei', { tage: -frist.tage })
-                : t('frist.in', { tage: frist.tage })
-            }}</span>
-          </p>
-          <div class="was">
-            <a
-              [routerLink]="['/dokumente', frist.dokument.nummer]"
-              [queryParams]="{
-                seite: frist.angabe.seite,
-                stelle: frist.angabe.anfang + '-' + frist.angabe.ende,
-              }"
-              ><bdi>{{ frist.dokument.titel }}</bdi></a
-            >
-            <p>
-              <bdi>{{ frist.angabe.bezeichnung ?? t('fakt.art.frist') }}</bdi>
-              @if (frist.betrag; as betrag) {
-                · <bdi class="betrag">{{ betrag.wert }}</bdi>
-              }
-            </p>
-            <p class="neben">{{ wem(frist) }}</p>
-            @if (frist.angabe.pruefung === 'OFFEN' || frist.betrag?.pruefung === 'OFFEN') {
-              <p class="neben">{{ t('frist.abgelesen') }}</p>
-            }
-          </div>
-        </li>
-      }
-    </ul>
-  `,
+  imports: [Faktkarte, Knopf, RouterLink],
+  templateUrl: './fristenliste.html',
   styleUrl: './fristenliste.css',
-  host: { style: 'display: block; width: 100%' },
 })
 export class Fristenliste {
   protected readonly texte = inject(Texte);
   protected readonly t = this.texte.t;
+  private readonly aenderung = inject(Aenderung);
+
   readonly fristen = input.required<readonly Frist[]>();
+  /** Eine ist jetzt erledigt, wieder offen oder berichtigt. */
+  readonly geaendert = output<void>();
+
+  protected readonly google = googleKalender;
+  /** Id der Angabe, die jemand gerade berichtigt. */
+  protected readonly berichtigt = signal<string | undefined>(undefined);
+  /** Lässt sich gleich wieder zurücknehmen, denn aus der Liste ist sie schon verschwunden. */
+  protected readonly zuletzt = signal<Frist | undefined>(undefined);
+  protected readonly meldung = signal<Angabe | undefined>(undefined);
+  protected readonly fehler = signal<Angabe | undefined>(undefined);
+  private readonly laeuft = signal(false);
+  private readonly stand = viewChild.required<ElementRef<HTMLElement>>('stand');
 
   protected wem({ dokument }: Frist) {
     const wer = besitzerVon(dokument, this.texte);
     return dokument.absender ? `${dokument.absender} · ${wer}` : wer;
+  }
+
+  protected was({ angabe }: Frist) {
+    return angabe.bezeichnung ?? this.t('fakt.art.frist');
+  }
+
+  /** Für den Namen eines Knopfs, der sonst in jeder Zeile gleich hieße. */
+  protected namen(frist: Frist) {
+    return { was: this.was(frist), titel: frist.dokument.titel };
+  }
+
+  protected kalenderdatei({ dokument, angabe }: Frist) {
+    return `/api/dokumente/${dokument.nummer}/fristen/${angabe.id}/kalender?ngsw-bypass`;
+  }
+
+  /** Was als Text in der Datei stand, ist richtig gelesen. */
+  protected berichtigbar({ angabe }: Frist) {
+    return angabe.pruefung !== 'OFFEN' && (angabe.vomBild || angabe.pruefung === 'MENSCH');
+  }
+
+  protected async setzeErledigt(frist: Frist, erledigt: boolean) {
+    if (this.laeuft()) {
+      return;
+    }
+    this.laeuft.set(true);
+    this.fehler.set(undefined);
+    try {
+      await this.aenderung.sende('put', '/api/dokumente/{nummer}/fristen/{angabe}/erledigt', {
+        pfad: { nummer: frist.dokument.nummer, angabe: frist.angabe.id },
+        inhalt: { erledigt },
+      });
+      const { titel } = frist.dokument;
+      this.meldung.set(
+        angabe(erledigt ? 'frist.erledigt.gemeldet' : 'frist.wiederOffen', { titel }),
+      );
+      this.zuletzt.set(erledigt ? frist : undefined);
+      // Der Knopf, der gerade den Fokus hatte, verschwindet gleich.
+      this.stand().nativeElement.focus();
+    } catch (fehler) {
+      this.fehler.set(fehlertext(fehler));
+    } finally {
+      this.laeuft.set(false);
+    }
+    this.geaendert.emit();
   }
 }
