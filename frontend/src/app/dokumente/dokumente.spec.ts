@@ -17,6 +17,7 @@ const dokument = {
   erstelltAm: '2026-01-02T10:00:00Z',
   pfad: 'Wohnen/mietvertrag.pdf',
   besitzer: ['Erika', 'Max'],
+  original: { zustand: 'UNBEKANNT', fragen: false, ort: [], ortEntfernt: false },
 };
 
 @Component({ imports: [RouterOutlet], template: '<router-outlet />' })

@@ -114,6 +114,20 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
       await zugriff.locator('input[type=radio]').last().check();
       await expect(zugriff.locator('.vorschau p').first()).toBeVisible();
       await istBenutzbar(page, code, richtung);
+      const original = page.locator('app-original-abschnitt');
+      await original.locator('button').first().click();
+      await expect(original.locator('form input').first()).toBeVisible();
+      await istBenutzbar(page, code, richtung);
+
+      await page.goto('/ablageorte');
+      await page.locator('main button').last().click();
+      await page.locator('main input[name=name]').fill(`Haus ${code} ${Date.now()}`);
+      await page.locator('main button[type=submit]').click();
+      await page.locator('main button.ort').last().click();
+      await page.locator('main .knoepfe button').first().click();
+      await expect(page.locator('main li form')).toBeVisible();
+      await istBenutzbar(page, code, richtung);
+
       await page.goto('/dokumente?wer=alle&frage=Laubbläser');
       await page
         .locator('main li')

@@ -1,0 +1,132 @@
+<app-seite [titel]="t('bereich.ablageorte')">
+  <p class="neben">{{ t('ort.erklaerung') }}</p>
+  <p #status role="status" tabindex="-1" [class.meldung]="meldung()">{{ t(meldung()) }}</p>
+  @if (orte.error()) {
+    <p role="alert">{{ t('ort.nichtGeladen') }}</p>
+  }
+  @if (orte.hasValue()) {
+    @if (orte.value().length) {
+      <ng-container
+        [ngTemplateOutlet]="ebene"
+        [ngTemplateOutletContext]="{ orte: kinder().get(undefined) }"
+      />
+    } @else {
+      <p>{{ t('ort.keine') }}</p>
+    }
+    <button
+      type="button"
+      app-knopf
+      [attr.aria-expanded]="formular() === 'oben'"
+      (click)="oeffne('oben')"
+    >
+      {{ t('ort.anlegen') }}
+    </button>
+    @if (formular() === 'oben') {
+      <form [app-formular]="legeAn()">
+        <ng-container
+          [ngTemplateOutlet]="felder"
+          [ngTemplateOutletContext]="{ art: vorschlagFuer() }"
+        />
+        <button type="submit" app-knopf>{{ t('ort.speichern') }}</button>
+      </form>
+    }
+  }
+</app-seite>
+
+<ng-template #ebene let-orte="orte">
+  <ul>
+    @for (ort of orte; track ort.id) {
+      <li>
+        <button
+          type="button"
+          class="ort"
+          [attr.aria-expanded]="gewaehlt() === ort.id"
+          (click)="waehle(ort)"
+        >
+          <bdi>{{ ort.name }}</bdi>
+          <span class="neben">{{ t(artname(ort)) }}</span>
+        </button>
+        @if (gewaehlt() === ort.id) {
+          <div class="bearbeiten">
+            <div class="knoepfe">
+              <button
+                type="button"
+                app-knopf
+                [attr.aria-label]="t('ort.darinAnlegenVon', { name: ort.name })"
+                [attr.aria-expanded]="formular() === 'darin'"
+                (click)="oeffne('darin')"
+              >
+                {{ t('ort.darinAnlegen') }}
+              </button>
+              <button
+                type="button"
+                app-knopf
+                [attr.aria-label]="t('ort.aendernVon', { name: ort.name })"
+                [attr.aria-expanded]="formular() === 'aendern'"
+                (click)="oeffne('aendern')"
+              >
+                {{ t('ort.aendern') }}
+              </button>
+              <button
+                type="button"
+                app-knopf
+                [attr.aria-label]="t('ort.entfernenVon', { name: ort.name })"
+                (click)="entferne(ort)"
+              >
+                {{ t('ort.entfernen') }}
+              </button>
+            </div>
+            <div role="alert">
+              @if (rueckfrage(); as frage) {
+                <p class="hinweis">{{ t(frage) }}</p>
+              }
+            </div>
+            @if (rueckfrage()) {
+              <div class="knoepfe">
+                <button type="button" app-knopf (click)="entferne(ort, true)">
+                  {{ t('ort.trotzdemEntfernen') }}
+                </button>
+                <button type="button" app-knopf (click)="schliesse()">
+                  {{ t('ort.abbrechen') }}
+                </button>
+              </div>
+            }
+            @if (formular() === 'darin') {
+              <form [app-formular]="legeAn(ort)">
+                <ng-container
+                  [ngTemplateOutlet]="felder"
+                  [ngTemplateOutletContext]="{ art: vorschlagFuer(ort) }"
+                />
+                <button type="submit" app-knopf>{{ t('ort.speichern') }}</button>
+              </form>
+            }
+            @if (formular() === 'aendern') {
+              <form [app-formular]="speichere(ort)">
+                <ng-container
+                  [ngTemplateOutlet]="felder"
+                  [ngTemplateOutletContext]="{ name: ort.name, art: ort.art }"
+                />
+                <button type="submit" app-knopf>{{ t('ort.speichern') }}</button>
+              </form>
+            }
+          </div>
+        }
+        @if (kinder().get(ort.id); as darin) {
+          <ng-container [ngTemplateOutlet]="ebene" [ngTemplateOutletContext]="{ orte: darin }" />
+        }
+      </li>
+    }
+  </ul>
+</ng-template>
+
+<ng-template #felder let-name="name" let-art="art">
+  <app-eingabe [titel]="t('ort.name')" feld="name" [hoechstens]="60" [wert]="name ?? ''" />
+  <label class="feld">
+    {{ t('ort.art') }}
+    <select name="art">
+      @for (eine of arten; track eine[0]) {
+        <option [value]="eine[0]" [selected]="eine[0] === art">{{ t(eine[1]) }}</option>
+      }
+    </select>
+  </label>
+</ng-template>

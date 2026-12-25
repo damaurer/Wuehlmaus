@@ -69,6 +69,11 @@ class RechteTest {
             "POST /api/gruppen",
             "PUT /api/gruppen/{id}",
             "DELETE /api/gruppen/{id}",
+            // Dass Ablageorte nichts über verborgene Dokumente verraten, zeigt PapieroriginaleTest.
+            "GET /api/orte",
+            "POST /api/orte",
+            "PUT /api/orte/{id}",
+            "POST /api/orte/{id}/entfernung",
             "GET /api/llm",
             "PUT /api/llm",
             "DELETE /api/llm",
@@ -274,6 +279,12 @@ class RechteTest {
                                     .content("{\"dokumente\": [" + auswahl(geheim) + "], \"gemeinsam\": true}")
                                     .with(csrf()))),
                     Map.entry(
+                            "PUT /api/dokumente/{nummer}/original",
+                            List.of(geheim -> put("/api/dokumente/" + geheim.nummer() + "/original")
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"zustand\": \"NUR_DIGITAL\"}")
+                                    .with(csrf()))),
+                    Map.entry(
                             "PUT /api/dokumente/{nummer}/angaben",
                             List.of(geheim -> put("/api/dokumente/" + geheim.nummer() + "/angaben")
                                     .contentType(MediaType.APPLICATION_JSON)
@@ -422,6 +433,8 @@ class RechteTest {
                         "faktpruefung",
                         "faktinhaber",
                         "nachricht_fakt",
+                        "original",
+                        "original_geltung",
                         "protokoll");
         for (String tabelle : tabellen) {
             if (tabelle.equals("vorbild")) {
@@ -543,6 +556,11 @@ class RechteTest {
                 insert into protokoll (id, person_id, art, dokument_id, nachher)
                 values (?, ?, 'dokument_umbenannt', ?, jsonb_build_object('titel', ?::text))
                 """, dokument, unbefugt, dokument, INHALT);
+        daten.aendere("""
+                with neu as (insert into ort (name, art) values (gen_random_uuid()::text, 'ordner') returning id)
+                insert into original (dokument_id, zustand, ort_id, bestaetigt_von, bestaetigt_am)
+                select ?, 'bestaetigt', id, ?, now() from neu
+                """, dokument, besitzerin);
         daten.aendere("insert into vorschau (dokument_id, jpeg) values (?, 'x')", dokument);
         UUID kategorie = daten.neu("insert into kategorie (name) values (gen_random_uuid()::text) returning id");
         daten.aendere("update dokument set kategorie_id = ? where id = ?", kategorie, dokument);

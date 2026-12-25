@@ -143,6 +143,7 @@ describe('Assistent', () => {
       erstelltAm: am,
       pfad: 'Wohnen/vertrag.pdf',
       besitzer: ['Erika'],
+      original: { zustand: 'UNBEKANNT', fragen: false, ort: [], ortEntfernt: false },
     };
     const karten = [{ nr: 1, dokument, seite: 3, quelle: false }];
     Strom.alle[0].schicke('karten', karten);
@@ -176,6 +177,7 @@ describe('Assistent', () => {
         gemeinsam: true,
         erstelltAm: am,
         besitzer: [],
+        original: { zustand: 'UNBEKANNT', fragen: false, ort: [], ortEntfernt: false },
       },
       seite: 1,
       quelle: false,
@@ -209,7 +211,18 @@ describe('Assistent', () => {
       ...offen,
       zustand: 'FERTIG',
       text: 'Dazu habe ich in deinen Dokumenten nichts gefunden.',
-      karten: [{ nr: 1, dokument: { ...dokument, besitzer: [] }, seite: 1, quelle: false }],
+      karten: [
+        {
+          nr: 1,
+          dokument: {
+            ...dokument,
+            original: { zustand: 'UNBEKANNT', fragen: false, ort: [], ortEntfernt: false },
+            besitzer: [],
+          },
+          seite: 1,
+          quelle: false,
+        },
+      ],
       beleglage: 'NICHTS_GEFUNDEN',
     };
     await beantworte('GET', '/api/gespraeche/g1', { ...gespraech, nachrichten: [frage, antwort] });
@@ -257,7 +270,18 @@ describe('Assistent', () => {
       ...offen,
       zustand: 'FERTIG',
       text: 'Sie lautet 12 [1].',
-      karten: [{ nr: 1, dokument: { ...dokument, besitzer: ['Anna'] }, seite: 1, quelle: true }],
+      karten: [
+        {
+          nr: 1,
+          dokument: {
+            ...dokument,
+            original: { zustand: 'UNBEKANNT', fragen: false, ort: [], ortEntfernt: false },
+            besitzer: ['Anna'],
+          },
+          seite: 1,
+          quelle: true,
+        },
+      ],
       beleglage: 'BELEGT',
       gesucht: { text: 'Annas Nummer vom Vorjahr', umfang: 'PERSONEN', personen: ['Anna'] },
     };
@@ -294,6 +318,7 @@ describe('Assistent', () => {
       gemeinsam: true,
       erstelltAm: am,
       besitzer: [],
+      original: { zustand: 'UNBEKANNT', fragen: false, ort: [], ortEntfernt: false },
     };
     const mitAktion = (zustand: string) => ({
       ...gespraech,
@@ -487,6 +512,7 @@ describe('Assistent', () => {
                 gemeinsam: false,
                 erstelltAm: am,
                 besitzer: ['Erika'],
+                original: { zustand: 'UNBEKANNT', fragen: false, ort: [], ortEntfernt: false },
               },
             },
           ],

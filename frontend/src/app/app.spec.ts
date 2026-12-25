@@ -80,7 +80,13 @@ describe('App', () => {
     const namen = (form: string) =>
       [...seite.querySelectorAll(`app-navigation.${form} a`)].map((a) => a.textContent?.trim());
 
-    expect(namen('liste')).toEqual(['Assistent', 'Dokumente', 'Eingang', 'Einstellungen']);
+    expect(namen('liste')).toEqual([
+      'Assistent',
+      'Dokumente',
+      'Eingang',
+      'Ablageorte',
+      'Einstellungen',
+    ]);
     expect(namen('leiste')).toEqual(['Assistent', 'Dokumente', 'Eingang']);
 
     const eingang = () => seite.querySelector('app-navigation.leiste a[href="/eingang"]')!;

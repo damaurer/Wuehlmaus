@@ -13,6 +13,7 @@ const dokument = {
   pfad: 'Wohnen/Miete & Co/vertrag.pdf',
   absender: 'Hausverwaltung Muster',
   besitzer: ['Erika', 'Max'],
+  original: { zustand: 'UNBEKANNT', fragen: false, ort: [], ortEntfernt: false },
 };
 
 describe('Dokumentkarte', () => {
@@ -58,14 +59,21 @@ describe('Dokumentkarte', () => {
         absender: undefined,
         datum: undefined,
         gemeinsam: true,
+        original: {
+          zustand: 'BESTAETIGT',
+          fragen: false,
+          ort: ['Keller', 'Schrank 2', 'Ordner 5'],
+          ortEntfernt: false,
+          bestaetigtVon: 'Erika',
+          bestaetigtAm: '2026-01-03T10:00:00Z',
+        },
       },
-      papierort: 'Keller, Schrank 2',
     });
     expect(karte.angaben).toEqual([
       'Aufgenommen: 2. Januar 2026',
       'Besitzer: Alle gemeinsam',
       'Datei: Liegt nicht mehr an ihrem Platz',
-      'Original auf Papier: Keller, Schrank 2',
+      'Original auf Papier: Keller › Schrank 2 › Ordner 5',
     ]);
     expect(karte.ziele).toEqual(['/dokumente/7']);
   });

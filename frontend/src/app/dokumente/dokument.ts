@@ -13,6 +13,7 @@ import { BeschraenkungAbschnitt } from './beschraenkung-abschnitt';
 import { Betrachter } from './betrachter';
 import { Faktkarte } from './faktkarte';
 import { EinordnungAbschnitt } from './einordnung-abschnitt';
+import { OriginalAbschnitt } from './original-abschnitt';
 import { Texte, angabe } from '../sprache/texte';
 import { Umzuege } from './umzuege';
 import { Verlaufsliste, type Verlaufszeile } from './verlaufsliste';
@@ -49,6 +50,7 @@ const FAKTEN_ZUERST = 6;
     EinordnungAbschnitt,
     Faktkarte,
     Knopf,
+    OriginalAbschnitt,
     RouterLink,
     Seite,
     Umzuege,

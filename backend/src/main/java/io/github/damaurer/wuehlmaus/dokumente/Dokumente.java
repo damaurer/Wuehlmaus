@@ -7,6 +7,7 @@ import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.dokumente.Aehnliche.Aehnliches;
 import io.github.damaurer.wuehlmaus.dokumente.Einordnungen.Einordnung;
+import io.github.damaurer.wuehlmaus.dokumente.Papieroriginale.Papieroriginal;
 import io.github.damaurer.wuehlmaus.dokumente.Protokoll.Aenderung;
 import io.github.damaurer.wuehlmaus.dokumente.Verlaufsarten.Ergaenzungsstand;
 import io.github.damaurer.wuehlmaus.dokumente.Verlaufsarten.Titelstand;
@@ -20,6 +21,7 @@ import java.time.ZoneOffset;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
@@ -90,6 +92,7 @@ public class Dokumente {
      *     nirgends zu finden ist
      * @param absender fehlt, solange keiner feststeht
      * @param besitzer Namen, leer bei gemeinsamen und solange es niemandem zugeordnet ist
+     * @param original ob es das Dokument auf Papier gibt und wo
      */
     public record Dokument(
             UUID id,
@@ -101,7 +104,14 @@ public class Dokumente {
             Instant erstelltAm,
             @Nullable String pfad,
             @Nullable String absender,
-            List<String> besitzer) {}
+            List<String> besitzer,
+            Papieroriginal original) {
+
+        private Dokument mit(Papieroriginal original) {
+            return new Dokument(
+                    id, nummer, titel, ordnerId, gemeinsam, datum, erstelltAm, pfad, absender, besitzer, original);
+        }
+    }
 
     /** Auf welchem Weg ein Dokument kam. Steht kleingeschrieben in der Datenbank. */
     public enum Quellenart {
@@ -181,6 +191,7 @@ public class Dokumente {
     private final Aehnliche aehnliche;
     private final Protokoll protokoll;
     private final Bestandsordner bestand;
+    private final Papieroriginale papieroriginale;
 
     Dokumente(
             JdbcClient jdbc,
@@ -190,7 +201,9 @@ public class Dokumente {
             Archivierung archivierung,
             Aehnliche aehnliche,
             Protokoll protokoll,
-            Bestandsordner bestand) {
+            Bestandsordner bestand,
+            Papieroriginale papieroriginale) {
+        this.papieroriginale = papieroriginale;
         this.bestand = bestand;
         this.protokoll = protokoll;
         this.archivierung = archivierung;
@@ -230,16 +243,18 @@ public class Dokumente {
                 .param("ab", (long) Math.max(seite, 0) * JE_SEITE)
                 .query(Dokumente::lies)
                 .list();
-        return new Dokumentliste(gesamt, dokumente);
+        return new Dokumentliste(gesamt, mitOriginalen(dokumente));
     }
 
     /** Wirft {@link NichtGefunden} auch dann, wenn es das Dokument gibt und die Person es nicht sehen darf. */
     public Dokument finde(UUID ich, long nummer) {
-        return jdbc.sql(SPALTEN + " from dokument d where d.nummer = :nummer and " + SICHTBAR)
-                .param("ich", ich)
-                .param("nummer", nummer)
-                .query(Dokumente::lies)
-                .optional()
+        return mitOriginalen(jdbc.sql(SPALTEN + " from dokument d where d.nummer = :nummer and " + SICHTBAR)
+                        .param("ich", ich)
+                        .param("nummer", nummer)
+                        .query(Dokumente::lies)
+                        .list())
+                .stream()
+                .findFirst()
                 .orElseThrow(NichtGefunden::new);
     }
 
@@ -508,13 +523,13 @@ public class Dokumente {
                 where d.genau or not d.eines_genau
                 order by d.nummer desc limit :hoechstens
                 """.formatted(SICHTBAR, GEHOERT);
-        return jdbc.sql(SPALTEN + auswahl)
+        return mitOriginalen(jdbc.sql(SPALTEN + auswahl)
                 .param("ich", ich)
                 .param("besitzer", besitzer)
                 .param("titel", titel.strip())
                 .param("hoechstens", hoechstens)
                 .query(Dokumente::lies)
-                .list();
+                .list());
     }
 
     /** Auch wenn es sie gibt und die Person das nur nicht wissen darf. */
@@ -547,11 +562,22 @@ public class Dokumente {
 
     /** Die sichtbaren unter diesen Dokumenten, in beliebiger Reihenfolge. */
     public List<Dokument> finde(UUID ich, Collection<UUID> ids) {
-        return jdbc.sql(SPALTEN + " from dokument d where d.id = any (:ids) and " + SICHTBAR)
+        return mitOriginalen(jdbc.sql(SPALTEN + " from dokument d where d.id = any (:ids) and " + SICHTBAR)
                 .param("ich", ich)
                 .param("ids", ids.toArray(UUID[]::new))
                 .query(Dokumente::lies)
-                .list();
+                .list());
+    }
+
+    private List<Dokument> mitOriginalen(List<Dokument> dokumente) {
+        if (dokumente.isEmpty()) {
+            return dokumente;
+        }
+        Map<UUID, Papieroriginal> originale =
+                papieroriginale.zu(dokumente.stream().map(Dokument::id).toList());
+        return dokumente.stream()
+                .map(dokument -> dokument.mit(originale.getOrDefault(dokument.id(), dokument.original())))
+                .toList();
     }
 
     private static Dokument lies(ResultSet satz, int zeile) throws SQLException {
@@ -565,6 +591,7 @@ public class Dokumente {
                 satz.getObject("erstellt_am", OffsetDateTime.class).toInstant(),
                 satz.getString("pfad"),
                 satz.getString("absender"),
-                List.of((String[]) satz.getArray("besitzer").getArray()));
+                List.of((String[]) satz.getArray("besitzer").getArray()),
+                Papieroriginal.UNGEKLAERT);
     }
 }

@@ -599,6 +599,36 @@
         "tags" : [ "seitenansicht-controller" ]
       }
     },
+    "/api/dokumente/{nummer}/original" : {
+      "put" : {
+        "operationId" : "original",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Originalangabe"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "dokumente-controller" ]
+      }
+    },
     "/api/dokumente/{nummer}/seiten/{nr}" : {
       "get" : {
         "operationId" : "seite",
@@ -1079,7 +1109,7 @@
     },
     "/api/gruppen" : {
       "get" : {
-        "operationId" : "alle_1",
+        "operationId" : "alle_2",
         "responses" : {
           "200" : {
             "content" : {
@@ -1098,7 +1128,7 @@
         "tags" : [ "gruppen-controller" ]
       },
       "post" : {
-        "operationId" : "legeAn_1",
+        "operationId" : "legeAn_2",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -1158,7 +1188,7 @@
         "tags" : [ "gruppen-controller" ]
       },
       "put" : {
-        "operationId" : "aendere_1",
+        "operationId" : "aendere_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -1439,6 +1469,106 @@
         "tags" : [ "beschraenkungen-controller" ]
       }
     },
+    "/api/orte" : {
+      "get" : {
+        "operationId" : "alle_1",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Ort"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "orte-controller" ]
+      },
+      "post" : {
+        "operationId" : "legeAn_1",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NeuerOrt"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "orte-controller" ]
+      }
+    },
+    "/api/orte/{id}" : {
+      "put" : {
+        "operationId" : "aendere_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/GeaenderterOrt"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "orte-controller" ]
+      }
+    },
+    "/api/orte/{id}/entfernung" : {
+      "post" : {
+        "operationId" : "entferne_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Entfernung"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "orte-controller" ]
+      }
+    },
     "/api/personen" : {
       "get" : {
         "operationId" : "alle",
@@ -1570,7 +1700,7 @@
     },
     "/api/regeln" : {
       "get" : {
-        "operationId" : "alle_2",
+        "operationId" : "alle_3",
         "responses" : {
           "200" : {
             "content" : {
@@ -2522,6 +2652,9 @@
             "type" : "string",
             "format" : "uuid"
           },
+          "original" : {
+            "$ref" : "#/components/schemas/Papieroriginal"
+          },
           "pfad" : {
             "type" : "string"
           },
@@ -2529,7 +2662,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "besitzer", "erstelltAm", "gemeinsam", "id", "nummer", "titel" ]
+        "required" : [ "besitzer", "erstelltAm", "gemeinsam", "id", "nummer", "original", "titel" ]
       },
       "Dokumentliste" : {
         "type" : "object",
@@ -2780,6 +2913,14 @@
         },
         "required" : [ "bewegungen", "dateien", "dokument", "eingaenge", "ordner", "unlesbar", "vermutlichDasselbe" ]
       },
+      "Entfernung" : {
+        "type" : "object",
+        "properties" : {
+          "bestaetigt" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "Ergaenzung" : {
         "type" : "object",
         "properties" : {
@@ -2964,6 +3105,19 @@
           }
         },
         "required" : [ "name" ]
+      },
+      "GeaenderterOrt" : {
+        "type" : "object",
+        "properties" : {
+          "art" : {
+            "type" : "string",
+            "enum" : [ "ORT", "RAUM", "SCHRANK", "FACH", "ORDNER", "REGISTER", "KISTE", "SONSTIGES" ]
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "art", "name" ]
       },
       "GepruefterFakt" : {
         "type" : "object",
@@ -3334,6 +3488,23 @@
         },
         "required" : [ "name" ]
       },
+      "NeuerOrt" : {
+        "type" : "object",
+        "properties" : {
+          "art" : {
+            "type" : "string",
+            "enum" : [ "ORT", "RAUM", "SCHRANK", "FACH", "ORDNER", "REGISTER", "KISTE", "SONSTIGES" ]
+          },
+          "elternId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "art", "name" ]
+      },
       "NeuesKonto" : {
         "type" : "object",
         "properties" : {
@@ -3486,6 +3657,81 @@
           }
         },
         "required" : [ "alle", "dokumente", "id", "pfad", "regel", "sehen" ]
+      },
+      "Originalangabe" : {
+        "type" : "object",
+        "properties" : {
+          "ort" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "zustand" : {
+            "type" : "string",
+            "enum" : [ "UNBEKANNT", "NUR_DIGITAL", "VORGESCHLAGEN", "ZUGEWIESEN", "BESTAETIGT", "ENTLIEHEN", "VERNICHTET" ]
+          }
+        },
+        "required" : [ "zustand" ]
+      },
+      "Ort" : {
+        "type" : "object",
+        "properties" : {
+          "art" : {
+            "type" : "string",
+            "enum" : [ "ORT", "RAUM", "SCHRANK", "FACH", "ORDNER", "REGISTER", "KISTE", "SONSTIGES" ]
+          },
+          "elternId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "art", "id", "name" ]
+      },
+      "Papieroriginal" : {
+        "type" : "object",
+        "properties" : {
+          "bestaetigtAm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "bestaetigtVon" : {
+            "type" : "string"
+          },
+          "entliehenAn" : {
+            "type" : "string"
+          },
+          "entliehenSeit" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "fragen" : {
+            "type" : "boolean"
+          },
+          "ort" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "ortEntfernt" : {
+            "type" : "boolean"
+          },
+          "ortId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "zustand" : {
+            "type" : "string",
+            "enum" : [ "UNBEKANNT", "NUR_DIGITAL", "VORGESCHLAGEN", "ZUGEWIESEN", "BESTAETIGT", "ENTLIEHEN", "VERNICHTET" ]
+          }
+        },
+        "required" : [ "fragen", "ort", "ortEntfernt", "zustand" ]
       },
       "Passwortwechsel" : {
         "type" : "object",

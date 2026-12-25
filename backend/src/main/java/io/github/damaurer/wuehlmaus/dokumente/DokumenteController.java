@@ -6,6 +6,7 @@ import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Dokumentliste;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Einzelheiten;
 import io.github.damaurer.wuehlmaus.dokumente.Originale.Original;
+import io.github.damaurer.wuehlmaus.dokumente.Papieroriginale.Originalzustand;
 import io.github.damaurer.wuehlmaus.personen.Angemeldet;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -41,10 +42,15 @@ class DokumenteController {
             @Nullable String kategorie,
             @Nullable Boolean neueKategorie) {}
 
+    /** @param ort wo es liegt, nur bei {@code BESTAETIGT} */
+    record Originalangabe(Originalzustand zustand, @Nullable UUID ort) {}
+
     private final Dokumente dokumente;
     private final Originale originale;
+    private final Papieroriginale papieroriginale;
 
-    DokumenteController(Dokumente dokumente, Originale originale) {
+    DokumenteController(Dokumente dokumente, Originale originale, Papieroriginale papieroriginale) {
+        this.papieroriginale = papieroriginale;
         this.dokumente = dokumente;
         this.originale = originale;
     }
@@ -84,6 +90,17 @@ class DokumenteController {
                 ergaenzung.titel(),
                 ergaenzung.kategorie(),
                 Boolean.TRUE.equals(ergaenzung.neueKategorie()));
+    }
+
+    /**
+     * Ob es das Dokument auf Papier gibt und wo es liegt. Geht mit {@code BESTAETIGT}, {@code UNBEKANNT}, {@code
+     * NUR_DIGITAL} und {@code VERNICHTET}.
+     */
+    @PutMapping("/{nummer}/original")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void original(
+            @AuthenticationPrincipal Angemeldet ich, @PathVariable long nummer, @RequestBody Originalangabe angabe) {
+        papieroriginale.gibAn(ich.id(), dokumente.finde(ich.id(), nummer).id(), angabe.zustand(), angabe.ort());
     }
 
     /** Legt die Datei kurz danach dorthin zurück, wo sie vor dieser Bewegung lag. */
