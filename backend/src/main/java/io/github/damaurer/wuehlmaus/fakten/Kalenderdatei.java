@@ -97,7 +97,7 @@ class Kalenderdatei {
         }
         String was = frist.angabe().bezeichnung();
         String titel = frist.dokument().titel();
-        return was == null ? titel : was + ": " + titel;
+        return frist.ausVertrag() ? "Kündigung: " + titel : was == null ? titel : was + ": " + titel;
     }
 
     /** Dieselbe Frist hat immer dieselbe Kennung, sonst stünde sie nach dem zweiten Mal doppelt im Kalender. */

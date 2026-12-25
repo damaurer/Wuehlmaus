@@ -16,6 +16,8 @@ public enum Faktart {
     DATUM,
     /** Tag eines Steuerbescheids, gegen den ein Einspruch möglich ist. Findet nur {@link Bescheiddatum} */
     BESCHEIDDATUM,
+    /** Was ein Dokument über einen Vertrag sagt, siehe {@link Vertragsangabe}. Findet nur {@link Vertragsmuster} */
+    VERTRAG,
     SONSTIGES;
 
     /** Solche Nummern finden feste Muster, nicht das LLM. */
@@ -44,6 +46,7 @@ public enum Faktart {
             case FRIST -> Text.von("fakt.art.frist");
             case DATUM -> Text.von("fakt.art.datum");
             case BESCHEIDDATUM -> Text.von("fakt.art.bescheiddatum");
+            case VERTRAG -> Text.von("fakt.art.vertrag");
             case SONSTIGES -> Text.von("fakt.art.sonstiges");
         };
     }

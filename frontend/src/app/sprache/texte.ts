@@ -77,6 +77,15 @@ export class Texte {
   readonly kalendertag = (datum: string) =>
     this.datum({ ...TAG, timeZone: 'UTC' }).format(new Date(datum));
 
+  /** Ein Tag, der jedes Jahr wiederkommt. */
+  readonly jahrestag = (monat: number, tag: number) =>
+    this.datum({ day: 'numeric', month: 'long', timeZone: 'UTC' }).format(
+      // In einem Schaltjahr gibt es jeden Tag.
+      new Date(Date.UTC(2024, monat - 1, tag)),
+    );
+
+  readonly euro = (betrag: number) => this.zahl(betrag, { style: 'currency', currency: 'EUR' });
+
   readonly zahl = (wert: number, angaben?: Intl.NumberFormatOptions) =>
     new Intl.NumberFormat(regeln(this.sprache()), angaben).format(wert);
 

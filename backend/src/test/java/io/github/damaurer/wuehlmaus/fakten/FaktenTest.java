@@ -324,9 +324,10 @@ class FaktenTest {
         });
     }
 
+    /** Ohne Angaben zu Verträgen, siehe VertragsmusterTest. */
     private List<Zeile> fakten(UUID dokument) {
         return Zugriff.alsDienst(() -> jdbc.sql(
-                        "select * from fakt_geltung where dokument_id = ? order by seite, anfang")
+                        "select * from fakt_geltung where dokument_id = ? and art <> 'vertrag' order by seite, anfang")
                 .param(dokument)
                 .query((satz, nr) -> new Zeile(
                         satz.getInt("seite"),

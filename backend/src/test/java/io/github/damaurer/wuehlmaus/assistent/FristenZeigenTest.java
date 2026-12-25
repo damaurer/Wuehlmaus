@@ -81,10 +81,6 @@ class FristenZeigenTest {
                 .contains("Reifenwechsel")
                 .doesNotContain("Internetvertrag");
         assertThat(rechnungen.sprung()).isEqualTo(Sprungziel.RECHNUNGEN);
-
-        Ergebnis vertraege = frage("Welche Verträge kann ich bald kündigen?");
-        assertThat(vertraege.gezeigt()).extracting(d -> d.id()).containsExactly(vertrag);
-        assertThat(vertraege.sprung()).isEqualTo(Sprungziel.KUENDIGUNGEN);
     }
 
     @Test

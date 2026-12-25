@@ -12,12 +12,14 @@ import io.github.damaurer.wuehlmaus.dokumente.Vorfilter;
 import io.github.damaurer.wuehlmaus.fakten.Faktenauskunft.Faktangabe;
 import io.github.damaurer.wuehlmaus.fakten.Faktenauskunft.Fund;
 import io.github.damaurer.wuehlmaus.fakten.Faktenauskunft.Pruefstand;
+import io.github.damaurer.wuehlmaus.fakten.Fristenquelle.Vertragsfrist;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -110,6 +112,8 @@ public class Fristen {
      * @param betrag was zu bezahlen ist. Fehlt, wenn es sich nicht eindeutig sagen lässt
      * @param erledigt fehlt, solange sie offen ist
      * @param rechenweg nur bei {@link Fristart#EINSPRUCH}. Die Angabe ist dann das Bescheiddatum
+     * @param ausVertrag ein ausgerechneter Kündigungstag, siehe {@link Fristenquelle}. Er steht so nicht im Dokument, die
+     *     Angabe hat deshalb keine Fundstelle
      */
     public record Frist(
             LocalDate tag,
@@ -119,11 +123,14 @@ public class Fristen {
             Faktangabe angabe,
             @Nullable Faktangabe betrag,
             @Nullable Erledigung erledigt,
-            @Nullable Rechenweg rechenweg) {
+            @Nullable Rechenweg rechenweg,
+            boolean ausVertrag) {
 
         /** Worum es geht. */
         public Text was() {
-            return rechenweg == null ? angabe.was() : Text.von("frist.einspruch");
+            return rechenweg != null
+                    ? Text.von("frist.einspruch")
+                    : ausVertrag ? Text.von("frist.vertrag") : angabe.was();
         }
     }
 
@@ -160,6 +167,8 @@ public class Fristen {
     /** Mehr liegt nie zwischen Bescheiddatum und Fristende, auch nicht mit Feiertagen. */
     private static final int EINSPRUCH_HOECHSTENS_TAGE = 60;
 
+    private static final DateTimeFormatter AUSGESCHRIEBEN = DateTimeFormatter.ofPattern("dd.MM.yyyy");
+
     // Wie das Dokument oder das LLM eine Frist oder einen Betrag nennt.
     private static final Pattern KUENDIGUNG = muster("kündig");
     private static final Pattern ZAHLUNG = muster("(?<!an)zahl|anzahlung|fällig|überweis|begleich|skonto");
@@ -175,6 +184,7 @@ public class Fristen {
     private final Dokumente dokumente;
     private final Bereitstellung bereitstellung;
     private final Bundeslandwahl bundesland;
+    private final List<Fristenquelle> quellen;
     private final JdbcClient jdbc;
     private final Clock uhr;
 
@@ -183,12 +193,14 @@ public class Fristen {
             Dokumente dokumente,
             Bereitstellung bereitstellung,
             Bundeslandwahl bundesland,
+            List<Fristenquelle> quellen,
             JdbcClient jdbc,
             Clock uhr) {
         this.bereitstellung = bereitstellung;
         this.bundesland = bundesland;
         this.fakten = fakten;
         this.dokumente = dokumente;
+        this.quellen = quellen;
         this.jdbc = jdbc;
         this.uhr = uhr;
     }
@@ -245,7 +257,8 @@ public class Fristen {
     /** Alle offenen, die ab heute und in höchstens so vielen Tagen enden. */
     List<Frist> bald(UUID ich, Vorfilter vorfilter, int tageVoraus) {
         LocalDate heute = LocalDate.now(uhr);
-        return offene(zwischen(ich, vorfilter, heute, heute.plusDays(tageVoraus)));
+        LocalDate bis = heute.plusDays(tageVoraus);
+        return offene(zwischen(ich, vorfilter, heute, bis, bis));
     }
 
     /** Alle offenen, für mehrere Listen auf einmal, siehe {@link #nurArt}. */
@@ -265,8 +278,10 @@ public class Fristen {
                 .toList();
         return Stream.concat(
                         ausFunden(ich, funde).stream(),
-                        ausBescheiden(fakten.bescheiddaten(ich, Set.of(dokument)))
-                                .map(Berechnet::fund))
+                        Stream.concat(
+                                ausBescheiden(fakten.bescheiddaten(ich, Set.of(dokument)))
+                                        .map(Berechnet::fund),
+                                angabe.equals(dokument) ? ausVertraegen(ich, Vorfilter.ALLE) : Stream.empty()))
                 .filter(fund -> fund.frist().angabe().id().equals(angabe))
                 .findFirst()
                 .orElseThrow(NichtGefunden::new);
@@ -278,20 +293,81 @@ public class Fristen {
 
     private Stream<Frist> imBlick(UUID ich, Vorfilter vorfilter) {
         LocalDate heute = LocalDate.now(uhr);
-        return zwischen(ich, vorfilter, heute.minusDays(TAGE_DANACH), heute.plusDays(TAGE_VORAUS));
+        // Wer einen Kündigungstag übernommen hat, will ihn auch dann sehen, wenn er noch weit weg ist.
+        return zwischen(ich, vorfilter, heute.minusDays(TAGE_DANACH), heute.plusDays(TAGE_VORAUS), LocalDate.MAX);
     }
 
-    private Stream<Frist> zwischen(UUID ich, Vorfilter vorfilter, LocalDate von, LocalDate bis) {
+    /** @param vertraegeBis so weit reichen die Kündigungstage aus {@link Fristenquelle} */
+    private Stream<Frist> zwischen(
+            UUID ich, Vorfilter vorfilter, LocalDate von, LocalDate bis, LocalDate vertraegeBis) {
         Stream<Frist> einsprueche = ausBescheiden(
                         fakten.bescheiddaten(ich, vorfilter, von.minusDays(EINSPRUCH_HOECHSTENS_TAGE), bis))
                 .filter(berechnet -> !berechnet.spaetestens().isBefore(von)
                         && !berechnet.fund().frist().tag().isAfter(bis))
                 .map(berechnet -> berechnet.fund().frist());
-        return Stream.concat(
-                        ausFunden(ich, fakten.fristen(ich, vorfilter, von, bis)).stream()
-                                .map(Fristfund::frist),
-                        einsprueche)
+        List<Frist> gelesen = ausFunden(ich, fakten.fristen(ich, vorfilter, von, bis)).stream()
+                .map(Fristfund::frist)
+                .toList();
+        // Steht derselbe Kündigungstag auch im Dokument, reicht er einmal.
+        Set<Stelle> kuendigungen = gelesen.stream()
+                .filter(frist -> frist.art() == Fristart.KUENDIGUNG)
+                .map(frist -> new Stelle(frist.dokument().id(), frist.tag().toString()))
+                .collect(toSet());
+        Stream<Frist> ausVertraegen = ausVertraegen(ich, vorfilter)
+                .map(Fristfund::frist)
+                .filter(frist -> !frist.tag().isBefore(von) && !frist.tag().isAfter(vertraegeBis))
+                .filter(frist -> !kuendigungen.contains(
+                        new Stelle(frist.dokument().id(), frist.tag().toString())));
+        return Stream.of(gelesen.stream(), einsprueche, ausVertraegen)
+                .flatMap(Function.identity())
                 .sorted(Comparator.comparing(Frist::tag));
+    }
+
+    private Stream<Fristfund> ausVertraegen(UUID ich, Vorfilter vorfilter) {
+        List<Vertragsfrist> berechnet = quellen.stream()
+                .flatMap(quelle -> quelle.kuendigungsfristen(ich, vorfilter).stream())
+                .toList();
+        Map<Erledigt, Erledigung> erledigt =
+                erledigt(berechnet.stream().map(frist -> frist.dokument().id()).toArray(UUID[]::new));
+        LocalDate heute = LocalDate.now(uhr);
+        return berechnet.stream().map(frist -> {
+            Dokument dokument = frist.dokument();
+            // Läuft der Vertrag weiter, ist der nächste Kündigungstag wieder offen.
+            Merkmal merkmal = new Merkmal(
+                    dokument.id(), Fristart.KUENDIGUNG, List.of(frist.tag().toString()));
+            return new Fristfund(
+                    merkmal,
+                    new Frist(
+                            frist.tag(),
+                            (int) ChronoUnit.DAYS.between(heute, frist.tag()),
+                            Fristart.KUENDIGUNG,
+                            dokument,
+                            ohneFundstelle(dokument, frist.tag()),
+                            null,
+                            erledigt(merkmal, erledigt),
+                            null,
+                            true));
+        });
+    }
+
+    private static Faktangabe ohneFundstelle(Dokument dokument, LocalDate tag) {
+        return new Faktangabe(
+                dokument.id(),
+                dokument.nummer(),
+                Faktart.FRIST,
+                null,
+                AUSGESCHRIEBEN.format(tag),
+                Pruefstand.TEXT,
+                false,
+                null,
+                List.of(),
+                false,
+                false,
+                null,
+                null,
+                1,
+                0,
+                0);
     }
 
     /** @param spaetestens Ende mit dem spätesten Tag, der das Bescheiddatum sein könnte */
@@ -304,7 +380,7 @@ public class Fristen {
         }
         Bundesland land = bundesland.gewaehlt().orElse(null);
         Map<UUID, LocalDate> bereitgestellt = bereitstellung.zu(List.of(ids(funde)));
-        Map<Erledigt, Erledigung> erledigt = erledigt(funde);
+        Map<Erledigt, Erledigung> erledigt = erledigt(ids(funde));
         return funde.stream()
                 .collect(groupingBy(fund -> fund.dokument().id(), LinkedHashMap::new, toList()))
                 .entrySet()
@@ -381,7 +457,8 @@ public class Fristen {
                                         frist.bekanntgabe(),
                                         kalendertag,
                                         List.copyOf(zweifel),
-                                        Einspruchsfrist.RECHTSSTAND))),
+                                        Einspruchsfrist.RECHTSSTAND),
+                                false)),
                 rechnung.apply(letzter).ende()));
     }
 
@@ -421,7 +498,7 @@ public class Fristen {
         jeStelle.values().stream().filter(arten -> arten.size() > 1).forEach(arten -> arten.remove(Fristart.SONSTIGE));
 
         Map<UUID, List<Fund>> angaben = zuZahlungen(ich, jeStelle.values());
-        Map<Erledigt, Erledigung> erledigt = erledigt(funde);
+        Map<Erledigt, Erledigung> erledigt = erledigt(ids(funde));
         LocalDate heute = LocalDate.now(uhr);
         List<Fristfund> fristen = new ArrayList<>();
         jeStelle.forEach((stelle, arten) -> arten.forEach((art, gleiche) -> {
@@ -449,7 +526,8 @@ public class Fristen {
                                 fund.angabe(),
                                 betrag == null ? null : betrag.angabe(),
                                 erledigt(merkmal, erledigt),
-                                null)));
+                                null,
+                                false)));
             }
         }));
         return fristen;
@@ -466,14 +544,14 @@ public class Fristen {
                         .collect(groupingBy(fund -> fund.dokument().id()));
     }
 
-    private Map<Erledigt, Erledigung> erledigt(List<Fund> funde) {
+    private Map<Erledigt, Erledigung> erledigt(UUID[] dokumente) {
         Map<Erledigt, Erledigung> ergebnis = new HashMap<>();
-        if (!funde.isEmpty()) {
+        if (dokumente.length > 0) {
             jdbc.sql("""
                             select e.dokument_id, e.art, e.gelesen, e.erledigt_am, p.name
                               from frist_erledigt e left join person p on p.id = e.person_id
                              where e.dokument_id = any (?)
-                            """).param(ids(funde)).query(satz -> {
+                            """).param(dokumente).query(satz -> {
                 ergebnis.put(
                         new Erledigt(
                                 satz.getObject("dokument_id", UUID.class),

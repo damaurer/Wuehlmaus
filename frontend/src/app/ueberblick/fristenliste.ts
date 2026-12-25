@@ -45,7 +45,10 @@ export class Fristenliste {
     return dokument.absender ? `${dokument.absender} · ${wer}` : wer;
   }
 
-  protected was({ angabe, rechenweg }: Frist) {
+  protected was({ angabe, rechenweg, ausVertrag }: Frist) {
+    if (ausVertrag) {
+      return this.t('frist.vertrag');
+    }
     if (rechenweg) {
       return this.t('frist.einspruch');
     }

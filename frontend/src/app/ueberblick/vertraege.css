@@ -1,0 +1,57 @@
+.summen {
+  max-width: 32rem;
+}
+
+dl {
+  width: 100%;
+  margin: 0;
+}
+
+dl div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 16px;
+  padding: 8px 0;
+  border-top: 1px solid var(--farbe-linie);
+  overflow-wrap: anywhere;
+}
+
+dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.haushalt {
+  font-weight: 600;
+}
+
+li a {
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 12px 0;
+  overflow-wrap: anywhere;
+}
+
+.text {
+  flex: 1 1 18rem;
+  gap: 2px;
+}
+
+.text strong {
+  color: var(--farbe-haupt);
+}
+
+.kosten {
+  color: var(--farbe-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.fehlt {
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 4px 8px;
+  color: var(--farbe-warnung);
+  background: var(--farbe-warnung-flaeche);
+  border-radius: var(--rundung);
+}

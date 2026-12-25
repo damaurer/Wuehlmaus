@@ -11,7 +11,7 @@
   "paths" : {
     "/api/abheften" : {
       "get" : {
-        "operationId" : "liste_1",
+        "operationId" : "liste_2",
         "parameters" : [ {
           "in" : "query",
           "name" : "alle",
@@ -239,7 +239,7 @@
     },
     "/api/dokumente" : {
       "get" : {
-        "operationId" : "liste_9",
+        "operationId" : "liste_10",
         "parameters" : [ {
           "in" : "query",
           "name" : "alle",
@@ -638,7 +638,7 @@
     },
     "/api/dokumente/{nummer}/fakten" : {
       "get" : {
-        "operationId" : "liste_10",
+        "operationId" : "liste_11",
         "parameters" : [ {
           "in" : "path",
           "name" : "nummer",
@@ -1017,6 +1017,61 @@
         "tags" : [ "verlauf-controller" ]
       }
     },
+    "/api/dokumente/{nummer}/vertrag" : {
+      "get" : {
+        "operationId" : "zugehoerigkeit",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Zugehoerigkeit"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "vertraege-controller" ]
+      },
+      "put" : {
+        "operationId" : "ordneZu",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Vertragszuordnung"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "vertraege-controller" ]
+      }
+    },
     "/api/dokumente/{nummer}/vorschau" : {
       "get" : {
         "operationId" : "vorschau",
@@ -1233,7 +1288,7 @@
     },
     "/api/fristen" : {
       "get" : {
-        "operationId" : "liste_8",
+        "operationId" : "liste_9",
         "parameters" : [ {
           "in" : "query",
           "name" : "art",
@@ -1300,7 +1355,7 @@
     },
     "/api/gespraeche" : {
       "get" : {
-        "operationId" : "liste",
+        "operationId" : "liste_1",
         "responses" : {
           "200" : {
             "content" : {
@@ -1504,7 +1559,7 @@
         "tags" : [ "gruppen-controller" ]
       },
       "post" : {
-        "operationId" : "legeAn_5",
+        "operationId" : "legeAn_6",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -1822,7 +1877,7 @@
     },
     "/api/neuigkeiten" : {
       "get" : {
-        "operationId" : "liste_7",
+        "operationId" : "liste_8",
         "responses" : {
           "200" : {
             "content" : {
@@ -1867,7 +1922,7 @@
     },
     "/api/notizen" : {
       "post" : {
-        "operationId" : "legeAn_4",
+        "operationId" : "legeAn_5",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -2032,7 +2087,7 @@
         "tags" : [ "orte-controller" ]
       },
       "post" : {
-        "operationId" : "legeAn_3",
+        "operationId" : "legeAn_4",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -2196,7 +2251,7 @@
     },
     "/api/papierkorb" : {
       "get" : {
-        "operationId" : "liste_6",
+        "operationId" : "liste_7",
         "responses" : {
           "200" : {
             "content" : {
@@ -2276,7 +2331,7 @@
         "tags" : [ "abheften-controller" ]
       },
       "post" : {
-        "operationId" : "legeAn_2",
+        "operationId" : "legeAn_3",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -2336,7 +2391,7 @@
         "tags" : [ "personen-controller" ]
       },
       "post" : {
-        "operationId" : "legeAn_1",
+        "operationId" : "legeAn_2",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -2667,7 +2722,7 @@
     },
     "/api/postfaecher/{id}/uebersprungen" : {
       "get" : {
-        "operationId" : "liste_5",
+        "operationId" : "liste_6",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -2749,7 +2804,7 @@
         "tags" : [ "quellen-controller" ]
       },
       "post" : {
-        "operationId" : "legeAn",
+        "operationId" : "legeAn_1",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -3366,7 +3421,7 @@
     },
     "/api/verantwortliche" : {
       "get" : {
-        "operationId" : "liste_4",
+        "operationId" : "liste_5",
         "responses" : {
           "200" : {
             "content" : {
@@ -3444,7 +3499,7 @@
     },
     "/api/verlauf" : {
       "get" : {
-        "operationId" : "liste_3",
+        "operationId" : "liste_4",
         "parameters" : [ {
           "in" : "query",
           "name" : "alle",
@@ -3501,9 +3556,165 @@
         "tags" : [ "verlauf-controller" ]
       }
     },
+    "/api/vertraege" : {
+      "get" : {
+        "operationId" : "liste",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "alle",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "in" : "query",
+          "name" : "verantwortlich",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "in" : "query",
+          "name" : "besitzer",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Vertragsliste"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "vertraege-controller" ]
+      },
+      "post" : {
+        "operationId" : "legeAn",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NeuerVertrag"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AngelegterVertrag"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "vertraege-controller" ]
+      }
+    },
+    "/api/vertraege/{nummer}" : {
+      "get" : {
+        "operationId" : "einzelheiten",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Vertragseinzelheiten"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "vertraege-controller" ]
+      }
+    },
+    "/api/vertraege/{nummer}/angaben" : {
+      "put" : {
+        "operationId" : "setzeAngaben",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Handangaben"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "vertraege-controller" ]
+      }
+    },
+    "/api/vertraege/{nummer}/frist" : {
+      "put" : {
+        "operationId" : "setzeFrist",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Fristwunsch"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "vertraege-controller" ]
+      }
+    },
     "/api/vorschlaege" : {
       "get" : {
-        "operationId" : "liste_2",
+        "operationId" : "liste_3",
         "parameters" : [ {
           "in" : "query",
           "name" : "alle",
@@ -3814,6 +4025,16 @@
         },
         "required" : [ "nummer" ]
       },
+      "AngelegterVertrag" : {
+        "type" : "object",
+        "properties" : {
+          "nummer" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "nummer" ]
+      },
       "Anmeldedaten" : {
         "type" : "object",
         "properties" : {
@@ -3941,7 +4162,7 @@
           },
           "art" : {
             "type" : "string",
-            "enum" : [ "RECHNUNGEN", "KUENDIGUNGEN", "ABHEFTEN" ]
+            "enum" : [ "RECHNUNGEN", "VERTRAEGE", "ABHEFTEN" ]
           }
         },
         "required" : [ "anzahl", "art" ]
@@ -4495,7 +4716,7 @@
           },
           "art" : {
             "type" : "string",
-            "enum" : [ "IBAN", "STEUER_ID", "STEUERNUMMER", "NUMMER", "BETRAG", "FRIST", "DATUM", "BESCHEIDDATUM", "SONSTIGES" ]
+            "enum" : [ "IBAN", "STEUER_ID", "STEUERNUMMER", "NUMMER", "BETRAG", "FRIST", "DATUM", "BESCHEIDDATUM", "VERTRAG", "SONSTIGES" ]
           },
           "bezeichnung" : {
             "type" : "string"
@@ -4601,6 +4822,9 @@
             "type" : "string",
             "enum" : [ "KUENDIGUNG", "ZAHLUNG", "EINSPRUCH", "SONSTIGE" ]
           },
+          "ausVertrag" : {
+            "type" : "boolean"
+          },
           "betrag" : {
             "$ref" : "#/components/schemas/Faktangabe"
           },
@@ -4622,7 +4846,7 @@
             "format" : "int32"
           }
         },
-        "required" : [ "angabe", "art", "dokument", "tag", "tage" ]
+        "required" : [ "angabe", "art", "ausVertrag", "dokument", "tag", "tage" ]
       },
       "Fristenliste" : {
         "type" : "object",
@@ -4639,6 +4863,15 @@
           }
         },
         "required" : [ "anzahl", "fristen" ]
+      },
+      "Fristwunsch" : {
+        "type" : "object",
+        "properties" : {
+          "alsFrist" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "alsFrist" ]
       },
       "Fristzustand" : {
         "type" : "object",
@@ -4928,6 +5161,65 @@
         },
         "required" : [ "id", "mitglieder", "name" ]
       },
+      "Handangaben" : {
+        "type" : "object",
+        "properties" : {
+          "beginn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "ende" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "frist" : {
+            "$ref" : "#/components/schemas/Kuendigungsfrist"
+          },
+          "kosten" : {
+            "$ref" : "#/components/schemas/Kosten"
+          },
+          "laufzeit" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "verlaengerung" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "Herkunft" : {
+        "type" : "object",
+        "properties" : {
+          "anfang" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "dokument" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "ende" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "feld" : {
+            "type" : "string",
+            "enum" : [ "NUMMER", "KUNDE", "KOSTEN", "EINNAHME", "BEGINN", "LAUFZEIT", "VERLAENGERUNG", "FRIST", "KUENDIGUNGSTAG", "ENDE" ]
+          },
+          "seite" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "ungeprueft" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "anfang", "ende", "feld", "ungeprueft" ]
+      },
       "Hochladebeginn" : {
         "type" : "object",
         "properties" : {
@@ -5093,6 +5385,70 @@
           }
         },
         "required" : [ "aktiv", "anmeldename", "id", "name", "rolle" ]
+      },
+      "Kosten" : {
+        "type" : "object",
+        "properties" : {
+          "betrag" : {
+            "type" : "number"
+          },
+          "takt" : {
+            "type" : "string",
+            "enum" : [ "WOCHE", "VIER_WOCHEN", "MONAT", "QUARTAL", "HALBJAHR", "JAHR" ]
+          }
+        },
+        "required" : [ "betrag", "takt" ]
+      },
+      "Kuendigung" : {
+        "type" : "object",
+        "properties" : {
+          "bis" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "endet" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "jederzeit" : {
+            "type" : "boolean"
+          },
+          "laufzeitAngenommen" : {
+            "type" : "boolean"
+          },
+          "tage" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "ungeprueft" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "jederzeit", "laufzeitAngenommen", "ungeprueft" ]
+      },
+      "Kuendigungsfrist" : {
+        "type" : "object",
+        "properties" : {
+          "anzahl" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "einheit" : {
+            "type" : "string",
+            "enum" : [ "TAGE", "WOCHEN", "MONATE" ]
+          },
+          "termine" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Termin"
+            }
+          },
+          "zeitpunkt" : {
+            "type" : "string",
+            "enum" : [ "LAUFZEITENDE", "MONATSENDE", "QUARTALSENDE", "HALBJAHRESENDE", "JAHRESENDE", "TERMIN", "JEDERZEIT" ]
+          }
+        },
+        "required" : [ "anzahl", "einheit", "termine" ]
       },
       "Marke" : {
         "type" : "object",
@@ -5335,6 +5691,22 @@
           }
         },
         "required" : [ "art", "name" ]
+      },
+      "NeuerVertrag" : {
+        "type" : "object",
+        "properties" : {
+          "angaben" : {
+            "$ref" : "#/components/schemas/Handangaben"
+          },
+          "besitzer" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "gemeinsam" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "angaben" ]
       },
       "NeuesKonto" : {
         "type" : "object",
@@ -5684,6 +6056,18 @@
           }
         },
         "required" : [ "bisher", "neu" ]
+      },
+      "Personensumme" : {
+        "type" : "object",
+        "properties" : {
+          "imMonat" : {
+            "type" : "number"
+          },
+          "person" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "imMonat" ]
       },
       "Postfach" : {
         "type" : "object",
@@ -6196,6 +6580,39 @@
         },
         "required" : [ "nurWortlaut", "treffer" ]
       },
+      "Summen" : {
+        "type" : "object",
+        "properties" : {
+          "haushalt" : {
+            "type" : "number"
+          },
+          "ohneKosten" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "personen" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Personensumme"
+            }
+          }
+        },
+        "required" : [ "haushalt", "ohneKosten", "personen" ]
+      },
+      "Termin" : {
+        "type" : "object",
+        "properties" : {
+          "monat" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "tag" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "monat", "tag" ]
+      },
       "Text" : {
         "type" : "object",
         "properties" : {
@@ -6582,6 +6999,123 @@
         },
         "required" : [ "dokumente" ]
       },
+      "Vertrag" : {
+        "type" : "object",
+        "properties" : {
+          "alsFrist" : {
+            "type" : "boolean"
+          },
+          "beginn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "dokument" : {
+            "$ref" : "#/components/schemas/Dokument"
+          },
+          "dokumente" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "einnahme" : {
+            "$ref" : "#/components/schemas/Kosten"
+          },
+          "ende" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "fehlt" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "NUMMER", "KUNDE", "KOSTEN", "EINNAHME", "BEGINN", "LAUFZEIT", "VERLAENGERUNG", "FRIST", "KUENDIGUNGSTAG", "ENDE" ]
+            }
+          },
+          "frist" : {
+            "$ref" : "#/components/schemas/Kuendigungsfrist"
+          },
+          "imMonat" : {
+            "type" : "number"
+          },
+          "kosten" : {
+            "$ref" : "#/components/schemas/Kosten"
+          },
+          "kuendigung" : {
+            "$ref" : "#/components/schemas/Kuendigung"
+          },
+          "laufzeit" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "verlaengerung" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "zustand" : {
+            "type" : "string",
+            "enum" : [ "LAEUFT", "ENDET", "VERMUTLICH_BEENDET", "BEENDET" ]
+          }
+        },
+        "required" : [ "alsFrist", "dokument", "dokumente", "fehlt", "name", "zustand" ]
+      },
+      "Vertragseinzelheiten" : {
+        "type" : "object",
+        "properties" : {
+          "dokumente" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Zugehoerig"
+            }
+          },
+          "herkunft" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Herkunft"
+            }
+          },
+          "vertrag" : {
+            "$ref" : "#/components/schemas/Vertrag"
+          }
+        },
+        "required" : [ "dokumente", "herkunft", "vertrag" ]
+      },
+      "Vertragsliste" : {
+        "type" : "object",
+        "properties" : {
+          "beendet" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Vertrag"
+            }
+          },
+          "laufend" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Vertrag"
+            }
+          },
+          "summen" : {
+            "$ref" : "#/components/schemas/Summen"
+          }
+        },
+        "required" : [ "beendet", "laufend", "summen" ]
+      },
+      "Vertragszuordnung" : {
+        "type" : "object",
+        "properties" : {
+          "vertrag" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "zuordnung" : {
+            "type" : "string",
+            "enum" : [ "AUTOMATISCH", "EIGENER", "KEINER", "MIT" ]
+          }
+        },
+        "required" : [ "zuordnung" ]
+      },
       "Vorschau" : {
         "type" : "object",
         "properties" : {
@@ -6707,6 +7241,34 @@
             "enum" : [ "BADEN_WUERTTEMBERG", "BAYERN", "BERLIN", "BRANDENBURG", "BREMEN", "HAMBURG", "HESSEN", "MECKLENBURG_VORPOMMERN", "NIEDERSACHSEN", "NORDRHEIN_WESTFALEN", "RHEINLAND_PFALZ", "SAARLAND", "SACHSEN", "SACHSEN_ANHALT", "SCHLESWIG_HOLSTEIN", "THUERINGEN" ]
           }
         }
+      },
+      "Zugehoerig" : {
+        "type" : "object",
+        "properties" : {
+          "art" : {
+            "type" : "string"
+          },
+          "dokument" : {
+            "$ref" : "#/components/schemas/Dokument"
+          },
+          "haupt" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "dokument", "haupt" ]
+      },
+      "Zugehoerigkeit" : {
+        "type" : "object",
+        "properties" : {
+          "vertrag" : {
+            "$ref" : "#/components/schemas/Vertrag"
+          },
+          "zuordnung" : {
+            "type" : "string",
+            "enum" : [ "AUTOMATISCH", "EIGENER", "KEINER", "MIT" ]
+          }
+        },
+        "required" : [ "zuordnung" ]
       },
       "Zuruecksetzung" : {
         "type" : "object",

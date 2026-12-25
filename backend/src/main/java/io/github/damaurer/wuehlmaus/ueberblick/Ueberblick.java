@@ -6,12 +6,13 @@ import io.github.damaurer.wuehlmaus.fakten.Fristen;
 import io.github.damaurer.wuehlmaus.fakten.Fristen.Frist;
 import io.github.damaurer.wuehlmaus.fakten.Fristen.Fristart;
 import io.github.damaurer.wuehlmaus.fakten.Fristen.Fristenliste;
+import io.github.damaurer.wuehlmaus.vertraege.Vertraege;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.springframework.stereotype.Component;
 
-/** Die nächsten Fristen und die Bereiche, in denen gerade etwas offen ist. */
+/** Die nächsten Fristen und die Bereiche, in denen gerade etwas steht. */
 @Component
 class Ueberblick {
 
@@ -20,21 +21,24 @@ class Ueberblick {
 
     enum Bereichsart {
         RECHNUNGEN,
-        KUENDIGUNGEN,
+        /** Laufende Verträge */
+        VERTRAEGE,
         ABHEFTEN
     }
 
     /** @param anzahl genau so viele zeigt der Bereich mit demselben Vorfilter */
     record Bereich(Bereichsart art, long anzahl) {}
 
-    /** @param bereiche nur solche, in denen etwas offen ist, immer in derselben Reihenfolge */
+    /** @param bereiche nur solche, in denen etwas steht, immer in derselben Reihenfolge */
     record Ueberblicksstand(Fristenliste fristen, List<Bereich> bereiche) {}
 
     private final Fristen fristen;
+    private final Vertraege vertraege;
     private final Abheften abheften;
 
-    Ueberblick(Fristen fristen, Abheften abheften) {
+    Ueberblick(Fristen fristen, Vertraege vertraege, Abheften abheften) {
         this.fristen = fristen;
+        this.vertraege = vertraege;
         this.abheften = abheften;
     }
 
@@ -47,9 +51,8 @@ class Ueberblick {
                                         Bereichsart.RECHNUNGEN,
                                         Fristen.nurArt(alle, Fristart.ZAHLUNG).anzahl()),
                                 new Bereich(
-                                        Bereichsart.KUENDIGUNGEN,
-                                        Fristen.nurArt(alle, Fristart.KUENDIGUNG)
-                                                .anzahl()),
+                                        Bereichsart.VERTRAEGE,
+                                        vertraege.laufende(ich, vorfilter).size()),
                                 new Bereich(Bereichsart.ABHEFTEN, abheften.anzahl(ich, vorfilter)))
                         .filter(bereich -> bereich.anzahl() > 0)
                         .toList());
