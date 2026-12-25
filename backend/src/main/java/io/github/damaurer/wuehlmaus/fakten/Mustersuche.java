@@ -5,16 +5,18 @@ import io.github.damaurer.wuehlmaus.auftraege.Auftrag;
 import io.github.damaurer.wuehlmaus.auftraege.Auftragsart;
 import io.github.damaurer.wuehlmaus.auftraege.NeuerAuftrag;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumentaufnahme;
+import io.github.damaurer.wuehlmaus.fakten.Pruefung.Ergebnis;
 import io.github.damaurer.wuehlmaus.texte.TextGelesen;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 /**
- * Sucht IBAN, Steuer-Identifikationsnummer und Steuernummer, sobald der ganze Text eines Dokuments feststeht.
- * Das geht sofort und ohne LLM. Danach kommt {@link Auslesen}.
+ * Sucht IBAN, Steuer-Identifikationsnummer und Steuernummer, sobald der ganze Text eines Dokuments feststeht, und
+ * übernimmt die Daten einer E-Rechnung. Das geht sofort und ohne LLM. Danach kommt {@link Auslesen}.
  */
 @Component
 class Mustersuche implements Auftragsart {
@@ -28,11 +30,13 @@ class Mustersuche implements Auftragsart {
     private static final int VORRANG = 2 * NeuerAuftrag.NORMALER_VORRANG;
 
     private final Fakten fakten;
+    private final Rechnungsfakten rechnungsfakten;
     private final Dokumentaufnahme aufnahme;
     private final Auftraege auftraege;
 
-    Mustersuche(Fakten fakten, Dokumentaufnahme aufnahme, Auftraege auftraege) {
+    Mustersuche(Fakten fakten, Rechnungsfakten rechnungsfakten, Dokumentaufnahme aufnahme, Auftraege auftraege) {
         this.fakten = fakten;
+        this.rechnungsfakten = rechnungsfakten;
         this.aufnahme = aufnahme;
         this.auftraege = auftraege;
     }
@@ -62,10 +66,14 @@ class Mustersuche implements Auftragsart {
         if (seiten.isEmpty()) {
             return Abschluss.NICHTS;
         }
-        List<Fakt> nummern = Muster.in(seiten);
+        Ergebnis rechnung = rechnungsfakten.zu(dokument);
+        // Die Daten der Rechnung zuerst. Was die Muster noch einmal finden, übergeht die Datenbank.
+        List<Fakt> alle = Stream.concat(rechnung.fakten().stream(), Muster.in(seiten).stream())
+                .toList();
+        boolean mehrZuLesen = !rechnungsfakten.ohneAnsicht(dokument, seiten).isEmpty();
         NeuerAuftrag auslesen = Auslesen.beginne(dokument, fassung, aufnahme.altbestand(dokument));
         return () -> {
-            if (fakten.speichere(dokument, fassung, nummern, Map.of())) {
+            if (fakten.speichere(dokument, fassung, alle, rechnung.zugehoerigkeit()) && mehrZuLesen) {
                 auftraege.stelleEin(auslesen);
             }
         };

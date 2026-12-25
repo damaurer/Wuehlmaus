@@ -14,6 +14,7 @@ import { Betrachter } from './betrachter';
 import { Faktkarte } from './faktkarte';
 import { EinordnungAbschnitt } from './einordnung-abschnitt';
 import { OriginalAbschnitt } from './original-abschnitt';
+import { Rechnungsabgleich } from './rechnungsabgleich';
 import { Texte, angabe } from '../sprache/texte';
 import { Umzuege } from './umzuege';
 import { Verlaufsliste, type Verlaufszeile } from './verlaufsliste';
@@ -59,6 +60,7 @@ const FAKTEN_ZUERST = 6;
     Faktkarte,
     Knopf,
     OriginalAbschnitt,
+    Rechnungsabgleich,
     RouterLink,
     Seite,
     Umzuege,

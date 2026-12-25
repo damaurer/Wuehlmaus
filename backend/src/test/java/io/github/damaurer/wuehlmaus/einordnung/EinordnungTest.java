@@ -26,6 +26,9 @@ import io.github.damaurer.wuehlmaus.modelle.LlmAttrappe;
 import io.github.damaurer.wuehlmaus.personen.Person;
 import io.github.damaurer.wuehlmaus.personen.Testanmeldung;
 import io.github.damaurer.wuehlmaus.suche.Suchtestsatz;
+import io.github.damaurer.wuehlmaus.texte.ERechnungen;
+import io.github.damaurer.wuehlmaus.texte.Testrechnungen;
+import io.github.damaurer.wuehlmaus.texte.Testrechnungen.Gelesen;
 import io.github.damaurer.wuehlmaus.texte.TextGelesen;
 import java.time.Duration;
 import java.time.Instant;
@@ -95,6 +98,9 @@ class EinordnungTest {
 
     @Autowired
     private Regeln regeln;
+
+    @Autowired
+    private ERechnungen rechnungen;
 
     @Autowired
     private JdbcClient jdbc;
@@ -237,6 +243,24 @@ class EinordnungTest {
         assertThat(server.letzteEinordnung).as("Dafür braucht es kein LLM").isNull();
         assertThat(einzelheiten(dokument).ordner()).containsExactly(erikasName, "Verein", "2025");
         assertThat(daten.nummer(dokument)).isEqualTo(nummer);
+    }
+
+    /** Das LLM irrt sich hier bei allem, was die Daten schon sagen. */
+    @Test
+    void beiEinerERechnungGeltenIhreDaten() throws Exception {
+        Gelesen gelesen = Testrechnungen.lies(Testrechnungen.beispiel("xrechnung-ubl-discount.xml"));
+        antworte("Gemeinsam", "Energie", "keine", "Beispiel Industrie AG");
+        UUID dokument = lege(gelesen.seiten().getFirst());
+        Zugriff.alsDienst(() -> {
+            Testrechnungen.speichere(rechnungen, dokument, gelesen.rechnung());
+            return true;
+        });
+        ordneEin(dokument);
+
+        Einzelheiten einzelheiten = einzelheiten(dokument);
+        assertThat(einzelheiten.art()).isEqualTo("Rechnung");
+        assertThat(einzelheiten.dokument().absender()).isEqualTo("Musterlieferant GmbH");
+        assertThat(einzelheiten.dokument().datum()).isEqualTo(LocalDate.of(2026, 8, 9));
     }
 
     @Test

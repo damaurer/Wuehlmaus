@@ -145,6 +145,46 @@ class SeitenansichtTest {
         hole(erika, weg + "/seiten/1").andExpect(jsonPath("$.text").value("bald weg"));
     }
 
+    /** Vom Einlesen bis zu dem, was die Oberfläche bekommt. */
+    @Test
+    void zeigtBeiERechnungenDieDatenUndWasIhnenWiderspricht() throws Exception {
+        Path xml = Testrechnungen.beispiel("xrechnung-ubl-discount.xml");
+        Files.copy(xml, bestand.resolve("xrechnung.xml"));
+        Testrechnungen.pdf(
+                bestand.resolve("zugferd.pdf"),
+                "factur-x.xml",
+                Files.readAllBytes(xml),
+                "Rechnungsnummer 2026-000144 vom 09.08.2026",
+                "Rechnungsbetrag 2.179,53 EUR, noch zu zahlen 1.680,00 EUR",
+                "Bitte auf das Konto DE89 3704 0044 0532 0130 00");
+
+        String nurDaten = "/api/dokumente/" + nummer("xrechnung.xml");
+        hole(erika, nurDaten + "/inhalt")
+                .andExpect(jsonPath("$.rechnungsseite").value(1))
+                .andExpect(jsonPath("$.alsBild").value(false));
+        hole(erika, nurDaten + "/seiten/1")
+                .andExpect(jsonPath("$.text").value(containsString("Zahlbetrag: 1.680,00 EUR")));
+        hole(erika, nurDaten + "/widersprueche")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+
+        String beides = "/api/dokumente/" + nummer("zugferd.pdf");
+        hole(erika, beides + "/inhalt")
+                .andExpect(jsonPath("$.seiten").value(2))
+                .andExpect(jsonPath("$.rechnungsseite").value(2))
+                .andExpect(jsonPath("$.alsBild").value(true));
+        hole(erika, beides + "/seiten/1/bild").andExpect(status().isOk());
+        hole(erika, beides + "/seiten/2/bild").andExpect(status().isNotFound());
+        hole(erika, beides + "/widersprueche")
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].feld").value("IBAN"))
+                .andExpect(jsonPath("$[0].inDaten").value("DE02 1203 0000 0000 2020 51"))
+                .andExpect(jsonPath("$[0].seite").value(2))
+                .andExpect(jsonPath("$[0].aufSeite.wert").value("DE89 3704 0044 0532 0130 00"))
+                .andExpect(jsonPath("$[0].aufSeite.seite").value(1));
+        hole(erika, adresse + "/inhalt").andExpect(jsonPath("$.rechnungsseite").doesNotExist());
+    }
+
     @Test
     void werEsNichtSehenDarfBekommtUeberallNichtGefunden() throws Exception {
         UUID max = new Testdokumente(jdbc).person("Max");

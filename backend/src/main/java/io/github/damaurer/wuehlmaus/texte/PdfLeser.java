@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import javax.imageio.ImageIO;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.contentstream.PDFGraphicsStreamEngine;
@@ -40,13 +41,19 @@ final class PdfLeser {
 
     private PdfLeser() {}
 
-    /** @return das Vorschaubild, wenn es sich zeichnen lässt */
-    static byte @Nullable [] lies(Path datei, Textsammler sammler) throws IOException {
+    /**
+     * @param rechnung fehlt, wenn keine Rechnungsdaten darin stecken
+     * @param vorschau fehlt, wenn sich die erste Seite nicht zeichnen lässt
+     */
+    record Ergebnis(@Nullable ERechnung rechnung, byte @Nullable [] vorschau) {}
+
+    static Ergebnis lies(Path datei, Textsammler sammler) throws IOException {
         try (PDDocument pdf = Loader.loadPDF(datei.toFile(), speicher())) {
             if (pdf.getNumberOfPages() == 0) {
                 throw new IOException("Keine Seiten");
             }
             uebernimmFormularfelder(pdf);
+            Optional<Rechnungsinhalt> rechnung = ERechnungLeser.lies(pdf);
             byte[] vorschau = zeichneErsteSeite(pdf);
             try {
                 for (int nr = 1; nr <= pdf.getNumberOfPages(); nr++) {
@@ -55,7 +62,10 @@ final class PdfLeser {
             } catch (Textsammler.GrenzeErreicht e) {
                 // Was bis hierher gelesen ist, bleibt.
             }
-            return vorschau;
+            return new Ergebnis(
+                    rechnung.map(inhalt -> ERechnungLeser.haengeAn(inhalt, sammler))
+                            .orElse(null),
+                    vorschau);
         }
     }
 

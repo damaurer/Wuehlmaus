@@ -336,7 +336,7 @@ Jedes Paket direkt unter `io.github.damaurer.wuehlmaus` ist ein Modul. Wofür es
 | `auftraege`        | Warteschlange für Hintergrundarbeit und tägliche Aufgaben                                                                                                                                           |
 | `ablage`           | Wo die Dateien liegen: auflisten, lesen, schreiben, verschieben                                                                                                                                     |
 | `einlesen`         | Dateien in Quellen finden und zu Dokumenten machen                                                                                                                                                  |
-| `texte`            | Text je Seite und Vorschaubild aus den Dateien gewinnen, Seiten als Bild zeigen                                                                                                                     |
+| `texte`            | Text je Seite, Vorschaubild und die Daten von E-Rechnungen aus den Dateien gewinnen, Seiten als Bild zeigen                                                                                         |
 | `suche`            | Suchindex, also Text in Abschnitten mit Volltext und Vektor, und die Suche darin                                                                                                                    |
 | `einordnung`       | Bestimmt mit dem LLM oder notfalls dem Ersatzmodell Art, Absender, Datum, Titel und Ordner jedes Dokuments                                                                                          |
 | `fakten`           | Liest Nummern, Beträge und Fristen aus den Dokumenten, jeweils mit Fundstelle, und sagt, welcher Wert heute gilt                                                                                    |
@@ -667,6 +667,7 @@ Nach jeder Aufnahme stellt das Modul `texte` den Auftrag `text_gewinnen` ein, we
 | `textstand` | Ergebnis des letzten Lesens und die Prüfsumme des gelesenen Inhalts |
 | `seite`     | Text je Seite und wie er gewonnen wurde                             |
 | `vorschau`  | Erste Seite als JPEG, bei PDF und Bildern                           |
+| `erechnung` | Was eine [E-Rechnung](#e-rechnungen) in ihren Daten sagt            |
 
 - **Unlesbar ist ein Ergebnis, kein Fehler:** Dateien mit Passwort, beschädigte, zu große und solche ohne Text stehen mit ihrem Grund in `textstand.ergebnis`. Der Auftrag gilt als fertig. `gescheitert` heißt dagegen, dass sich die Datei nicht holen ließ.
 - **`unvollstaendig`** heißt: Es gibt Text, aber eine Grenze war erreicht, oder ein Anhang ließ sich nicht lesen.
@@ -702,6 +703,24 @@ Hat ein Dokument Seiten, die nur ein Bild sind, folgt der Auftrag `text_erkennen
 - **HEIC und JPEG 2000** wandelt `Umwandler` mit kleinen Programmen aus dem Image um. Danach lesen sie auch `ImageIO` und PDFBox.
 - **Ergebnis messen:** `TestsatzErkennungTest` prüft alle Scans und Fotos des Testsatzes. Die Bewertung steht in [messungen/texterkennung.md](messungen/texterkennung.md). Wer etwas an der Vorbereitung ändert, misst neu und passt sie an.
 
+### E-Rechnungen
+
+XRechnung und ZUGFeRD enthalten ihre Angaben als Daten. Die übernimmt die Wühlmaus, statt sie vom Bild oder mit dem LLM abzulesen:
+
+1. `ERechnungLeser` erkennt eine Rechnung an der Wurzel des XML, egal wie die Datei heißt. Bei PDF sucht er in den Anhängen. `UblRechnung` und `CiiRechnung` lesen die beiden Sprachen, die es dafür gibt, und machen daraus denselben `Rechnungsinhalt`. `CiiRechnung` liest auch ZUGFeRD 1.
+2. `Rechnungsansicht` schreibt daraus einen Text zum Lesen. Er ist bei XML die einzige Seite, bei PDF folgt er auf die sichtbaren. So finden ihn auch Suche und LLM, und jede Angabe hat ihre Fundstelle.
+3. Die Tabelle `erechnung` hält fest, welche Seite das ist und wo darin welche Angabe steht. `ERechnungen` liest sie.
+
+- **Fakten:** `Rechnungsfakten` übernimmt die Angaben in die [Fakten](#fakten). Die lesbare Ansicht bekommt das LLM dafür nicht. Eine reine XML-Rechnung braucht also keines, bei PDF liest es die sichtbaren Seiten und ergänzt nur, was die Daten nicht nennen.
+- **Einordnung:** Art, Absender und Datum kommen aus den Daten, egal was das LLM sagt. Ordner, Besitzer und Titel bestimmt es wie sonst.
+- **Wem eine Nummer gehört:** Konto und Steuernummern des Ausstellers sind fremd, außer der Aussteller ist mit ganzem Namen eine Person mit Konto. Wird abgebucht, gehört das belastete Konto dem Empfänger, wenn das genau eine Person ist.
+- **Widersprüche:** `Rechnungsvergleich` vergleicht Rechnungsnummer, Beträge, Tage und IBAN mit dem Text der sichtbaren Seiten, jedes Mal neu, wenn jemand das Dokument öffnet. Er vergleicht nur Text aus der Datei, nie vom Bild abgelesenen. Tage und Konten widersprechen sich nur, wenn auf den Seiten ausdrücklich andere stehen.
+- **Fremdes XML:** `XmlKnoten` lehnt jede Datei mit `DOCTYPE` ab und folgt keinem Verweis nach außen. Solche Dateien gelten nicht als E-Rechnung, ihr Text wird trotzdem gelesen. Adressen in der Rechnung erscheinen nur als Text.
+- **Anlagen,** die in den Daten selbst stecken, nennt die Ansicht mit Namen. Gelesen werden sie nicht, das Dokument gilt deshalb als `unvollstaendig`.
+- **Schon eingelesene Dokumente:** `V41__erechnung.sql` lässt XML-Dateien neu lesen, PDF-Dateien nicht. Deren Daten kommen erst dazu, wenn sich die Datei ändert.
+- **Neue Angabe:** in `Rechnungsinhalt`, beiden Sprachen und `Rechnungsansicht`. Soll sie auch Fakt werden, braucht sie ein `ERechnung.Feld`. Vorhandene Felder behalten ihren Namen, denn er steht in der Datenbank.
+- **Testen:** `ERechnungLeserTest` vergleicht jede Angabe aus dem XML mit der Ansicht. Woher die Beispiele stammen, steht in `backend/src/test/resources/erechnung/HERKUNFT.txt`. Weitere, die nicht ins Repository dürfen, prüft `WUEHLMAUS_TEST_ERECHNUNGEN=/pfad/zum/ordner ./mvnw test -Dtest=ERechnungLeserTest,RechnungsvergleichTest`. Brauchbar sind die Beispiele von [FeRD](https://www.ferd-net.de/) und der [KoSIT](https://github.com/itplr-kosit/xrechnung-testsuite).
+
 ### Stand des Einlesens
 
 `Einlesestand` im Modul `einlesen` zählt, was gelesen ist, wartet oder gescheitert ist, und nennt zu allem Gescheiterten den Grund. Beides kommt aus der Datenbankfunktion `einlesestand` (`V15__einlesestand.sql`). Dort steht jedes Dokument in genau einem Zustand, dazu jede Datei, die noch kein Dokument ist.
@@ -726,15 +745,17 @@ Der Browser bekommt nie die Datei selbst zu sehen, sondern Seiten als JPEG, die 
 
 | Adresse unter `/api/dokumente/{nummer}` | Antwort                                                                                                                                    |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `/inhalt`                               | Ergebnis des Lesens, Zahl der Seiten und ob es Bilder davon gibt                                                                           |
+| `/inhalt`                               | Ergebnis des Lesens, Zahl der Seiten, ob es Bilder davon gibt und auf welcher Seite Rechnungsdaten stehen                                  |
 | `/vorschau`                             | Erste Seite in klein                                                                                                                       |
 | `/seiten/{nr}`                          | Text und Lage der Wörter                                                                                                                   |
 | `/seiten/{nr}/bild`                     | Die Seite als JPEG, aufrecht gedreht. Es werden höchstens zwei gleichzeitig gezeichnet, weitere warten bis zu einer Minute, dann kommt 503 |
+| `/widersprueche`                        | Was in einer [E-Rechnung](#e-rechnungen) anders in den Daten steht als auf ihren Seiten                                                    |
 | `/datei`                                | Das Original, immer als Download                                                                                                           |
 
 - **Text auf dem Bild:** Der Betrachter legt jedes Wort unsichtbar an seine Lage aus `seite.woerter`. So lässt sich Text auswählen, kopieren und markieren, auch auf Scans.
 - **An einer Stelle öffnen:** `/dokumente/7?frage=…` springt zur besten Fundstelle, `/dokumente/7?seite=2&stelle=120-134` zu diesen Zeichen im Text der Seite.
 - **Ohne Bild** bleiben Office-Dateien, E-Mails und Textdateien. Von ihnen zeigt der Betrachter den Text.
+- **Rechnungsdaten** haben eine eigene Seite ohne Bild, auch in einer PDF-Datei. `app-rechnungsansicht` zerlegt ihren Text wieder in Abschnitte und Angaben. Ändert sich die Form in `Rechnungsansicht.java`, muss sie mitgehen.
 
 ## Suchindex
 
@@ -938,7 +959,7 @@ Wer die App öffnet oder zu ihr zurückkehrt, sieht oben je Bereich höchstens e
 
 Steht der ganze Text eines Dokuments fest, sucht das Modul `fakten` darin nach Angaben, die man später nachschlagen will. Jede liegt mit Seite und Stelle in der Tabelle `fakt`:
 
-1. **`Mustersuche`** (Auftrag `fakten_muster`) findet IBAN, Steuer-Identifikationsnummer und Steuernummer mit festen Mustern (`Muster`) und rechnet die Prüfziffern nach (`Pruefziffern`). Das geht ohne LLM.
+1. **`Mustersuche`** (Auftrag `fakten_muster`) findet IBAN, Steuer-Identifikationsnummer und Steuernummer mit festen Mustern (`Muster`) und rechnet die Prüfziffern nach (`Pruefziffern`). Das geht ohne LLM. Bei einer [E-Rechnung](#e-rechnungen) übernimmt sie hier auch deren Daten.
 2. **`Auslesen`** (Auftrag `fakten_auslesen`) legt den Text dem LLM vor, nie dem Ersatzmodell, bis zu 4.000 Zeichen je Auftrag und höchstens 25 Teile. Es nennt weitere Nummern, Beträge und Fristen und schreibt ab, wem die gefundenen Nummern gehören.
 3. **`Pruefung`** übernimmt davon nur, was wörtlich im Text steht. `Fakten` vergleicht das beim Speichern noch einmal mit der Seite.
 

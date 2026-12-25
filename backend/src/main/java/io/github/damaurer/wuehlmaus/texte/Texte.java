@@ -25,12 +25,19 @@ class Texte {
 
     private final JdbcClient jdbc;
     private final JdbcTemplate schuebe;
+    private final ERechnungen rechnungen;
     private final Dokumentaufnahme aufnahme;
     private final ApplicationEventPublisher ereignisse;
 
-    Texte(JdbcClient jdbc, JdbcTemplate schuebe, Dokumentaufnahme aufnahme, ApplicationEventPublisher ereignisse) {
+    Texte(
+            JdbcClient jdbc,
+            JdbcTemplate schuebe,
+            ERechnungen rechnungen,
+            Dokumentaufnahme aufnahme,
+            ApplicationEventPublisher ereignisse) {
         this.jdbc = jdbc;
         this.schuebe = schuebe;
+        this.rechnungen = rechnungen;
         this.aufnahme = aufnahme;
         this.ereignisse = ereignisse;
     }
@@ -64,6 +71,9 @@ class Texte {
                 .params(dokument, inhalt.sha256(), klein(lesung.ergebnis()), lesung.unvollstaendig())
                 .update();
         ersetzeSeiten(dokument, lesung.seiten());
+        if (lesung.rechnung() != null) {
+            rechnungen.speichere(dokument, lesung.rechnung());
+        }
         jdbc.sql("delete from vorschau where dokument_id = ?").param(dokument).update();
         if (lesung.vorschau() != null) {
             jdbc.sql("insert into vorschau (dokument_id, jpeg) values (?, ?)")

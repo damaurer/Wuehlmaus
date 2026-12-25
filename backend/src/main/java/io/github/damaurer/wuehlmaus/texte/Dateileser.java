@@ -2,6 +2,8 @@ package io.github.damaurer.wuehlmaus.texte;
 
 import io.github.damaurer.wuehlmaus.texte.Lesung.Ergebnis;
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Set;
 import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
@@ -22,6 +24,8 @@ import org.jspecify.annotations.Nullable;
 final class Dateileser {
 
     private static final MediaType PDF = MediaType.application("pdf");
+
+    private static final MediaType XML = MediaType.APPLICATION_XML;
 
     private static final MediaType TIFF = MediaType.image("tiff");
 
@@ -44,18 +48,24 @@ final class Dateileser {
             MediaType format = format(inhalt, angaben);
             mime = format.toString();
             Textsammler sammler = new Textsammler();
+            ERechnung rechnung = null;
             byte[] vorschau = null;
             if (formate.isInstanceOf(format, PDF)) {
-                vorschau = PdfLeser.lies(datei, sammler);
+                PdfLeser.Ergebnis pdf = PdfLeser.lies(datei, sammler);
+                rechnung = pdf.rechnung();
+                vorschau = pdf.vorschau();
             } else if (format.getType().equals("image")) {
                 nimmBilder(format.equals(TIFF) ? Seitenbild.zaehleSeiten(datei) : 1, sammler);
                 vorschau = vorschau(datei);
             } else if (lesbar(format)) {
-                StrukturLeser.lies(inhalt, angaben, parser, sammler);
+                rechnung = formate.isInstanceOf(format, XML) ? rechnung(datei, sammler) : null;
+                if (rechnung == null) {
+                    StrukturLeser.lies(inhalt, angaben, parser, sammler);
+                }
             } else {
                 return Lesung.ohneText(Ergebnis.UNBEKANNT, mime);
             }
-            return new Lesung(Ergebnis.GELESEN, mime, sammler.unvollstaendig(), sammler.seiten(), vorschau);
+            return new Lesung(Ergebnis.GELESEN, mime, sammler.unvollstaendig(), sammler.seiten(), rechnung, vorschau);
         } catch (Exception | StackOverflowError e) {
             return Lesung.ohneText(geschuetzt(e) ? Ergebnis.PASSWORT : Ergebnis.BESCHAEDIGT, mime);
         }
@@ -94,6 +104,15 @@ final class Dateileser {
                     : Seitenbild.zeigeBild(datei, nr, drehung);
         } catch (Exception | StackOverflowError e) {
             return null;
+        }
+    }
+
+    /** Statt des rohen Textes einer XML-Rechnung gibt es nur die lesbare Ansicht. */
+    private static @Nullable ERechnung rechnung(Path datei, Textsammler sammler) throws IOException {
+        try (InputStream xml = Files.newInputStream(datei)) {
+            return ERechnungLeser.lies(xml)
+                    .map(inhalt -> ERechnungLeser.haengeAn(inhalt, sammler))
+                    .orElse(null);
         }
     }
 

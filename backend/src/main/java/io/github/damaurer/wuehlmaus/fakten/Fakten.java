@@ -63,7 +63,7 @@ class Fakten {
         if (!fassung(dokument).equals(Optional.of(fassung))) {
             return false;
         }
-        fakten.forEach(fakt -> speichere(dokument, fakt));
+        fakten.forEach(fakt -> speichere(dokument, fakt, !zugehoerigkeit.containsKey(fakt)));
         zugehoerigkeit.forEach((nummer, wem) -> jdbc.sql("""
                         update fakt set fremd = ?, person_id = cast(? as uuid)
                          where dokument_id = ? and art = ? and vergleichswert = ? and fremd is null
@@ -73,8 +73,12 @@ class Fakten {
         return true;
     }
 
-    /** Der Wert muss an dieser Stelle im Text stehen, sonst scheitert der ganze Auftrag. */
-    private void speichere(UUID dokument, Fakt fakt) {
+    /**
+     * Der Wert muss an dieser Stelle im Text stehen, sonst scheitert der ganze Auftrag.
+     *
+     * @param ohneAngabe niemand hat gesagt, wem er gehört
+     */
+    private void speichere(UUID dokument, Fakt fakt, boolean ohneAngabe) {
         String text = jdbc.sql("select text from seite where dokument_id = ? and nr = ?")
                 .params(dokument, fakt.seite())
                 .query(String.class)
@@ -104,7 +108,7 @@ class Fakten {
                 .param("vergleichswert", fakt.vergleichswert())
                 .param("pruefzifferStimmt", fakt.pruefzifferStimmt())
                 .param("mitPruefziffer", fakt.art().mitPruefziffer())
-                .param("fremd", fakt.art().ausMuster() ? null : false, Types.BOOLEAN)
+                .param("fremd", ohneAngabe && !fakt.art().ausMuster() ? false : null, Types.BOOLEAN)
                 .param("ab", fakt.gueltigAb(), Types.DATE)
                 .param("bis", fakt.gueltigBis(), Types.DATE)
                 .update();

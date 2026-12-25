@@ -68,15 +68,31 @@ export function auszug(text: string, marken: readonly Marke[]) {
   };
 }
 
+/** Die Marken eines Ausschnitts, gezählt von dessen Anfang. */
+export function markenIn(marken: readonly Markierung[], anfang: number, ende: number) {
+  return marken
+    .filter((marke) => beruehrt(marke, anfang, ende))
+    .map((marke) => ({
+      ...marke,
+      anfang: Math.max(marke.anfang, anfang) - anfang,
+      ende: Math.min(marke.ende, ende) - anfang,
+    }));
+}
+
 /** Text mit gelb markierten Fundstellen. */
 @Component({
   selector: 'app-markierter-text',
   // Ohne Umbrüche, sie würden in der Textansicht sichtbar.
   template:
-    '@for (teil of teile(); track $index) {@if (teil.art) {<mark [class.ganz]="teil.art === \'ganz\'" [attr.data-ende]="teil.ende">{{ teil.text }}</mark>} @else {<ng-container>{{ teil.text }}</ng-container>}}',
+    '@for (teil of teile(); track $index) {@if (teil.art) {<mark [class.ganz]="teil.art === \'ganz\'" [attr.data-ende]="ab() + teil.ende">{{ teil.text }}</mark>} @else {<ng-container>{{ teil.text }}</ng-container>}}',
 })
 export class MarkierterText {
   readonly text = input.required<string>();
   readonly marken = input<readonly Markierung[]>([]);
-  protected readonly teile = computed(() => zerlege(this.text(), this.marken()));
+  /** So viel Text der Seite steht davor. Die Marken zählen vom Anfang der Seite. */
+  readonly ab = input(0);
+  protected readonly teile = computed(() => {
+    const ab = this.ab();
+    return zerlege(this.text(), markenIn(this.marken(), ab, ab + this.text().length));
+  });
 }

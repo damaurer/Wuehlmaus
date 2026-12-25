@@ -15,6 +15,7 @@ import { Knopf } from '../bausteine/knopf';
 import { Symbolbild } from '../bausteine/symbol';
 import { Zwischenablage } from '../bausteine/zwischenablage';
 import { type Fundstelle, type Marke, MarkierterText, artVon, markenAuf } from './fundstelle';
+import { Rechnungsansicht } from './rechnungsansicht';
 import { Texte } from '../sprache/texte';
 
 const STUFEN = [100, 150, 200, 300];
@@ -25,7 +26,7 @@ const STUFEN = [100, 150, 200, 300];
  */
 @Component({
   selector: 'app-betrachter',
-  imports: [Knopf, MarkierterText, Symbolbild],
+  imports: [Knopf, MarkierterText, Rechnungsansicht, Symbolbild],
   templateUrl: './betrachter.html',
   styleUrl: './betrachter.css',
 })
@@ -38,6 +39,8 @@ export class Betrachter {
   readonly nummer = input.required<number>();
   readonly seiten = input.required<number>();
   readonly alsBild = input.required<boolean>();
+  /** Dort stehen die Daten einer E-Rechnung. Diese Seite gibt es nur hier, nicht in der Datei. */
+  readonly rechnungsseite = input<number>();
   readonly frage = input('');
   /** Statt einer Frage eine feste Stelle auf der Startseite. */
   readonly markiert = input<Marke>();
@@ -75,7 +78,9 @@ export class Betrachter {
   protected readonly textfehler = this.inhalt.error;
   protected readonly marken = computed(() => markenAuf(this.seite(), this.fundstellen()));
 
+  protected readonly istRechnung = computed(() => this.seite() === this.rechnungsseite());
   protected readonly nurText = linkedSignal(() => !this.alsBild());
+  protected readonly alsText = computed(() => this.nurText() || this.istRechnung());
   protected readonly stufen = STUFEN;
   protected readonly stufe = signal(0);
   protected readonly meldung = signal<Schluessel | undefined>(undefined);
@@ -115,7 +120,7 @@ export class Betrachter {
       this.stelle();
       this.spruenge();
       const flaeche = this.flaeche()?.nativeElement;
-      const bereit = this.marken().length && this.text() && (this.nurText() || this.bildDa());
+      const bereit = this.marken().length && this.text() && (this.alsText() || this.bildDa());
       if (flaeche && bereit) {
         this.zeigeFund(flaeche);
       }
