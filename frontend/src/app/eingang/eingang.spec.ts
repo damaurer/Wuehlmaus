@@ -91,7 +91,7 @@ describe('Eingang', () => {
   it('zeigt, wohin etwas kam, bis wann es änderbar ist und was unsicher ist', async () => {
     await oeffne('/eingang');
     await beantworte('/api/vorschlaege?seite=0', liste);
-    expect(text('[role=status]')).toEqual([
+    expect(text('.meldung [role=status]')).toEqual([
       '2 offene Vorschläge, bei einem ist sich die Wühlmaus nicht sicher.',
     ]);
     expect(text('h2')).toEqual(['Police', 'Kontoauszug']);
@@ -189,7 +189,7 @@ describe('Eingang', () => {
     const anfrage = await beantworte('/api/vorschlaege/bestaetigung', null, 204);
     expect(anfrage.request.body).toEqual({ dokumente: [{ nummer: 7, einordnung: 'e7' }] });
     await beantworte('/api/vorschlaege?seite=0', leer);
-    expect(text('[role=status]')).toEqual([
+    expect(text('.meldung [role=status]')).toEqual([
       'Der Vorschlag ist bestätigt. Gerade ist kein Vorschlag offen.',
     ]);
     expect(document.activeElement?.className).toBe('meldung');
@@ -227,7 +227,7 @@ describe('Eingang', () => {
       jahr: 2024,
     });
     await beantworte('/api/vorschlaege?seite=0', leer);
-    expect(text('[role=status]')[0]).toContain('2 Dokumente sind verschoben.');
+    expect(text('.meldung [role=status]')[0]).toContain('2 Dokumente sind verschoben.');
   });
 
   it('fragt nach, bevor mehr Personen etwas sehen', async () => {

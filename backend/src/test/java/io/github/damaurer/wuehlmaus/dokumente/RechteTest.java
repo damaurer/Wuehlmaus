@@ -95,6 +95,11 @@ class RechteTest {
             "GET /api/postfaecher/{id}/absender",
             "PUT /api/postfaecher/{id}/absender",
             "DELETE /api/postfaecher/{id}/absender/{regel}",
+            // Jede Person erreicht nur, was sie selbst hochlädt, siehe HochladenTest.
+            "POST /api/hochladungen",
+            "PUT /api/hochladungen/{id}/inhalt",
+            "GET /api/hochladungen/stapel/{stapel}",
+            "DELETE /api/hochladungen/stapel/{stapel}",
             "GET /api/llm",
             "PUT /api/llm",
             "DELETE /api/llm",

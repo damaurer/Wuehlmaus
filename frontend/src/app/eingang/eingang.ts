@@ -20,6 +20,8 @@ import { Ersatzbetrieb } from '../dokumente/ersatzbetrieb';
 import { Ordnerwahl } from '../dokumente/ordnerwahl';
 import { ALLE, Personenwahl, vorfilter } from '../dokumente/personenwahl';
 import { Vorschaubild } from '../dokumente/vorschaubild';
+import { Hochladeknoepfe } from '../hochladen/hochladeknoepfe';
+import { Hochladestand } from '../hochladen/hochladestand';
 import { type Angabe, Texte, angabe } from '../sprache/texte';
 import { OffeneVorschlaege } from './offene-vorschlaege';
 
@@ -35,7 +37,17 @@ const AUSWAHL = -1;
  */
 @Component({
   selector: 'app-eingang',
-  imports: [Ersatzbetrieb, Knopf, Ordnerwahl, Personenwahl, RouterLink, Seite, Vorschaubild],
+  imports: [
+    Ersatzbetrieb,
+    Hochladeknoepfe,
+    Hochladestand,
+    Knopf,
+    Ordnerwahl,
+    Personenwahl,
+    RouterLink,
+    Seite,
+    Vorschaubild,
+  ],
   templateUrl: './eingang.html',
   styleUrl: './eingang.css',
 })

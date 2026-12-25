@@ -3,6 +3,9 @@
 
   <p>{{ t('eingang.erklaerung') }}</p>
 
+  <app-hochladeknoepfe />
+  <app-hochladestand />
+
   <app-ersatzbetrieb class="neben" [stand]="ersatzbetrieb()" />
 
   <app-personenwahl [wer]="wer()" (gewaehlt)="waehlePerson($event)" />

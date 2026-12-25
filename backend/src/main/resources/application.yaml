@@ -57,6 +57,16 @@ wuehlmaus:
   # Der Ordner „Eingang“ in der Ablage. So oft wird nachgesehen, ob etwas Neues darin liegt.
   eingang:
     takt: 10s
+  # Dateien aus dem Browser, siehe docs/entwicklung.md
+  hochladen:
+    datei-hoechstens: 2GB
+    # So viel darf ein ZIP-Archiv entpackt enthalten, zusammen und in wie vielen Dateien und Ordnern.
+    entpackt-hoechstens: 10GB
+    archiv-eintraege: 10000
+    # So viel Platz bleibt in der Ablage immer frei, damit alles andere weiterläuft.
+    frei-lassen: 2GB
+    # So lange lässt sich ein unterbrochenes Hochladen fortsetzen.
+    aufheben: 3d
   # So lange darf es dauern, den Text aus einer Datei zu lesen.
   texte:
     hoechstdauer: 5m

@@ -126,7 +126,7 @@ describe('Assistent', () => {
     strom.schicke('ende', { ...offen, zustand: 'FERTIG', text: 'Guten Tag, Erika.' });
     await zeichne();
     expect(text('li > p:not(.wer, .hinweis, .neben)')[1]).toBe('Guten Tag, Erika.');
-    expect(text('[role=status]')).toEqual(['Die Antwort ist da.']);
+    expect(text('form > [role=status]')).toEqual(['Die Antwort ist da.']);
     expect(strom.readyState).toBe(Strom.CLOSED);
     expect(knopf('Senden')).toBeDefined();
     expect(Strom.alle.length).toBe(1);
@@ -149,7 +149,7 @@ describe('Assistent', () => {
     Strom.alle[0].schicke('karten', karten);
     await zeichne();
     expect(text('h3')).toEqual(['Mietvertrag']);
-    expect(text('[role=status]')[0]).toContain('Ein Dokument gefunden');
+    expect(text('form > [role=status]')[0]).toContain('Ein Dokument gefunden');
     expect(seite().querySelector('a[href="/dokumente/7?frage=Hallo&seite=3"]')).not.toBeNull();
     expect(Strom.alle.length).toBe(1);
 

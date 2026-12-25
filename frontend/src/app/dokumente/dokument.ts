@@ -29,6 +29,7 @@ const QUELLEN: Record<Quellenart, Schluessel> = {
   EINGANG: 'dokument.quelle.eingang',
   EINGANGSORDNER: 'dokument.quelle.ordner',
   POSTFACH: 'dokument.quelle.postfach',
+  HOCHGELADEN: 'dokument.quelle.hochgeladen',
 };
 
 /** Überwachte Ordner haben einen eigenen Namen. Die Adresse eines Postfachs erfährt nur, wem es gehört. */

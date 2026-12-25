@@ -17,7 +17,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Macht aus dem, was in Nachrichten steckt, Dokumente. Nur mit {@code Zugriff.alsDienst}. */
+/** Macht aus Dateien, die keinen Ordner als Quelle haben, Dokumente, etwa aus Nachrichten und dem Browser. Nur mit {@code Zugriff.alsDienst}. */
 @Component
 public class Anlagenaufnahme {
 
@@ -45,6 +45,9 @@ public class Anlagenaufnahme {
             boolean nurFuerSie,
             boolean altbestand) {}
 
+    /** @param neu ohne diese Anlage gäbe es das Dokument nicht */
+    public record Aufgenommen(UUID dokument, boolean neu) {}
+
     private final JdbcClient jdbc;
     private final Dokumentaufnahme aufnahme;
     private final Dateibewegungen bewegungen;
@@ -60,7 +63,7 @@ public class Anlagenaufnahme {
     /**
      * Bringt eine Datei in die Ablage, noch außerhalb der Transaktion.
      *
-     * @param name wie sie in der Nachricht heißt
+     * @param name wie sie dort heißt, wo sie herkommt
      */
     public Abgelegt lege(String name, Path datei, Pruefsumme inhalt) throws IOException, InterruptedException {
         String bereinigt = Namen.bereinigter(name);
@@ -74,11 +77,9 @@ public class Anlagenaufnahme {
     /**
      * Gibt es den Inhalt schon, gehört die Anlage zum vorhandenen Dokument. Das bleibt so beschränkt, wie es ist. War es
      * selbst beschränkt, darf es danach auch die Person sehen, die es hier bekommen hat.
-     *
-     * @return das Dokument
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public UUID nimmAuf(Anlage anlage) {
+    public Aufgenommen nimmAuf(Anlage anlage) {
         Abgelegt datei = anlage.datei();
         aufnahme.sperreInhalte(datei.inhalt().sha256());
         Optional<UUID> bisher = aufnahme.mitInhalt(datei.inhalt().sha256());
@@ -99,7 +100,7 @@ public class Anlagenaufnahme {
                         select id, ? from dokument where id = ? and beschraenkt_selbst
                         on conflict do nothing
                         """).params(anlage.person(), dokument).update();
-        return dokument;
+        return new Aufgenommen(dokument, bisher.isEmpty());
     }
 
     private UUID nimmAuf(Anlage anlage, Eintrag.Datei datei) {

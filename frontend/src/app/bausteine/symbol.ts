@@ -10,6 +10,7 @@ const LINIEN = {
   ablageorte:
     'M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21zM9.6 9.5a2.4 2.4 0 1 0 4.8 0a2.4 2.4 0 1 0-4.8 0',
   quellen: 'M12 3v10M8 9l4 4 4-4M4 15v5h16v-5',
+  hochladen: 'M12 13V3M8 7l4-4 4 4M4 15v5h16v-5',
   einstellungen:
     'M4 7h9M17 7h3M4 17h3M11 17h9M13 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
   zurueck: 'M14.5 5.5L8 12l6.5 6.5',
