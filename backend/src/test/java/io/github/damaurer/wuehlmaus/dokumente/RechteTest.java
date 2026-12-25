@@ -83,6 +83,12 @@ class RechteTest {
             "POST /api/quellen",
             "PUT /api/quellen/{id}",
             "PUT /api/quellen/{id}/aktiv",
+            // Eigene Postfächer gehen niemanden sonst etwas an, siehe PostfaecherTest.
+            "GET /api/postfaecher",
+            "POST /api/postfaecher",
+            "PUT /api/postfaecher/{id}",
+            "DELETE /api/postfaecher/{id}",
+            "POST /api/postfaecher/{id}/abruf",
             "GET /api/llm",
             "PUT /api/llm",
             "DELETE /api/llm",
@@ -195,6 +201,14 @@ class RechteTest {
                     Map.entry(
                             "GET /api/dokumente/{nummer}/fakten",
                             List.of(geheim -> get("/api/dokumente/" + geheim.nummer() + "/fakten"))),
+                    Map.entry(
+                            "GET /api/dokumente/{nummer}/emails",
+                            List.of(geheim -> get("/api/dokumente/" + geheim.nummer() + "/emails"))),
+                    Map.entry(
+                            "GET /api/dokumente/{nummer}/emails/{id}/datei",
+                            // Die E-Mail hat die Id des Dokuments.
+                            List.of(geheim ->
+                                    get("/api/dokumente/" + geheim.nummer() + "/emails/" + geheim.id() + "/datei"))),
                     Map.entry(
                             "GET /api/dokumente/{nummer}/widersprueche",
                             List.of(geheim -> get("/api/dokumente/" + geheim.nummer() + "/widersprueche"))),
@@ -488,6 +502,13 @@ class RechteTest {
         assertThat(Zugriff.alsPerson(unbefugt, () -> anzahl(bewegungen, geheim.id())))
                 .isZero();
 
+        // Ebenso, dass jemand dazu eine E-Mail bekommen hat.
+        String emails = "select count(*) from email where id = ?";
+        assertThat(Zugriff.alsPerson(besitzerin, () -> anzahl(emails, geheim.id())))
+                .isOne();
+        assertThat(Zugriff.alsPerson(unbefugt, () -> anzahl(emails, geheim.id())))
+                .isZero();
+
         // Auch dass es diese Quelle gibt, wäre schon zu viel.
         String quellen = "select count(*) from quelle where id = ?";
         assertThat(Zugriff.alsPerson(besitzerin, () -> anzahl(quellen, quelle))).isOne();
@@ -508,7 +529,7 @@ class RechteTest {
                 });
     }
 
-    /** Solche Funktionen umgehen den Zeilenschutz und müssen die Rechte selbst prüfen. Das zeigen SucheTest, EinlesestandTest, GespraecheTest und NotizenImChatTest. */
+    /** Solche Funktionen umgehen den Zeilenschutz und müssen die Rechte selbst prüfen. Das zeigen SucheTest, EinlesestandTest, GespraecheTest und NotizenImChatTest, PostfaecherTest. */
     @Test
     void funktionenOhneZeilenschutzSindAufgenommen() {
         Set<String> geprueft = Set.of(
@@ -517,7 +538,8 @@ class RechteTest {
                 "einlesestand",
                 "merke_belege",
                 "nachrichtentext",
-                "selbst_geloescht");
+                "selbst_geloescht",
+                "gestoerte_postfaecher");
         assertThat(Zugriff.alsDienst(() -> jdbc.sql("""
                                 select p.proname from pg_proc p
                                  where p.pronamespace = 'public'::regnamespace and p.prosecdef
@@ -581,6 +603,18 @@ class RechteTest {
         daten.aendere(
                 "insert into faktinhaber (dokument_id, art, gelesen, wem) values (?, 'sonstiges', 'ZAUNK', 'besitzer')",
                 dokument);
+        UUID postfach = daten.neu(
+                "insert into quelle (art, name, besitz, person_id) values ('postfach', 'x@example.org', 'person', ?) returning id",
+                besitzerin);
+        daten.aendere(
+                "insert into postfach (id, rechner, port, verschluesselung, benutzer, nur_fuer_mich) values (?, 'x', 993, 'tls', 'x', false)",
+                postfach);
+        daten.aendere("""
+                insert into email (id, postfach_id, schluessel, ergebnis, person_id, nur_fuer_mich, betreff, pfad, sha256,
+                                   groesse)
+                values (?, ?, 'x', 'aufgenommen', ?, false, ?, 'x.eml', sha256('x'), 1)
+                """, dokument, postfach, besitzerin, INHALT);
+        daten.aendere("insert into email_dokument (email_id, dokument_id) values (?, ?)", dokument, dokument);
         UUID quelle = daten.neu(
                 "insert into quelle (art, name, pfad) select 'ordner', id, id from gen_random_uuid() id returning id");
         daten.aendere("""

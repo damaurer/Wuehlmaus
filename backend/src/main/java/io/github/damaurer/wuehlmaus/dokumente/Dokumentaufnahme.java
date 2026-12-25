@@ -35,6 +35,8 @@ public class Dokumentaufnahme {
      * @param duplikat denselben Inhalt gab es schon
      * @param altbestand war beim ersten Durchsehen der Quelle schon da
      * @param eingeliefertVon sieht das Dokument bis zur Zuordnung als einzige Person
+     * @param schluessel woran die Quelle die Datei wiedererkennt, wenn sie aus einer Nachricht stammt. Auch dann liegt
+     *     sie in der eigenen Ablage. Sonst genügt ihr Pfad
      */
     public record NeueDatei(
             UUID quelleId,
@@ -45,7 +47,26 @@ public class Dokumentaufnahme {
             String mime,
             String titel,
             boolean altbestand,
-            UUID eingeliefertVon) {}
+            UUID eingeliefertVon,
+            @Nullable String schluessel) {
+
+        public NeueDatei(
+                UUID quelleId,
+                Eintrag.Datei datei,
+                @Nullable Ablagepfad vorher,
+                boolean duplikat,
+                Pruefsumme pruefsumme,
+                String mime,
+                String titel,
+                boolean altbestand,
+                UUID eingeliefertVon) {
+            this(quelleId, datei, vorher, duplikat, pruefsumme, mime, titel, altbestand, eingeliefertVon, null);
+        }
+
+        private boolean inEigenerAblage() {
+            return vorher != null || schluessel != null;
+        }
+    }
 
     /** Eine Datei, die schon zu einem Dokument gehört. */
     public record BekannteDatei(UUID id, Ablagepfad pfad) {}
@@ -155,8 +176,8 @@ public class Dokumentaufnahme {
     public UUID nimmAuf(NeueDatei neu) {
         String pfad = neu.datei().pfad().wert();
         String sha256 = neu.pruefsumme().sha256();
-        UUID ablage = neu.vorher() == null ? null : ablage();
-        UUID quelle = neu.vorher() == null ? neu.quelleId() : null;
+        UUID ablage = neu.inEigenerAblage() ? ablage() : null;
+        UUID quelle = neu.inEigenerAblage() ? null : neu.quelleId();
         if (neu.vorher() != null) {
             // Jemand hat sie in den Eingang zurücklegen lassen und dort geändert.
             jdbc.sql("update datei set pfad = ? where ablage_id = ? and pfad = ?")
@@ -210,17 +231,23 @@ public class Dokumentaufnahme {
                 .query(UUID.class)
                 .single();
         // Im Eingang kommen oft verschiedene Dateien unter demselben Namen an.
-        String schluessel = neu.vorher() == null ? pfad : neu.vorher().wert() + ":" + sha256;
+        String schluessel = neu.schluessel() != null
+                ? neu.schluessel()
+                : neu.vorher() == null ? pfad : neu.vorher().wert() + ":" + sha256;
+        vermerkeHerkunft(dokument, neu.quelleId(), schluessel);
+        ereignisse.publishEvent(new DateiAufgenommen(dokument));
+        // Ist es schon eingeordnet, etwa weil bisher nur die Datei fehlte, kommt sie gleich an ihren Ort.
+        archivierung.veranlasse(dokument);
+        return datei;
+    }
+
+    void vermerkeHerkunft(UUID dokument, UUID quelle, String schluessel) {
         jdbc.sql("""
                         insert into herkunft (dokument_id, quelle_id, externer_schluessel) values (?, ?, ?)
                         on conflict (quelle_id, externer_schluessel) do update
                           set dokument_id = excluded.dokument_id, eingegangen_am = now()
                           where herkunft.dokument_id <> excluded.dokument_id
-                        """).params(dokument, neu.quelleId(), schluessel).update();
-        ereignisse.publishEvent(new DateiAufgenommen(dokument));
-        // Ist es schon eingeordnet, etwa weil bisher nur die Datei fehlte, kommt sie gleich an ihren Ort.
-        archivierung.veranlasse(dokument);
-        return datei;
+                        """).params(dokument, quelle, schluessel).update();
     }
 
     /**
@@ -268,7 +295,7 @@ public class Dokumentaufnahme {
      * Zwei gleiche Dateien, die gleichzeitig ankommen, würden sonst zwei Dokumente. Feste Reihenfolge,
      * damit sich zwei Vorgänge nicht gegenseitig blockieren.
      */
-    private void sperreInhalte(String... summen) {
+    void sperreInhalte(String... summen) {
         for (String summe : new TreeSet<>(List.of(summen))) {
             jdbc.sql("select 1 from pg_advisory_xact_lock(hashtextextended(?, 0))")
                     .param("wuehlmaus.datei:" + summe)
@@ -281,7 +308,7 @@ public class Dokumentaufnahme {
         return jdbc.sql("select id from ablage").query(UUID.class).single();
     }
 
-    private Optional<UUID> mitInhalt(String sha256) {
+    Optional<UUID> mitInhalt(String sha256) {
         return jdbc.sql("select dokument_id from datei where sha256 = decode(?, 'hex') order by id limit 1")
                 .param(sha256)
                 .query(UUID.class)

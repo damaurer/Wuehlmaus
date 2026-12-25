@@ -64,6 +64,8 @@ services:
       WUEHLMAUS_AUSGANG_ZIELE: /opt/wuehlmaus/ziele/ziele
       WUEHLMAUS_EINGEBAUTES_MODELL_ADRESSE: http://modell:8080/v1
       WUEHLMAUS_ERSATZMODELL_ADRESSE: http://ersatzmodell:8080/v1
+      WUEHLMAUS_ABHOLER_ADRESSE: abholer:1143
+      WUEHLMAUS_ABHOLER_AN: ${WUEHLMAUS_ABHOLER:-1}
     volumes:
       # Bewusst kein Volume wie die Datenbank: Der Schlüssel gehört nicht in deren Sicherung.
       - ${WUEHLMAUS_SCHLUESSEL:-./schluessel}:/opt/wuehlmaus/schluessel:ro
@@ -84,6 +86,7 @@ services:
       - intern
       - ausgang
       - modell
+      - abholung
     depends_on:
       datenbank:
         condition: service_healthy
@@ -126,6 +129,32 @@ services:
       - host.docker.internal:host-gateway
     healthcheck:
       test: ['CMD', 'bash', '-c', 'exec 3<>/dev/tcp/127.0.0.1/1080']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
+
+  # Spricht mit Mailservern und zerlegt fremde E-Mails. Sieht dabei nur das Backend, das ihm für jeden Abruf die
+  # Anmeldung gibt und die verschlüsselte Verbindung nach außen durchreicht.
+  abholer:
+    <<: *absicherung
+    image: wuehlmaus-backend # wie beim Ausgang
+    pull_policy: never
+    scale: ${WUEHLMAUS_ABHOLER:-1}
+    entrypoint:
+      - java
+      - -Xmx256m
+      - -XX:+UseSerialGC
+      - -cp
+      - wuehlmaus.jar
+      - io.github.damaurer.wuehlmaus.postfaecher.Abholer
+    command: ['1143']
+    tmpfs:
+      - /tmp # für die E-Mail, die gerade gelesen wird
+    networks:
+      - abholung
+    healthcheck:
+      test: ['CMD', 'bash', '-c', 'exec 3<>/dev/tcp/127.0.0.1/1143']
       interval: 5s
       timeout: 3s
       retries: 10
@@ -301,6 +330,7 @@ networks:
       com.docker.network.bridge.gateway_mode_ipv4: isolated
   ausgang: *abgeschottet
   modell: *abgeschottet
+  abholung: *abgeschottet
   heimnetz:
     # Ohne IPv6 im Netz sähe das Frontend bei Zugriffen darüber nur eine Adresse von Docker.
     enable_ipv6: ${WUEHLMAUS_IPV6:-true}

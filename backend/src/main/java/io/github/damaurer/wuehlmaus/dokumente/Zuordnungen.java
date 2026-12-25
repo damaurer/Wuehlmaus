@@ -63,7 +63,7 @@ public class Zuordnungen {
         ANWEISUNG
     }
 
-    /** @param text nur etwas aus dem Dokument selbst, ein Name aus dem Haushalt oder der einer Quelle */
+    /** @param text nur etwas aus dem Dokument selbst, ein Name aus dem Haushalt oder der einer Quelle. Bei einem Postfach fehlt er */
     public record Grund(Grundart art, @Nullable String text) {}
 
     /**
@@ -89,9 +89,11 @@ public class Zuordnungen {
     /**
      * Wem alles aus einer Quelle gehört, egal was darin steht.
      *
+     * @param quelle fehlt bei einem Postfach, denn die Adresse geht nur dessen Besitzer etwas an
      * @param person {@code null}, wenn es allen gemeinsam gehört
      */
-    public record Quellenbesitz(String quelle, @Nullable UUID person) {}
+    public record Quellenbesitz(
+            @Nullable String quelle, @Nullable UUID person) {}
 
     /** So lange kann man sich umentscheiden, danach gilt ein Vorschlag als angenommen. */
     static final Duration FRIST = Duration.ofDays(7);
@@ -141,7 +143,7 @@ public class Zuordnungen {
     public Optional<Quellenbesitz> quellenbesitz(UUID dokument) {
         return jdbc.sql("""
                         select quelle, person from (
-                          select q.name as quelle, q.person_id as person, q.besitz
+                          select case when q.art <> 'postfach' then q.name end as quelle, q.person_id as person, q.besitz
                             from herkunft h join quelle q on q.id = h.quelle_id
                            where h.dokument_id = ? order by h.eingegangen_am, h.id limit 1)
                          where besitz <> 'inhalt'

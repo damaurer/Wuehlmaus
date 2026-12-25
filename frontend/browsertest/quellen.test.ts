@@ -48,3 +48,20 @@ test('Ordner für Scanner und Downloads hinzufügen, abschalten und im Chat wied
   await page.goto('/quellen');
   await expect(schalter).toBeChecked();
 });
+
+/** Verbunden wird erst in `betrieb.sh`, gegen einen erfundenen Mailserver. */
+test('Beim Verbinden eines Postfachs nach dem Server und der Sicht fragen', async ({ page }) => {
+  await page.goto('/quellen');
+  await page.getByLabel('Anmeldename').fill('pruefung');
+  await page.locator('input[name=passwort]').fill('nur-fuer-die-pruefung');
+  await page.getByRole('button', { name: 'Anmelden' }).click();
+  await page.getByRole('button', { name: 'Postfach verbinden' }).click();
+  await page.getByLabel('E-Mail-Adresse').fill('erika@example.org');
+  await page.locator('input[name=passwort]').fill('nur-erfunden');
+  await page.getByRole('button', { name: 'Anmelden und verbinden' }).click();
+  await expect(page.locator('input[name=sicht]:invalid')).toHaveCount(2);
+  await page.getByLabel('Nur ich').check();
+  await page.getByRole('button', { name: 'Anmelden und verbinden' }).click();
+  await expect(page.getByRole('alert').getByText('Trage ihn selbst ein')).toBeVisible();
+  await expect(page.getByLabel('IMAP-Server')).toBeVisible();
+});

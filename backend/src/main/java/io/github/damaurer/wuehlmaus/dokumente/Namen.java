@@ -61,6 +61,18 @@ public final class Namen {
         return freier(name.substring(0, name.length() - endung.length()), endung, DATEI_HOECHSTENS, belegt);
     }
 
+    /**
+     * Ein fremder Name, etwa von einem Anhang, ohne alles, was in einem Dateinamen nicht geht.
+     *
+     * @return nie leer, die Endung bleibt
+     */
+    public static String bereinigter(String name) {
+        var treffer = ENDUNG.matcher(name.strip());
+        String endung = treffer.matches() ? "." + treffer.group(1) : "";
+        String rest = bereinige(name.strip().substring(0, name.strip().length() - endung.length()));
+        return (rest.isEmpty() ? OHNE_NAMEN : rest) + endung;
+    }
+
     /** Ob Windows und macOS beide Namen für denselben halten. */
     static boolean gleich(String einer, String anderer) {
         return vergleichbar(einer).equals(vergleichbar(anderer));

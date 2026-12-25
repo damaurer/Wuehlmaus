@@ -22,8 +22,10 @@
         <spring-ai.version>2.1.1</spring-ai.version>
         <bouncycastle.version>1.87</bouncycastle.version>
         <tika.version>4.3.0</tika.version>
+        <jsoup.version>1.24.1</jsoup.version>
         <jbig2.version>3.0.5</jbig2.version>
         <twelvemonkeys.version>3.15.3</twelvemonkeys.version>
+        <greenmail.version>2.1.5</greenmail.version>
         <springdoc.version>3.3.0</springdoc.version>
         <icu4j.version>79.1</icu4j.version>
         <spotless.version>3.12.0</spotless.version>
@@ -110,6 +112,17 @@
             <version>${tika.version}</version>
         </dependency>
         <dependency>
+            <!-- Liest Postfächer über IMAP und zerlegt E-Mails, beides nur im Container "abholer" -->
+            <groupId>org.eclipse.angus</groupId>
+            <artifactId>angus-mail</artifactId>
+        </dependency>
+        <dependency>
+            <!-- Macht dort aus HTML Text, ohne etwas nachzuladen. Dieselbe Version wie bei Tika -->
+            <groupId>org.jsoup</groupId>
+            <artifactId>jsoup</artifactId>
+            <version>${jsoup.version}</version>
+        </dependency>
+        <dependency>
             <!-- Viele Scanner speichern Seiten im Format JBIG2, das Java allein nicht lesen kann -->
             <groupId>org.apache.pdfbox</groupId>
             <artifactId>jbig2-imageio</artifactId>
@@ -171,6 +184,13 @@
         <dependency>
             <groupId>org.testcontainers</groupId>
             <artifactId>testcontainers-postgresql</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <!-- Ein Postfach zum Testen -->
+            <groupId>com.icegreen</groupId>
+            <artifactId>greenmail</artifactId>
+            <version>${greenmail.version}</version>
             <scope>test</scope>
         </dependency>
         <dependency>

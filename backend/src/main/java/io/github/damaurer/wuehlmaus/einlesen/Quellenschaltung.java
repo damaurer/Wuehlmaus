@@ -7,31 +7,29 @@ import io.github.damaurer.wuehlmaus.aktionen.Vorschau.Aenderung;
 import io.github.damaurer.wuehlmaus.api.Abgelehnt;
 import io.github.damaurer.wuehlmaus.api.NichtGefunden;
 import io.github.damaurer.wuehlmaus.api.Text;
+import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.einlesen.Quellen.Quelle;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
-/** Schaltet eine Quelle nach einer Bestätigungskarte an oder ab. Das darf nur der Verwalter. */
+/** Schaltet eine Quelle nach einer Bestätigungskarte an oder ab. Wer das darf, sagt {@link Quellenverzeichnis}. */
 @Component
 public class Quellenschaltung implements Aktionsart<Quellenschaltung.Angaben> {
 
     record Angaben(UUID quelle, boolean aktiv) {}
 
-    private final JdbcClient jdbc;
     private final Quellenverzeichnis verzeichnis;
 
-    Quellenschaltung(JdbcClient jdbc, Quellenverzeichnis verzeichnis) {
-        this.jdbc = jdbc;
+    Quellenschaltung(Quellenverzeichnis verzeichnis) {
         this.verzeichnis = verzeichnis;
     }
 
     /** Wirft {@link Abgelehnt}, wenn die Person das nicht darf oder die Quelle schon so steht. */
     public Plan<?> plane(UUID ich, Quelle quelle, boolean aktiv) {
-        if (!istVerwalter(ich)) {
+        if (!Zugriff.alsDienst(() -> verzeichnis.darfSchalten(ich, quelle.id()))) {
             throw new Abgelehnt(HttpStatus.FORBIDDEN, Text.von("quellen.fehler.nurVerwalter"));
         }
         if (quelle.aktiv() == aktiv) {
@@ -73,19 +71,12 @@ public class Quellenschaltung implements Aktionsart<Quellenschaltung.Angaben> {
     }
 
     private void schalte(UUID ich, UUID quelle, boolean aktiv) {
-        if (!istVerwalter(ich)) {
+        if (!verzeichnis.darfSchalten(ich, quelle)) {
             throw new NichtGefunden();
         }
         if (!verzeichnis.schalte(ich, quelle, aktiv)) {
             throw schonSo(aktiv);
         }
-    }
-
-    private boolean istVerwalter(UUID person) {
-        return jdbc.sql("select exists (select from person where id = ? and rolle = 'verwalter' and aktiv)")
-                .param(person)
-                .query(Boolean.class)
-                .single();
     }
 
     private static Abgelehnt schonSo(boolean aktiv) {

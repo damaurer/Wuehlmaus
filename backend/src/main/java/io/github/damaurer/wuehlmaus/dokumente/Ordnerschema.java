@@ -28,6 +28,9 @@ public class Ordnerschema {
     /** Hier liegen Dateien, solange ihr Dokument keinem Ordner zugeordnet ist. */
     static final Ablagepfad INTERN = new Ablagepfad("Intern");
 
+    /** Hier liegen E-Mails, aus denen Dokumente entstanden sind, so wie sie ankamen. */
+    public static final Ablagepfad NACHRICHTEN = INTERN.mit("Nachrichten");
+
     /** Hier liegen Dateien, deren Inhalt es schon gibt. */
     static final Ablagepfad DUPLIKATE = new Ablagepfad("Duplikate");
 

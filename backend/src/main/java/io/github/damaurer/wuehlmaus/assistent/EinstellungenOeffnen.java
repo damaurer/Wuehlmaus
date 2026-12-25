@@ -58,6 +58,9 @@ class EinstellungenOeffnen implements Springen {
             "(?:(?:eine|die) (?:neue |weitere )?quelle|(?:einen|den|unseren|meinen) (?:neuen |weiteren )?"
                     + "(?:überwachten ordner|(?:netzwerk|dokumenten)?scanner))(?: [\\p{L}\\d -]{1,60})?";
 
+    private static final String POSTFACH = "(?:(?:ein|das|mein|unser)e? )?(?:neues |neuen |weiteres |weiteren )?"
+            + "(?:(?:e-?mail-?)?(?:postfach|postfächer)|e-?mail-?konto)(?: (?:bei|von) [\\p{L}\\d. -]{1,40})?";
+
     private static final String AENDERUNG =
             "(?:(?:das|es|alles)|(?:die|deine|meine) (?:letzten? )?änderung(?:en)?|die letzte aktion)";
 
@@ -198,6 +201,16 @@ class EinstellungenOeffnen implements Springen {
                     true),
             new Weg(
                     Auftrag.muster(
+                            ANFANG + "(?:verbinde?|füge?|richte?|binde?|trenne?|entferne?) (?:bitte )?" + POSTFACH
+                                    + "(?: (?:hinzu|ein|an))?",
+                            ANFANG + POSTFACH + " (?:verbinden|hinzufügen|einrichten|anbinden|trennen|entfernen)",
+                            ANFANG + "(?:lies|lese?|rufe?) (?:bitte )?meine e-?mails(?: (?:ein|ab))?",
+                            ANFANG + "meine e-?mails (?:einlesen|abrufen|lesen lassen)"),
+                    Text.von("chat.weg.postfach"),
+                    Sprungziel.QUELLEN,
+                    false),
+            new Weg(
+                    Auftrag.muster(
                             "einstellungen",
                             ANFANG + "(?:öffne|zeige?)(?: mir)?(?: bitte)? (?:die |deine )?einstellungen(?: an)?",
                             ANFANG + "(?:die )?einstellungen (?:öffnen|zeigen|anzeigen|ändern)",
@@ -247,6 +260,10 @@ class EinstellungenOeffnen implements Springen {
                 "Füge eine neue Quelle hinzu",
                 "Überwache einen neuen Ordner",
                 "Wie kann ich einen Scanner anschließen?",
+                "Verbinde mein Postfach",
+                "Wie kann ich ein neues E-Mail-Postfach verbinden?",
+                "Trenne mein Postfach bei GMX",
+                "Kannst du meine E-Mails einlesen?",
                 "Öffne die Einrichtung",
                 "Setze die Einrichtung fort",
                 "Mach jetzt eine Sicherung",

@@ -147,6 +147,11 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
       await page.locator('main input[type=radio]').last().check();
       await expect(page.locator('app-quellordner li button').first()).toBeVisible();
       await istBenutzbar(page, code, richtung);
+      await page.goto('/quellen');
+      await page.locator('main ul ~ button').first().click();
+      await page.locator('app-postfach-formular input[type=checkbox]').check();
+      await expect(page.locator('app-postfach-formular select')).toBeVisible();
+      await istBenutzbar(page, code, richtung);
 
       await page.goto('/dokumente?wer=alle&frage=Laubbläser');
       await page

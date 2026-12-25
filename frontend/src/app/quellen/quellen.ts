@@ -20,6 +20,8 @@ import { Formular } from '../bausteine/formular';
 import { Knopf } from '../bausteine/knopf';
 import { Seite } from '../bausteine/seite';
 import { type Angabe, Texte, angabe } from '../sprache/texte';
+import { PostfachAbschnitt } from './postfach-abschnitt';
+import { PostfachFormular } from './postfach-formular';
 import { Quellordner } from './quellordner';
 
 type Quelle = components['schemas']['Quelle'];
@@ -32,10 +34,20 @@ const FESTE: Partial<Record<Quelle['art'], Schluessel>> = {
   BESTAND: 'dokument.quelle.bestand',
 };
 
-/** Woher Dokumente kommen und ob dort alles läuft. Einrichten kann es nur der Verwalter. */
+/** Woher Dokumente kommen und ob dort alles läuft. Ordner richtet nur der Verwalter ein, Postfächer jede Person selbst. */
 @Component({
   selector: 'app-quellen',
-  imports: [Eingabe, Formular, Knopf, NgTemplateOutlet, Quellordner, RouterLink, Seite],
+  imports: [
+    Eingabe,
+    Formular,
+    Knopf,
+    NgTemplateOutlet,
+    PostfachAbschnitt,
+    PostfachFormular,
+    Quellordner,
+    RouterLink,
+    Seite,
+  ],
   templateUrl: './quellen.html',
   styleUrl: './quellen.css',
 })
@@ -50,8 +62,9 @@ export class Quellen {
 
   protected readonly quellen = lies('/api/quellen');
   protected readonly personen = lies('/api/personen/namen');
+  protected readonly postfaecher = lies('/api/postfaecher');
 
-  /** Welches Formular offen ist: die Id einer Quelle oder `neu`. */
+  /** Welches Formular offen ist: die Id einer Quelle, `neu` oder `postfach`. */
   protected readonly offen = signal('');
   protected readonly art = signal<NeueQuelle['art']>('EINGANGSORDNER');
   protected readonly meldung = signal<Angabe | undefined>(undefined);
@@ -60,7 +73,7 @@ export class Quellen {
   constructor() {
     const frageNach = () => {
       if (!this.dokument.hidden && !this.quellen.isLoading()) {
-        this.quellen.reload();
+        this.ladeNeu();
       }
     };
     const uhr = setInterval(frageNach, TAKT);
@@ -69,6 +82,11 @@ export class Quellen {
       clearInterval(uhr);
       this.dokument.removeEventListener('visibilitychange', frageNach);
     });
+  }
+
+  private ladeNeu() {
+    this.quellen.reload();
+    this.postfaecher.reload();
   }
 
   protected istVerwalter() {
@@ -82,6 +100,12 @@ export class Quellen {
 
   protected istFest({ art }: Quelle) {
     return !!FESTE[art];
+  }
+
+  protected postfach({ id }: Quelle) {
+    return this.postfaecher.hasValue()
+      ? this.postfaecher.value().postfaecher.find((postfach) => postfach.id === id)
+      : undefined;
   }
 
   protected zustand({ aktiv, problem }: Quelle): Schluessel {
@@ -121,13 +145,15 @@ export class Quellen {
       this.meldung.set(
         aktiv
           ? angabe('quellen.eingeschaltet', { name })
-          : angabe('quellen.abgeschaltet', { name }),
+          : angabe(quelle.art === 'POSTFACH' ? 'postfach.abgeschaltet' : 'quellen.abgeschaltet', {
+              name,
+            }),
       );
     } catch (fehler) {
       schalter.checked = quelle.aktiv;
       this.meldung.set(fehlertext(fehler));
     }
-    this.quellen.reload();
+    this.ladeNeu();
   }
 
   protected readonly legeAn = async ({ name, pfad, besitz }: Record<string, string>) => {
@@ -148,11 +174,15 @@ export class Quellen {
     };
   }
 
+  protected verbunden(name: string) {
+    this.fertig(angabe('postfach.verbunden', { name }));
+  }
+
   /** Mit dem Fokus, denn das Formular verschwindet samt dem Knopf. */
-  private fertig(meldung: Angabe) {
+  protected fertig(meldung: Angabe) {
     this.offen.set('');
     this.meldung.set(meldung);
-    this.quellen.reload();
+    this.ladeNeu();
     // Leer ist sie ausgeblendet und nimmt keinen Fokus an.
     afterNextRender(() => this.status().nativeElement.focus(), { injector: this.injector });
   }

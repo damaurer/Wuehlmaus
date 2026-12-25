@@ -15,8 +15,11 @@ import io.github.damaurer.wuehlmaus.dokumente.Protokoll.Aenderung;
 import io.github.damaurer.wuehlmaus.dokumente.Verlaufsart.Hindernis;
 import io.github.damaurer.wuehlmaus.dokumente.Verlaufsarten.Dateistand;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -152,9 +155,44 @@ public class Dateibewegungen {
         }
     }
 
+    /**
+     * Legt eine Datei neu in den internen Bereich, bei bekanntem Inhalt zu den Duplikaten. Bis sie aufgenommen ist,
+     * steht sie in keiner Tabelle. Bricht es vorher ab, findet der nächste Versuch sie wieder.
+     *
+     * @param name den bekommt sie, wenn er dort frei ist
+     */
+    Ablagepfad lege(String name, Path datei, Pruefsumme inhalt) throws IOException, InterruptedException {
+        einzeln.lockInterruptibly();
+        try {
+            Ablage ablage = dateiablage.ablage();
+            Ablagepfad ordner = bekannt(Ablagepfad.WURZEL, inhalt) ? Ordnerschema.DUPLIKATE : Ordnerschema.INTERN;
+            List<String> belegt = new ArrayList<>();
+            while (true) {
+                Ablagepfad ziel = ordner.mit(Namen.bisheriger(name, belegt));
+                if (!vergeben(null, ziel)) {
+                    try (InputStream daten = Files.newInputStream(datei)) {
+                        ablage.schreibe(ziel, daten);
+                        return ziel;
+                    } catch (FileAlreadyExistsException e) {
+                        if (ablage.pruefsumme(ziel).equals(inhalt)) {
+                            return ziel;
+                        }
+                    }
+                }
+                belegt.add(name(ziel));
+            }
+        } finally {
+            einzeln.unlock();
+        }
+    }
+
     /** Ob die Datei zu den Duplikaten gekommen ist. */
     public static boolean istDuplikat(Bewegung bewegung) {
-        return bewegung.nach().wert().startsWith(Ordnerschema.DUPLIKATE.wert() + "/");
+        return istDuplikat(bewegung.nach());
+    }
+
+    static boolean istDuplikat(Ablagepfad pfad) {
+        return pfad.wert().startsWith(Ordnerschema.DUPLIKATE.wert() + "/");
     }
 
     /** @param name bekommt die Namen, die im Ordner schon vergeben sind, und nennt einen anderen */
