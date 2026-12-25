@@ -1,6 +1,6 @@
 import { type Page, expect, test } from '@playwright/test';
 
-/** Eingeordnet sind die Dokumente seit `eingang.test.ts`, das vorher läuft. */
+/** Eingeordnet sind die Dokumente seit `eingang.test.ts`, seit `neuigkeiten.test.ts` gehören sie jemand anderem. */
 test.beforeEach(async ({ page }) => {
   await page.goto('/ablageorte');
   await page.getByLabel('Anmeldename').fill('pruefung');
@@ -49,7 +49,7 @@ test('Papier gehört in einen Ordner und liegt erst nach der Bestätigung dort',
   await einordnung.getByRole('button', { name: 'Anderen Ordner wählen' }).click();
   await einordnung.getByRole('combobox', { name: 'Kategorie' }).selectOption(kategorie);
   await einordnung.getByRole('button', { name: 'Verschieben' }).click();
-  await expect(einordnung).toContainText(`Gemeinsam / ${kategorie}`);
+  await expect(einordnung).toContainText(` / ${kategorie} / `);
   const original = page.locator('app-original-abschnitt');
   await original.getByRole('button', { name: /^Ablageort (angeben|ändern)$/ }).click();
   await original.getByLabel('Auf Papier, ich weiß nicht wo').check();

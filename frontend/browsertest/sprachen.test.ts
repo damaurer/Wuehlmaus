@@ -141,7 +141,7 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
       await expect(page.locator('main li form')).toBeVisible();
       await istBenutzbar(page, code, richtung);
       const papierregeln = page.locator('app-papierregeln-abschnitt');
-      await papierregeln.locator('button').first().click();
+      await papierregeln.locator('button[aria-expanded]').click();
       await expect(papierregeln.locator('form select').first()).toBeVisible();
       await istBenutzbar(page, code, richtung);
       await page.goto('/eingang/abheften');
