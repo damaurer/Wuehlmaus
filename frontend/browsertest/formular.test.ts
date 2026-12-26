@@ -277,7 +277,7 @@ test('ein Formular lässt sich prüfen, ändern, fertigstellen und ablegen', asy
   await passtInDieBreite(page);
   const [fassung] = await Promise.all([
     page.waitForEvent('download'),
-    page.locator('app-fassungsliste a').click(),
+    page.locator('app-fassungsliste a[download]').click(),
   ]);
   expect((await readFile(await fassung.path())).subarray(0, 5).toString()).toBe('%PDF-');
   const danach = await page.request.get(`/api/dokumente/${nummer}/datei`);
@@ -436,7 +436,8 @@ test('eine hinterlegte Unterschrift lässt sich einsetzen, entfernen und ablegen
 
   const kennung = `Unterschrift${project.name}${Date.now()}`;
   await page.goto('/eingang');
-  await ladeHoch(page, kennung, formular(kennung, [...ALLE, UNTERSCHRIFT]));
+  const kopf = `${kennung} an amt@stadt.example`;
+  await ladeHoch(page, kennung, formular(kopf, [...ALLE, UNTERSCHRIFT]));
   await oeffneDokument(page, kennung);
   await page.getByRole('link', { name: 'Prüfen und fertigstellen' }).click();
   const feld = page
@@ -460,6 +461,16 @@ test('eine hinterlegte Unterschrift lässt sich einsetzen, entfernen und ablegen
   await passtInDieBreite(page);
   await page.getByRole('button', { name: 'Hier hinsetzen' }).click();
   await expect(page.getByText('Deine Unterschrift ist eingesetzt.').first()).toBeVisible();
+
+  // Wohin es geht, entscheidet die Person. Vor einer Adresse, die nur im Formular steht, warnt die App.
+  await page.getByRole('link', { name: 'E-Mail vorbereiten' }).click();
+  await expect(page.getByText('Steht im Formular auf Seite 1.')).toBeVisible();
+  await expect(page.getByText('Ob amt@stadt.example')).toBeVisible();
+  await expect(page.getByLabel('An', { exact: true })).toHaveValue('');
+  await page.getByRole('button', { name: 'amt@stadt.example übernehmen' }).click();
+  await expect(page.getByLabel('An', { exact: true })).toHaveValue('amt@stadt.example');
+  await passtInDieBreite(page);
+  await page.getByRole('link', { name: 'Zum Formular' }).click();
   await page.getByRole('button', { name: 'Ablegen und als erledigt markieren' }).click();
   await expect(page.locator('app-fassungsliste li')).toHaveCount(2);
   await expect(page.locator('app-fassungsliste')).toContainText('nur für dich zu sehen');

@@ -310,7 +310,7 @@ public class Dokumente {
                                case when q.art = 'ordner' then q.name end as quelle,
                                f.fassung_am is not null as ausgefuellt
                           from datei f left join quelle q on q.id = f.quelle_id
-                         where f.dokument_id = ?
+                         where f.dokument_id = ? and f.versandkarte_id is null
                          order by ausgefuellt, f.vermisst_seit is not null, f.duplikat, f.ablage_id is null, f.id
                         """)
                 .param(dokument.id())

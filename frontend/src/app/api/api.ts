@@ -16,14 +16,16 @@ type Lesbar = {
   [Adresse in keyof paths]: AntwortVon<paths[Adresse]> extends never ? never : Adresse;
 }[keyof paths];
 
+/** Was hinter dem Fragezeichen steht. */
+type Suchangaben<Teile> = Teile extends { query: infer Suche }
+  ? { suche: Suche }
+  : Teile extends { query?: infer Suche }
+    ? { suche?: Suche }
+    : unknown;
+
 /** Werte für `{…}` in der Adresse und für das, was hinter dem Fragezeichen steht. */
 type Leseangaben<Eintrag> = Eintrag extends { get: { parameters: infer Teile } }
-  ? (Teile extends { path: infer Pfad } ? { pfad: Pfad } : unknown) &
-      (Teile extends { query: infer Suche }
-        ? { suche: Suche }
-        : Teile extends { query?: infer Suche }
-          ? { suche?: Suche }
-          : unknown)
+  ? (Teile extends { path: infer Pfad } ? { pfad: Pfad } : unknown) & Suchangaben<Teile>
   : never;
 
 type Werte = Record<string, string | number | boolean | undefined>;
@@ -45,12 +47,13 @@ export function lies<Adresse extends Lesbar>(
       return undefined;
     }
     const { pfad = {}, suche = {} } = werte as { pfad?: Werte; suche?: Werte };
-    const params = Object.entries(suche).filter(([, wert]) => wert !== undefined);
-    return {
-      url: mitWerten(adresse, pfad),
-      params: Object.fromEntries(params) as Record<string, string | number | boolean>,
-    };
+    return { url: mitWerten(adresse, pfad), params: ohneFehlende(suche) };
   });
+}
+
+function ohneFehlende(suche: Werte) {
+  const vorhandene = Object.entries(suche).filter(([, wert]) => wert !== undefined);
+  return Object.fromEntries(vorhandene) as Record<string, string | number | boolean>;
 }
 
 function mitWerten(adresse: string, pfad: Werte) {
@@ -67,8 +70,9 @@ type Aenderbar<M extends Methode> = {
 type Vorgang<M extends Methode, Adresse extends keyof paths> =
   paths[Adresse] extends Record<M, infer V> ? V : never;
 
-/** Was der Aufruf braucht: Werte für `{…}` in der Adresse und den Inhalt. */
+/** Was der Aufruf braucht: Werte für `{…}` in der Adresse, für das hinter dem Fragezeichen und den Inhalt. */
 type Angaben<V> = (V extends { parameters: { path: infer Pfad } } ? { pfad: Pfad } : unknown) &
+  (V extends { parameters: infer Teile } ? Suchangaben<Teile> : unknown) &
   (V extends { requestBody: { content: { 'application/json': infer Inhalt } } }
     ? { inhalt: Inhalt }
     : unknown);
@@ -91,8 +95,15 @@ export class Aenderung {
     adresse: Adresse,
     angaben: Angaben<Vorgang<M, Adresse>>,
   ): Promise<Ergebnis<Vorgang<M, Adresse>>> {
-    const { pfad = {}, inhalt } = angaben as { pfad?: Record<string, string>; inhalt?: unknown };
-    const antwort = this.http.request(methode, mitWerten(adresse, pfad), { body: inhalt });
+    const {
+      pfad = {},
+      suche = {},
+      inhalt,
+    } = angaben as { pfad?: Werte; suche?: Werte; inhalt?: unknown };
+    const antwort = this.http.request(methode, mitWerten(adresse, pfad), {
+      body: inhalt,
+      params: ohneFehlende(suche),
+    });
     return (await firstValueFrom(antwort)) as Ergebnis<Vorgang<M, Adresse>>;
   }
 }

@@ -121,6 +121,117 @@ describe('E-Mails verschicken', () => {
     expect(feld('postfach').required).toBe(true);
   });
 
+  describe('mit einem Formular', () => {
+    const FORMULAR = '/api/dokumente/7/formular';
+    const herkunft = [{ schluessel: 'formular.empfaenger.formular', werte: { seite: 1 } }];
+    const vorschlag = {
+      empfaenger: [
+        { adresse: 'amt@stadt.example', herkunft },
+        {
+          adresse: 'amt@fremd.example',
+          herkunft,
+          warnung: {
+            schluessel: 'versand.warnung.fremd',
+            werte: {
+              adresse: 'amt@fremd.example',
+              absender: 'Stadt',
+              quelle: 'Bescheid',
+              bekannt: 'amt@stadt.example',
+            },
+          },
+        },
+      ],
+      betreff: 'Ausgefülltes Formular: Antrag',
+      text: 'Guten Tag',
+    };
+
+    async function beginne(
+      adresse: string,
+      empfaenger = vorschlag.empfaenger,
+      fassungen?: object[],
+    ) {
+      await TestBed.inject(Router).navigateByUrl(adresse);
+      await beantworte('/api/dokumente/7', { dokument: { nummer: 7, titel: 'Antrag' } });
+      await beantworte(`${FORMULAR}/versand`, { ...vorschlag, empfaenger });
+      if (fassungen) {
+        await beantworte(FORMULAR, { fassungen });
+      }
+    }
+
+    const postfaecher = () =>
+      beantworte('/api/postfaecher', { moeglich: true, postfaecher: [postfach('p1')] });
+
+    it('schlägt Empfänger vor und warnt vor fremden', async () => {
+      await beginne('/versand/formular?dokument=7&trotzdem=true');
+      await postfaecher();
+      expect(feld('empfaenger').value).toBe('amt@stadt.example');
+      expect(inhalt()).toContain('Steht im Formular auf Seite 1.');
+      expect(inhalt()).toContain('amt@fremd.example passt nicht zu Stadt');
+      feld('empfaenger').value = 'getippt';
+      await klicke('amt@fremd.example übernehmen');
+      expect(feld('empfaenger').value).toBe('amt@fremd.example');
+      expect(document.activeElement).toBe(feld('empfaenger'));
+      await klicke('Weiter zur Vorschau');
+      const anfrage = http.expectOne({
+        method: 'POST',
+        url: `${FORMULAR}/versand?trotzdem=true`,
+      });
+      expect(anfrage.request.body).toEqual({
+        postfach: 'p1',
+        empfaenger: 'amt@fremd.example',
+        betreff: vorschlag.betreff,
+        text: 'Guten Tag',
+        dokumente: [],
+      });
+      anfrage.flush({ id: 'k1' });
+      await beantworte(KARTE, karte);
+    });
+
+    it('setzt eine fremde Adresse nicht von selbst ein', async () => {
+      await beginne('/versand/formular?dokument=7', vorschlag.empfaenger.slice(1));
+      await postfaecher();
+      expect(feld('empfaenger').value).toBe('');
+    });
+
+    it('verschickt auch eine Fassung, die schon abgelegt ist', async () => {
+      await beginne('/versand/formular?dokument=7&fassung=f1', [], [{ id: 'f1', name: 'A.pdf' }]);
+      await postfaecher();
+      expect(inhalt()).toContain('hat die Wühlmaus nicht gefunden');
+      expect(inhalt()).toContain('A.pdf');
+      feld('empfaenger').value = 'amt@stadt.example';
+      await klicke('Weiter zur Vorschau');
+      const anfrage = http.expectOne({ method: 'POST', url: '/api/versand' });
+      expect(anfrage.request.body).toMatchObject({ dokumente: [], fassungen: ['f1'] });
+      anfrage.flush({ id: 'k1' });
+      await beantworte(KARTE, karte);
+    });
+
+    it('sagt, wenn es die Fassung nicht mehr gibt', async () => {
+      await beginne('/versand/formular?dokument=7&fassung=f1', [], []);
+      expect(seite().querySelector('form')).toBeNull();
+      expect(seite().querySelector('[role=alert]')?.textContent?.trim()).not.toBe('');
+    });
+
+    it('zeigt und behält die ausgefüllte Fassung auf der Karte', async () => {
+      await oeffne({
+        anhaenge: [
+          { dokument: 7, fassung: 'f1', name: 'A.pdf', groesse: 12_300, unterschrieben: true },
+        ],
+      });
+      expect(inhalt()).toContain('Mit deiner Unterschrift');
+      expect(seite().querySelector('dl a[download]')?.getAttribute('href')).toBe(
+        `${FORMULAR}/fassungen/f1?ngsw-bypass`,
+      );
+      await klicke('Ändern');
+      await postfaecher();
+      await klicke('Änderung ansehen');
+      const anfrage = http.expectOne({ method: 'PUT', url: KARTE });
+      expect(anfrage.request.body).toMatchObject({ dokumente: [], fassungen: ['f1'] });
+      anfrage.flush(null);
+      await beantworte(KARTE, karte);
+    });
+  });
+
   const antwort = {
     email: 'e1',
     postfach: 'p1',

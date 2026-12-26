@@ -22,7 +22,8 @@ class Unterschriftsverwendung implements Verlaufsart<Unterschriftsverwendung.Ver
     enum Zweck {
         GESPEICHERT(Text.von("verlauf.unterschrift.gespeichert")),
         GEDRUCKT(Text.von("verlauf.unterschrift.gedruckt")),
-        ABGELEGT(Text.von("verlauf.unterschrift.abgelegt"));
+        ABGELEGT(Text.von("verlauf.unterschrift.abgelegt")),
+        VERSCHICKT(Text.von("verlauf.unterschrift.verschickt"));
 
         private final Text text;
 

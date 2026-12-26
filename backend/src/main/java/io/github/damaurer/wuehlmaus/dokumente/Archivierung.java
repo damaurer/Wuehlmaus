@@ -53,9 +53,9 @@ public class Archivierung implements Auftragsart {
                     + Ordnerschema.OFFEN + "/' else '" + Ordnerschema.BESCHRAENKT + "/' end))";
 
     /** Damit eine ausgefüllte Fassung im selben Ordner neben ihrem Original steht. */
-    private static final String AUSGEFUELLT = " ausgefüllt";
+    static final String AUSGEFUELLT = " ausgefüllt";
 
-    private static final String UNTERSCHRIEBEN = " unterschrieben";
+    static final String UNTERSCHRIEBEN = " unterschrieben";
 
     private record Datei(UUID id, String pfad, String sha256, boolean fassung, boolean unterschrieben) {}
 
@@ -212,7 +212,7 @@ public class Archivierung implements Auftragsart {
                                f.unterschrieben
                           from datei f join dokument d on d.id = f.dokument_id
                          where d.id = ? and d.ordner_id is not null
-                           and f.ablage_id is not null and f.vermisst_seit is null
+                           and f.ablage_id is not null and f.vermisst_seit is null and f.versandkarte_id is null
                            and (not f.duplikat or f.id = (
                              select x.id from datei x where x.dokument_id = d.id and x.vermisst_seit is null
                                 and x.fassung_am is null

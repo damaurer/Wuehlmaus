@@ -84,6 +84,25 @@ describe('Formular am Dokument', () => {
       erledigt: { person: 'Jonas Beispiel', am: '2026-12-26' },
       fassungen: [fassung],
     });
+    const email = {
+      empfaenger: 'amt@example.com',
+      zustand: 'GESENDET',
+      fassungen: ['f1'],
+      am: '2026-12-26T09:00:00Z',
+    };
+    http.expectOne('/api/dokumente/7/versand').flush([
+      { ...email, id: 'k1' },
+      { ...email, id: 'k2', fassungen: [] },
+      { ...email, id: 'k3', zustand: 'WARTET' },
+    ]);
+    await ansicht.whenStable();
+    ansicht.detectChanges();
+    const verschickt = [...element().querySelectorAll('a[href^="/versand/k"]')];
+    expect(verschickt.map((e) => e.getAttribute('href'))).toEqual(['/versand/k1']);
+    expect(verschickt[0].textContent).toContain('Verschickt an amt@example.com am 26. Dezember');
+    expect(element().querySelector('a[href^="/versand/formular"]')?.getAttribute('href')).toBe(
+      '/versand/formular?dokument=7&fassung=f1',
+    );
     expect(element().textContent).toContain('Erledigt von Jonas Beispiel am 26. Dezember 2026');
     expect(element().textContent).not.toContain('Antwort bis');
     expect(element().querySelector('a[download]')?.getAttribute('href')).toBe(

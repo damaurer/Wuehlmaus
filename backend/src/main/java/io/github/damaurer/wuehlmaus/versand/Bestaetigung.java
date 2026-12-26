@@ -116,7 +116,7 @@ class Bestaetigung {
     private List<Datei> anhaenge(List<Beilage> beilagen, Path ordner) throws IOException {
         List<Datei> dateien = new ArrayList<>();
         for (Beilage beilage : beilagen) {
-            String name = beilage.original().name();
+            String name = beilage.name();
             Path kopie = ordner.resolve(String.valueOf(dateien.size()));
             Pruefsumme gelesen;
             try (InputStream inhalt = originale.oeffne(beilage.original());

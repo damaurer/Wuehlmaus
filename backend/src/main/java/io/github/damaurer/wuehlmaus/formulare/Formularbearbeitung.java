@@ -11,6 +11,7 @@ import io.github.damaurer.wuehlmaus.formulare.Formulare.Formular;
 import io.github.damaurer.wuehlmaus.formulare.Unterschriften.Unterschriftslage;
 import io.github.damaurer.wuehlmaus.formulare.Unterschriftsverwendung.Zweck;
 import io.github.damaurer.wuehlmaus.texte.Formularinhalt.Feldart;
+import io.github.damaurer.wuehlmaus.versand.Fassungsversand;
 import java.io.IOException;
 import java.util.List;
 import java.util.UUID;
@@ -32,6 +33,7 @@ class Formularbearbeitung {
     private final Fassungen fassungen;
     private final Unterschriften unterschriften;
     private final Unterschriftsverwendung verwendung;
+    private final Fassungsversand versand;
     private final TransactionTemplate transaktion;
 
     Formularbearbeitung(
@@ -44,6 +46,7 @@ class Formularbearbeitung {
             Fassungen fassungen,
             Unterschriften unterschriften,
             Unterschriftsverwendung verwendung,
+            Fassungsversand versand,
             TransactionTemplate transaktion) {
         this.dokumente = dokumente;
         this.formulare = formulare;
@@ -54,6 +57,7 @@ class Formularbearbeitung {
         this.fassungen = fassungen;
         this.unterschriften = unterschriften;
         this.verwendung = verwendung;
+        this.versand = versand;
         this.transaktion = transaktion;
     }
 
@@ -115,11 +119,12 @@ class Formularbearbeitung {
      */
     void stelleFertig(UUID ich, long nummer, boolean mitFassung, boolean trotzdem)
             throws IOException, InterruptedException {
-        Formular formular = offenes(ich, nummer);
         if (!mitFassung) {
-            wechsle(ich, formular, true);
+            // Das geht auch, wenn noch eine E-Mail wartet. Auf ihr steht es dann.
+            wechsle(ich, unerledigtes(ich, nummer), true);
             return;
         }
+        Formular formular = offenes(ich, nummer);
         List<NeueFassung> neue = ansichten.zumAblegen(ich, nummer, trotzdem);
         fassungen.lege(ich, formular.dokument(), neue, () -> {
             if (!erledigung.wechsle(ich, formular.dokument(), formular.datei().sha256(), true)) {
@@ -141,8 +146,19 @@ class Formularbearbeitung {
                 erledigung.wechsle(ich, formular.dokument(), formular.datei().sha256(), erledigt)));
     }
 
-    /** Wirft {@link Abgelehnt}, wenn es schon erledigt ist. Sonst passte die abgelegte Fassung nicht mehr dazu. */
+    /**
+     * Wirft {@link Abgelehnt}, wenn es schon erledigt ist oder die Person es gerade verschicken will. Sonst passte die
+     * Fassung nicht mehr dazu.
+     */
     Formular offenes(UUID ich, long nummer) {
+        Formular formular = unerledigtes(ich, nummer);
+        if (versand.offene(ich, formular.dokument()).isPresent()) {
+            throw new Abgelehnt(HttpStatus.CONFLICT, Text.von("formular.fehler.email"));
+        }
+        return formular;
+    }
+
+    private Formular unerledigtes(UUID ich, long nummer) {
         Formular formular = bereites(ich, nummer);
         if (erledigung.zu(formular.dokument(), formular.datei().sha256()).isPresent()) {
             throw schonErledigt();

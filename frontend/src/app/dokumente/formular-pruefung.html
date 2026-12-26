@@ -173,6 +173,19 @@
                 </button>
               </div>
             </section>
+          } @else if (f.email; as email) {
+            <section>
+              <h2>{{ t('formular.email.titel') }}</h2>
+              <p>{{ t('formular.email.erklaerung') }}</p>
+              <div class="knoepfe">
+                <a app-knopf art="haupt" [routerLink]="['/versand', email]">{{
+                  t('formular.email.oeffnen')
+                }}</a>
+                <button type="button" app-knopf [disabled]="laeuft()" (click)="verwirfEmail(email)">
+                  {{ t('formular.email.verwerfen') }}
+                </button>
+              </div>
+            </section>
           } @else if (f.lage === 'GESPERRT') {
             <p>{{ t('formular.gesperrt') }}</p>
           } @else if (f.lage === 'WARTET') {
@@ -301,6 +314,21 @@
                 <button type="button" app-knopf [disabled]="laeuft()" (click)="setze(true, false)">
                   {{ t('formular.fertig.nurErledigt') }}
                 </button>
+              </div>
+            </section>
+            <section class="senden">
+              <h2>{{ t('formular.senden') }}</h2>
+              <p>{{ t('formular.senden.erklaerung') }}</p>
+              @if (!alsBild()) {
+                <p class="neben">{{ t('formular.senden.word') }}</p>
+              }
+              <div class="knoepfe">
+                <a
+                  app-knopf
+                  routerLink="/versand/formular"
+                  [queryParams]="{ dokument: nummer(), trotzdem: trotzdem() || null }"
+                  >{{ t('formular.senden.vorbereiten') }}</a
+                >
               </div>
             </section>
           }

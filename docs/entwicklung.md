@@ -405,7 +405,7 @@ Jedes Paket direkt unter `io.github.damaurer.wuehlmaus` ist ein Modul. Wofür es
 | `vertraege`        | [Verträge](#verträge) aus den Dokumenten zusammentragen, Kosten und Kündigungstag ausrechnen, eigene Angaben dazu                                                                                                                                                                                                                         |
 | `zahlungen`        | [Rechnungen bezahlen](#rechnungen-bezahlen): Angaben zusammentragen, Konto vergleichen, GiroCode                                                                                                                                                                                                                                          |
 | `kontobewegungen`  | [Kontobewegungen](#kontobewegungen): Kontoexporte einlesen, doppelte Buchungen erkennen, Rechnungen als bezahlt abhaken                                                                                                                                                                                                                   |
-| `formulare`        | [Formulare](#formulare): Felder zuordnen, mit den eigenen Angaben füllen, prüfen, als Kopie speichern und fertigstellen                                                                                                                                                                                                                   |
+| `formulare`        | [Formulare](#formulare): Felder zuordnen, mit den eigenen Angaben füllen, prüfen, als Kopie speichern, fertigstellen und [verschicken](#formular-verschicken)                                                                                                                                                                             |
 | `erwartungen`      | [Regelmäßige Dokumente](#regelmäßige-dokumente): Reihen erkennen und melden, was ausbleibt                                                                                                                                                                                                                                                |
 | `stammdaten`       | [Meine Angaben](#meine-angaben): Anschrift, Geburtsdatum und Nummern je Person mit Verlauf, Vorschläge aus Dokumenten                                                                                                                                                                                                                     |
 | `ueberblick`       | Der [Überblick](#überblick): die nächsten Fristen und die Bereiche, in denen etwas offen ist                                                                                                                                                                                                                                              |
@@ -850,6 +850,8 @@ Was schon vor dem Verbinden im Postfach lag, kommt in Schüben, von neu nach alt
 - **Kopie:** Sie liegt als `.eml` unter `Intern/Verschickt` in der Ablage und steht beim Dokument, zu sehen nur für die Person, die sie verschickt hat. Ins Postfach legt `Gesendetes` sie nur, wenn sie dort noch fehlt. Gmail macht das selbst.
 - **Erlauben:** Ab Werk darf kein Postfach senden (`postfach.senden_erlaubt`). Beim Einschalten meldet sich die Wühlmaus erst beim SMTP-Server an. Das hinterlegte Passwort geht nur an den Anbieter und den IMAP-Server. Für jeden anderen Server gibt es die Person noch einmal ein.
 - **Eine Bestätigung gilt eine Stunde.** War die Wühlmaus so lange aus, muss die Person noch einmal bestätigen. Nach dem Zurückspielen einer Sicherung ist unklar, was seitdem hinausging, deshalb wird dann nichts Wartendes verschickt.
+- **Fassungen als Anhang:** Ein Anhang ist das Original oder eine ausgefüllte Fassung (`versandanhang.fassung_id`). Fehlt die Fassung inzwischen, fehlt der Anhang, er wird nie zum leeren Original.
+- **Andere Module** warnen auf der Karte mit einer `Anhangpruefung` und erfahren mit `Versandfolge`, was sicher hinausging. So macht es [Formular verschicken](#formular-verschicken).
 - **Neue Funktion, die etwas verschickt:** eine Karte anlegen und zu `/versand/{id}` führen. Den Rest macht dieses Modul.
 
 | Adresse unter `/api`                 | Zweck                                                        |
@@ -1538,7 +1540,7 @@ Unter „Meine Unterschrift“ (`/einstellungen/unterschrift`) zeichnet eine Per
 - **Entfernen** geht mit einem Tipp und gilt wie jeder [eigene Eintrag](#formulare), bis die Person sie wieder einsetzt.
 - **Frei setzen:** Hat ein PDF, ein Scan oder ein Foto kein Feld dafür, sucht die Person den Platz selbst aus (`formularstelle.unterschrift`). In Word-Dateien setzt die App keine Unterschrift ein.
 - **Zwei Fassungen:** Beim Ablegen entsteht eine „… unterschrieben“ und eine „… ausgefüllt“ ohne Unterschrift. Die unterschriebene hat `datei.unterschrieben`. Der Zeilenschutz zeigt sie nur der Person, die unterschrieben hat, und sie liegt immer im [beschränkten Bereich](#offen-und-beschränkt), auch wenn das Dokument offen ist.
-- **Protokoll:** Jedes Speichern, Ablegen und jede Seite zum Drucken steht als `unterschrift_verwendet` darin, das Ansehen auf der Seite nicht. Auch diese Einträge sieht nur die Person selbst, im Verlauf des Dokuments und unter „Meine Unterschrift“.
+- **Protokoll:** Jedes Speichern, Ablegen und jede Seite zum Drucken und jedes Verschicken steht als `unterschrift_verwendet` darin, das Ansehen auf der Seite nicht. Auch diese Einträge sieht nur die Person selbst, im Verlauf des Dokuments und unter „Meine Unterschrift“.
 - **Original verlangt:** `Unterschriftsregeln.verlangtOriginal` sucht im Text nach Wendungen wie „im Original“ oder „eigenhändig unterschrieben“. Dann warnt die Seite. Neue Wendungen dort ergänzen, mit Beispiel in `UnterschriftsregelnTest`.
 
 | Adresse unter `/api`     | Zweck                                                  |
@@ -1547,6 +1549,27 @@ Unter „Meine Unterschrift“ (`/einstellungen/unterschrift`) zeichnet eine Per
 | `GET /unterschrift/bild` | Das eigene Bild                                        |
 | `PUT /unterschrift`      | Hinterlegen oder ersetzen, als PNG in Base64           |
 | `DELETE /unterschrift`   | Löschen. Abgelegte Fassungen bleiben                   |
+
+### Formular verschicken
+
+„E-Mail vorbereiten“ auf der Seite des Formulars führt zu `/versand/formular`. Dort stehen Vorschläge für den Empfänger, danach geht es weiter wie bei jeder [E-Mail](#e-mails-verschicken): Karte ansehen, bestätigen, erst dann geht etwas hinaus.
+
+- **Entwurf:** Mit der Karte entstehen dieselben Fassungen wie beim Ablegen, aber mit `datei.versandkarte_id`. Bis zum Versand sieht sie nur, wer sie vorbereitet hat, sie liegen unter `Intern` und stehen in keiner Liste. Abfragen, die Fassungen zeigen, müssen sie ausschließen.
+- **Gesperrt** ist das Formular für diese Person, solange die Karte offen ist oder läuft. Sonst passte sie nicht mehr dazu. Verwirft die Person die Karte, sind auch die Entwürfe weg. Ist die Sendung `unklar`, sperrt sie nicht mehr.
+- **Nach dem Versand** (`Zustellung.schliesseAb`, `Formularversand.verschickt`) werden aus den Entwürfen gewöhnliche Fassungen beim Original, und das Formular ist erledigt. An der Fassung steht, an wen und wann sie ging, zu sehen nur für die Person, die sie verschickt hat.
+- **Mit Unterschrift nur selbst:** Eine unterschriebene Fassung und einen Entwurf verschickt nur, von wem sie stammen. Das prüft `Fassungen.zumVersand` und noch einmal `bestaetige_versand()` in der Datenbank.
+- **Empfänger** (`Formularempfaenger`): Vorschläge kommen aus dem Formular, aus der E-Mail, mit der es kam, und aus früheren Dokumenten desselben Absenders. Bei jedem steht, woher er ist.
+- **Warnung vor Fälschungen:** Eine Adresse passt nur, wenn sie zu einer aus einem früheren Dokument des Absenders gehört, bei Firmen und Behörden genügt dieselbe Domain. Was im Formular selbst steht, beweist nichts. Auch andere Formulare und was mit ihnen kam zählen nicht, sonst machte eine Fälschung die nächste glaubwürdig. Eine Adresse mit Warnung setzt die App nie von selbst ein.
+- **Word-Formulare** gehen als Word-Datei hinaus, in ein PDF umwandeln kann die App sie nicht.
+- **Betreff und Text** schlägt die App immer auf Deutsch vor.
+- **Im Chat** zeigt „Schick das Formular ab“ (`FormularSenden`) nur das Formular. Abschicken kann es allein die Person.
+
+| Adresse unter `/api`                        | Zweck                                                |
+| ------------------------------------------- | ---------------------------------------------------- |
+| `GET /dokumente/{nummer}/formular/versand`  | Vorschläge für Empfänger, Betreff und Text           |
+| `POST /dokumente/{nummer}/formular/versand` | Entwürfe und Karte anlegen. Hinaus geht dabei nichts |
+
+`FormularversandTest` prüft beides bis zum Mailserver, auch ein gefälschtes Formular mit fremder Adresse.
 
 ### Formulare messen
 
@@ -1634,11 +1657,11 @@ Aus dem Chat ändert sich nur etwas über eine Bestätigungskarte. `Aktionen` sp
 
 So gut wie alles, was die App kann, soll auch per Nachricht gehen. Der `Funktionskatalog` prüft jede Nachricht, bevor die App in Dokumenten sucht. Passt eine `Chatfunktion`, antwortet die App selbst, sonst wird daraus eine Frage an die Dokumente:
 
-| Art        | Darf                                                               | Beispiele                                                                                                                                                                                                                                                                              |
-| ---------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Lesen`    | Text und Dokumente zeigen                                          | `DokumentZeigen`, `EinlesestandZeigen`, `QuellenZeigen`, `NeuesZeigen`, `SichtbarkeitZeigen`, `PapierortZeigen`, `AbzuheftendesZeigen`, `FristenZeigen`, `ZahlungZeigen`, `AusgabenZeigen`, `VertraegeZeigen`, `FehlendesZeigen`, `AngabenZeigen`, `FormularZeigen`, `FormulareZeigen` |
-| `Aendern`  | nur eine [Bestätigungskarte](#änderungen-aus-dem-chat) vorbereiten | `Umbenennen`, `VerschiebenImChat`, `NotizAnlegen`, `NotizBearbeiten`, `ZuruecklegenImChat`, `AngabePruefen`, `NummerUmhaengen`, `BeschraenkenImChat`, `AbheftenImChat`, `BezahltImChat`, `QuelleSchalten`, `AngabeEintragen`, `FormularAendern`                                        |
-| `Springen` | nur an eine Stelle der App führen (`Sprungziel`)                   | `EinstellungenOeffnen`                                                                                                                                                                                                                                                                 |
+| Art        | Darf                                                               | Beispiele                                                                                                                                                                                                                                                                                                |
+| ---------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Lesen`    | Text und Dokumente zeigen                                          | `DokumentZeigen`, `EinlesestandZeigen`, `QuellenZeigen`, `NeuesZeigen`, `SichtbarkeitZeigen`, `PapierortZeigen`, `AbzuheftendesZeigen`, `FristenZeigen`, `ZahlungZeigen`, `AusgabenZeigen`, `VertraegeZeigen`, `FehlendesZeigen`, `AngabenZeigen`, `FormularZeigen`, `FormulareZeigen`, `FormularSenden` |
+| `Aendern`  | nur eine [Bestätigungskarte](#änderungen-aus-dem-chat) vorbereiten | `Umbenennen`, `VerschiebenImChat`, `NotizAnlegen`, `NotizBearbeiten`, `ZuruecklegenImChat`, `AngabePruefen`, `NummerUmhaengen`, `BeschraenkenImChat`, `AbheftenImChat`, `BezahltImChat`, `QuelleSchalten`, `AngabeEintragen`, `FormularAendern`                                                          |
+| `Springen` | nur an eine Stelle der App führen (`Sprungziel`)                   | `EinstellungenOeffnen`                                                                                                                                                                                                                                                                                   |
 
 - **Nur als Sprung** gibt es alles Heikle: Zugangsdaten, Konten und Gruppen, Verantwortliche, Wechsel der Ablage, Sicherung zurückspielen. Endgültiges Löschen gibt es im Chat gar nicht, nur den Weg in den [Papierkorb](#papierkorb).
 - **Neue Funktion:** eine Bean im Modul `assistent`, die `Lesen`, `Aendern` oder `Springen` umsetzt. Mehr ist nicht nötig. Was sie sagt, ist ein `Text`. `FunktionskatalogTest` prüft von selbst, dass ihre `beispiele()` genau sie meinen und dass sie keine Frage des Testsatzes für sich hält. Was sie tut, steht wie sonst im Modul, dem es gehört.

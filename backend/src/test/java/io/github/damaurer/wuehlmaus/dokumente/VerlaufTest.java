@@ -91,6 +91,8 @@ class VerlaufTest {
             "PUT /api/dokumente/{nummer}/formular/felder/{nr}/lage",
             "DELETE /api/dokumente/{nummer}/formular/felder/{nr}/lage",
             "POST /api/dokumente/{nummer}/formular/felder",
+            // Erst der Versand ändert etwas am Dokument.
+            "POST /api/dokumente/{nummer}/formular/versand",
             "POST /api/ordner/{id}/beschraenkung/vorschau",
             // Was für einen Ordner gilt, steht am Dokument, siehe BeschraenkungenTest.
             "PUT /api/ordner/{id}/beschraenkung",

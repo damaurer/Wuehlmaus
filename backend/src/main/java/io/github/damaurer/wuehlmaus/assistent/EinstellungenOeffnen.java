@@ -84,6 +84,9 @@ class EinstellungenOeffnen implements Springen {
 
     private static final String ALTE_MAILS = "(?:(?:die|der|meine[rn]?|den) )?(?:alten|älteren|früheren) e-?mails";
 
+    /** Ein Formular verschickt {@link FormularSenden}. */
+    private static final String KEIN_FORMULAR = "(?!(?:das|dieses|mein) (?:\\p{L}+ )?formular\\b)";
+
     private static final String MAILS = "(?:e-?mails?|mails?|newsletter|werbung|werbemails?)";
 
     private static final String POSTAUSGANG =
@@ -331,8 +334,10 @@ class EinstellungenOeffnen implements Springen {
                             "wo (?:ist|finde ich|stehen|sind) " + POSTAUSGANG,
                             "welche e-?mails (?:habe ich|hast du) (?:verschickt|gesendet|geschickt)",
                             "(?:wo|wie) (?:schreibe|verschicke|sende|schicke) ich (?:hier )?(?:eine )?e-?mails?",
-                            ANFANG + "(?:verschicke?|schicke?|sende?) (?:bitte )?.{1,100} per e-?mail(?: an .{1,60})?",
-                            ANFANG + ".{1,100} per e-?mail (?:an .{1,60} )?(?:verschicken|schicken|senden)",
+                            ANFANG + "(?:verschicke?|schicke?|sende?) (?:bitte )?" + KEIN_FORMULAR
+                                    + ".{1,100} per e-?mail(?: an .{1,60})?",
+                            ANFANG + KEIN_FORMULAR
+                                    + ".{1,100} per e-?mail (?:an .{1,60} )?(?:verschicken|schicken|senden)",
                             ANFANG + "(?:schreibe?|verfasse) (?:bitte )?(?:eine )?(?:neue )?e-?mail(?: an .{1,60})?",
                             ANFANG + "(?:eine )?(?:neue )?e-?mail(?: an .{1,60})? (?:schreiben|verfassen)"),
                     Text.von("chat.weg.postausgang"),

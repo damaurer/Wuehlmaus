@@ -99,7 +99,30 @@
             <dt>{{ t('versand.anhang') }}</dt>
             <dd>
               @for (anhang of wert.anhaenge; track $index) {
-                @if (anhang.dokument) {
+                @if (anhang.dokument && anhang.fassung) {
+                  <a
+                    download
+                    [href]="
+                      '/api/dokumente/' +
+                      anhang.dokument +
+                      '/formular/fassungen/' +
+                      anhang.fassung +
+                      '?ngsw-bypass'
+                    "
+                    ><bdi>{{
+                      t('versand.anhangMitGroesse', {
+                        name: anhang.name,
+                        groesse: texte.groesse(anhang.groesse),
+                      })
+                    }}</bdi></a
+                  >
+                  @if (anhang.unterschrieben) {
+                    <span class="neben">{{ t('versand.anhang.unterschrieben') }}</span>
+                  }
+                  <a [routerLink]="['/dokumente', anhang.dokument, 'formular']">{{
+                    t('versand.anhang.zumFormular')
+                  }}</a>
+                } @else if (anhang.dokument) {
                   <a [routerLink]="['/dokumente', anhang.dokument]"
                     ><bdi>{{
                       t('versand.anhangMitGroesse', {

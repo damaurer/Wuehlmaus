@@ -110,7 +110,9 @@ export class FormularPruefung {
     () => this.ansicht()?.lage === 'BEREIT' && (this.ansicht()!.fuerMich || this.trotzdem()),
   );
   /** Ist es erledigt, zählt nur noch, was abgelegt ist. Die eigenen Angaben können inzwischen andere sein. */
-  protected readonly bearbeitbar = computed(() => this.erlaubt() && !this.ansicht()!.erledigt);
+  protected readonly bearbeitbar = computed(
+    () => this.erlaubt() && !this.ansicht()!.erledigt && !this.ansicht()!.email,
+  );
   /** Zu Word-Dateien gibt es keine Bilder. */
   protected readonly alsBild = computed(
     () => this.inhalt.hasValue() && this.inhalt.value().alsBild,
@@ -350,6 +352,14 @@ export class FormularPruefung {
             ? 'formular.gemeldet.erledigt'
             : 'formular.gemeldet.offen',
       ),
+    );
+  }
+
+  /** Danach lässt sich das Formular wieder ändern. */
+  protected verwirfEmail(id: string) {
+    return this.sende(
+      () => this.aenderung.sende('delete', '/api/versand/{id}', { pfad: { id } }),
+      angabe('formular.gemeldet.emailVerworfen'),
     );
   }
 
