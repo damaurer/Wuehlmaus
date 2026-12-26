@@ -55,6 +55,18 @@ fehler() {
   compose logs --tail 50 >&2
   exit 1
 }
+# Vor fehler(), wenn eine Datei nicht umzieht. Die Dokumente sind erfunden, ihre Namen dürfen ins Protokoll.
+zeige_umzuege() { # Nummer des Dokuments
+  sql "SELECT 'Datei', f.id, f.pfad, f.quelle_id, f.duplikat, f.fassung_am, f.vermisst_seit
+         FROM datei f JOIN dokument d ON d.id = f.dokument_id WHERE d.nummer = $1 ORDER BY f.id" >&2
+  sql "SELECT 'Umzug', b.datei_id, b.zustand, b.von_pfad, b.nach_pfad, b.nimmt_zurueck, b.geplant_am, b.ausgefuehrt_am
+         FROM dateibewegung b JOIN datei f ON f.id = b.datei_id JOIN dokument d ON d.id = f.dokument_id
+        WHERE d.nummer = $1 ORDER BY b.geplant_am" >&2
+  sql "SELECT 'Auftrag', a.id, a.art, a.zustand, a.versuche, a.beendet_am, a.letzter_fehler
+         FROM auftrag a JOIN dokument d ON a.angaben ->> 'dokument' = d.id::text WHERE d.nummer = $1 ORDER BY a.id" >&2
+  compose exec -T backend find ablage -type f -printf '%s %p\n' >&2
+  find "$archiv" -type f -printf '%s %P\n' >&2
+}
 
 bestand_stand() { # Rechte, Größe, Zeitpunkt, Name und Inhalt von allem
   (cd "$WUEHLMAUS_BESTAND" && find . -printf '%M %s %T@ %p\n' | LC_ALL=C sort && find . -type f -exec sha256sum {} + | LC_ALL=C sort)
@@ -441,6 +453,20 @@ offene=$(sql "SELECT count(*) FROM datei WHERE ablage_id IS NOT NULL AND starts_
 export WUEHLMAUS_ARCHIV=$archiv
 compose up --no-build --wait || fehler 'Mit eigenem Ordner für das offene Archiv wird die Anwendung nicht bereit.'
 warte_auf_hinweise '"hinweise":\[\]' 'Das offene Archiv zieht nicht in seinen eigenen Ordner um.' 60
+# Ein Umzug dauert Sekunden. Ist einer länger offen, kommt er nicht voran, und mit ihm das ganze Dokument.
+haengende_umzuege() {
+  sql "SELECT DISTINCT d.nummer FROM dateibewegung b JOIN datei f ON f.id = b.datei_id JOIN dokument d ON d.id = f.dokument_id
+        WHERE b.zustand = 'geplant' AND b.geplant_am < now() - interval '10 seconds'"
+}
+for _ in {1..30}; do
+  haengend=$(haengende_umzuege)
+  [ -n "$haengend" ] || break
+  sleep 1
+done
+[ -z "$haengend" ] || {
+  for nummer in $haengend; do zeige_umzuege "$nummer"; done
+  fehler 'Eine Datei kommt bei ihrem Umzug nicht voran.'
+}
 im_archiv() { find "$archiv" -type f ! -name '.wuehlmaus-*' -printf 'Archiv/%P\n' | LC_ALL=C sort; }
 [ "$(im_archiv)" = "$(sql "SELECT pfad FROM datei WHERE ablage_id IS NOT NULL AND starts_with(pfad, 'Archiv/')" | LC_ALL=C sort)" ] ||
   fehler 'Im eigenen Ordner liegt nicht genau das offene Archiv.'
@@ -455,7 +481,10 @@ for _ in {1..30}; do
   [ -e "$archiv/${datei#Archiv/}" ] || break
   sleep 1
 done
-[ ! -e "$archiv/${datei#Archiv/}" ] || fehler 'Eine beschränkte Datei bleibt im offenen Archiv.'
+[ ! -e "$archiv/${datei#Archiv/}" ] || {
+  zeige_umzuege "$nummer"
+  fehler 'Eine beschränkte Datei bleibt im offenen Archiv.'
+}
 [ -z "$(find "$archiv" -mindepth 1 -type d -empty)" ] || fehler 'Im offenen Archiv bleiben leere Ordner stehen.'
 [ -z "$(find "$archiv" -mindepth 1 -type d -perm /022)" ] || fehler 'Im offenen Archiv dürfen auch andere Konten schreiben.'
 [ "$(compose exec -T backend stat -c %a ablage/Beschränkt)" = 700 ] || fehler 'Andere Konten auf dem Gerät kommen an beschränkte Dateien.'

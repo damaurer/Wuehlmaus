@@ -25,6 +25,12 @@ import { istAuffaellig, zustandstext } from './versandliste';
 
 type Karte = components['schemas']['Versandkarte'];
 
+function vorhandene(anhaenge: Karte['anhaenge']): Anhang[] {
+  return anhaenge.flatMap(({ dokument, fassung, name }) =>
+    dokument ? [{ dokument, fassung, name }] : [],
+  );
+}
+
 /** So oft fragt die Seite nach, solange sich etwas tut. */
 const TAKT = 2_000;
 /** So lange nach einer Suche im Postfach. */
@@ -110,9 +116,7 @@ export class Versandkarte {
   protected bearbeite({ anhaenge }: Karte) {
     this.meldung.set(undefined);
     this.fehler.set(undefined);
-    this.anhaenge.set(
-      anhaenge.flatMap(({ dokument, name }) => (dokument ? [{ dokument, name }] : [])),
-    );
+    this.anhaenge.set(vorhandene(anhaenge));
     this.bearbeitet.set(true);
   }
 
@@ -148,16 +152,9 @@ export class Versandkarte {
   protected schreibeNeu(karte: Karte) {
     return this.versuche(async () => {
       const { postfach, antwortAuf, empfaenger, betreff, text, anhaenge, ergaenzt } = karte;
+      const werte = { postfach, empfaenger, betreff, text };
       const { id } = await this.aenderung.sende('post', '/api/versand', {
-        inhalt: {
-          postfach,
-          antwortAuf,
-          empfaenger,
-          betreff,
-          text,
-          ergaenzt,
-          dokumente: anhaenge.flatMap(({ dokument }) => dokument ?? []),
-        },
+        inhalt: { ...versandangaben(werte, vorhandene(anhaenge)), antwortAuf, ergaenzt },
       });
       await this.router.navigate(['/versand', id]);
     });

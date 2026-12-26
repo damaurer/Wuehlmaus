@@ -10,6 +10,7 @@ import io.github.damaurer.wuehlmaus.auftraege.NeuerAuftrag;
 import io.github.damaurer.wuehlmaus.dokumente.Dateibewegungen.Bewegung;
 import io.github.damaurer.wuehlmaus.dokumente.Dateibewegungen.Geplant;
 import java.io.IOException;
+import java.nio.file.NoSuchFileException;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -53,9 +54,9 @@ public class Archivierung implements Auftragsart {
                     + Ordnerschema.OFFEN + "/' else '" + Ordnerschema.BESCHRAENKT + "/' end))";
 
     /** Damit eine ausgefüllte Fassung im selben Ordner neben ihrem Original steht. */
-    private static final String AUSGEFUELLT = " ausgefüllt";
+    static final String AUSGEFUELLT = " ausgefüllt";
 
-    private static final String UNTERSCHRIEBEN = " unterschrieben";
+    static final String UNTERSCHRIEBEN = " unterschrieben";
 
     private record Datei(UUID id, String pfad, String sha256, boolean fassung, boolean unterschrieben) {}
 
@@ -138,7 +139,15 @@ public class Archivierung implements Auftragsart {
         UUID dokument = UUID.fromString(auftrag.angaben().get(DOKUMENT));
         for (Datei datei : dateien(dokument)) {
             Optional<Bewegung> offen = bewegungen.offeneZu(datei.id());
-            Optional<Bewegung> bewegt = offen.isPresent() ? bewegungen.setzeFort(offen.get()) : legeAb(dokument, datei);
+            Optional<Bewegung> bewegt;
+            try {
+                bewegt = offen.isPresent() ? bewegungen.setzeFort(offen.get()) : legeAb(dokument, datei);
+            } catch (NoSuchFileException e) {
+                if (offen.isPresent() || bewegungen.liegtNoch(datei.id(), null, new Ablagepfad(datei.pfad()))) {
+                    throw e;
+                }
+                return () -> veranlasse(dokument); // Ein anderer Auftrag war schneller.
+            }
             if (offen.isPresent() || bewegt.isPresent()) {
                 // Danach noch einmal nachsehen: Vielleicht gibt es weitere, oder das Ziel ist jetzt ein anderes.
                 Abschluss abschluss = bewegt.map(this::abschluss).orElse(Abschluss.NICHTS);
@@ -212,7 +221,7 @@ public class Archivierung implements Auftragsart {
                                f.unterschrieben
                           from datei f join dokument d on d.id = f.dokument_id
                          where d.id = ? and d.ordner_id is not null
-                           and f.ablage_id is not null and f.vermisst_seit is null
+                           and f.ablage_id is not null and f.vermisst_seit is null and f.versandkarte_id is null
                            and (not f.duplikat or f.id = (
                              select x.id from datei x where x.dokument_id = d.id and x.vermisst_seit is null
                                 and x.fassung_am is null

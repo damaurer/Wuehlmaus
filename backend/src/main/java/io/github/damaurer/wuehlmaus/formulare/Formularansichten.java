@@ -26,6 +26,7 @@ import io.github.damaurer.wuehlmaus.texte.Formularinhalt.Feldart;
 import io.github.damaurer.wuehlmaus.texte.Formularinhalt.Feldeintrag;
 import io.github.damaurer.wuehlmaus.texte.Formularinhalt.Formularfeld;
 import io.github.damaurer.wuehlmaus.texte.Formularinhalt.Stelle;
+import io.github.damaurer.wuehlmaus.versand.Fassungsversand;
 import java.io.IOException;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -103,6 +104,7 @@ public class Formularansichten {
      * @param erledigt fehlt, solange es offen ist
      * @param fassungen ausgefüllte Dateien, die schon beim Original liegen, die neueste zuerst
      * @param unterschrift ob die Person eine hinterlegt hat. Einsetzen lässt sie sich nur mit {@code fuerMich}
+     * @param email mit ihr will die Person es gerade verschicken. Bis dahin ändert sie nichts mehr daran
      * @param originalVerlangt das Formular muss wohl auf Papier mit echter Unterschrift zurück
      */
     public record Formularansicht(
@@ -119,6 +121,7 @@ public class Formularansichten {
             @Nullable Fertigmeldung erledigt,
             List<Fassung> fassungen,
             Unterschriftslage unterschrift,
+            @Nullable UUID email,
             boolean originalVerlangt) {
 
         /** So viele Felder waren leer und sind es nicht mehr. */
@@ -151,6 +154,7 @@ public class Formularansichten {
     private final Unterschriften unterschriften;
     private final Unterschriftsregeln regeln;
     private final Unterschriftsverwendung verwendung;
+    private final Fassungsversand versand;
 
     Formularansichten(
             Dokumente dokumente,
@@ -166,7 +170,9 @@ public class Formularansichten {
             Fassungen fassungen,
             Unterschriften unterschriften,
             Unterschriftsregeln regeln,
-            Unterschriftsverwendung verwendung) {
+            Unterschriftsverwendung verwendung,
+            Fassungsversand versand) {
+        this.versand = versand;
         this.unterschriften = unterschriften;
         this.regeln = regeln;
         this.verwendung = verwendung;
@@ -209,6 +215,7 @@ public class Formularansichten {
                     null,
                     List.of(),
                     Unterschriftslage.KEINE,
+                    null,
                     false);
         }
         Formularlage lage = formular.inhalt().gesperrt()
@@ -233,6 +240,7 @@ public class Formularansichten {
                 erledigung.zu(dokument.id(), formular.datei().sha256()).orElse(null),
                 fassungen.zu(ich, dokument.id()),
                 unterschrift.lage(),
+                versand.offene(ich, dokument.id()).orElse(null),
                 regeln.verlangtOriginal(formular));
     }
 

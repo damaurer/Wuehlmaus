@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, model } from '@angular/core';
+import { Component, computed, inject, input, model, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { fehlertext, lies } from '../api/api';
 import type { components } from '../api/beschreibung';
@@ -12,6 +12,8 @@ type Versandangaben = components['schemas']['Versandangaben'];
 /** Ein Dokument als Anhang, mit dem Namen, unter dem die Person es kennt. */
 export interface Anhang {
   readonly dokument: number;
+  /** Eine ausgefüllte Fassung. Fehlt beim Original. */
+  readonly fassung?: string;
   readonly name: string;
 }
 
@@ -20,12 +22,14 @@ export function versandangaben(
   werte: Record<string, string>,
   anhaenge: readonly Anhang[],
 ): Versandangaben {
+  const fassungen = anhaenge.flatMap(({ fassung }) => fassung ?? []);
   return {
     postfach: werte['postfach'] || undefined,
     empfaenger: werte['empfaenger'],
     betreff: werte['betreff'],
     text: werte['text'],
-    dokumente: anhaenge.map(({ dokument }) => dokument),
+    dokumente: anhaenge.filter(({ fassung }) => !fassung).map(({ dokument }) => dokument),
+    ...(fassungen.length ? { fassungen } : {}),
   };
 }
 
@@ -62,6 +66,7 @@ export function versandangaben(
       </label>
     }
     <app-eingabe
+      #empfaengerfeld
       [titel]="t('versand.empfaenger')"
       feld="empfaenger"
       [hoechstens]="254"
@@ -89,9 +94,14 @@ export function versandangaben(
     </label>
     <div class="feld" role="group" [attr.aria-label]="t('versand.anhang')">
       <span>{{ t('versand.anhang') }}</span>
-      @if (anhaenge().length) {
+      @if (formular() || anhaenge().length) {
         <ul>
-          @for (anhang of anhaenge(); track anhang.dokument) {
+          @if (formular(); as fest) {
+            <li>
+              <bdi>{{ fest.name }}</bdi>
+            </li>
+          }
+          @for (anhang of anhaenge(); track anhang) {
             <li>
               <bdi>{{ anhang.name }}</bdi>
               <button
@@ -109,7 +119,7 @@ export function versandangaben(
         <span class="neben">{{ t('versand.ohneAnhang') }}</span>
       }
     </div>
-    <app-anhangsuche [vorhandene]="anhaenge()" (gewaehlt)="haengeAn($event)" />
+    <app-anhangsuche [vorhandene]="originale()" (gewaehlt)="haengeAn($event)" />
   `,
   styleUrl: './versandfelder.css',
 })
@@ -123,7 +133,11 @@ export class Versandfelder {
   readonly text = model('');
   /** Bei einer Antwort steht fest, von wo sie hinausgeht. Dann ist nichts zu wählen. */
   readonly festeAdresse = input('');
+  /** Um dieses geht es in der E-Mail, es lässt sich nicht entfernen. */
+  readonly formular = input<Anhang>();
   readonly anhaenge = model.required<readonly Anhang[]>();
+  protected readonly originale = computed(() => this.anhaenge().filter(({ fassung }) => !fassung));
+  private readonly empfaengerfeld = viewChild.required<Eingabe>('empfaengerfeld');
 
   protected readonly postfaecher = lies('/api/postfaecher', () =>
     this.festeAdresse() ? undefined : {},
@@ -141,6 +155,10 @@ export class Versandfelder {
       (erlaubte.length === 1 ? erlaubte[0] : undefined)
     )?.id;
   });
+
+  nimmEmpfaenger(adresse: string) {
+    this.empfaengerfeld().setze(adresse);
+  }
 
   protected haengeAn(anhang: Anhang) {
     this.anhaenge.update((alle) => [...alle, anhang]);

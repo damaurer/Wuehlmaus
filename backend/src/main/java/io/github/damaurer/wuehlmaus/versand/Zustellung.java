@@ -4,6 +4,8 @@ import io.github.damaurer.wuehlmaus.ablage.Ablagepfad;
 import io.github.damaurer.wuehlmaus.ablage.Dateiablage;
 import io.github.damaurer.wuehlmaus.ablage.Pruefsumme;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
+import io.github.damaurer.wuehlmaus.dokumente.Fassungen;
+import io.github.damaurer.wuehlmaus.dokumente.Fassungen.Verschickte;
 import io.github.damaurer.wuehlmaus.postfaecher.Postausgang;
 import io.github.damaurer.wuehlmaus.postfaecher.Postausgang.NichtVerschickt;
 import io.github.damaurer.wuehlmaus.postfaecher.Versandfehler;
@@ -28,6 +30,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Bringt bestätigte Sendungen hinaus, jede höchstens einmal.
@@ -51,6 +54,8 @@ class Zustellung implements SmartLifecycle {
 
     private record Sendung(
             UUID id,
+            UUID karte,
+            UUID person,
             UUID postfach,
             String empfaenger,
             String nachrichtId,
@@ -60,7 +65,7 @@ class Zustellung implements SmartLifecycle {
             int versuche) {}
 
     private static final String ABFRAGE = """
-            select s.id, k.postfach_id as postfach, k.empfaenger, s.nachricht_id, s.zustand = 'gesendet' as gesendet,
+            select s.id, s.karte_id as karte, s.person_id as person, k.postfach_id as postfach, k.empfaenger, s.nachricht_id, s.zustand = 'gesendet' as gesendet,
                    s.pfad, encode(s.sha256, 'hex') as sha256, s.versuche
               from sendung s join versandkarte k on k.id = s.karte_id
             """;
@@ -68,6 +73,9 @@ class Zustellung implements SmartLifecycle {
     private final JdbcClient jdbc;
     private final Postausgang postausgang;
     private final Dateiablage dateiablage;
+    private final Fassungen fassungen;
+    private final List<Versandfolge> folgen;
+    private final TransactionTemplate transaktion;
     private final Duration takt;
 
     private final Map<UUID, Thread> laufende = new ConcurrentHashMap<>();
@@ -80,10 +88,16 @@ class Zustellung implements SmartLifecycle {
             JdbcClient jdbc,
             Postausgang postausgang,
             Dateiablage dateiablage,
+            Fassungen fassungen,
+            List<Versandfolge> folgen,
+            TransactionTemplate transaktion,
             @Value("${wuehlmaus.versand.takt}") Duration takt) {
         this.jdbc = jdbc;
         this.postausgang = postausgang;
         this.dateiablage = dateiablage;
+        this.fassungen = fassungen;
+        this.folgen = folgen;
+        this.transaktion = transaktion;
         this.takt = takt;
     }
 
@@ -209,12 +223,17 @@ class Zustellung implements SmartLifecycle {
                     () -> Files.newInputStream(fertig),
                     () -> beginneUebergabe(sendung.id()));
             // Auch eine angenommene sucht sie danach im Postfach, wegen der Kopie unter „Gesendet“.
-            jdbc.sql("""
-                            update sendung set zustand = ?, beendet_am = now(), nachsehen_am = now()
-                             where id = ? and zustand in ('laeuft', 'unklar')
-                            """)
-                    .params(angenommen ? "gesendet" : "unklar", sendung.id())
-                    .update();
+            transaktion.executeWithoutResult(status -> {
+                int vermerkt = jdbc.sql("""
+                                update sendung set zustand = ?, beendet_am = now(), nachsehen_am = now()
+                                 where id = ? and zustand in ('laeuft', 'unklar')
+                                """)
+                        .params(angenommen ? "gesendet" : "unklar", sendung.id())
+                        .update();
+                if (angenommen && vermerkt == 1) {
+                    schliesseAb(sendung);
+                }
+            });
         } catch (NichtVerschickt e) {
             LOG.warn("Eine E-Mail ging nicht hinaus: {}", e.art());
             scheitere(sendung.id(), e.art());
@@ -223,6 +242,21 @@ class Zustellung implements SmartLifecycle {
             scheitere(sendung.id(), Versandfehler.ABGEBROCHEN);
         } finally {
             loesche(nachricht);
+        }
+    }
+
+    /** Was als Entwurf mitging, kommt jetzt zum Original. */
+    private void schliesseAb(Sendung sendung) {
+        List<UUID> verschickte = jdbc.sql(
+                        "select fassung_id from versandanhang where karte_id = ? and fassung_id is not null")
+                .param(sendung.karte())
+                .query(UUID.class)
+                .list();
+        if (verschickte.isEmpty()) {
+            return;
+        }
+        for (Verschickte fassung : fassungen.uebernimm(verschickte)) {
+            folgen.forEach(folge -> folge.verschickt(sendung.person(), fassung));
         }
     }
 
@@ -293,19 +327,25 @@ class Zustellung implements SmartLifecycle {
         Instant wieder = da || sendung.versuche() >= NOCH_EINMAL.size()
                 ? null
                 : Instant.now().plus(NOCH_EINMAL.get(sendung.versuche()));
-        jdbc.sql("""
+        boolean gefunden = da;
+        transaktion.executeWithoutResult(status -> {
+            int vermerkt = jdbc.sql("""
                         update sendung
                            set zustand = case when :da then 'gesendet' else zustand end,
                                kopie_am = case when :da then now() end, nachsehen_am = :wieder, versuche = versuche + 1
                          where id = :id and zustand in ('gesendet', 'unklar')
                         """)
-                .param("da", da)
-                .param(
-                        "wieder",
-                        wieder == null ? null : wieder.atOffset(ZoneOffset.UTC),
-                        java.sql.Types.TIMESTAMP_WITH_TIMEZONE)
-                .param("id", sendung.id())
-                .update();
+                    .param("da", gefunden)
+                    .param(
+                            "wieder",
+                            wieder == null ? null : wieder.atOffset(ZoneOffset.UTC),
+                            java.sql.Types.TIMESTAMP_WITH_TIMEZONE)
+                    .param("id", sendung.id())
+                    .update();
+            if (gefunden && !sendung.gesendet() && vermerkt == 1) {
+                schliesseAb(sendung);
+            }
+        });
     }
 
     /** Hat jemand die Datei an der Wühlmaus vorbei geändert, ist sie nicht mehr das, was bestätigt ist. */

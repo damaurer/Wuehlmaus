@@ -382,6 +382,7 @@ public class Dateibewegungen {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void schliesseAb(Bewegung bewegung, UUID datei) {
+        sperre(datei);
         int abgeschlossen = jdbc.sql("""
                         update dateibewegung set zustand = 'ausgefuehrt', ausgefuehrt_am = now(), datei_id = ?
                          where id = ? and zustand = 'geplant'
@@ -596,21 +597,38 @@ public class Dateibewegungen {
 
     /** Vielleicht ist sie inzwischen umgezogen, seit der Aufrufer nachgesehen hat. */
     private void pruefeOrt(UUID datei, @Nullable UUID quelle, Ablagepfad pfad) throws NoSuchFileException {
-        boolean da = jdbc.sql("""
+        if (!liegtNoch(datei, quelle, pfad)) {
+            throw new NoSuchFileException(pfad.wert());
+        }
+    }
+
+    /** Falsch, sobald jemand die Datei von dort wegbewegt oder das vorhat. */
+    boolean liegtNoch(UUID datei, @Nullable UUID quelle, Ablagepfad pfad) {
+        return jdbc.sql("""
                         select exists (select from datei
                                         where id = :datei and pfad = :pfad
                                           and quelle_id is not distinct from cast(:quelle as uuid))
+                           and not exists (select from dateibewegung where datei_id = :datei and zustand = 'geplant')
                         """)
                 .param("datei", datei)
                 .param("pfad", pfad.wert())
                 .param("quelle", quelle)
                 .query(Boolean.class)
                 .single();
-        if (!da) {
-            throw new NoSuchFileException(pfad.wert());
-        }
     }
 
+    /** Bis zum Ende der Transaktion wird für die Datei keine Bewegung geplant oder abgeschlossen. */
+    private void sperre(UUID datei) {
+        jdbc.sql("select id from datei where id = ? for no key update")
+                .param(datei)
+                .query(UUID.class)
+                .optional();
+    }
+
+    /**
+     * Prüft den Ort noch einmal: {@link #schliesseAb} läuft ohne {@link #einzeln}. Wird eine frühere Bewegung der Datei
+     * genau jetzt fertig, begänne diese hier sonst an einem Ort, an dem nichts mehr liegt, und käme nie zu Ende.
+     */
     private Bewegung plane(
             @Nullable UUID datei,
             @Nullable UUID vonQuelle,
@@ -618,22 +636,34 @@ public class Dateibewegungen {
             @Nullable UUID nachQuelle,
             Ablagepfad nach,
             Pruefsumme inhalt,
-            @Nullable UUID nimmtZurueck) {
-        UUID id = transaktion.execute(status -> jdbc.sql("""
+            @Nullable UUID nimmtZurueck)
+            throws NoSuchFileException {
+        UUID id = transaktion.execute(status -> {
+            if (datei != null) {
+                sperre(datei);
+                if (!liegtNoch(datei, vonQuelle, von)) {
+                    return null;
+                }
+            }
+            return jdbc.sql("""
                         insert into dateibewegung (datei_id, von_quelle_id, von_pfad, nach_quelle_id, nach_pfad, sha256,
                                                    nimmt_zurueck)
                         values (cast(:datei as uuid), cast(:vonQuelle as uuid), :von, cast(:nachQuelle as uuid), :nach,
                                 decode(:sha256, 'hex'), cast(:nimmtZurueck as uuid)) returning id
                         """)
-                .param("datei", datei)
-                .param("vonQuelle", vonQuelle)
-                .param("nachQuelle", nachQuelle)
-                .param("nimmtZurueck", nimmtZurueck)
-                .param("von", von.wert())
-                .param("nach", nach.wert())
-                .param("sha256", inhalt.sha256())
-                .query(UUID.class)
-                .single());
+                    .param("datei", datei)
+                    .param("vonQuelle", vonQuelle)
+                    .param("nachQuelle", nachQuelle)
+                    .param("nimmtZurueck", nimmtZurueck)
+                    .param("von", von.wert())
+                    .param("nach", nach.wert())
+                    .param("sha256", inhalt.sha256())
+                    .query(UUID.class)
+                    .single();
+        });
+        if (id == null) {
+            throw new NoSuchFileException(von.wert());
+        }
         return new Bewegung(id, datei, vonQuelle, von, nachQuelle, nach, inhalt);
     }
 

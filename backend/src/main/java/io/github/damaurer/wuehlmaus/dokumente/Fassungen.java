@@ -4,6 +4,7 @@ import io.github.damaurer.wuehlmaus.ablage.Ablagepfad;
 import io.github.damaurer.wuehlmaus.ablage.Pruefsumme;
 import io.github.damaurer.wuehlmaus.api.NichtGefunden;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
+import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Dokument;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -14,10 +15,13 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -49,6 +53,30 @@ public class Fassungen {
      * @param unterschrieben mit der Unterschrift der Person, die sie ablegt
      */
     public record NeueFassung(String name, @Nullable String mime, byte[] inhalt, boolean unterschrieben) {}
+
+    /**
+     * Für Fassungen, die mit einer E-Mail hinausgehen sollen.
+     *
+     * @param karte die der E-Mail
+     * @param vorlage Prüfsumme des leeren Formulars
+     */
+    public record Versandentwurf(UUID karte, String vorlage) {}
+
+    /**
+     * @param name so heißt sie als Anhang, egal wie die Datei im Archiv gerade heißt
+     * @param entwurf sie geht erst noch hinaus, siehe {@link #bereiteVor}
+     */
+    public record Versandfassung(
+            UUID id,
+            Dokument dokument,
+            Originale.Original datei,
+            String name,
+            boolean unterschrieben,
+            boolean entwurf) {}
+
+    /** @param vorlage Prüfsumme des leeren Formulars. Fehlt, wenn die Fassung schon vorher beim Original lag */
+    public record Verschickte(
+            UUID dokument, boolean unterschrieben, @Nullable String vorlage) {}
 
     private record Abgelegte(Ablagepfad pfad, Pruefsumme summe, NeueFassung fassung) {}
 
@@ -83,7 +111,7 @@ public class Fassungen {
                         select f.id, f.pfad, f.groesse, f.fassung_am, p.name, f.fassung_von = :ich as eigene,
                                f.unterschrieben
                           from datei f left join person p on p.id = f.fassung_von
-                         where f.dokument_id = :dokument and f.fassung_am is not null
+                         where f.dokument_id = :dokument and f.fassung_am is not null and f.versandkarte_id is null
                          order by f.fassung_am desc, f.id
                         """)
                 .param("ich", ich)
@@ -106,16 +134,35 @@ public class Fassungen {
      */
     public void lege(UUID ich, UUID dokument, List<NeueFassung> neue, Runnable dazu)
             throws IOException, InterruptedException {
+        lege(ich, dokument, neue, null, dazu);
+    }
+
+    /**
+     * Speichert Fassungen, die erst zum Original kommen, wenn ihre E-Mail verschickt ist. Bis dahin sieht sie nur, von wem
+     * sie stammen, und sie stehen in keiner Liste.
+     *
+     * @return ihre Ids in derselben Reihenfolge
+     */
+    public List<UUID> bereiteVor(UUID ich, UUID dokument, List<NeueFassung> neue, Versandentwurf entwurf)
+            throws IOException, InterruptedException {
+        return lege(ich, dokument, neue, entwurf, () -> {});
+    }
+
+    private List<UUID> lege(
+            UUID ich, UUID dokument, List<NeueFassung> neue, @Nullable Versandentwurf entwurf, Runnable dazu)
+            throws IOException, InterruptedException {
         List<Abgelegte> abgelegte = new ArrayList<>();
         try {
             for (NeueFassung neu : neue) {
                 abgelegte.add(schreibe(neu));
             }
-            Zugriff.alsDienst(() -> transaktion.execute(status -> {
+            return Zugriff.alsDienst(() -> transaktion.execute(status -> {
                 dazu.run();
-                abgelegte.forEach(eine -> trageEin(ich, dokument, eine));
+                List<UUID> ids = abgelegte.stream()
+                        .map(eine -> trageEin(ich, dokument, eine, entwurf))
+                        .toList();
                 archivierung.veranlasse(dokument);
-                return null;
+                return ids;
             }));
         } catch (IOException | InterruptedException | RuntimeException e) {
             Zugriff.alsDienst(() -> {
@@ -142,15 +189,16 @@ public class Fassungen {
         }
     }
 
-    private void trageEin(UUID ich, UUID dokument, Abgelegte eine) {
+    private UUID trageEin(UUID ich, UUID dokument, Abgelegte eine, @Nullable Versandentwurf entwurf) {
         NeueFassung neu = eine.fassung();
-        jdbc.sql("""
+        return jdbc.sql("""
                         insert into datei (dokument_id, ablage_id, pfad, sha256, groesse, geaendert_am, mime,
-                                           fassung_am, fassung_von, unterschrieben)
+                                           fassung_am, fassung_von, unterschrieben, versandkarte_id, vorlage_sha256)
                         select ?, a.id, ?, decode(?, 'hex'), ?, now(), coalesce(?::text, (
                                  select f.mime from datei f where f.dokument_id = ? and f.fassung_am is null
-                                  order by f.id limit 1), 'application/octet-stream'), now(), ?, ?
+                                  order by f.id limit 1), 'application/octet-stream'), now(), ?, ?, ?, decode(?, 'hex')
                           from ablage a
+                        returning id
                         """)
                 .params(
                         dokument,
@@ -160,8 +208,11 @@ public class Fassungen {
                         neu.mime(),
                         dokument,
                         ich,
-                        neu.unterschrieben())
-                .update();
+                        neu.unterschrieben(),
+                        entwurf == null ? null : entwurf.karte(),
+                        entwurf == null ? null : entwurf.vorlage())
+                .query(UUID.class)
+                .single();
     }
 
     private Ablagepfad lege(String name, Path datei, Pruefsumme summe) throws IOException, InterruptedException {
@@ -180,13 +231,83 @@ public class Fassungen {
         return new Fassungsinhalt(datei.name(), datei.groesse(), originale.oeffne(datei));
     }
 
+    /** Mit den Rechten der Person: Entwürfe und Unterschriebenes gibt es nur, wenn sie von ihr stammen. */
+    public Optional<Versandfassung> zumVersand(UUID ich, UUID fassung) {
+        record Zeile(UUID dokument, boolean unterschrieben, boolean entwurf) {}
+        return jdbc.sql("""
+                        select dokument_id as dokument, unterschrieben, versandkarte_id is not null as entwurf from datei
+                         where id = :fassung and fassung_am is not null and vermisst_seit is null
+                           and (fassung_von = :ich or not unterschrieben and versandkarte_id is null)
+                        """)
+                .param("fassung", fassung)
+                .param("ich", ich)
+                .query(Zeile.class)
+                .optional()
+                .flatMap(zeile -> originale
+                        .fassung(zeile.dokument(), fassung)
+                        .flatMap(datei -> dokumente.finde(ich, List.of(zeile.dokument())).stream()
+                                .findFirst()
+                                .map(dokument -> new Versandfassung(
+                                        fassung,
+                                        dokument,
+                                        datei,
+                                        name(dokument, datei, zeile.unterschrieben()),
+                                        zeile.unterschrieben(),
+                                        zeile.entwurf()))));
+    }
+
+    private static String name(Dokument dokument, Originale.Original datei, boolean unterschrieben) {
+        String endung = Namen.endung(datei.name());
+        return Namen.bereinigter(dokument.titel()
+                + (unterschrieben ? Archivierung.UNTERSCHRIEBEN : Archivierung.AUSGEFUELLT)
+                + (endung.isEmpty() ? "" : "." + endung));
+    }
+
+    /**
+     * Die E-Mail mit diesen Fassungen ist verschickt. Entwürfe liegen danach samt der Fassung ohne Unterschrift beim
+     * Original. In einer Transaktion mit {@code Zugriff.alsDienst}.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public List<Verschickte> uebernimm(List<UUID> verschickte) {
+        List<Verschickte> liste = jdbc.sql("""
+                        select dokument_id as dokument, unterschrieben, encode(vorlage_sha256, 'hex') as vorlage from datei
+                         where id = any (?) and fassung_am is not null
+                        """)
+                .param(verschickte.toArray(UUID[]::new))
+                .query(Verschickte.class)
+                .list();
+        jdbc.sql("""
+                        update datei set versandkarte_id = null, vorlage_sha256 = null
+                         where versandkarte_id in (select versandkarte_id from datei where id = any (?))
+                        """).param(verschickte.toArray(UUID[]::new)).update();
+        liste.stream().map(Verschickte::dokument).distinct().forEach(archivierung::veranlasse);
+        return liste;
+    }
+
+    /** Löscht die Entwürfe einer E-Mail, die nicht hinausgeht. */
+    public void verwirfEntwuerfe(UUID ich, UUID karte) throws IOException, InterruptedException {
+        record Entwurf(UUID dokument, UUID id) {}
+        List<Entwurf> entwuerfe = Zugriff.alsDienst(() -> jdbc.sql(
+                        "select dokument_id as dokument, id from datei where versandkarte_id = ? and fassung_von = ?")
+                .params(karte, ich)
+                .query(Entwurf.class)
+                .list());
+        for (Entwurf entwurf : entwuerfe) {
+            loesche(ich, entwurf.dokument(), entwurf.id(), true);
+        }
+    }
+
     /** Löscht sie für immer. Wirft {@link NichtGefunden}, wenn sie von jemand anderem stammt. */
     public void loesche(UUID ich, long nummer, UUID fassung) throws IOException, InterruptedException {
-        UUID dokument = dokumente.finde(ich, nummer).id();
+        loesche(ich, dokumente.finde(ich, nummer).id(), fassung, false);
+    }
+
+    private void loesche(UUID ich, UUID dokument, UUID fassung, boolean entwurf)
+            throws IOException, InterruptedException {
         try {
             Zugriff.alsDienst(() -> {
                 bewegungen.ungestoert(
-                        () -> transaktion.executeWithoutResult(status -> entferne(ich, dokument, fassung)));
+                        () -> transaktion.executeWithoutResult(status -> entferne(ich, dokument, fassung, entwurf)));
                 return null;
             });
         } catch (UncheckedIOException e) {
@@ -194,9 +315,13 @@ public class Fassungen {
         }
     }
 
-    private void entferne(UUID ich, UUID dokument, UUID fassung) {
-        jdbc.sql("select id from datei where id = ? and dokument_id = ? and fassung_von = ? for update")
-                .params(fassung, dokument, ich)
+    private void entferne(UUID ich, UUID dokument, UUID fassung, boolean entwurf) {
+        jdbc.sql("""
+                        select id from datei
+                         where id = ? and dokument_id = ? and fassung_von = ? and (versandkarte_id is not null) = ?
+                           for update
+                        """)
+                .params(fassung, dokument, ich, entwurf)
                 .query(UUID.class)
                 .optional()
                 .orElseThrow(NichtGefunden::new);

@@ -1,5 +1,6 @@
 package io.github.damaurer.wuehlmaus.zahlungen;
 
+import io.github.damaurer.wuehlmaus.dokumente.Absendernamen;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Dokument;
 import io.github.damaurer.wuehlmaus.zahlungen.Kontovergleich.Art;
@@ -18,13 +19,6 @@ import org.springframework.stereotype.Component;
  */
 @Component
 class Kontenvergleich {
-
-    /** „Stadtwerke Musterstadt“ und „Stadtwerke Musterstadt GmbH“ sind derselbe Absender. */
-    private static final String NAME = """
-            regexp_replace(regexp_replace(lower(%s),
-              '\\m(gmbh|mbh|ggmbh|ag|se|kg|kgaa|ohg|gbr|ug|haftungsbeschränkt|co|eg|ev|e\\. ?v|e\\. ?k|ek)\\M\\.?', '', 'g'),
-              '[^[:alnum:]]', '', 'g')
-            """;
 
     private record Zeile(UUID dokument, String iban, boolean bestaetigt) {}
 
@@ -97,10 +91,10 @@ class Kontenvergleich {
                         select dokument_id, iban, true from zahlungsangabe
                          where dokument_id in (select dokument from weiteres)
                         """.formatted(
-                                NAME.formatted("a.name"),
-                                NAME.formatted("angabe ->> 'wert'"),
-                                NAME.formatted("empfaenger"),
-                                NAME.formatted("cast(:empfaenger as text)")))
+                                Absendernamen.vergleichbar("a.name"),
+                                Absendernamen.vergleichbar("angabe ->> 'wert'"),
+                                Absendernamen.vergleichbar("empfaenger"),
+                                Absendernamen.vergleichbar("cast(:empfaenger as text)")))
                 .param("empfaenger", empfaenger)
                 .param("dokument", dokument.id())
                 .query(Zeile.class)

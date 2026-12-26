@@ -1194,6 +1194,76 @@
         "tags" : [ "formular-controller" ]
       }
     },
+    "/api/dokumente/{nummer}/formular/versand" : {
+      "get" : {
+        "operationId" : "vorschlag",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Versandvorschlag"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "formularversand-controller" ]
+      },
+      "post" : {
+        "operationId" : "bereiteVor",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "trotzdem",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Anschreiben"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Formularemail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "formularversand-controller" ]
+      }
+    },
     "/api/dokumente/{nummer}/fristen/{angabe}/erledigt" : {
       "put" : {
         "operationId" : "setzeErledigt",
@@ -5484,6 +5554,31 @@
         },
         "required" : [ "eingerichtet", "einrichtungLaeuft" ]
       },
+      "Anschreiben" : {
+        "type" : "object",
+        "properties" : {
+          "betreff" : {
+            "type" : "string"
+          },
+          "dokumente" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "empfaenger" : {
+            "type" : "string"
+          },
+          "postfach" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "text" : {
+            "type" : "string"
+          }
+        }
+      },
       "Antwortvorlage" : {
         "type" : "object",
         "properties" : {
@@ -6141,6 +6236,24 @@
         },
         "required" : [ "ausgelassen", "beantwortbar", "id", "original" ]
       },
+      "Empfaengervorschlag" : {
+        "type" : "object",
+        "properties" : {
+          "adresse" : {
+            "type" : "string"
+          },
+          "herkunft" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Text"
+            }
+          },
+          "warnung" : {
+            "$ref" : "#/components/schemas/Text"
+          }
+        },
+        "required" : [ "adresse", "herkunft" ]
+      },
       "Entfernung" : {
         "type" : "object",
         "properties" : {
@@ -6666,6 +6779,10 @@
               "type" : "string"
             }
           },
+          "email" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
           "erledigt" : {
             "$ref" : "#/components/schemas/Fertigmeldung"
           },
@@ -6719,6 +6836,16 @@
           }
         },
         "required" : [ "betroffene", "fassungen", "felder", "fuerMich", "lage", "llmFehlt", "ohneFelder", "originalVerlangt", "stand", "unsicher", "unterschrift", "unvollstaendig" ]
+      },
+      "Formularemail" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "id" ]
       },
       "Formularwert" : {
         "type" : "object",
@@ -9415,6 +9542,13 @@
               "type" : "string"
             }
           },
+          "fassungen" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
           "postfach" : {
             "type" : "string",
             "format" : "uuid"
@@ -9431,15 +9565,22 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "fassung" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
           "groesse" : {
             "type" : "integer",
             "format" : "int64"
           },
           "name" : {
             "type" : "string"
+          },
+          "unterschrieben" : {
+            "type" : "boolean"
           }
         },
-        "required" : [ "groesse", "name" ]
+        "required" : [ "groesse", "name", "unterschrieben" ]
       },
       "Versandbestaetigung" : {
         "type" : "object",
@@ -9469,6 +9610,13 @@
           "empfaenger" : {
             "type" : "string"
           },
+          "fassungen" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
           "fehler" : {
             "$ref" : "#/components/schemas/Text"
           },
@@ -9481,7 +9629,7 @@
             "enum" : [ "OFFEN", "WARTET", "LAEUFT", "GESENDET", "UNKLAR" ]
           }
         },
-        "required" : [ "absender", "am", "anhaenge", "betreff", "empfaenger", "id", "zustand" ]
+        "required" : [ "absender", "am", "anhaenge", "betreff", "empfaenger", "fassungen", "id", "zustand" ]
       },
       "Versandkarte" : {
         "type" : "object",
@@ -9553,6 +9701,24 @@
           }
         },
         "required" : [ "absender", "am", "anhaenge", "betreff", "empfaenger", "ergaenzt", "erlaubt", "id", "kopie", "postfach", "pruefwert", "text", "warnungen", "wirdGesucht", "zustand" ]
+      },
+      "Versandvorschlag" : {
+        "type" : "object",
+        "properties" : {
+          "betreff" : {
+            "type" : "string"
+          },
+          "empfaenger" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Empfaengervorschlag"
+            }
+          },
+          "text" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "betreff", "empfaenger", "text" ]
       },
       "Verschiebung" : {
         "type" : "object",

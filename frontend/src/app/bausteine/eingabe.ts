@@ -1,4 +1,12 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import {
+  Component,
+  type ElementRef,
+  computed,
+  inject,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { Texte } from '../sprache/texte';
 
 let anzahl = 0;
@@ -10,6 +18,7 @@ let anzahl = 0;
     <label [for]="id">{{ titel() }}</label>
     <div class="zeile">
       <input
+        #eingabefeld
         [id]="id"
         [name]="feld()"
         [type]="art()"
@@ -75,6 +84,7 @@ export class Eingabe {
   /** Bietet der Browser beim Tippen an. Etwas anderes geht auch. */
   readonly vorschlaege = input<readonly string[]>([]);
 
+  private readonly eingabefeld = viewChild.required<ElementRef<HTMLInputElement>>('eingabefeld');
   protected readonly id = `eingabe-${++anzahl}`;
   protected readonly sichtbar = signal(false);
   protected readonly art = computed(() =>
@@ -86,4 +96,11 @@ export class Eingabe {
           ? 'password'
           : 'text',
   );
+
+  /** Ersetzt auch, was die Person schon getippt hat. */
+  setze(wert: string) {
+    const feld = this.eingabefeld().nativeElement;
+    feld.value = wert;
+    feld.focus();
+  }
 }

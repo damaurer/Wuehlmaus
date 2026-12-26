@@ -273,7 +273,19 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
             zustand: 'OFFEN',
             text: 'Hallo Max,\nanbei der Vertrag.',
             anhaenge: [
-              { dokument: 1, name: 'Mietvertrag_mit_allen_Anlagen_2026.pdf', groesse: 9e6 },
+              {
+                dokument: 1,
+                name: 'Mietvertrag_mit_allen_Anlagen_2026.pdf',
+                groesse: 9e6,
+                unterschrieben: false,
+              },
+              {
+                dokument: 1,
+                fassung: 'f',
+                name: 'Betreuungsantrag_fuer_das_Jahr_2026 unterschrieben.pdf',
+                groesse: 9e6,
+                unterschrieben: true,
+              },
             ],
             warnungen: [
               { schluessel: 'versand.warnung.beschraenkt', werte: { titel: 'Mietvertrag' } },
@@ -703,6 +715,7 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
         { ...papier, unsicher: true },
         { ...formular, fuerMich: false, felder: [] },
         { ...formular, erledigt, fassungen: [fassung] },
+        { ...formular, email: 'k' },
       ]) {
         await page.route('**/api/dokumente/*/formular', (route) => route.fulfill({ json }));
         await page.goto(amDokument);
@@ -718,6 +731,32 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
         } else {
           await expect(page.locator('.felder button').first()).toBeVisible();
         }
+        await istBenutzbar(page, code, richtung);
+        await page.unrouteAll();
+      }
+      const herkunft = [
+        { schluessel: 'formular.empfaenger.formular', werte: { seite: 1 } },
+        { schluessel: 'formular.empfaenger.dokument', werte: { titel: 'Bescheid' } },
+      ];
+      const adresse = 'antragsstelle@stadtverwaltung-musterhausen.example.com';
+      for (const empfaenger of [
+        [
+          {
+            adresse,
+            herkunft,
+            warnung: {
+              schluessel: 'versand.warnung.fremd',
+              werte: { adresse, absender: 'Stadt', quelle: 'Bescheid', bekannt: 'amt@example.com' },
+            },
+          },
+        ],
+        [],
+      ]) {
+        await page.route('**/api/dokumente/*/formular/versand', (route) =>
+          route.fulfill({ json: { empfaenger, betreff: 'Antrag', text: 'Anbei' } }),
+        );
+        await page.goto(`/versand/formular?dokument=${amDokument.split('/').pop()}`);
+        await expect(page.locator('main form')).toBeVisible();
         await istBenutzbar(page, code, richtung);
         await page.unrouteAll();
       }

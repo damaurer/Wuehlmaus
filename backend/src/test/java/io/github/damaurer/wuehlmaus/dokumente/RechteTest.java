@@ -498,6 +498,15 @@ class RechteTest {
                                     .content("{\"seite\": 1, \"lage\": [0, 0, 1000, 1000], \"unterschrift\": false}")
                                     .with(csrf()))),
                     Map.entry(
+                            "GET /api/dokumente/{nummer}/formular/versand",
+                            List.of(geheim -> get("/api/dokumente/" + geheim.nummer() + "/formular/versand"))),
+                    Map.entry(
+                            "POST /api/dokumente/{nummer}/formular/versand",
+                            List.of(geheim -> post("/api/dokumente/" + geheim.nummer() + "/formular/versand")
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{}")
+                                    .with(csrf()))),
+                    Map.entry(
                             "GET /api/dokumente/{nummer}/formular/seiten/{nr}/bild",
                             List.of(geheim -> get(
                                     "/api/dokumente/" + geheim.nummer() + "/formular/seiten/1/bild?trotzdem=true"))),

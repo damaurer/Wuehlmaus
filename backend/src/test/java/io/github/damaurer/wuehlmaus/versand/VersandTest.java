@@ -234,7 +234,7 @@ class VersandTest {
                 angaben("Andere", "Text", dokument),
                 angaben("Andere", "Anderer Text", dokument),
                 angaben("Andere", "Anderer Text"),
-                new Versandangaben(postfach, null, "neu@example.com", "Andere", "Anderer Text", List.of(), null));
+                new Versandangaben(postfach, null, "neu@example.com", "Andere", "Anderer Text", List.of(), null, null));
         for (Versandangaben aenderung : aenderungen) {
             String alt = karte(id).pruefwert();
             sende(put("/api/versand/{id}", id), aenderung, 204);
@@ -279,7 +279,8 @@ class VersandTest {
                 .param(marke)
                 .query(UUID.class)
                 .single());
-        UUID bekannt = lege(new Versandangaben(postfach, email, "Service@example.com", "Antwort", "Danke", null, null));
+        UUID bekannt =
+                lege(new Versandangaben(postfach, email, "Service@example.com", "Antwort", "Danke", null, null, null));
         assertThat(warnungen(bekannt)).isEmpty();
 
         UUID fremd = lege(new Versandangaben(
@@ -288,6 +289,7 @@ class VersandTest {
                 "service@example.net",
                 "Antwort",
                 "Meine IBAN: DE02 1203 0000 0000 2020 51, Kunde KD-" + marke,
+                null,
                 null,
                 null));
         assertThat(warnungen(fremd)).hasSize(3).first().asString().contains("kam von service@example.com");
@@ -301,7 +303,8 @@ class VersandTest {
                 """, dokument, "KD-" + marke, "KD" + marke.toUpperCase());
         sende(
                 put("/api/versand/{id}", fremd),
-                new Versandangaben(postfach, null, "service@example.com", "Antwort", "Kunde kd " + marke, null, null),
+                new Versandangaben(
+                        postfach, null, "service@example.com", "Antwort", "Kunde kd " + marke, null, null, null),
                 204);
         assertThat(warnungen(fremd)).singleElement().asString().contains("Kundennummer KD-" + marke);
 
@@ -471,7 +474,7 @@ class VersandTest {
         String andere = "zweites-" + adresse();
         mailserver.konto(andere);
         UUID zweites = verbinde(erika, andere);
-        var angaben = new Versandangaben(zweites, null, EMPFAENGER, "Probe", "Text", null, null);
+        var angaben = new Versandangaben(zweites, null, EMPFAENGER, "Probe", "Text", null, null, null);
         assertThat(Deutsch.ausFehler(sende(post("/api/versand"), angaben, 409)))
                 .startsWith("Dieses Postfach darf nicht senden");
         erlaube(max, postfach, sendeserver.port(), 404);
@@ -542,13 +545,13 @@ class VersandTest {
                 List.of("", "amt", "a@example.com, b@example.com", "Amt <a@example.com>", "a@b.c\nBcc: x@y.de")) {
             sende(
                     post("/api/versand"),
-                    new Versandangaben(postfach, null, empfaenger, "Probe", "Text", null, null),
+                    new Versandangaben(postfach, null, empfaenger, "Probe", "Text", null, null, null),
                     400);
         }
         sende(post("/api/versand"), angaben(" ", "Text"), 400);
         sende(post("/api/versand"), angaben("Probe", " "), 400);
         UUID umlaut = lege(new Versandangaben(
-                postfach, null, "amt@müller.example", "Zeile\r\nBcc: x@example.com", "Text", null, null));
+                postfach, null, "amt@müller.example", "Zeile\r\nBcc: x@example.com", "Text", null, null, null));
         assertThat(karte(umlaut).empfaenger()).isEqualTo("amt@xn--mller-kva.example");
         assertThat(karte(umlaut).betreff()).isEqualTo("Zeile Bcc: x@example.com");
     }
@@ -596,7 +599,7 @@ class VersandTest {
         mailserver.konto(zweite);
         UUID zweites = verbinde(erika, zweite);
         erlaube(erika, zweites, sendeserver.port(), 204);
-        var ausAnderem = new Versandangaben(zweites, email, EMPFAENGER, "Re: Bescheid", "Text", null, null);
+        var ausAnderem = new Versandangaben(zweites, email, EMPFAENGER, "Re: Bescheid", "Text", null, null, null);
         assertThat(Deutsch.ausFehler(sende(post("/api/versand"), ausAnderem, 400)))
                 .startsWith("Eine Antwort geht nur aus dem Postfach");
 
@@ -607,7 +610,8 @@ class VersandTest {
                 "Re: Bescheid",
                 "Sie kommen bald. Ich zahle 500 Euro.",
                 null,
-                List.of("Ich zahle 500 Euro.", "Das steht nicht mehr da.")));
+                List.of("Ich zahle 500 Euro.", "Das steht nicht mehr da."),
+                null));
         assertThat(karte(id).ergaenzt()).containsExactly("Ich zahle 500 Euro.");
         assertThat(warnungen(id))
                 .hasSize(3)
@@ -626,8 +630,8 @@ class VersandTest {
                         "<drei-" + marke + "@example.com>");
         assertThat(hinaus.getSubject()).isEqualTo("Re: Bescheid");
 
-        UUID anders =
-                lege(new Versandangaben(postfach, email, "antwort@example.com", "Etwas anderes", "Text", null, null));
+        UUID anders = lege(
+                new Versandangaben(postfach, email, "antwort@example.com", "Etwas anderes", "Text", null, null, null));
         assertThat(warnungen(anders)).anySatisfy(warnung -> assertThat(warnung).startsWith("Der Betreff ist ein"));
         sende(delete("/api/postfaecher/{id}", postfach), null, 204);
         sende(get("/api/emails/{id}/antwort", email), null, 404);
@@ -678,6 +682,7 @@ class VersandTest {
                 betreff,
                 text,
                 Arrays.stream(dokumente).map(daten::nummer).toList(),
+                null,
                 null);
     }
 

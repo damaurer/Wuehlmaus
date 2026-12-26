@@ -239,6 +239,26 @@ describe('Formular prüfen', () => {
     expect(element().querySelectorAll('app-formular-feld')).toHaveLength(9);
   });
 
+  it('lässt sich nicht ändern, solange eine E-Mail damit bereitliegt', async () => {
+    await oeffne(bereit);
+    const senden = () => element().querySelector('.senden a')?.getAttribute('href');
+    expect(senden()).toBe('/versand/formular?dokument=7');
+    expect(text('.senden')[0]).toContain('erst, wenn du sie geprüft und bestätigt hast');
+    expect(text('.senden')[0]).not.toContain('Word');
+    await geruest.navigateByUrl('/dokumente/7/formular?trotzdem=true');
+    await beantworte(`${ADRESSE}?trotzdem=true`, { ...bereit, email: 'k1' });
+    expect(senden()).toBeUndefined();
+    expect(element().querySelector('app-formular-feld, .fertig, a[download]')).toBeNull();
+    expect(element().querySelector('a[href="/versand/k1"]')?.textContent).toContain('prüfen');
+    knopf(element(), 'E-Mail verwerfen').click();
+    (await vi.waitFor(() => http.expectOne({ method: 'DELETE', url: '/api/versand/k1' }))).flush(
+      null,
+    );
+    await beantworte(`${ADRESSE}?trotzdem=true`, bereit);
+    expect(text('.meldung')[0]).toContain('Du kannst das Formular wieder ändern.');
+    expect(senden()).toBe('/versand/formular?dokument=7&trotzdem=true');
+  });
+
   it('druckt alle Seiten, sobald sie da sind', async () => {
     const drucken = vi.spyOn(window, 'print').mockImplementation(() => undefined);
     await oeffne(bereit);

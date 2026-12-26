@@ -96,7 +96,8 @@ class VersandController {
 
     @DeleteMapping("/versand/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void verwirf(@AuthenticationPrincipal Angemeldet ich, @PathVariable UUID id) {
+    void verwirf(@AuthenticationPrincipal Angemeldet ich, @PathVariable UUID id)
+            throws IOException, InterruptedException {
         karten.verwirf(ich.id(), id);
     }
 

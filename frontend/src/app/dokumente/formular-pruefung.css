@@ -80,7 +80,8 @@ li {
   padding: 12px 0;
 }
 
-.fertig {
+.fertig,
+.senden {
   padding-top: 16px;
   border-top: 1px solid var(--farbe-linie);
 }
