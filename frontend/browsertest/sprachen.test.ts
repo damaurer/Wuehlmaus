@@ -73,6 +73,8 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
     test.use({ locale: code });
 
     test(`jede Ansicht ist benutzbar: ${code}`, async ({ page }) => {
+      // Ein Durchgang durch die ganze App: Bei GitHub dauert er 18 bis 29 Sekunden, die üblichen 30 reichen nicht immer.
+      test.setTimeout(90_000);
       await page.goto('/assistent');
       await istBenutzbar(page, code, richtung);
       await expect(page.locator('main app-ki-hinweis')).toHaveText(await hinweis(code));
