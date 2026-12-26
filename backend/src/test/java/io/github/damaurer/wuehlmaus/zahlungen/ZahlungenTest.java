@@ -210,6 +210,21 @@ class ZahlungenTest {
         assertThat(zu(rechnung()).konto().art()).isEqualTo(Art.BEKANNT);
     }
 
+    /** Sonst sähe die echte Rechnung genauso verdächtig aus wie die gefälschte. */
+    @Test
+    void dieErsteRechnungBleibtOhneWarnungWennSpaeterEinAnderesKontoKommt() {
+        UUID erste = rechnung();
+        UUID andere = mitKonto(ANDERE);
+        assertThat(zu(andere).konto().art()).isEqualTo(Art.ABWEICHEND);
+        assertThat(zu(erste).konto().art()).isEqualTo(Art.ERSTES);
+        assertThat(zu(erste).code()).isNotNull();
+
+        // Hat jemand beim Absender nachgefragt, ist umgekehrt das alte Konto fraglich.
+        bestaetige(andere, "Autohaus", ANDERE, "89.50", "", true);
+        assertThat(zu(erste).konto().art()).isEqualTo(Art.ABWEICHEND);
+        assertThat(zu(erste).code()).isNull();
+    }
+
     @Test
     void werNachgefragtHatBestaetigtDasNeueKonto() {
         rechnung();

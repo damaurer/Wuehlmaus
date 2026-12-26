@@ -58,10 +58,12 @@ class Kontenvergleich {
                 .min()
                 .orElse(Long.MAX_VALUE);
         // Tauchte das Konto erst nach einem anderen auf, bleibt es verdächtig, bis es jemand bestätigt. Sonst genügte
-        // einem Betrüger eine zweite Rechnung.
+        // einem Betrüger eine zweite Rechnung. Was erst später kam, macht dieses Konto nur verdächtig, wenn dort jemand
+        // nachgefragt hat und es hier das einzige Dokument damit ist.
         Bekannt frueher = andere.stream()
                 .filter(eines -> !eines.iban().equals(iban))
-                .filter(eines -> eines.dokument().nummer() < Math.min(zuerst, dokument.nummer()) || gleiche.isEmpty())
+                .filter(eines -> eines.dokument().nummer() < Math.min(zuerst, dokument.nummer())
+                        || gleiche.isEmpty() && eines.bestaetigt())
                 .max(Comparator.comparing(Bekannt::bestaetigt)
                         .thenComparing(eines -> eines.dokument().nummer()))
                 .orElse(null);
