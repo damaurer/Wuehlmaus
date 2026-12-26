@@ -24,6 +24,7 @@ import { Texte, angabe } from '../sprache/texte';
 import { Umzuege } from './umzuege';
 import { FormularAbschnitt } from './formular-abschnitt';
 import { KontoexportAbschnitt } from './kontoexport-abschnitt';
+import { NotfallAbschnitt } from './notfall-abschnitt';
 import { SteuerAbschnitt } from './steuer-abschnitt';
 import { VertragAbschnitt } from './vertrag-abschnitt';
 import { VersandAbschnitt } from '../versand/versand-abschnitt';
@@ -87,6 +88,7 @@ const FAKTEN_ZUERST = 6;
     FormularAbschnitt,
     KontoexportAbschnitt,
     VersandAbschnitt,
+    NotfallAbschnitt,
     SteuerAbschnitt,
     VertragAbschnitt,
   ],

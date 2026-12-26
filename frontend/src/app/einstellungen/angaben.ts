@@ -16,27 +16,13 @@ import { Eingabe } from '../bausteine/eingabe';
 import { Formular } from '../bausteine/formular';
 import { Knopf } from '../bausteine/knopf';
 import { Seite } from '../bausteine/seite';
-import type { Schluessel } from '../../sprachen/sprachen';
 import { type Angabe, Texte, angabe } from '../sprache/texte';
+import { ARTEN } from './angabenarten';
 
 type Stand = components['schemas']['Angabenstand'];
 type Art = Stand['art'];
 type Stammdatum = components['schemas']['Stammdatum'];
 type Vorschlag = components['schemas']['Angabenvorschlag'];
-
-const ARTEN: Record<Art, Schluessel> = {
-  ANSCHRIFT: 'fakt.art.anschrift',
-  GEBURTSDATUM: 'fakt.art.geburtsdatum',
-  GEBURTSORT: 'stammdaten.art.geburtsort',
-  TELEFON: 'stammdaten.art.telefon',
-  EMAIL: 'stammdaten.art.email',
-  IBAN: 'fakt.art.iban',
-  STEUER_ID: 'fakt.art.steuerId',
-  STEUERNUMMER: 'fakt.art.steuernummer',
-  SOZIALVERSICHERUNGSNUMMER: 'stammdaten.art.sozialversicherungsnummer',
-  KRANKENVERSICHERTENNUMMER: 'stammdaten.art.krankenversichertennummer',
-  AUSWEISNUMMER: 'stammdaten.art.ausweisnummer',
-};
 
 /** Diese gelten von Geburt an. Ein anderer Wert ist eine Berichtigung und braucht keinen Tag. */
 const BLEIBT_GLEICH: readonly Art[] = [

@@ -8,6 +8,7 @@ import io.github.damaurer.wuehlmaus.dokumente.Anlagenaufnahme;
 import io.github.damaurer.wuehlmaus.dokumente.Anlagenaufnahme.Abgelegt;
 import io.github.damaurer.wuehlmaus.dokumente.Anlagenaufnahme.Anlage;
 import io.github.damaurer.wuehlmaus.dokumente.Anlagenaufnahme.Aufgenommen;
+import io.github.damaurer.wuehlmaus.dokumente.AusgegebeneMappen;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumentaufnahme;
 import io.github.damaurer.wuehlmaus.hochladen.Archivleser.Grenzen;
 import io.github.damaurer.wuehlmaus.hochladen.Archivleser.Umfang;
@@ -52,6 +53,7 @@ class Hochladungsaufnahme implements Auftragsart {
     private final Zwischenlager lager;
     private final Dokumentaufnahme aufnahme;
     private final Anlagenaufnahme anlagen;
+    private final AusgegebeneMappen mappen;
     private final Grenzen grenzen;
     private final long freiLassen;
 
@@ -64,6 +66,7 @@ class Hochladungsaufnahme implements Auftragsart {
             Zwischenlager lager,
             Dokumentaufnahme aufnahme,
             Anlagenaufnahme anlagen,
+            AusgegebeneMappen mappen,
             @Value("${wuehlmaus.hochladen.entpackt-hoechstens}") DataSize entpacktHoechstens,
             @Value("${wuehlmaus.hochladen.archiv-eintraege}") int archivEintraege,
             @Value("${wuehlmaus.hochladen.frei-lassen}") DataSize freiLassen) {
@@ -72,6 +75,7 @@ class Hochladungsaufnahme implements Auftragsart {
         this.lager = lager;
         this.aufnahme = aufnahme;
         this.anlagen = anlagen;
+        this.mappen = mappen;
         this.grenzen = new Grenzen(entpacktHoechstens.toBytes(), archivEintraege);
         this.freiLassen = freiLassen.toBytes();
     }
@@ -173,6 +177,10 @@ class Hochladungsaufnahme implements Auftragsart {
 
     private void legeAb(Hochladung hochladung, UUID quelle, int nr, String name, Path datei, Pruefsumme inhalt)
             throws IOException, InterruptedException {
+        if (mappen.enthalten(inhalt)) {
+            vermerke(hochladung, nr, name, null, Ergebnis.NOTFALLMAPPE);
+            return;
+        }
         einzeln.lockInterruptibly();
         try {
             Abgelegt abgelegt = anlagen.lege(Pfadname.datei(name), datei, inhalt);

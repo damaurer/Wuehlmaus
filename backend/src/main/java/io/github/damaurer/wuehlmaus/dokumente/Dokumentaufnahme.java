@@ -183,8 +183,9 @@ public class Dokumentaufnahme {
     }
 
     /**
-     * Ob jemand genau diesen Inhalt aus dieser Quelle gelöscht hat. Die Datei liegt dort noch, soll aber nicht von selbst
-     * wieder ein Dokument werden, auch nicht unter einem anderen Namen. Dann ist sie danach vermerkt.
+     * Ob jemand genau diesen Inhalt aus dieser Quelle gelöscht hat, oder ob es eine Notfallmappe ist, siehe
+     * {@link AusgegebeneMappen}. Die Datei liegt dort noch, soll aber nicht von selbst ein Dokument werden, auch nicht
+     * unter einem anderen Namen. Dann ist sie danach vermerkt.
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public boolean bleibtGeloescht(NeueDatei neu) {
@@ -200,6 +201,7 @@ public class Dokumentaufnahme {
                                                 where quelle_id = :quelle and sha256 = decode(:sha256, 'hex'))
                                     or exists (select from datei
                                                 where quelle_id = :quelle and sha256 = decode(:sha256, 'hex'))
+                                    or exists (select from ausgegebene_mappe where sha256 = decode(:sha256, 'hex'))
                                 on conflict (quelle_id, pfad) do update
                                   set sha256 = excluded.sha256, groesse = excluded.groesse,
                                       geaendert_am = excluded.geaendert_am

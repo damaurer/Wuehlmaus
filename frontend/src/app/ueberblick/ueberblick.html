@@ -37,8 +37,7 @@
     }
   </section>
 
-  <!-- Am PC stehen die Ablageorte im Menü, am Handy ist dort kein Platz dafür. -->
-  <section [class.nur-schmal]="!bereiche().length">
+  <section>
     <h2>{{ t('ueberblick.bereiche') }}</h2>
     <ul>
       @for (bereich of bereiche(); track bereich.adresse) {
@@ -56,6 +55,17 @@
           </a>
         </li>
       }
+      <li>
+        <a routerLink="/ueberblick/notfallmappe">
+          <app-symbol name="dokumente" />
+          <span class="text">
+            <strong>{{ t('notfall.titel') }}</strong>
+            <span class="neben">{{ t('ueberblick.notfallmappe') }}</span>
+          </span>
+          <app-symbol name="weiter" />
+        </a>
+      </li>
+      <!-- Am PC stehen die Ablageorte im Menü, am Handy ist dort kein Platz dafür. -->
       <li class="nur-schmal">
         <a routerLink="/ablageorte">
           <app-symbol name="ablageorte" />

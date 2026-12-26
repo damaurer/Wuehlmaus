@@ -28,6 +28,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
@@ -111,6 +112,12 @@ public class Vertraege implements Fristenquelle {
     }
 
     /**
+     * @param nummer die des Vertrags, ohne Leer- und Trennzeichen. Fehlt, wenn kein Dokument eine nennt
+     * @param quellen aus diesen Dokumenten kommen die Angaben, das neueste zuerst
+     */
+    public record Vertragsstamm(Vertrag vertrag, @Nullable String nummer, List<UUID> quellen) {}
+
+    /**
      * Woher eine Angabe kommt, für die Oberfläche.
      *
      * @param dokument Nummer. Fehlt, wenn jemand sie selbst gemacht hat, ebenso {@code seite}
@@ -173,6 +180,25 @@ public class Vertraege implements Fristenquelle {
     public List<Vertrag> laufende(UUID ich, Vorfilter vorfilter) {
         return passende(ich, vorfilter, alle(ich)).stream()
                 .filter(Vertrag::laeuft)
+                .toList();
+    }
+
+    /** Dieselben wie {@link #laufende} mit Nummer und allen Dokumenten dazu, ohne bestimmte Reihenfolge. */
+    public List<Vertragsstamm> laufendeMitQuellen(UUID ich, Vorfilter vorfilter) {
+        List<Berechnet> alle =
+                berechne(ich).filter(berechnet -> berechnet.vertrag().laeuft()).toList();
+        List<Vertrag> passende =
+                passende(ich, vorfilter, alle.stream().map(Berechnet::vertrag).toList());
+        return alle.stream()
+                .filter(berechnet -> passende.contains(berechnet.vertrag()))
+                .map(berechnet -> new Vertragsstamm(
+                        berechnet.vertrag(),
+                        berechnet.quellen().stream()
+                                .map(Quelldokument::nummer)
+                                .filter(Objects::nonNull)
+                                .findFirst()
+                                .orElse(null),
+                        berechnet.quellen().stream().map(Quelldokument::id).toList()))
                 .toList();
     }
 

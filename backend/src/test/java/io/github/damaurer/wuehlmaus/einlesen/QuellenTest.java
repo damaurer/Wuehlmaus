@@ -156,6 +156,11 @@ class QuellenTest {
         Files.createDirectories(handy.resolve("2024"));
         Files.writeString(handy.resolve("2024/alt.txt"), "Alt " + marke);
         Files.writeString(eingehaengt.resolve(marke + "/fremd.txt"), "Fremd " + marke);
+        // Eine heruntergeladene Notfallmappe soll kein Dokument werden, das alle sehen.
+        Files.writeString(handy.resolve("Notfallmappe.txt"), "Notfallmappe " + marke);
+        alsDienst(() -> jdbc.sql("insert into ausgegebene_mappe (sha256) values (sha256(convert_to(?, 'UTF8')))")
+                .param("Notfallmappe " + marke)
+                .update());
         String name = "Fotos " + marke;
         legeAn(new NeueQuelle(Quellenart.ORDNER, name, marke + "/Handy", Besitz.GEMEINSAM, null), 204);
 

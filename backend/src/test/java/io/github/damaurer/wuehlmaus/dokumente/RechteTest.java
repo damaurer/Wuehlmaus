@@ -92,6 +92,9 @@ class RechteTest {
             // Nur die eigene. Dass auch der Verwalter keine andere bekommt, zeigt FormulareTest.
             "GET /api/unterschrift",
             "GET /api/unterschrift/bild",
+            // Was die Person selbst schreibt.
+            "PUT /api/notfallmappe",
+            "DELETE /api/notfallmappe",
             "PUT /api/unterschrift",
             "DELETE /api/unterschrift",
             // Gilt für alle und hängt an keinem Dokument.
@@ -444,6 +447,19 @@ class RechteTest {
                     Map.entry(
                             "GET /api/steuermappe/{jahr}/paket",
                             List.of(geheim -> get("/api/steuermappe/2025/paket?alle=true"))),
+                    Map.entry("GET /api/notfallmappe", List.of(geheim -> get("/api/notfallmappe"))),
+                    // Im Haushalt steht, was die Besitzerin dafür eigens einschaltet, siehe NotfallmappenTest.
+                    Map.entry("GET /api/notfallmappe/pdf", List.of(geheim -> get("/api/notfallmappe/pdf"))),
+                    Map.entry(
+                            "GET /api/dokumente/{nummer}/notfallmappe",
+                            List.of(geheim -> get("/api/dokumente/" + geheim.nummer() + "/notfallmappe"))),
+                    Map.entry(
+                            "PUT /api/dokumente/{nummer}/notfallmappe",
+                            List.of(geheim -> put("/api/dokumente/" + geheim.nummer() + "/notfallmappe")
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"wunsch\": \"AUFNEHMEN\", \"thema\": \"WICHTIGES\","
+                                            + " \"kopie\": true, \"beschraenktes\": true}")
+                                    .with(csrf()))),
                     Map.entry(
                             "GET /api/dokumente/{nummer}/steuerbeleg",
                             List.of(geheim -> get("/api/dokumente/" + geheim.nummer() + "/steuerbeleg"))),
@@ -724,6 +740,7 @@ class RechteTest {
         Geheim ohne = new Geheim(
                 besitzerin, UUID.randomUUID(), 999_999_999, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
         offeneRechnung();
+        richteNotfallmappenEin();
         Map<String, String> unbefugtVorher = antworten(unbefugt, ohne);
         Map<String, String> besitzerinVorher = antworten(besitzerin, ohne);
 
@@ -921,6 +938,17 @@ class RechteTest {
                 """, dokument);
     }
 
+    /** Auch die Unbefugte hat eine, sonst unterschiede sich ihre Antwort nie. */
+    private void richteNotfallmappenEin() {
+        for (UUID person : List.of(unbefugt, besitzerin)) {
+            Zugriff.alsPerson(
+                    person,
+                    () -> jdbc.sql("insert into notfallmappe (person_id) values (?) on conflict do nothing")
+                            .param(person)
+                            .update());
+        }
+    }
+
     private Geheim imEingang() {
         return geheim(daten.dokument(null, besitzerin));
     }
@@ -997,6 +1025,12 @@ class RechteTest {
         daten.aendere(
                 "insert into erwartung (dokument_id, wunsch, rhythmus) values (?, 'erinnern', 'monat')", dokument);
         daten.aendere("insert into steuerbeleg (dokument_id, wunsch, jahr) values (?, 'aufnehmen', 2025)", dokument);
+        richteNotfallmappenEin();
+        Zugriff.alsPerson(
+                besitzerin, () -> jdbc.sql("""
+                        insert into notfalleintrag (person_id, dokument_id, wunsch, thema, kopie, beschraenkt)
+                        values (?, ?, 'aufnehmen', 'wichtiges', true, true)
+                        """).params(besitzerin, dokument).update());
         daten.aendere("""
                 insert into formular (dokument_id, sha256, gesperrt, unvollstaendig, ohne_felder, text, zugeordnet,
                                       zugeordnet_am)
@@ -1132,15 +1166,28 @@ class RechteTest {
     }
 
     /** Im ZIP und in jedem neuen PDF steht auch, wann es entstanden ist. */
-    private static String inhalt(byte[] paket) throws IOException {
+    private static String inhalt(MockHttpServletResponse antwort) throws IOException {
+        byte[] inhalt = antwort.getContentAsByteArray();
+        return switch (antwort.getStatus() == 200 ? String.valueOf(antwort.getContentType()) : "") {
+            case "application/zip" -> zipInhalt(inhalt);
+            case "application/pdf" -> pdfText(inhalt);
+            default -> antwort.getContentAsString(StandardCharsets.UTF_8);
+        };
+    }
+
+    private static String pdfText(byte[] inhalt) throws IOException {
+        try (PDDocument pdf = Loader.loadPDF(inhalt)) {
+            return new PDFTextStripper().getText(pdf);
+        }
+    }
+
+    private static String zipInhalt(byte[] paket) throws IOException {
         StringBuilder inhalt = new StringBuilder();
         try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(paket))) {
             for (ZipEntry eintrag; (eintrag = zip.getNextEntry()) != null; ) {
                 inhalt.append(eintrag.getName()).append('\n');
                 if (eintrag.getName().endsWith(".pdf")) {
-                    try (PDDocument pdf = Loader.loadPDF(zip.readAllBytes())) {
-                        inhalt.append(new PDFTextStripper().getText(pdf));
-                    }
+                    inhalt.append(pdfText(zip.readAllBytes()));
                 }
             }
         }
@@ -1160,9 +1207,7 @@ class RechteTest {
                         .andReturn()
                         .getResponse();
                 // Was die Person selbst in die Adresse geschrieben hat, darf in der Antwort stehen.
-                String inhalt = (antwort.getStatus() == 200 && "application/zip".equals(antwort.getContentType())
-                                ? inhalt(antwort.getContentAsByteArray())
-                                : antwort.getContentAsString(StandardCharsets.UTF_8))
+                String inhalt = inhalt(antwort)
                         .replace("/api/dokumente/" + geheim.nummer(), "/api/dokumente/…")
                         .replace("/api/notizen/" + geheim.nummer(), "/api/notizen/…")
                         .replace("/api/vertraege/" + geheim.nummer(), "/api/vertraege/…")

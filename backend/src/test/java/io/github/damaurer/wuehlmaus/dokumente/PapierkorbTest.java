@@ -492,6 +492,14 @@ class PapierkorbTest {
                 """, erika, titel, dokument);
         aendere("insert into erwartung (dokument_id, wunsch, rhythmus) values (?, 'erinnern', 'monat')", dokument);
         aendere("insert into steuerbeleg (dokument_id, wunsch, betrag) values (?, 'aufnehmen', 1)", dokument);
+        Zugriff.alsPerson(erika, () -> {
+            jdbc.sql("insert into notfallmappe (person_id) values (?) on conflict do nothing")
+                    .param(erika)
+                    .update();
+            return jdbc.sql("insert into notfalleintrag (person_id, dokument_id, wunsch) values (?, ?, 'aufnehmen')")
+                    .params(erika, dokument)
+                    .update();
+        });
         aendere("""
                 insert into formular (dokument_id, sha256, gesperrt, unvollstaendig, text, zugeordnet, zugeordnet_am)
                 values (?, sha256('x'), false, false, ?, true, now())

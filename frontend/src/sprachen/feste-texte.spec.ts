@@ -124,10 +124,12 @@ describe('Feste Texte', () => {
     const quelltext = [...backend, ...dateien.map(({ inhalt }) => inhalt)]
       .join('\n')
       .replaceAll('\\', '');
+    // Einmal durchgehen. Je Schlüssel alles zu durchsuchen, dauert bei so vielen zu lange.
+    const genannt = new Set(
+      [...quelltext.matchAll(/(["'])([^"'\s]+)(?=\1)/g)].map(([, , inhalt]) => inhalt),
+    );
     const ungenutzt = Object.keys(deutsch).filter(
-      (schluessel) =>
-        schluessel !== 'allgemein.wortlaut' &&
-        !['"', "'"].some((zeichen) => quelltext.includes(zeichen + schluessel + zeichen)),
+      (schluessel) => schluessel !== 'allgemein.wortlaut' && !genannt.has(schluessel),
     );
     expect(ungenutzt).toEqual([]);
   });

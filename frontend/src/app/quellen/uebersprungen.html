@@ -57,7 +57,7 @@
           }
           @if (email.wunsch !== 'OFFEN') {
             <div class="knoepfe">
-              @if (email.grund !== 'ZU_GROSS') {
+              @if (email.grund !== 'ZU_GROSS' && email.grund !== 'NOTFALLMAPPE') {
                 <button
                   type="button"
                   app-knopf
