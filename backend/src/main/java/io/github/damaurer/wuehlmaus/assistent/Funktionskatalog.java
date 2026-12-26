@@ -7,6 +7,7 @@ import io.github.damaurer.wuehlmaus.assistent.Chatfunktion.Lesen;
 import io.github.damaurer.wuehlmaus.assistent.Chatfunktion.Springen;
 import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Faktantwort;
 import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Nachricht;
+import io.github.damaurer.wuehlmaus.assistent.Sprungziel.Antwortziel;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Dokument;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -51,10 +52,11 @@ class Funktionskatalog {
             List<Dokument> gezeigt,
             List<Dokument> genannt,
             @Nullable Plan<?> plan,
-            @Nullable Sprungziel sprung) {
+            @Nullable Sprungziel sprung,
+            @Nullable Antwortziel antwort) {
 
         private static Ergebnis nurText(Text text) {
-            return new Ergebnis(text, List.of(), List.of(), null, null);
+            return new Ergebnis(text, List.of(), List.of(), null, null, null);
         }
     }
 
@@ -113,7 +115,7 @@ class Funktionskatalog {
                 }
                 List<Dokument> genannt = new ArrayList<>(auskunft.gezeigt());
                 genannt.addAll(auskunft.genannt());
-                yield new Ergebnis(auskunft.text(), auskunft.gezeigt(), genannt, null, auskunft.sprung());
+                yield new Ergebnis(auskunft.text(), auskunft.gezeigt(), genannt, null, auskunft.sprung(), null);
             }
             case Aendern aendern -> {
                 var vorbereitung = aendern.bereiteVor(auftrag);
@@ -124,11 +126,15 @@ class Funktionskatalog {
                                 vorbereitung.plan() == null ? List.of() : vorbereitung.dokumente(),
                                 vorbereitung.dokumente(),
                                 vorbereitung.plan(),
+                                null,
                                 null);
             }
             case Springen springen -> {
                 var hinweis = springen.zeigeWeg(auftrag);
-                yield hinweis == null ? null : new Ergebnis(hinweis.text(), List.of(), List.of(), null, hinweis.ziel());
+                yield hinweis == null
+                        ? null
+                        : new Ergebnis(
+                                hinweis.text(), List.of(), hinweis.genannt(), null, hinweis.ziel(), hinweis.antwort());
             }
         };
     }

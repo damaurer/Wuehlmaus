@@ -114,8 +114,12 @@ class RechteTest {
             "GET /api/postfaecher/{id}/absender",
             "PUT /api/postfaecher/{id}/absender",
             "DELETE /api/postfaecher/{id}/absender/{regel}",
-            // Jede Person erreicht nur ihre eigenen, und anhängen kann sie nur, was sie sieht, siehe VersandTest.
+            // Jede Person erreicht nur ihre eigenen, und anhängen kann sie nur, was sie sieht, siehe VersandTest und
+            // EmailBeantwortenTest.
             "GET /api/versand",
+            "GET /api/emails/{id}/antwort",
+            "POST /api/emails/{id}/entwurf",
+            "GET /api/emails/{id}/entwurf",
             "POST /api/versand",
             "GET /api/versand/{id}",
             "PUT /api/versand/{id}",
@@ -890,6 +894,7 @@ class RechteTest {
                 values (?, ?, 'x', 'aufgenommen', ?, false, ?, 'x.eml', sha256('x'), 1)
                 """, dokument, postfach, besitzerin, INHALT);
         daten.aendere("insert into email_dokument (email_id, dokument_id) values (?, ?)", dokument, dokument);
+        daten.aendere("insert into email_inhalt (email_id, text) values (?, ?)", dokument, INHALT);
         daten.aendere("""
                 insert into versandkarte (id, person_id, postfach_id, empfaenger, betreff, text)
                 values (?, ?, ?, 'x@example.org', ?, ?)

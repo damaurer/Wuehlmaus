@@ -1,0 +1,51 @@
+label {
+  font-weight: 500;
+}
+
+textarea {
+  width: 100%;
+  padding: 10px 12px;
+  color: inherit;
+  background: var(--farbe-grund);
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--rundung);
+  font: inherit;
+  resize: vertical;
+}
+
+details {
+  width: 100%;
+  padding: 0 16px;
+  border: 1px solid var(--farbe-linie);
+  border-radius: var(--rundung);
+  overflow-wrap: anywhere;
+}
+
+summary {
+  min-height: var(--bedienhoehe);
+  padding: 10px 0;
+  cursor: pointer;
+}
+
+details p {
+  margin: 0 0 12px;
+}
+
+.original {
+  max-height: 50vh;
+  padding: 12px;
+  overflow: auto;
+  background: var(--farbe-flaeche);
+  border-radius: var(--rundung);
+  white-space: pre-wrap;
+}
+
+section p:empty {
+  display: none;
+}
+
+li span,
+li small,
+li a {
+  display: block;
+}

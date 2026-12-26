@@ -3,6 +3,7 @@ package io.github.damaurer.wuehlmaus.assistent;
 import io.github.damaurer.wuehlmaus.fakten.Faktart;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -37,6 +38,13 @@ record Faktfrage(Faktart art, @Nullable String bezeichnung, List<String> absende
 
     private static final Pattern GESUCHT = Pattern.compile("(?<![\\p{L}\\d-])(?:(?<id>" + STEUER_ID + ")|(?<steuer>"
             + STEUERNUMMER + ")|(?<iban>" + IBAN + ")|(?<stamm>" + STAEMME + ")" + NUMMER + ")(?![\\p{L}\\d-])");
+
+    /** @param gemeinsam „unsere“ und nicht „meine“ */
+    record Erbeten(Faktfrage frage, boolean gemeinsam) {}
+
+    private static final Pattern ERBETEN =
+            Pattern.compile("(?<![\\p{L}\\d-])(?:mein|unser)\\w* (?:neue\\w* |aktuelle\\w* )?" + SACHE
+                    + "(?![\\p{L}\\d-])(?!(?: ist| lautet|:)* ?[\\p{L}\\d/-]*\\d)");
 
     private static final Pattern BEI = Pattern.compile("^ (?:bei|beim|von|vom) (?<wer>.+)$");
 
@@ -88,6 +96,20 @@ record Faktfrage(Faktart art, @Nullable String bezeichnung, List<String> absende
                         : treffer.group("iban") != null ? Faktart.IBAN : Faktart.NUMMER;
         String stamm = treffer.group("stamm");
         return new Faktfrage(art, stamm == null ? null : stamm + "nummer", absender, aeltere);
+    }
+
+    /**
+     * Nummern, die eine E-Mail enthalten soll, zum Beispiel „Nenne ihnen meine IBAN“. Was die Person selbst dahinter
+     * geschrieben hat, muss niemand nachschlagen.
+     */
+    static List<Erbeten> erbeten(String auftrag) {
+        return ERBETEN.matcher(einzeilig(auftrag))
+                .results()
+                .flatMap(treffer -> Optional.ofNullable(aus(treffer.group()))
+                        .map(frage -> new Erbeten(frage, treffer.group().startsWith("unser")))
+                        .stream())
+                .distinct()
+                .toList();
     }
 
     /** Ob eine Nachfrage nur ältere oder weitere Werte zu dem will, worum es gerade ging. */

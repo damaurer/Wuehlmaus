@@ -170,9 +170,16 @@
                 <app-aktionskarte [aktion]="aktion" (veraltet)="quelle.reload()" />
               }
               @if (nachricht.sprung; as sprung) {
-                <a app-knopf [routerLink]="sprung.adresse" [fragment]="sprung.abschnitt">{{
-                  t(sprung.text)
-                }}</a>
+                <a
+                  app-knopf
+                  [routerLink]="sprung.adresse"
+                  [fragment]="sprung.abschnitt"
+                  [queryParams]="
+                    sprung.antwort && { email: sprung.antwort.email, nachricht: nachricht.id }
+                  "
+                  [state]="sprung.antwort && { auftrag: sprung.antwort.auftrag }"
+                  >{{ t(sprung.text) }}</a
+                >
               }
               @if (gesuchtBei(nachricht); as wo) {
                 <p class="neben">{{ wo }}</p>

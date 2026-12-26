@@ -11,6 +11,8 @@ import io.github.damaurer.wuehlmaus.dokumente.Originale.Original;
 import io.github.damaurer.wuehlmaus.fakten.Faktenauskunft;
 import io.github.damaurer.wuehlmaus.postfaecher.Postausgang;
 import io.github.damaurer.wuehlmaus.postfaecher.Postausgang.Absender;
+import io.github.damaurer.wuehlmaus.postfaecher.Posteingang;
+import io.github.damaurer.wuehlmaus.postfaecher.Posteingang.Empfangen;
 import io.github.damaurer.wuehlmaus.postfaecher.Versandfehler;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -35,7 +37,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 class Versandkarten {
 
-    private static final int BETREFF_HOECHSTENS = 200;
+    static final int BETREFF_HOECHSTENS = 200;
     private static final int TEXT_HOECHSTENS = 50_000;
 
     /** Mehr nimmt kaum ein Anbieter an. */
@@ -77,6 +79,7 @@ class Versandkarten {
      * @param pruefwert was genau die Person mit ihrer Bestätigung gesehen hat
      * @param kopie ob sie im Postfach unter „Gesendet“ liegt
      * @param wirdGesucht ob die Wühlmaus dort von selbst noch einmal nach ihr oder nach ihrer Kopie sieht
+     * @param ergaenzt Sätze im Text, die ein Modell geschrieben hat, ohne dass die Person das verlangt hat
      */
     record Versandkarte(
             UUID id,
@@ -94,16 +97,21 @@ class Versandkarten {
             @Nullable Text fehler,
             Instant am,
             boolean kopie,
-            boolean wirdGesucht) {}
+            boolean wirdGesucht,
+            List<String> ergaenzt) {}
 
-    /** @param dokumente die Nummern der Dokumente, die mitgehen */
+    /**
+     * @param dokumente die Nummern der Dokumente, die mitgehen
+     * @param ergaenzt siehe {@link Versandkarte}. Was so nicht mehr im Text steht, fällt weg
+     */
     record Versandangaben(
             @Nullable UUID postfach,
             @Nullable UUID antwortAuf,
             @Nullable String empfaenger,
             @Nullable String betreff,
             @Nullable String text,
-            @Nullable List<Long> dokumente) {}
+            @Nullable List<Long> dokumente,
+            @Nullable List<String> ergaenzt) {}
 
     /** Ein Anhang mit genau dem Inhalt, der gemeint ist. */
     record Beilage(Dokument dokument, Original original) {}
@@ -115,7 +123,8 @@ class Versandkarten {
             String empfaenger,
             String betreff,
             String text,
-            List<Beilage> anhaenge) {}
+            List<Beilage> anhaenge,
+            List<String> ergaenzt) {}
 
     private static final TypeReference<List<Text>> TEXTE = new TypeReference<>() {};
 
@@ -138,6 +147,7 @@ class Versandkarten {
     private final Originale originale;
     private final Faktenauskunft fakten;
     private final Postausgang postausgang;
+    private final Posteingang posteingang;
 
     Versandkarten(
             JdbcClient jdbc,
@@ -146,7 +156,8 @@ class Versandkarten {
             Dokumente dokumente,
             Originale originale,
             Faktenauskunft fakten,
-            Postausgang postausgang) {
+            Postausgang postausgang,
+            Posteingang posteingang) {
         this.jdbc = jdbc;
         this.transaktion = transaktion;
         this.json = json;
@@ -154,6 +165,7 @@ class Versandkarten {
         this.originale = originale;
         this.fakten = fakten;
         this.postausgang = postausgang;
+        this.posteingang = posteingang;
     }
 
     /** Offene zuerst, danach die neuesten. */
@@ -209,7 +221,8 @@ class Versandkarten {
                         fehler(satz),
                         satz.getObject("am", OffsetDateTime.class).toInstant(),
                         satz.getBoolean("kopie"),
-                        satz.getBoolean("wird_gesucht")))
+                        satz.getBoolean("wird_gesucht"),
+                        List.of((String[]) satz.getArray("ergaenzt").getArray())))
                 .optional()
                 .orElseThrow(NichtGefunden::new));
     }
@@ -221,7 +234,7 @@ class Versandkarten {
     /** Danach gilt keine frühere Bestätigung mehr. */
     void aendere(UUID ich, UUID id, Versandangaben angaben) {
         pruefeOffen(finde(ich, id));
-        speichere(ich, id, null, fassung(ich, angaben));
+        speichere(ich, id, null, fassung(ich, ohneVerschwundene(ich, angaben)));
     }
 
     void verwirf(UUID ich, UUID id) {
@@ -259,13 +272,31 @@ class Versandkarten {
         }
         return fassung(
                 ich,
-                new Versandangaben(
-                        karte.postfach(),
-                        karte.antwortAuf(),
-                        karte.empfaenger(),
-                        karte.betreff(),
-                        karte.text(),
-                        nummern));
+                ohneVerschwundene(
+                        ich,
+                        new Versandangaben(
+                                karte.postfach(),
+                                karte.antwortAuf(),
+                                karte.empfaenger(),
+                                karte.betreff(),
+                                karte.text(),
+                                nummern,
+                                karte.ergaenzt())));
+    }
+
+    /** Ist die beantwortete E-Mail inzwischen gelöscht, wird daraus eine gewöhnliche, und die Person sieht es. */
+    private Versandangaben ohneVerschwundene(UUID ich, Versandangaben angaben) {
+        return angaben.antwortAuf() == null
+                        || posteingang.finde(ich, angaben.antwortAuf()).isPresent()
+                ? angaben
+                : new Versandangaben(
+                        angaben.postfach(),
+                        null,
+                        angaben.empfaenger(),
+                        angaben.betreff(),
+                        angaben.text(),
+                        angaben.dokumente(),
+                        angaben.ergaenzt());
     }
 
     private Fassung fassung(UUID ich, Versandangaben angaben) {
@@ -296,10 +327,18 @@ class Versandkarten {
             throw passtNicht(Text.von("versand.fehler.text", "hoechstens", TEXT_HOECHSTENS));
         }
         if (angaben.antwortAuf() != null) {
-            Zugriff.alsDienst(() -> postausgang.absenderDerNachricht(ich, angaben.antwortAuf()))
-                    .orElseThrow(NichtGefunden::new);
+            Empfangen gefragt = posteingang.finde(ich, angaben.antwortAuf()).orElseThrow(NichtGefunden::new);
+            if (!gefragt.postfach().equals(postfach)) {
+                throw passtNicht(Text.von("versand.fehler.anderesPostfach"));
+            }
         }
-        return new Fassung(postfach, angaben.antwortAuf(), empfaenger, betreff, text, beilagen(ich, angaben));
+        List<String> ergaenzt = angaben.ergaenzt() == null
+                ? List.of()
+                : angaben.ergaenzt().stream()
+                        .filter(satz -> !satz.isBlank() && text.contains(satz))
+                        .distinct()
+                        .toList();
+        return new Fassung(postfach, angaben.antwortAuf(), empfaenger, betreff, text, beilagen(ich, angaben), ergaenzt);
     }
 
     private List<Beilage> beilagen(UUID ich, Versandangaben angaben) {
@@ -325,15 +364,25 @@ class Versandkarten {
     private List<Text> warnungen(UUID ich, Fassung fassung) {
         List<Text> warnungen = new ArrayList<>();
         String empfaenger = fassung.empfaenger();
-        String gefragt = fassung.antwortAuf() == null
+        Empfangen gefragt = fassung.antwortAuf() == null
                 ? null
-                : Zugriff.alsDienst(() -> postausgang.absenderDerNachricht(ich, fassung.antwortAuf()))
-                        .orElse(null);
-        if (gefragt != null && !gefragt.equalsIgnoreCase(empfaenger)) {
-            warnungen.add(Text.von("versand.warnung.andereAdresse", "adresse", gefragt));
+                : posteingang.finde(ich, fassung.antwortAuf()).orElse(null);
+        if (gefragt != null && gefragt.adresse() != null && !gefragt.adresse().equalsIgnoreCase(empfaenger)) {
+            warnungen.add(Text.von("versand.warnung.andereAdresse", "adresse", gefragt.adresse()));
         }
         if (!bekannt(ich, empfaenger)) {
             warnungen.add(Text.von("versand.warnung.unbekannt", "adresse", empfaenger));
+        }
+        if (gefragt != null
+                && (gefragt.nachrichtId() == null
+                        || !Antwortbetreff.gleicherVerlauf(gefragt.betreff(), fassung.betreff()))) {
+            warnungen.add(
+                    gefragt.nachrichtId() == null
+                            ? Text.von("versand.warnung.ohneVerlauf")
+                            : Text.von("versand.warnung.andererBetreff"));
+        }
+        for (String satz : fassung.ergaenzt()) {
+            warnungen.add(Text.von("versand.warnung.ergaenzt", "satz", satz));
         }
         for (Beilage beilage : fassung.anhaenge()) {
             boolean beschraenkt = jdbc.sql("select beschraenkt from dokument where id = ?")
@@ -370,14 +419,16 @@ class Versandkarten {
         String warnungen = json.writeValueAsString(warnungen(ich, fassung));
         return Zugriff.alsDienst(() -> transaktion.execute(status -> {
             var angaben = jdbc.sql(id == null ? """
-                            insert into versandkarte (person_id, postfach_id, antwort_auf, empfaenger, betreff, text, warnungen)
+                            insert into versandkarte (person_id, postfach_id, antwort_auf, empfaenger, betreff, text, ergaenzt,
+                                                      warnungen)
                             values (:ich, :postfach, cast(:antwortAuf as uuid), :empfaenger, :betreff, :text,
-                                    :warnungen::jsonb)
+                                    :ergaenzt, :warnungen::jsonb)
                             returning id
                             """ : """
                             update versandkarte k
                                set postfach_id = :postfach, antwort_auf = :antwortAuf, empfaenger = :empfaenger,
-                                   betreff = :betreff, text = :text, warnungen = :warnungen::jsonb, geaendert_am = now()
+                                   betreff = :betreff, text = :text, ergaenzt = :ergaenzt, warnungen = :warnungen::jsonb,
+                                   geaendert_am = now()
                              where id = :id and person_id = :ich
                                and (cast(:bisher as text) is null or :bisher = versand_pruefwert(id)) and not exists (
                                select from sendung s where s.karte_id = k.id and s.zustand <> 'gescheitert')
@@ -389,6 +440,7 @@ class Versandkarten {
                     .param("empfaenger", fassung.empfaenger())
                     .param("betreff", fassung.betreff())
                     .param("text", fassung.text())
+                    .param("ergaenzt", fassung.ergaenzt().toArray(String[]::new))
                     .param("warnungen", warnungen);
             UUID karte = (id == null ? angaben : angaben.param("id", id).param("bisher", bisher))
                     .query(UUID.class)

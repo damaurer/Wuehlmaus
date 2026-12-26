@@ -63,6 +63,7 @@
       <form [app-formular]="speichere">
         <app-versandfelder
           [postfach]="wert.postfach"
+          [festeAdresse]="wert.antwortAuf ? wert.absender : ''"
           [empfaenger]="wert.empfaenger"
           [betreff]="wert.betreff"
           [text]="wert.text"

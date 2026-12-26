@@ -1558,6 +1558,95 @@
         "tags" : [ "einrichtung-controller" ]
       }
     },
+    "/api/emails/{id}/antwort" : {
+      "get" : {
+        "operationId" : "vorlage",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Antwortvorlage"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "antwort-controller" ]
+      }
+    },
+    "/api/emails/{id}/entwurf" : {
+      "get" : {
+        "operationId" : "entwurf",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Entwurf"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "antwort-controller" ]
+      },
+      "post" : {
+        "operationId" : "beginne_4",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Entwurfsauftrag"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Entwurf"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "antwort-controller" ]
+      }
+    },
     "/api/erwartungen" : {
       "get" : {
         "operationId" : "liste_10",
@@ -4780,6 +4869,61 @@
         },
         "required" : [ "eingerichtet", "einrichtungLaeuft" ]
       },
+      "Antwortvorlage" : {
+        "type" : "object",
+        "properties" : {
+          "absender" : {
+            "type" : "string"
+          },
+          "betreff" : {
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "empfaenger" : {
+            "type" : "string"
+          },
+          "entwurfHinweis" : {
+            "$ref" : "#/components/schemas/Text"
+          },
+          "gesendetAm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "originalBetreff" : {
+            "type" : "string"
+          },
+          "postfach" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "postfachAdresse" : {
+            "type" : "string"
+          },
+          "senden" : {
+            "type" : "boolean"
+          },
+          "text" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "betreff", "email", "empfaenger", "postfach", "postfachAdresse", "senden" ]
+      },
+      "Antwortziel" : {
+        "type" : "object",
+        "properties" : {
+          "auftrag" : {
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "auftrag", "email" ]
+      },
       "Anzahl" : {
         "type" : "object",
         "properties" : {
@@ -5355,6 +5499,9 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "beantwortbar" : {
+            "type" : "boolean"
+          },
           "betreff" : {
             "type" : "string"
           },
@@ -5374,13 +5521,43 @@
             "format" : "uuid"
           }
         },
-        "required" : [ "ausgelassen", "id", "original" ]
+        "required" : [ "ausgelassen", "beantwortbar", "id", "original" ]
       },
       "Entfernung" : {
         "type" : "object",
         "properties" : {
           "bestaetigt" : {
             "type" : "boolean"
+          }
+        }
+      },
+      "Entwurf" : {
+        "type" : "object",
+        "properties" : {
+          "ergaenzungen" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Fremdsatz"
+            }
+          },
+          "hinweis" : {
+            "$ref" : "#/components/schemas/Text"
+          },
+          "text" : {
+            "type" : "string"
+          },
+          "zustand" : {
+            "type" : "string",
+            "enum" : [ "LAEUFT", "FERTIG", "GESCHEITERT" ]
+          }
+        },
+        "required" : [ "ergaenzungen", "text", "zustand" ]
+      },
+      "Entwurfsauftrag" : {
+        "type" : "object",
+        "properties" : {
+          "auftrag" : {
+            "type" : "string"
           }
         }
       },
@@ -5731,6 +5908,23 @@
           }
         },
         "required" : [ "text" ]
+      },
+      "Fremdsatz" : {
+        "type" : "object",
+        "properties" : {
+          "dokument" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "herkunft" : {
+            "type" : "string",
+            "enum" : [ "DOKUMENT", "E_MAIL", "FREI" ]
+          },
+          "satz" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "herkunft", "satz" ]
       },
       "Frist" : {
         "type" : "object",
@@ -7680,6 +7874,9 @@
           "adresse" : {
             "type" : "string"
           },
+          "antwort" : {
+            "$ref" : "#/components/schemas/Antwortziel"
+          },
           "text" : {
             "$ref" : "#/components/schemas/Text"
           }
@@ -8207,6 +8404,12 @@
           "empfaenger" : {
             "type" : "string"
           },
+          "ergaenzt" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
           "postfach" : {
             "type" : "string",
             "format" : "uuid"
@@ -8301,6 +8504,12 @@
           "empfaenger" : {
             "type" : "string"
           },
+          "ergaenzt" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
           "erlaubt" : {
             "type" : "boolean"
           },
@@ -8338,7 +8547,7 @@
             "enum" : [ "OFFEN", "WARTET", "LAEUFT", "GESENDET", "UNKLAR" ]
           }
         },
-        "required" : [ "absender", "am", "anhaenge", "betreff", "empfaenger", "erlaubt", "id", "kopie", "postfach", "pruefwert", "text", "warnungen", "wirdGesucht", "zustand" ]
+        "required" : [ "absender", "am", "anhaenge", "betreff", "empfaenger", "ergaenzt", "erlaubt", "id", "kopie", "postfach", "pruefwert", "text", "warnungen", "wirdGesucht", "zustand" ]
       },
       "Verschiebung" : {
         "type" : "object",

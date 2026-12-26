@@ -79,11 +79,11 @@ public final class Testdokumente {
                 .single());
     }
 
-    int aendere(String befehl, @Nullable Object... werte) {
+    public int aendere(String befehl, @Nullable Object... werte) {
         return Zugriff.alsDienst(() -> jdbc.sql(befehl).params(werte).update());
     }
 
-    UUID neu(String befehl, @Nullable Object... werte) {
+    public UUID neu(String befehl, @Nullable Object... werte) {
         return Zugriff.alsDienst(
                 () -> jdbc.sql(befehl).params(werte).query(UUID.class).single());
     }

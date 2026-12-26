@@ -9,7 +9,9 @@ import io.github.damaurer.wuehlmaus.api.Abgelehnt;
 import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.dokumente.Ordnerschema;
 import io.github.damaurer.wuehlmaus.dokumente.Originale;
+import io.github.damaurer.wuehlmaus.postfaecher.Posteingang;
 import io.github.damaurer.wuehlmaus.versand.Nachrichtenbau.Datei;
+import io.github.damaurer.wuehlmaus.versand.Nachrichtenbau.Verlauf;
 import io.github.damaurer.wuehlmaus.versand.Versandkarten.Beilage;
 import io.github.damaurer.wuehlmaus.versand.Versandkarten.Fassung;
 import io.github.damaurer.wuehlmaus.versand.Versandkarten.Versandkarte;
@@ -44,6 +46,7 @@ class Bestaetigung {
     private final JdbcClient jdbc;
     private final TransactionTemplate transaktion;
     private final Versandkarten karten;
+    private final Posteingang posteingang;
     private final Originale originale;
     private final Dateiablage dateiablage;
     private final Zustellung zustellung;
@@ -52,12 +55,14 @@ class Bestaetigung {
             JdbcClient jdbc,
             TransactionTemplate transaktion,
             Versandkarten karten,
+            Posteingang posteingang,
             Originale originale,
             Dateiablage dateiablage,
             Zustellung zustellung) {
         this.jdbc = jdbc;
         this.transaktion = transaktion;
         this.karten = karten;
+        this.posteingang = posteingang;
         this.originale = originale;
         this.dateiablage = dateiablage;
         this.zustellung = zustellung;
@@ -83,6 +88,7 @@ class Bestaetigung {
             Nachrichtenbau.schreibe(
                     nachricht,
                     nachrichtId,
+                    verlauf(ich, fassung),
                     Instant.now(),
                     karte.absender(),
                     fassung.empfaenger(),
@@ -94,6 +100,16 @@ class Bestaetigung {
             FileSystemUtils.deleteRecursively(ordner);
         }
         zustellung.siehNach();
+    }
+
+    private @Nullable Verlauf verlauf(UUID ich, Fassung fassung) {
+        return fassung.antwortAuf() == null
+                ? null
+                : posteingang
+                        .finde(ich, fassung.antwortAuf())
+                        .filter(email -> email.nachrichtId() != null)
+                        .map(email -> new Verlauf(email.nachrichtId(), email.verweise()))
+                        .orElse(null);
     }
 
     /** Erst alles in einen eigenen Ordner, damit genau der geprüfte Inhalt hinausgeht. */

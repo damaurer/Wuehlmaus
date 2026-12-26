@@ -34,6 +34,7 @@ class SprachschluesselTest {
      */
     private static final Set<String> BLEIBT_DEUTSCH = Set.of(
             "Antworten.java",
+            "Antwortentwurf.java",
             "Ersatzantwort.java",
             "Antwortpruefung.java",
             "Grundlagen.java",

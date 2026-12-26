@@ -36,7 +36,7 @@ public enum Faktart {
     }
 
     /** Wie die Art in der Oberfläche heißt. */
-    Text text() {
+    public Text text() {
         return switch (this) {
             case IBAN -> Text.von("fakt.art.iban");
             case STEUER_ID -> Text.von("fakt.art.steuerId");

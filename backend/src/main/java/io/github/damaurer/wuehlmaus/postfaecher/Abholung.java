@@ -4,6 +4,7 @@ import io.github.damaurer.wuehlmaus.ablage.Pruefsumme;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Aelterestand;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Anhang;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Antwort;
+import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Antwortangaben;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Auftrag;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Fehler;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Fehlerart;
@@ -86,7 +87,13 @@ class Abholung implements DisposableBean {
     /** Eine Datei, die nur während {@link Empfaenger#nimm} da ist. */
     record Teil(String name, Path datei, Pruefsumme inhalt, long groesse) {}
 
-    record Nachricht(String text, int ausgelassen, boolean newsletter, Teil original, List<Teil> anhaenge) {}
+    record Nachricht(
+            String text,
+            int ausgelassen,
+            boolean newsletter,
+            Antwortangaben antwortangaben,
+            Teil original,
+            List<Teil> anhaenge) {}
 
     static final class Gescheitert extends Exception {
 
@@ -366,7 +373,13 @@ class Abholung implements DisposableBean {
             gespeichert(() -> {
                 empfaenger.nimm(
                         kopf,
-                        new Nachricht(inhalt.text(), inhalt.ausgelassen(), inhalt.newsletter(), original, anhaenge));
+                        new Nachricht(
+                                inhalt.text(),
+                                inhalt.ausgelassen(),
+                                inhalt.newsletter(),
+                                inhalt.antwortangaben(),
+                                original,
+                                anhaenge));
                 return null;
             });
         } finally {

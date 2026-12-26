@@ -16,6 +16,11 @@ export const routes: Routes = [
     loadComponent: () => import('./versand/neue-email').then((m) => m.NeueEmail),
   },
   {
+    path: 'versand/antwort',
+    title: 'antwort.titel' satisfies Schluessel,
+    loadComponent: () => import('./versand/antwort').then((m) => m.Antwort),
+  },
+  {
     path: 'versand/:id',
     title: 'versand.pruefen' satisfies Schluessel,
     loadComponent: () => import('./versand/versandkarte').then((m) => m.Versandkarte),

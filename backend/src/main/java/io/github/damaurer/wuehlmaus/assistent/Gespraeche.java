@@ -17,6 +17,7 @@ import io.github.damaurer.wuehlmaus.assistent.Funktionskatalog.Ergebnis;
 import io.github.damaurer.wuehlmaus.assistent.Grundlagen.Grundlage;
 import io.github.damaurer.wuehlmaus.assistent.Grundlagen.Lesestoff;
 import io.github.damaurer.wuehlmaus.assistent.Grundlagen.Runde;
+import io.github.damaurer.wuehlmaus.assistent.Sprungziel.Antwortziel;
 import io.github.damaurer.wuehlmaus.assistent.Sprungziel.Sprung;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente;
@@ -311,13 +312,14 @@ public class Gespraeche {
                         .query((zeile, nr) -> true)
                         .list();
                 // Auch hier Schlüssel und Werte. nachrichtentext() schützt sie wie die Worte des LLM.
-                jdbc.sql("update nachricht set text = ?, zustand = 'fertig', auftrag = true, sprung = ?"
-                                + " where id = ?")
+                jdbc.sql("update nachricht set text = ?, zustand = 'fertig', auftrag = true, sprung = ?,"
+                                + " sprung_angaben = ?::jsonb where id = ?")
                         .params(
                                 json.writeValueAsString(ergebnis.text()),
                                 ergebnis.sprung() == null
                                         ? null
                                         : ergebnis.sprung().gespeichert(),
+                                ergebnis.antwort() == null ? null : json.writeValueAsString(ergebnis.antwort()),
                                 antwort.id())
                         .update();
                 int nr = 1;
@@ -619,7 +621,7 @@ public class Gespraeche {
         List<Nachricht> nachrichten = jdbc.sql("""
                         select n.id, n.rolle, n.zustand, n.hinweis, n.erstellt_am, n.beleglage, n.unbelegt, n.auftrag,
                                n.ersatzmodell,
-                               n.sprung,
+                               n.sprung, n.sprung_angaben,
                                nachrichtentext(n.id) as text, n.gesucht, coalesce(n.gesucht_bei, '{}') as gesucht_bei,
                                array(select p.name from person p where p.id = any (n.gesucht_bei)
                                       order by lower(p.name)) as gesucht_namen
@@ -888,6 +890,7 @@ public class Gespraeche {
         }
         boolean eigener = rolle == Rolle.WUEHLMAUS && zeile.getBoolean("auftrag");
         String lage = zeile.getString("beleglage");
+        String angaben = zeile.getString("sprung_angaben");
         Integer[] grenzen = (Integer[]) zeile.getArray("unbelegt").getArray();
         return new Nachricht(
                 id,
@@ -905,7 +908,8 @@ public class Gespraeche {
                 gesucht,
                 zeile.getBoolean("auftrag"),
                 null,
-                Sprungziel.aus(zeile.getString("sprung")),
+                Sprungziel.aus(
+                        zeile.getString("sprung"), angaben == null ? null : json.readValue(angaben, Antwortziel.class)),
                 List.of(),
                 List.of(),
                 zeile.getBoolean("ersatzmodell"));

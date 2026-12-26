@@ -224,7 +224,7 @@ Jede Person verbindet ihre Postfächer selbst, in der App unter „Quellen“ mi
 - **Ältere E-Mails** holt die Wühlmaus nach und nach im Hintergrund nach, die neuesten zuerst. Was neu ankommt, liest sie trotzdem gleich. Bei großen Postfächern dauert das Tage. Unter „Quellen“ steht, wie weit sie ist, dort lässt es sich anhalten und fortsetzen. Ist ein Postfach fertig, steht das einmal beim Öffnen der App. Die Vorschläge dazu lassen sich im „Eingang“ Ordner für Ordner durchsehen.
 - **Nicht gelesen** werden Spam, Papierkorb und Entwürfe.
 - **Wer was sieht:** Das Postfach selbst sieht nur die Person, der es gehört, auch der Verwalter sieht es nicht. Bei „Alle Personen“ sehen die anderen beim Dokument auch Absender, Betreff und Datum, die ganze Nachricht nie.
-- **Verschicken:** Mit „Senden erlauben“ darf die Wühlmaus das Postfach auch zum Verschicken benutzen, siehe [E-Mails verschicken](#e-mails-verschicken). Ab Werk ist das aus. Kennt sie den SMTP-Server deines Anbieters nicht, fragt sie danach.
+- **Verschicken:** Mit „Senden erlauben“ darf die Wühlmaus das Postfach auch zum Verschicken benutzen, siehe [E-Mails verschicken](#e-mails-verschicken). Ab Werk ist das aus. Damit lassen sich E-Mails auch [beantworten](#e-mails-beantworten). Kennt sie den SMTP-Server deines Anbieters nicht, fragt sie danach.
 - **Abschalten** geht unter „Quellen“ und im Chat. Was inzwischen ankommt, wird nach dem Einschalten gelesen. **Trennen** löscht das Passwort, die Dokumente bleiben.
 - **Für den ganzen Haushalt abschalten:** `WUEHLMAUS_ABHOLER=0` in der `.env`, danach `docker compose up --detach --wait`. Dann läuft der Container dafür nicht mehr.
 
@@ -839,7 +839,7 @@ Was schon vor dem Verbinden im Postfach lag, kommt in Schüben, von neu nach alt
 
 **Nichts geht hinaus, was nicht jemand einzeln angesehen und bestätigt hat.** Das gilt für jede Funktion, die etwas verschickt. Alle benutzen deshalb das Modul `versand`, eine Sammel- oder Dauerfreigabe gibt es nicht.
 
-1. **Karte** (`Versandkarten`, Tabelle `versandkarte`): Postfach, genau ein Empfänger, Betreff, Text und Anhänge, so wie sie hinausgehen. Beim Speichern entstehen auch die Warnungen: andere Adresse als die, von der die beantwortete E-Mail kam, unbekannter Empfänger, beschränkter Anhang, ein gespeicherter Wert wie eine IBAN im Text.
+1. **Karte** (`Versandkarten`, Tabelle `versandkarte`): Postfach, genau ein Empfänger, Betreff, Text und Anhänge, so wie sie hinausgehen. Beim Speichern entstehen auch die Warnungen: andere Adresse als die, von der die beantwortete E-Mail kam, unbekannter Empfänger, bei einer Antwort ein anderer Betreff und Sätze, die nicht aus dem Auftrag stammen, beschränkter Anhang, ein gespeicherter Wert wie eine IBAN im Text.
 2. **Bestätigung** (`Bestaetigung`): Die App schickt den Prüfwert der Karte mit, die zu sehen war. Anhänge und Warnungen werden dabei noch einmal geprüft. Ist etwas anders als auf der Karte, gibt es keine Sendung, und die Person sieht die Karte neu.
 3. **Sendung** (`Zustellung`, Tabelle `sendung`): übergibt die Nachricht dem Mailserver und sorgt für die Kopie unter „Gesendet“.
 
@@ -859,6 +859,23 @@ Was schon vor dem Verbinden im Postfach lag, kommt in Schüben, von neu nach alt
 | `POST /versand/{id}/suche`           | Gleich im Postfach nach der Nachricht oder ihrer Kopie sehen |
 | `GET /versand/{id}/datei`            | Die verschickte Nachricht herunterladen                      |
 | `GET /dokumente/{nummer}/versand`    | Womit die Person dieses Dokument verschickt hat              |
+
+## E-Mails beantworten
+
+„Antworten“ steht beim Dokument an der E-Mail, mit der es kam. Im Chat genügt „Antworte der Versicherung, dass die Unterlagen nächste Woche kommen“ (`EmailBeantworten`). Beides führt zu `/versand/antwort`. Dort entsteht der Entwurf, danach geht es weiter wie bei jeder anderen [E-Mail](#e-mails-verschicken).
+
+- **Worauf sich antworten lässt,** entscheidet `Posteingang`: eigene eingelesene E-Mails, solange ihr Postfach verbunden ist. Übersprungene muss die Person vorher „doch einlesen“. Hinaus geht die Antwort nur aus dem Postfach, in dem die E-Mail ankam, das prüft `Versandkarten`.
+- **Im richtigen Verlauf** landet sie durch die Kopfzeilen `In-Reply-To` und `References` und den Betreff (`Antwortbetreff`). Message-ID, Verweise, `Reply-To` und die ersten 20.000 Zeichen Text liest der Abholer. Sie stehen in `email_inhalt`, zu sehen nur für die Person, der das Postfach gehört, und verschwinden mit der Originalnachricht. In E-Mails, die vor V58 kamen, fehlt der Text.
+- **Den Entwurf** schreibt das eingestellte LLM (`Antwortentwurf`), nie das Ersatzmodell. Er entsteht im Hintergrund und nur im Arbeitsspeicher, je Person einer. Das LLM liefert einzelne Sätze, Anrede und Gruß ergänzt die App. Ohne LLM schreibt die Person selbst, ohne Sendeerlaubnis kopiert sie den Text.
+- **Was in der E-Mail steht, kann das LLM zu Zusagen verleiten.** Verhindern lässt sich das nicht sicher, deshalb vergleicht `Entwurfspruefung` jeden Satz mit dem Auftrag, ohne LLM. Enthält er ein Wort oder eine Zahl mehr, steht er unter „Das steht nicht in deinem Auftrag“, mit seiner Herkunft. Auf der Versandkarte wird daraus eine Warnung, solange der Satz unverändert im Text steht. Sie meldet lieber zu viel. Vertauschte Rollen („ich zahle“ statt „Sie zahlen“) erkennt sie nicht.
+- **Nummern aus Dokumenten** bekommt das LLM nur, wenn die Person sie im Auftrag nennt („meine IBAN“), nie weil die E-Mail danach fragt. Kundennummern und Ähnliches kommen nur aus Dokumenten desselben Absenders. Gibt es mehrere Werte, trägt die Person ihn selbst ein.
+- **Der Auftrag aus dem Chat** steht nicht in der Adresse der Seite, sonst läge er im Verlauf des Browsers und im Protokoll des Servers.
+
+| Adresse unter `/api`        | Zweck                                               |
+| --------------------------- | --------------------------------------------------- |
+| `GET /emails/{id}/antwort`  | Was für die Antwort feststeht und die E-Mail selbst |
+| `POST /emails/{id}/entwurf` | Einen Entwurf beginnen, wartet nicht darauf         |
+| `GET /emails/{id}/entwurf`  | Sein Stand, am Ende samt der ergänzten Sätze        |
 
 ## Text gewinnen
 

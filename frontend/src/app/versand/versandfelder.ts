@@ -5,6 +5,7 @@ import type { components } from '../api/beschreibung';
 import { Eingabe } from '../bausteine/eingabe';
 import { Knopf } from '../bausteine/knopf';
 import { Texte } from '../sprache/texte';
+import { Anhangsuche } from './anhangsuche';
 
 type Versandangaben = components['schemas']['Versandangaben'];
 
@@ -31,28 +32,35 @@ export function versandangaben(
 /** Die Felder einer E-Mail, für `app-formular`. */
 @Component({
   selector: 'app-versandfelder',
-  imports: [Eingabe, Knopf, RouterLink],
+  imports: [Anhangsuche, Eingabe, Knopf, RouterLink],
   template: `
-    @if (postfaecher.error(); as fehler) {
-      <p role="alert">{{ t(fehlertext(fehler)) }}</p>
+    @if (festeAdresse()) {
+      <p>
+        {{ t('versand.von') }} <bdi>{{ festeAdresse() }}</bdi>
+        <input type="hidden" name="postfach" [value]="postfach()" />
+      </p>
+    } @else {
+      @if (postfaecher.error(); as fehler) {
+        <p role="alert">{{ t(fehlertext(fehler)) }}</p>
+      }
+      @if (postfaecher.hasValue() && !erlaubte().length) {
+        <p class="hinweis">{{ t('versand.keinPostfach') }}</p>
+        <a routerLink="/quellen">{{ t('versand.zuQuellen') }}</a>
+      }
+      <label class="feld">
+        {{ t('versand.absender') }}
+        <select name="postfach" required>
+          @if (!gewaehlt()) {
+            <option value="">{{ t('versand.absender.waehlen') }}</option>
+          }
+          @for (eines of erlaubte(); track eines.id) {
+            <option [value]="eines.id" [selected]="eines.id === gewaehlt()">
+              {{ eines.adresse }}
+            </option>
+          }
+        </select>
+      </label>
     }
-    @if (postfaecher.hasValue() && !erlaubte().length) {
-      <p class="hinweis">{{ t('versand.keinPostfach') }}</p>
-      <a routerLink="/quellen">{{ t('versand.zuQuellen') }}</a>
-    }
-    <label class="feld">
-      {{ t('versand.absender') }}
-      <select name="postfach" required>
-        @if (!gewaehlt()) {
-          <option value="">{{ t('versand.absender.waehlen') }}</option>
-        }
-        @for (eines of erlaubte(); track eines.id) {
-          <option [value]="eines.id" [selected]="eines.id === gewaehlt()">
-            {{ eines.adresse }}
-          </option>
-        }
-      </select>
-    </label>
     <app-eingabe
       [titel]="t('versand.empfaenger')"
       feld="empfaenger"
@@ -76,6 +84,7 @@ export function versandangaben(
         maxlength="50000"
         dir="auto"
         [value]="text()"
+        (input)="text.set($any($event.target).value)"
       ></textarea>
     </label>
     <div class="feld" role="group" [attr.aria-label]="t('versand.anhang')">
@@ -100,6 +109,7 @@ export function versandangaben(
         <span class="neben">{{ t('versand.ohneAnhang') }}</span>
       }
     </div>
+    <app-anhangsuche [vorhandene]="anhaenge()" (gewaehlt)="haengeAn($event)" />
   `,
   styleUrl: './versandfelder.css',
 })
@@ -110,10 +120,14 @@ export class Versandfelder {
   readonly postfach = input('');
   readonly empfaenger = input('');
   readonly betreff = input('');
-  readonly text = input('');
+  readonly text = model('');
+  /** Bei einer Antwort steht fest, von wo sie hinausgeht. Dann ist nichts zu wählen. */
+  readonly festeAdresse = input('');
   readonly anhaenge = model.required<readonly Anhang[]>();
 
-  protected readonly postfaecher = lies('/api/postfaecher');
+  protected readonly postfaecher = lies('/api/postfaecher', () =>
+    this.festeAdresse() ? undefined : {},
+  );
   protected readonly erlaubte = computed(() =>
     this.postfaecher.hasValue()
       ? this.postfaecher.value().postfaecher.filter(({ senden }) => senden)
@@ -127,6 +141,10 @@ export class Versandfelder {
       (erlaubte.length === 1 ? erlaubte[0] : undefined)
     )?.id;
   });
+
+  protected haengeAn(anhang: Anhang) {
+    this.anhaenge.update((alle) => [...alle, anhang]);
+  }
 
   protected entferne(anhang: Anhang) {
     this.anhaenge.update((alle) => alle.filter((einer) => einer !== anhang));

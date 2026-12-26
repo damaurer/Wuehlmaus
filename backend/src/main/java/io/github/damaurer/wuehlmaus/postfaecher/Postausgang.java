@@ -74,14 +74,6 @@ public class Postausgang {
                         """).params(postfach, ich).query(Absender.class).optional();
     }
 
-    /** Woher eine eigene E-Mail kam. Leer, wenn es sie nicht gibt oder kein Absender darin steht. */
-    public Optional<String> absenderDerNachricht(UUID ich, UUID email) {
-        return jdbc.sql("select adresse from email where id = ? and person_id = ? and adresse is not null")
-                .params(email, ich)
-                .query(String.class)
-                .optional();
-    }
-
     /** Ob die Person von dieser Adresse schon einmal eine E-Mail bekommen hat oder es ihre eigene ist. */
     public boolean bekannt(UUID ich, String adresse) {
         return jdbc.sql("""

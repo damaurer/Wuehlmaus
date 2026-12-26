@@ -122,6 +122,7 @@ export class Versandkarte {
       inhalt: {
         ...versandangaben(werte, this.anhaenge()),
         antwortAuf: this.karte.value()?.antwortAuf,
+        ergaenzt: this.karte.value()?.ergaenzt,
       },
     });
     this.bearbeitet.set(false);
@@ -146,7 +147,7 @@ export class Versandkarte {
   /** Eine eigene Karte mit eigener Bestätigung. Die alte bleibt, wie sie ist. */
   protected schreibeNeu(karte: Karte) {
     return this.versuche(async () => {
-      const { postfach, antwortAuf, empfaenger, betreff, text, anhaenge } = karte;
+      const { postfach, antwortAuf, empfaenger, betreff, text, anhaenge, ergaenzt } = karte;
       const { id } = await this.aenderung.sende('post', '/api/versand', {
         inhalt: {
           postfach,
@@ -154,6 +155,7 @@ export class Versandkarte {
           empfaenger,
           betreff,
           text,
+          ergaenzt,
           dokumente: anhaenge.flatMap(({ dokument }) => dokument ?? []),
         },
       });

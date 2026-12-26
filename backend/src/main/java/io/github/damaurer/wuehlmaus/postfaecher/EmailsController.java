@@ -1,5 +1,7 @@
 package io.github.damaurer.wuehlmaus.postfaecher;
 
+import static java.util.stream.Collectors.toSet;
+
 import io.github.damaurer.wuehlmaus.ablage.AblageNichtErreichbar;
 import io.github.damaurer.wuehlmaus.ablage.Ablagepfad;
 import io.github.damaurer.wuehlmaus.ablage.Dateiablage;
@@ -9,12 +11,14 @@ import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente;
 import io.github.damaurer.wuehlmaus.dokumente.Namen;
 import io.github.damaurer.wuehlmaus.personen.Angemeldet;
+import io.github.damaurer.wuehlmaus.postfaecher.Posteingang.Empfangen;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.NoSuchFileException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.core.io.InputStreamResource;
@@ -44,6 +48,7 @@ class EmailsController {
      * @param postfach das eigene Postfach, solange es verbunden ist
      * @param adresse die des Absenders. Fehlt wie {@code postfach}, wenn die Person dazu keine Regel festlegen kann
      * @param absenderEinlesen welche Regel sie für den Absender festgelegt hat
+     * @param beantwortbar ob sie darauf antworten kann, siehe {@link Posteingang}
      */
     record Email(
             UUID id,
@@ -54,17 +59,20 @@ class EmailsController {
             boolean original,
             @Nullable UUID postfach,
             @Nullable String adresse,
-            @Nullable Boolean absenderEinlesen) {}
+            @Nullable Boolean absenderEinlesen,
+            boolean beantwortbar) {}
 
     private record Datei(
             String pfad, long groesse, @Nullable String betreff) {}
 
     private final JdbcClient jdbc;
+    private final Posteingang posteingang;
     private final Dokumente dokumente;
     private final Dateiablage dateiablage;
 
-    EmailsController(JdbcClient jdbc, Dokumente dokumente, Dateiablage dateiablage) {
+    EmailsController(JdbcClient jdbc, Posteingang posteingang, Dokumente dokumente, Dateiablage dateiablage) {
         this.jdbc = jdbc;
+        this.posteingang = posteingang;
         this.dokumente = dokumente;
         this.dateiablage = dateiablage;
     }
@@ -72,6 +80,10 @@ class EmailsController {
     /** Nur die, von denen die Person wissen darf. */
     @GetMapping
     List<Email> alle(@AuthenticationPrincipal Angemeldet ich, @PathVariable long nummer) {
+        UUID dokument = dokumente.finde(ich.id(), nummer).id();
+        Set<UUID> beantwortbare = posteingang.zuDokumenten(ich.id(), List.of(dokument)).stream()
+                .map(Empfangen::id)
+                .collect(toSet());
         return jdbc.sql("""
                         select e.*, e.person_id = :ich and e.pfad is not null as original, q.id as postfach, r.einlesen as regel from email e
                           left join quelle q on q.id = e.postfach_id and q.person_id = :ich and q.getrennt_am is null
@@ -82,7 +94,7 @@ class EmailsController {
                          order by e.gesendet_am desc nulls last, e.id
                         """)
                 .param("ich", ich.id())
-                .param("dokument", dokumente.finde(ich.id(), nummer).id())
+                .param("dokument", dokument)
                 .query((satz, zeile) -> {
                     var am = satz.getObject("gesendet_am", OffsetDateTime.class);
                     UUID postfach = satz.getObject("postfach", UUID.class);
@@ -95,7 +107,8 @@ class EmailsController {
                             satz.getBoolean("original"),
                             postfach,
                             postfach == null ? null : satz.getString("adresse"),
-                            satz.getObject("regel", Boolean.class));
+                            satz.getObject("regel", Boolean.class),
+                            beantwortbare.contains(satz.getObject("id", UUID.class)));
                 })
                 .list();
     }

@@ -4,6 +4,7 @@ import { Component } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, RouterOutlet, provideRouter } from '@angular/router';
 import { routes } from '../app.routes';
+import { Zwischenablage } from '../bausteine/zwischenablage';
 
 const KARTE = '/api/versand/k1';
 const karte = {
@@ -118,6 +119,118 @@ describe('E-Mails verschicken', () => {
     });
     expect(feld('postfach').value).toBe('');
     expect(feld('postfach').required).toBe(true);
+  });
+
+  const antwort = {
+    email: 'e1',
+    postfach: 'p1',
+    postfachAdresse: 'erika@example.org',
+    senden: true,
+    empfaenger: 'amt@example.com',
+    betreff: 'Re: Bescheid',
+    absender: 'Amt',
+    originalBetreff: 'Bescheid',
+    text: 'Bitte antworten Sie.',
+  };
+  const ENTWURF = '/api/emails/e1/entwurf';
+  const fertig = {
+    zustand: 'FERTIG',
+    text: 'Guten Tag,\n\nEs kommt bald. Ich zahle 500 Euro. Meine IBAN ist DE02.\n\nViele Grüße\nErika',
+    ergaenzungen: [
+      { satz: 'Ich zahle 500 Euro.', herkunft: 'E_MAIL' },
+      { satz: 'Meine IBAN ist DE02.', herkunft: 'DOKUMENT', dokument: 7 },
+    ],
+  };
+
+  function schreibe(text: string) {
+    const textfeld = seite().querySelector<HTMLTextAreaElement>('[name=text], #antworttext')!;
+    textfeld.value = text;
+    textfeld.dispatchEvent(new Event('input'));
+    rahmen.detectChanges();
+  }
+
+  it('entwirft gleich, was im Chat beauftragt ist, und zeigt, was dazukam', async () => {
+    await TestBed.inject(Router).navigateByUrl('/versand/antwort?email=e1', {
+      state: { auftrag: 'dass es bald kommt' },
+    });
+    await beantworte('/api/emails/e1/antwort', antwort);
+    const auftrag = http.expectOne({ method: 'POST', url: ENTWURF });
+    expect(auftrag.request.body).toEqual({ auftrag: 'dass es bald kommt' });
+    auftrag.flush({ zustand: 'LAEUFT', text: '', ergaenzungen: [] });
+    await beantworte(ENTWURF, fertig);
+    expect(inhalt()).toContain('Das steht nicht in deinem Auftrag');
+    expect(inhalt()).toContain('Ich zahle 500 Euro.Aus der E-Mail, auf die du antwortest');
+    expect(inhalt()).toContain('Meine IBAN ist DE02.Aus Dokument 7');
+    expect(feld('text').value).toBe(fertig.text);
+    expect(feld('postfach').type).toBe('hidden');
+
+    // Was die Person löscht, muss sie auch nicht mehr prüfen.
+    schreibe(fertig.text.replace(' Meine IBAN ist DE02.', ''));
+    expect(inhalt()).not.toContain('Aus Dokument 7');
+
+    seite().querySelector<HTMLInputElement>('#anhangsuche')!.value = 'Vertrag';
+    await klicke('Suchen');
+    await beantworte('/api/suche?frage=Vertrag&alle=true', {
+      treffer: [
+        { dokument: { nummer: 7, titel: 'Mietvertrag', pfad: 'a.pdf' }, stellen: [] },
+        { dokument: { nummer: 8, titel: 'Nur eine Notiz' }, stellen: [] },
+      ],
+    });
+    expect(inhalt()).not.toContain('Nur eine Notiz');
+    await klicke('Mietvertrag anhängen');
+    expect(knoepfe()).not.toContain('Mietvertrag anhängen');
+
+    await klicke('Weiter zur Vorschau');
+    const anfrage = http.expectOne({ method: 'POST', url: '/api/versand' });
+    expect(anfrage.request.body).toEqual({
+      postfach: 'p1',
+      antwortAuf: 'e1',
+      empfaenger: 'amt@example.com',
+      betreff: 'Re: Bescheid',
+      text: fertig.text.replace(' Meine IBAN ist DE02.', ''),
+      ergaenzt: ['Ich zahle 500 Euro.'],
+      dokumente: [7],
+    });
+    anfrage.flush({ id: 'k1' });
+    await beantworte(KARTE, karte);
+  });
+
+  it('beginnt neu, wenn der Chat daneben zu einer anderen Antwort führt', async () => {
+    await TestBed.inject(Router).navigateByUrl('/versand/antwort?email=e1');
+    await beantworte('/api/emails/e1/antwort', antwort);
+    schreibe('Alter Text');
+    await TestBed.inject(Router).navigateByUrl('/versand/antwort?email=e2', {
+      state: { auftrag: 'dass es passt' },
+    });
+    await beantworte('/api/emails/e2/antwort', { ...antwort, email: 'e2' });
+    expect(feld('text').value).toBe('');
+    http.expectOne({ method: 'POST', url: '/api/emails/e2/entwurf' }).flush({
+      zustand: 'GESCHEITERT',
+      text: '',
+      ergaenzungen: [],
+      hinweis: { schluessel: 'antwort.entwurf.unbrauchbar', werte: {} },
+    });
+    await beruhige();
+    expect(inhalt()).toContain('keinen brauchbaren Entwurf');
+  });
+
+  it('bietet ohne Sendeerlaubnis und LLM nur einen Text zum Kopieren', async () => {
+    await TestBed.inject(Router).navigateByUrl('/versand/antwort?email=e1', {
+      state: { auftrag: 'dass es passt' },
+    });
+    await beantworte('/api/emails/e1/antwort', {
+      ...antwort,
+      senden: false,
+      entwurfHinweis: { schluessel: 'antwort.entwurf.llmNichtEingestellt', werte: {} },
+    });
+    expect(inhalt()).toContain('Einen Entwurf schreibt nur ein eingestelltes LLM');
+    expect(knoepfe()).toEqual([]);
+    schreibe('Es passt.');
+    const kopiere = vi.spyOn(TestBed.inject(Zwischenablage), 'kopiere').mockResolvedValue(true);
+    await klicke('Text kopieren');
+    await beruhige();
+    expect(kopiere).toHaveBeenCalledWith('Es passt.');
+    expect(inhalt()).toContain('Kopiert');
   });
 
   it('zeigt alles, was hinausgeht, und bestätigt genau diese Fassung', async () => {

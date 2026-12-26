@@ -2,6 +2,7 @@ package io.github.damaurer.wuehlmaus.assistent;
 
 import io.github.damaurer.wuehlmaus.api.Text;
 import java.util.Locale;
+import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 /** Stellen der App, zu denen eine Antwort führen kann. Steht kleingeschrieben in der Datenbank. */
@@ -25,6 +26,8 @@ enum Sprungziel {
     QUELLEN(Text.von("sprung.quellen"), "/quellen", null),
     UEBERSPRUNGEN(Text.von("sprung.uebersprungen"), "/quellen/uebersprungen", null),
     POSTAUSGANG(Text.von("sprung.postausgang"), "/versand", null),
+    /** Nur zusammen mit einem {@link Antwortziel} */
+    ANTWORT(Text.von("sprung.antwort"), "/versand/antwort", null),
     EINSTELLUNGEN(Text.von("sprung.einstellungen"), "/einstellungen", null),
     KONTO(Text.von("sprung.konto"), "/einstellungen", "konto"),
     PERSONEN(Text.von("sprung.personen"), "/einstellungen", "personen"),
@@ -39,14 +42,21 @@ enum Sprungziel {
      * @param text Beschriftung des Knopfs
      * @param adresse in der App
      * @param abschnitt dort, als {@code id} im HTML. Fehlt für den Anfang der Seite
+     * @param antwort nur, wenn es zur Antwort auf eine E-Mail geht
      */
     public record Sprung(
-            Text text, String adresse, @Nullable String abschnitt) {}
+            Text text,
+            String adresse,
+            @Nullable String abschnitt,
+            @Nullable Antwortziel antwort) {}
+
+    /** @param auftrag was in der Antwort stehen soll, manchmal leer */
+    public record Antwortziel(UUID email, String auftrag) {}
 
     private final Sprung sprung;
 
     Sprungziel(Text text, String adresse, @Nullable String abschnitt) {
-        this.sprung = new Sprung(text, adresse, abschnitt);
+        this.sprung = new Sprung(text, adresse, abschnitt, null);
     }
 
     Sprung sprung() {
@@ -58,10 +68,10 @@ enum Sprungziel {
     }
 
     /** @return {@code null} auch dann, wenn es die Stelle inzwischen nicht mehr gibt */
-    static @Nullable Sprung aus(@Nullable String gespeichert) {
+    static @Nullable Sprung aus(@Nullable String gespeichert, @Nullable Antwortziel antwort) {
         for (Sprungziel ziel : values()) {
             if (ziel.gespeichert().equals(gespeichert)) {
-                return ziel.sprung;
+                return new Sprung(ziel.sprung.text(), ziel.sprung.adresse(), ziel.sprung.abschnitt(), antwort);
             }
         }
         return null;
