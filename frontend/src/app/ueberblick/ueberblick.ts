@@ -78,6 +78,14 @@ export class Ueberblick {
               adresse: '/ueberblick/konten',
               wer,
             };
+          case 'REGELMAESSIG':
+            return {
+              name: angabe('erwartung.titel'),
+              stand: angabe('ueberblick.regelmaessig', { anzahl }),
+              symbol: 'ueberblick',
+              adresse: '/ueberblick/regelmaessig',
+              wer,
+            };
           case 'ABHEFTEN':
             return {
               name: angabe('abheften.titel'),

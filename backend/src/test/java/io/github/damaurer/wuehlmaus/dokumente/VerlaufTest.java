@@ -388,6 +388,25 @@ class VerlaufTest {
             return new Beispiel(
                     dokument, put("/api/vertraege/" + daten.nummer(dokument) + "/frist"), Map.of("alsFrist", true));
         });
+        beispiele.put("PUT /api/erwartungen/{nummer}", () -> {
+            UUID dokument = erwartetes();
+            return new Beispiel(dokument, put("/api/erwartungen/" + daten.nummer(dokument)), Map.of("erinnern", false));
+        });
+        beispiele.put("PUT /api/erwartungen/{nummer}/entfallen", () -> {
+            UUID dokument = erwartetes();
+            return new Beispiel(
+                    dokument,
+                    put("/api/erwartungen/" + daten.nummer(dokument) + "/entfallen"),
+                    Map.of(
+                            "tag",
+                            LocalDate.now()
+                                    .minusMonths(2)
+                                    .withDayOfMonth(5)
+                                    .plusMonths(1)
+                                    .toString(),
+                            "entfallen",
+                            true));
+        });
         beispiele.put("PUT /api/dokumente/{nummer}/vertrag", () -> {
             UUID dokument = dokument();
             return new Beispiel(
@@ -725,6 +744,20 @@ class VerlaufTest {
                 values (?, 1, 0, 1, 'vertrag', 'x', 'FRIST 1 MONATE JAHRESENDE', 'text')
                 """, dokument);
         daten.aendere("insert into vertragsdokument (dokument_id, zuordnung) values (?, 'eigener')", dokument);
+        return dokument;
+    }
+
+    /** Kam zuletzt vor zwei Monaten. */
+    private UUID erwartetes() {
+        UUID dokument = dokument();
+        daten.aendere("insert into absender (name) values (?)", "Bank " + dokument);
+        daten.aendere("""
+                update dokument set datum = ?, absender_id = (select id from absender where name = ?),
+                                    dokumenttyp_id = (select id from dokumenttyp where name = 'Kontoauszug')
+                 where id = ?
+                """, LocalDate.now().minusMonths(2).withDayOfMonth(5), "Bank " + dokument, dokument);
+        daten.aendere(
+                "insert into erwartung (dokument_id, wunsch, rhythmus) values (?, 'erinnern', 'monat')", dokument);
         return dokument;
     }
 

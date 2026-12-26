@@ -1,0 +1,163 @@
+<app-seite [titel]="t('erwartung.titel')">
+  <p>{{ t('erwartung.erklaerung') }}</p>
+  <app-personenwahl fuerMich="danach" [wer]="wer()" (gewaehlt)="waehlePerson($event)" />
+  <p #gemeldet role="status" tabindex="-1">{{ t(meldung()) }}</p>
+  <div role="alert">
+    @if (fehler(); as grund) {
+      <p class="hinweis">{{ t(grund) }}</p>
+    }
+    @if (liste.error(); as grund) {
+      <p class="hinweis">{{ t(fehlertext(grund)) }}</p>
+    }
+  </div>
+  <p role="status">{{ t(stand()) }}</p>
+
+  @for (gruppe of gruppen(); track gruppe.titel.schluessel) {
+    <section>
+      <h2>{{ t(gruppe.titel) }}</h2>
+      <ng-container
+        [ngTemplateOutlet]="eintraege"
+        [ngTemplateOutletContext]="{ $implicit: gruppe.eintraege }"
+      />
+    </section>
+  }
+
+  @if (liste.hasValue()) {
+    @if (!gruppen().length) {
+      <p class="neben">{{ t('erwartung.woher') }}</p>
+      @if (wer() !== alle) {
+        <button type="button" app-knopf (click)="waehlePerson(alle)">
+          {{ t('erwartung.alleZeigen') }}
+        </button>
+      }
+    }
+    @if (aus().length; as anzahl) {
+      <button
+        type="button"
+        app-knopf
+        [attr.aria-expanded]="ausOffen()"
+        (click)="ausOffen.set(!ausOffen())"
+      >
+        {{ ausOffen() ? t('erwartung.ausVerbergen') : t('erwartung.ausZeigen', { anzahl }) }}
+      </button>
+      @if (ausOffen()) {
+        <ng-container
+          [ngTemplateOutlet]="eintraege"
+          [ngTemplateOutletContext]="{ $implicit: aus() }"
+        />
+      }
+    }
+  }
+</app-seite>
+
+<ng-template #eintraege let-erwartungen>
+  <ul>
+    @for (eine of $any(erwartungen); track eine.dokument.nummer) {
+      <li>
+        <div class="was">
+          <strong
+            ><bdi>{{ name(eine) }}</bdi></strong
+          >
+          <span class="neben">{{ wem(eine) }}</span>
+          <span>{{ t($any(rhythmus)[eine.rhythmus]) }}</span>
+          <a [routerLink]="['/dokumente', eine.dokument.nummer]">
+            {{ t('erwartung.zuletzt', { tag: texte.kalendertag(eine.letztes) }) }}
+          </a>
+          @if (eine.naechstes && !eine.fehlt.length) {
+            <span class="neben">
+              {{ t('erwartung.naechstes', { tag: texte.kalendertag(eine.naechstes) }) }}
+            </span>
+          }
+        </div>
+        @if (eine.fehlt.length) {
+          <ul class="tage">
+            @for (tag of eine.fehlt.slice(0, hoechstens); track tag) {
+              <li>
+                <span class="fehlt">
+                  {{ t('erwartung.fehlt', { tag: texte.kalendertag(tag) }) }}
+                </span>
+                @if (eine.zustand === 'ERWARTET') {
+                  <button
+                    type="button"
+                    app-knopf
+                    [attr.aria-label]="
+                      t('erwartung.fehltNicht.zu', {
+                        name: name(eine),
+                        tag: texte.kalendertag(tag),
+                      })
+                    "
+                    (click)="setzeEntfallen(eine, tag, true)"
+                  >
+                    {{ t('erwartung.fehltNicht') }}
+                  </button>
+                }
+              </li>
+            }
+          </ul>
+          @if (eine.fehlt.length > hoechstens) {
+            <p class="neben">
+              {{ t('erwartung.weitere', { anzahl: eine.fehlt.length - hoechstens }) }}
+            </p>
+          }
+        }
+        @if (eine.entfallen.length) {
+          <details>
+            <summary>{{ t('erwartung.entfallen', { anzahl: eine.entfallen.length }) }}</summary>
+            <ul class="tage">
+              @for (tag of eine.entfallen; track tag) {
+                <li>
+                  <span>{{ t('erwartung.entfallen.tag', { tag: texte.kalendertag(tag) }) }}</span>
+                  <button
+                    type="button"
+                    app-knopf
+                    [attr.aria-label]="
+                      t('erwartung.fehltDoch.zu', {
+                        name: name(eine),
+                        tag: texte.kalendertag(tag),
+                      })
+                    "
+                    (click)="setzeEntfallen(eine, tag, false)"
+                  >
+                    {{ t('erwartung.fehltDoch') }}
+                  </button>
+                </li>
+              }
+            </ul>
+          </details>
+        }
+        <div class="knoepfe">
+          @if (eine.zustand !== 'ERWARTET') {
+            <button
+              type="button"
+              app-knopf
+              [attr.aria-label]="t('erwartung.erinnern.zu', { name: name(eine) })"
+              (click)="erinnere(eine, true)"
+            >
+              {{ t('erwartung.erinnern') }}
+            </button>
+          }
+          @if (eine.zustand === 'VORSCHLAG') {
+            <button
+              type="button"
+              app-knopf
+              [attr.aria-label]="t('erwartung.nichtErinnern.zu', { name: name(eine) })"
+              (click)="erinnere(eine, false)"
+            >
+              {{ t('erwartung.nichtErinnern') }}
+            </button>
+          }
+          @if (eine.zustand === 'ERWARTET') {
+            <button
+              type="button"
+              app-knopf
+              [attr.aria-label]="t('erwartung.kommtNichtMehr.zu', { name: name(eine) })"
+              (click)="erinnere(eine, false)"
+            >
+              {{ t('erwartung.kommtNichtMehr') }}
+            </button>
+          }
+        </div>
+      </li>
+    }
+  </ul>
+</ng-template>

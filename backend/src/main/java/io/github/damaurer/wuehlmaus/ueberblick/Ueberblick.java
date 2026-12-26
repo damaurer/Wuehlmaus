@@ -2,6 +2,8 @@ package io.github.damaurer.wuehlmaus.ueberblick;
 
 import io.github.damaurer.wuehlmaus.dokumente.Abheften;
 import io.github.damaurer.wuehlmaus.dokumente.Vorfilter;
+import io.github.damaurer.wuehlmaus.erwartungen.Erwartungen;
+import io.github.damaurer.wuehlmaus.erwartungen.Erwartungen.Zustand;
 import io.github.damaurer.wuehlmaus.fakten.Fristen;
 import io.github.damaurer.wuehlmaus.fakten.Fristen.Frist;
 import io.github.damaurer.wuehlmaus.fakten.Fristen.Fristart;
@@ -26,6 +28,8 @@ class Ueberblick {
         VERTRAEGE,
         /** Kontoexporte */
         KONTEN,
+        /** Regelmäßige Dokumente, auf die die App achtet oder achten könnte */
+        REGELMAESSIG,
         ABHEFTEN
     }
 
@@ -38,12 +42,19 @@ class Ueberblick {
     private final Fristen fristen;
     private final Vertraege vertraege;
     private final Kontobewegungen kontobewegungen;
+    private final Erwartungen erwartungen;
     private final Abheften abheften;
 
-    Ueberblick(Fristen fristen, Vertraege vertraege, Kontobewegungen kontobewegungen, Abheften abheften) {
+    Ueberblick(
+            Fristen fristen,
+            Vertraege vertraege,
+            Kontobewegungen kontobewegungen,
+            Erwartungen erwartungen,
+            Abheften abheften) {
         this.fristen = fristen;
         this.vertraege = vertraege;
         this.kontobewegungen = kontobewegungen;
+        this.erwartungen = erwartungen;
         this.abheften = abheften;
     }
 
@@ -62,6 +73,11 @@ class Ueberblick {
                                 new Bereich(
                                         Bereichsart.KONTEN,
                                         kontobewegungen.exporte(ich, vorfilter).size()),
+                                new Bereich(
+                                        Bereichsart.REGELMAESSIG,
+                                        erwartungen.liste(ich, vorfilter).stream()
+                                                .filter(eine -> eine.zustand() != Zustand.AUS)
+                                                .count()),
                                 new Bereich(Bereichsart.ABHEFTEN, abheften.anzahl(ich, vorfilter)))
                         .filter(bereich -> bereich.anzahl() > 0)
                         .toList());
