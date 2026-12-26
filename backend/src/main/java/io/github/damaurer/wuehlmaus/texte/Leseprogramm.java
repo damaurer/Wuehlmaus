@@ -1,6 +1,7 @@
 package io.github.damaurer.wuehlmaus.texte;
 
 import ch.qos.logback.classic.LoggerContext;
+import io.github.damaurer.wuehlmaus.texte.Formularinhalt.Feldeintrag;
 import java.io.BufferedOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
@@ -8,6 +9,9 @@ import java.io.EOFException;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.LoggerFactory;
 
 /**
@@ -23,7 +27,14 @@ final class Leseprogramm {
         /** Den Text auf dem Bild einer Seite erkennen. Antwort: {@link Erkennung} */
         ERKENNEN,
         /** Eine Seite zeichnen. Antwort: Länge und JPEG, Länge 0, wenn es nicht geht */
-        ZEIGEN
+        ZEIGEN,
+        /** Die Felder eines Formulars lesen. Antwort: ob es eines ist, dann {@link Formularinhalt} */
+        FORMULAR_LESEN,
+        /**
+         * Eine Kopie mit gefüllten Feldern schreiben. Danach kommen Anzahl und Einträge. Antwort: Länge und Datei, Länge
+         * 0, wenn es nicht geht
+         */
+        FORMULAR_FUELLEN
     }
 
     private Leseprogramm() {}
@@ -35,6 +46,7 @@ final class Leseprogramm {
         ((LoggerContext) LoggerFactory.getILoggerFactory()).stop();
 
         Dateileser leser = new Dateileser();
+        Formularleser formulare = new Formularleser();
         var ein = new DataInputStream(System.in);
         var aus = new DataOutputStream(new BufferedOutputStream(ausgabe));
         while (true) {
@@ -51,15 +63,32 @@ final class Leseprogramm {
             switch (aufgabe) {
                 case LESEN -> leser.lies(datei, name).schreibe(aus);
                 case ERKENNEN -> leser.erkenne(datei, name, seite).schreibe(aus);
-                case ZEIGEN -> {
-                    byte[] jpeg = leser.zeige(datei, name, seite, drehung);
-                    aus.writeInt(jpeg == null ? 0 : jpeg.length);
-                    if (jpeg != null) {
-                        aus.write(jpeg);
+                case ZEIGEN -> antworte(leser.zeige(datei, name, seite, drehung), aus);
+                case FORMULAR_LESEN -> {
+                    Formularinhalt formular = formulare.lies(datei, name);
+                    aus.writeBoolean(formular != null);
+                    if (formular != null) {
+                        formular.schreibe(aus);
                     }
                     aus.flush();
                 }
+                case FORMULAR_FUELLEN -> {
+                    int anzahl = ein.readInt();
+                    List<Feldeintrag> eintraege = new ArrayList<>();
+                    for (int i = 0; i < anzahl; i++) {
+                        eintraege.add(new Feldeintrag(ein.readInt(), ein.readUTF(), ein.readBoolean()));
+                    }
+                    antworte(formulare.fuelle(datei, name, eintraege), aus);
+                }
             }
         }
+    }
+
+    private static void antworte(byte @Nullable [] inhalt, DataOutputStream aus) throws IOException {
+        aus.writeInt(inhalt == null ? 0 : inhalt.length);
+        if (inhalt != null) {
+            aus.write(inhalt);
+        }
+        aus.flush();
     }
 }

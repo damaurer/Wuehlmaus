@@ -604,6 +604,60 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
       await expect(fakt.locator('app-inhaberwahl input')).not.toHaveCount(0);
       await istBenutzbar(page, code, richtung);
 
+      const anschrift = {
+        id: 'f',
+        dokument: 1,
+        art: 'ANSCHRIFT',
+        bezeichnung: 'Anschrift',
+        wert: 'Musterstraße 5, 12345 Musterstadt',
+        personen: ['Prüfung'],
+        gemeinsam: false,
+        fremd: false,
+        zugeordnet: true,
+        vomBild: true,
+        pruefung: 'OFFEN',
+        seite: 1,
+        anfang: 0,
+        ende: 5,
+      };
+      const feld = { art: 'TEXT', beschriftung: 'Anschrift der antragstellenden Person' };
+      const formular = {
+        lage: 'BEREIT',
+        llmFehlt: false,
+        fuerMich: true,
+        betroffene: ['Prüfung'],
+        frist: '2027-02-15',
+        unvollstaendig: true,
+        felder: [
+          {
+            ...feld,
+            nr: 1,
+            wert: {
+              wert: anschrift.wert,
+              quelle: 'DOKUMENT',
+              fakt: anschrift,
+              hinweis: { schluessel: 'formular.pruefen', werte: {} },
+              pruefen: true,
+            },
+          },
+          { ...feld, nr: 2, wert: { wert: 'Prüfung', quelle: 'KONTO', pruefen: false } },
+          { ...feld, nr: 3, grund: 'FEHLT' },
+          { ...feld, nr: 4, grund: 'NAME_UNKLAR' },
+        ],
+      };
+      const abschnitt = page.locator('app-formular-abschnitt');
+      for (const json of [formular, { ...formular, fuerMich: false, felder: [] }]) {
+        await page.route('**/api/dokumente/*/formular', (route) => route.fulfill({ json }));
+        await page.reload();
+        await expect(abschnitt.locator('h2')).toBeVisible();
+        if (json.fuerMich) {
+          await abschnitt.locator('summary').click();
+          await expect(abschnitt.locator('details li').last()).toBeVisible();
+        }
+        await istBenutzbar(page, code, richtung);
+        await page.unrouteAll();
+      }
+
       await page.goto('/gibt-es-nicht');
       await istBenutzbar(page, code, richtung);
       await page.goto('/dokumente/einlesen');

@@ -20,6 +20,7 @@ import { OriginalAbschnitt } from './original-abschnitt';
 import { Rechnungsabgleich } from './rechnungsabgleich';
 import { Texte, angabe } from '../sprache/texte';
 import { Umzuege } from './umzuege';
+import { FormularAbschnitt } from './formular-abschnitt';
 import { KontoexportAbschnitt } from './kontoexport-abschnitt';
 import { VertragAbschnitt } from './vertrag-abschnitt';
 import { VersandAbschnitt } from '../versand/versand-abschnitt';
@@ -79,6 +80,7 @@ const FAKTEN_ZUERST = 6;
     Seite,
     Umzuege,
     Verlaufsliste,
+    FormularAbschnitt,
     KontoexportAbschnitt,
     VersandAbschnitt,
     VertragAbschnitt,

@@ -405,6 +405,7 @@ Jedes Paket direkt unter `io.github.damaurer.wuehlmaus` ist ein Modul. Wofür es
 | `vertraege`        | [Verträge](#verträge) aus den Dokumenten zusammentragen, Kosten und Kündigungstag ausrechnen, eigene Angaben dazu                                                                                                                                                                                                                         |
 | `zahlungen`        | [Rechnungen bezahlen](#rechnungen-bezahlen): Angaben zusammentragen, Konto vergleichen, GiroCode                                                                                                                                                                                                                                          |
 | `kontobewegungen`  | [Kontobewegungen](#kontobewegungen): Kontoexporte einlesen, doppelte Buchungen erkennen, Rechnungen als bezahlt abhaken                                                                                                                                                                                                                   |
+| `formulare`        | [Formulare](#formulare): Felder zuordnen, mit den eigenen Angaben füllen, als Kopie speichern                                                                                                                                                                                                                                             |
 | `erwartungen`      | [Regelmäßige Dokumente](#regelmäßige-dokumente): Reihen erkennen und melden, was ausbleibt                                                                                                                                                                                                                                                |
 | `stammdaten`       | [Meine Angaben](#meine-angaben): Anschrift, Geburtsdatum und Nummern je Person mit Verlauf, Vorschläge aus Dokumenten                                                                                                                                                                                                                     |
 | `ueberblick`       | Der [Überblick](#überblick): die nächsten Fristen und die Bereiche, in denen etwas offen ist                                                                                                                                                                                                                                              |
@@ -1468,6 +1469,37 @@ Spricht etwas gegen den Wert, nennt `hinweis` den Grund und `andere` die Alterna
 | `WIDERSPRUCH`      | Ein anderer kommt noch vor, seit es den geltenden gibt, und zuletzt höchstens 180 Tage vor ihm. Ebenso ein Dokument ohne Datum, solange nichts bestätigt ist |
 | `GEWECHSELT`       | Der Wert gilt seit weniger als 90 Tagen, davor galt ein anderer                                                                                              |
 
+## Formulare
+
+Hat ein Dokument Felder zum Ausfüllen, trägt die Wühlmaus darin ein, was sie von der Person sicher weiß. Das Ergebnis ist eine Kopie, das Original bleibt, wie es ist. Erkannt werden PDF mit Formularfeldern (AcroForm) und Word-Dateien und -Vorlagen mit Steuerelementen oder älteren Formularfeldern. PDF, die nur ein XFA-Formular enthalten, und Formulare ohne Felder gehören nicht dazu.
+
+1. **Lesen:** `Formularleser` in `texte` läuft wie jedes Lesen in einem eigenen Prozess. Er sucht die Felder und zu jedem die Beschriftung und stellt den Text samt Marken wie `[Feld 7: IBAN]` zusammen. Der Auftrag `formular_lesen` speichert beides in `formular` und `formularfeld`.
+2. **Zuordnen:** `Feldpruefung.vermute` leitet mit festen Regeln aus Beschriftung und Überschrift ab, was in ein Feld gehört (`Formularangabe`). Das LLM sagt im Auftrag `formular_zuordnen` zu diesen Feldern nur, um wen es geht: die Person selbst, jemand anderen oder niemanden. Danach nimmt `Feldpruefung.entscheide` heraus, was mehrdeutig ist.
+3. **Ansehen:** `Formularansichten` setzt bei jedem Aufruf die Angaben der Person ein, die gerade fragt. Gespeichert werden sie nirgends, so stimmen sie auch nach einem Umzug noch.
+4. **Speichern:** `Formulardateien.fuelle` schreibt die Werte in eine Kopie. Sie bleibt bearbeitbar.
+
+- **Lieber leer als falsch:** Kästchen, Auswahllisten, Unterschrift, „Ort, Datum“, Kontoinhaber, alte und neue Anschrift und alles Unbekannte bleiben leer. Die Ansicht nennt zu jedem Feld den Grund (`Leergrund`). Was im Original schon eingetragen ist, bleibt stehen.
+- **Kein Wert ohne Herkunft:** Werte kommen nie vom LLM, sondern wörtlich aus dem Namen des Kontos, aus [Meine Angaben](#meine-angaben) oder aus einem Dokument. Welcher gilt, entscheidet [`AktuelleAngaben`](#welcher-wert-gilt). Kunden- und Vertragsnummern gelten nur, wenn sie aus einem Dokument desselben Absenders stammen und es dort genau eine gibt.
+- **Gelb in der Kopie** sind Werte, die von einem Bild abgelesen und noch ungeprüft sind oder zu denen es einen Hinweis gibt. Nach dem Bestätigen ist nur noch gelb, wozu es einen Hinweis gibt.
+- **Namen** teilt die App nur, wenn der des Kontos aus genau zwei Wörtern besteht. Besteht er nur aus einem, bleibt das Feld leer.
+- **Wen es betrifft:** den Besitzer des Dokuments, sonst die [Verantwortlichen](#verantwortliche). Andere sehen, wen es betrifft, und können es ausdrücklich mit ihren eigenen Angaben ausfüllen (`trotzdem`). Die Angaben anderer bekommt niemand zu sehen.
+- **Nicht zu füllen** sind unterschriebene PDF und solche, deren Schutz das Ausfüllen verbietet.
+- **Ohne LLM** wartet die Zuordnung. Das Ersatzmodell springt nicht ein.
+- **Neue Beschriftung:** ein Muster in `Feldpruefung` ergänzen und ein Beispiel in `FeldpruefungTest`. Danach [messen](#formulare-messen).
+
+| Adresse unter `/api`                     | Zweck                                                          |
+| ---------------------------------------- | -------------------------------------------------------------- |
+| `GET /dokumente/{nummer}/formular`       | Lage, Frist, gefüllte Felder mit Herkunft und offene mit Grund |
+| `GET /dokumente/{nummer}/formular/datei` | Die gefüllte Kopie zum Speichern                               |
+
+### Formulare messen
+
+`FormulargueteLauf` legt einem echten LLM die erfundenen Formulare aus `backend/src/test/resources/formulare/messung.txt` vor und schreibt `formulare.md` nach `backend/target/testsatz/<Modell>`. Ergebnisse stehen in [messungen/formulare.md](messungen/formulare.md).
+
+```sh
+WUEHLMAUS_TEST_LLM='http://localhost:11434/v1 qwen3:0.6b' ./mvnw test -Dtest=FormulargueteLauf
+```
+
 ## Hintergrundarbeit
 
 Was länger dauert oder einen Neustart überstehen muss, läuft als Auftrag aus der Tabelle `auftrag`. Eine Art von Aufträgen ist eine Bean vom Typ `Auftragsart`, eingestellt wird mit `Auftraege.stelleEin` in `Zugriff.alsDienst`:
@@ -1546,11 +1578,11 @@ Aus dem Chat ändert sich nur etwas über eine Bestätigungskarte. `Aktionen` sp
 
 So gut wie alles, was die App kann, soll auch per Nachricht gehen. Der `Funktionskatalog` prüft jede Nachricht, bevor die App in Dokumenten sucht. Passt eine `Chatfunktion`, antwortet die App selbst, sonst wird daraus eine Frage an die Dokumente:
 
-| Art        | Darf                                                               | Beispiele                                                                                                                                                                                                                                         |
-| ---------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Lesen`    | Text und Dokumente zeigen                                          | `DokumentZeigen`, `EinlesestandZeigen`, `QuellenZeigen`, `NeuesZeigen`, `SichtbarkeitZeigen`, `PapierortZeigen`, `AbzuheftendesZeigen`, `FristenZeigen`, `ZahlungZeigen`, `AusgabenZeigen`, `VertraegeZeigen`, `FehlendesZeigen`, `AngabenZeigen` |
-| `Aendern`  | nur eine [Bestätigungskarte](#änderungen-aus-dem-chat) vorbereiten | `Umbenennen`, `VerschiebenImChat`, `NotizAnlegen`, `NotizBearbeiten`, `ZuruecklegenImChat`, `AngabePruefen`, `NummerUmhaengen`, `BeschraenkenImChat`, `AbheftenImChat`, `BezahltImChat`, `QuelleSchalten`, `AngabeEintragen`                      |
-| `Springen` | nur an eine Stelle der App führen (`Sprungziel`)                   | `EinstellungenOeffnen`                                                                                                                                                                                                                            |
+| Art        | Darf                                                               | Beispiele                                                                                                                                                                                                                                                           |
+| ---------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Lesen`    | Text und Dokumente zeigen                                          | `DokumentZeigen`, `EinlesestandZeigen`, `QuellenZeigen`, `NeuesZeigen`, `SichtbarkeitZeigen`, `PapierortZeigen`, `AbzuheftendesZeigen`, `FristenZeigen`, `ZahlungZeigen`, `AusgabenZeigen`, `VertraegeZeigen`, `FehlendesZeigen`, `AngabenZeigen`, `FormularZeigen` |
+| `Aendern`  | nur eine [Bestätigungskarte](#änderungen-aus-dem-chat) vorbereiten | `Umbenennen`, `VerschiebenImChat`, `NotizAnlegen`, `NotizBearbeiten`, `ZuruecklegenImChat`, `AngabePruefen`, `NummerUmhaengen`, `BeschraenkenImChat`, `AbheftenImChat`, `BezahltImChat`, `QuelleSchalten`, `AngabeEintragen`                                        |
+| `Springen` | nur an eine Stelle der App führen (`Sprungziel`)                   | `EinstellungenOeffnen`                                                                                                                                                                                                                                              |
 
 - **Nur als Sprung** gibt es alles Heikle: Zugangsdaten, Konten und Gruppen, Verantwortliche, Wechsel der Ablage, Sicherung zurückspielen. Endgültiges Löschen gibt es im Chat gar nicht, nur den Weg in den [Papierkorb](#papierkorb).
 - **Neue Funktion:** eine Bean im Modul `assistent`, die `Lesen`, `Aendern` oder `Springen` umsetzt. Mehr ist nicht nötig. Was sie sagt, ist ein `Text`. `FunktionskatalogTest` prüft von selbst, dass ihre `beispiele()` genau sie meinen und dass sie keine Frage des Testsatzes für sich hält. Was sie tut, steht wie sonst im Modul, dem es gehört.
