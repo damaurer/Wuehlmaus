@@ -674,10 +674,21 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
         loeschbar: true,
       };
       const erledigt = { person: 'Prüfung', am: '2026-12-26' };
+      const papier = {
+        ...formular,
+        ohneFelder: true,
+        unsicher: false,
+        felder: [
+          { ...formular.felder[0], verschoben: true },
+          { ...formular.felder[1], nr: 1001, beschriftung: '', eigenes: true },
+          { ...formular.felder[1], nr: 3, lage: undefined },
+        ],
+      };
       const amDokument = new URL(page.url()).pathname;
       for (const json of [
         formular,
-        { ...formular, ohneFelder: true, unsicher: true },
+        papier,
+        { ...papier, unsicher: true },
         { ...formular, fuerMich: false, felder: [] },
         { ...formular, erledigt, fassungen: [fassung] },
       ]) {
@@ -689,6 +700,9 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
         if (json === formular) {
           await page.locator('app-formular-feld').nth(1).locator('button').first().click();
           await expect(page.locator('app-formular-feld form')).toBeVisible();
+        } else if (json === papier) {
+          await page.locator('.ansicht > .gruppe button').click();
+          await expect(page.locator('app-formular-schieber')).toBeVisible();
         } else {
           await expect(page.locator('.felder button').first()).toBeVisible();
         }
