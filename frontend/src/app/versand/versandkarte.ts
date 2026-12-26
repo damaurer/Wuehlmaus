@@ -7,6 +7,7 @@ import {
   Injector,
   afterNextRender,
   computed,
+  effect,
   inject,
   signal,
   viewChild,
@@ -64,6 +65,8 @@ export class Versandkarte {
   protected readonly fehler = signal<Angabe | undefined>(undefined);
   private readonly laeuft = signal(false);
   private sucheBis = 0;
+  /** Die Karte, auf der die Person zuletzt etwas getan hat. */
+  private gemeldetZu?: Karte;
   private readonly stand = viewChild.required<ElementRef<HTMLElement>>('stand');
 
   constructor() {
@@ -73,6 +76,12 @@ export class Versandkarte {
       }
     }, TAKT);
     inject(DestroyRef).onDestroy(() => clearInterval(uhr));
+    // Was gerade noch lief, ist vorbei: Jetzt genügt der Stand.
+    effect(() => {
+      if (this.karte.hasValue() && this.karte.value() !== this.gemeldetZu && !this.tutSichEtwas()) {
+        this.meldung.set(undefined);
+      }
+    });
   }
 
   private tutSichEtwas() {
@@ -171,6 +180,7 @@ export class Versandkarte {
   }
 
   private melde(meldung: Angabe | undefined) {
+    this.gemeldetZu = this.karte.value();
     this.meldung.set(meldung);
     // Der Knopf, der gerade den Fokus hatte, verschwindet gleich.
     afterNextRender(() => this.stand().nativeElement.focus(), { injector: this.injector });

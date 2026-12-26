@@ -15,7 +15,7 @@ type Sendeangaben = components['schemas']['Sendeangaben'];
   selector: 'app-postfach-senden',
   imports: [Eingabe, Formular, Knopf],
   template: `
-    <label class="haken">
+    <label class="schalter">
       <input
         #schalter
         type="checkbox"
@@ -84,7 +84,16 @@ type Sendeangaben = components['schemas']['Sendeangaben'];
       </form>
     }
   `,
-  styleUrls: ['./postfach-formular.css', './postfach-abschnitt.css'],
+  styleUrls: ['./postfach-formular.css', './postfach-abschnitt.css', './schalter.css'],
+  styles: `
+    .schalter {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: var(--bedienhoehe);
+      cursor: pointer;
+    }
+  `,
 })
 export class PostfachSenden {
   protected readonly t = inject(Texte).t;

@@ -1,6 +1,15 @@
 <app-seite [titel]="t('versand.pruefen')">
   <a aktionen app-knopf routerLink="/versand">{{ t('versand.zuPostausgang') }}</a>
-  <p #stand role="status" tabindex="-1">{{ t(meldung()) }}</p>
+  <p #stand class="stand" role="status" tabindex="-1">
+    @if (karte.hasValue()) {
+      <span class="zustand" [class.auffaellig]="istAuffaellig(karte.value())">{{
+        t(zustandstext(karte.value()))
+      }}</span>
+    }
+    @if (meldung()) {
+      <span>{{ t(meldung()) }}</span>
+    }
+  </p>
   <div role="alert">
     @if (fehler()) {
       <p class="hinweis">{{ t(fehler()) }}</p>
@@ -15,11 +24,6 @@
   @if (karte.hasValue()) {
     @let wert = karte.value();
     <section>
-      <p>
-        <span class="zustand" [class.auffaellig]="istAuffaellig(wert)">{{
-          t(zustandstext(wert))
-        }}</span>
-      </p>
       @switch (wert.zustand) {
         @case ('OFFEN') {
           @if (wert.fehler) {

@@ -137,7 +137,7 @@ describe('E-Mails verschicken', () => {
     expect(anfrage.request.body).toEqual({ pruefwert: 'abc' });
     anfrage.flush(null);
     await beantworte(KARTE, { ...karte, zustand: 'WARTET' });
-    expect(inhalt()).toContain('Geht gleich hinaus');
+    expect(inhalt()).toContain('Geht gleich hinausBestätigt.');
     expect(knoepfe()).toEqual([]);
   });
 
@@ -177,6 +177,7 @@ describe('E-Mails verschicken', () => {
     http.expectOne({ method: 'POST', url: `${KARTE}/suche` }).flush(null);
     await beantworte(KARTE, { ...karte, zustand: 'GESENDET', kopie: true });
     expect(inhalt()).toContain('Eine Kopie liegt in deinem Postfach');
+    expect(seite().querySelector('[role=status]')?.textContent?.trim()).toBe('Verschickt');
     expect(knoepfe()).toEqual([]);
   });
 

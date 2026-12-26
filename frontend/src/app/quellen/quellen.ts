@@ -60,7 +60,7 @@ const ABGESCHALTET: Partial<Record<Quelle['art'], Schluessel>> = {
     Seite,
   ],
   templateUrl: './quellen.html',
-  styleUrl: './quellen.css',
+  styleUrls: ['./quellen.css', './schalter.css'],
 })
 export class Quellen {
   private readonly texte = inject(Texte);
