@@ -6070,7 +6070,7 @@
           },
           "herkunft" : {
             "type" : "string",
-            "enum" : [ "DOKUMENT", "E_MAIL", "FREI" ]
+            "enum" : [ "DOKUMENT", "ANGABEN", "E_MAIL", "FREI" ]
           },
           "satz" : {
             "type" : "string"

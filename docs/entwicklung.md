@@ -869,7 +869,7 @@ Was schon vor dem Verbinden im Postfach lag, kommt in Schüben, von neu nach alt
 - **Im richtigen Verlauf** landet sie durch die Kopfzeilen `In-Reply-To` und `References` und den Betreff (`Antwortbetreff`). Message-ID, Verweise, `Reply-To` und die ersten 20.000 Zeichen Text liest der Abholer. Sie stehen in `email_inhalt`, zu sehen nur für die Person, der das Postfach gehört, und verschwinden mit der Originalnachricht. In E-Mails, die vor V58 kamen, fehlt der Text.
 - **Den Entwurf** schreibt das eingestellte LLM (`Antwortentwurf`), nie das Ersatzmodell. Er entsteht im Hintergrund und nur im Arbeitsspeicher, je Person einer. Das LLM liefert einzelne Sätze, Anrede und Gruß ergänzt die App. Ohne LLM schreibt die Person selbst, ohne Sendeerlaubnis kopiert sie den Text.
 - **Was in der E-Mail steht, kann das LLM zu Zusagen verleiten.** Verhindern lässt sich das nicht sicher, deshalb vergleicht `Entwurfspruefung` jeden Satz mit dem Auftrag, ohne LLM. Enthält er ein Wort oder eine Zahl mehr, steht er unter „Das steht nicht in deinem Auftrag“, mit seiner Herkunft. Auf der Versandkarte wird daraus eine Warnung, solange der Satz unverändert im Text steht. Sie meldet lieber zu viel. Vertauschte Rollen („ich zahle“ statt „Sie zahlen“) erkennt sie nicht.
-- **Nummern aus Dokumenten** bekommt das LLM nur, wenn die Person sie im Auftrag nennt („meine IBAN“), nie weil die E-Mail danach fragt. Kundennummern und Ähnliches kommen nur aus Dokumenten desselben Absenders. Gibt es mehrere Werte, trägt die Person ihn selbst ein.
+- **Nummern aus Dokumenten** bekommt das LLM nur, wenn die Person sie im Auftrag nennt („meine IBAN“), nie weil die E-Mail danach fragt. Kundennummern und Ähnliches kommen nur aus Dokumenten desselben Absenders. Bei der eigenen IBAN, Steuernummer und Ähnlichem gilt [dieselbe Regel wie in Formularen](#welcher-wert-gilt), ihr Hinweis steht beim Entwurf. Gibt es sonst mehrere Werte, trägt die Person ihn selbst ein.
 - **Der Auftrag aus dem Chat** steht nicht in der Adresse der Seite, sonst läge er im Verlauf des Browsers und im Protokoll des Servers.
 
 | Adresse unter `/api`        | Zweck                                               |
@@ -1438,7 +1438,7 @@ Unter „Einstellungen“, „Meine Angaben“ steht je Person, was Formulare un
 - **Nicht aus Dokumenten** kommen Geburtsort, Telefonnummer und E-Mail-Adresse. Dort lässt sich ohne LLM nicht sicher sagen, wem sie gehören.
 - **Name des Kontos:** `Personenangaben` vergleicht mit dem Namen, der beim Konto steht. Heißt es nur „Anna“, passt auch eine andere Anna. Deshalb bestätigt immer die Person. Wer später ein Konto bekommt, bekommt Vorschläge nur aus Dokumenten, die danach gelesen werden.
 - **Tempo:** Gehören einer Person 20.000 Dokumente mit je einer Anschrift und einer IBAN, dauert ein Aufruf auf dem Entwicklungsrechner rund eine halbe Sekunde.
-- **Im Chat:** „Meine neue Anschrift ist …“ bereitet eine [Bestätigungskarte](#änderungen-aus-dem-chat) vor (`AngabeEintragen`, `Angabeneintrag`), „Zeig mir meine Angaben“ zeigt sie (`AngabenZeigen`). Fragen nach Nummern beantwortet der Assistent weiter [aus den Fakten](#sofort-aus-den-fakten).
+- **Im Chat:** „Meine neue Anschrift ist …“ bereitet eine [Bestätigungskarte](#änderungen-aus-dem-chat) vor (`AngabeEintragen`, `Angabeneintrag`), „Zeig mir meine Angaben“ zeigt sie (`AngabenZeigen`). Was davon heute gilt, sagt [Welcher Wert gilt](#welcher-wert-gilt).
 
 | Adresse unter `/api`           | Zweck                                                          |
 | ------------------------------ | -------------------------------------------------------------- |
@@ -1446,6 +1446,27 @@ Unter „Einstellungen“, „Meine Angaben“ steht je Person, was Formulare un
 | `POST /stammdaten`             | Neuen Wert eintragen, der bisherige bleibt als früherer stehen |
 | `POST /stammdaten/vorschlaege` | Vorschlag übernehmen oder ablehnen                             |
 | `DELETE /stammdaten/{id}`      | Einen Eintrag entfernen, auch einen früheren                   |
+
+### Welcher Wert gilt
+
+`AktuelleAngaben.zu(person, art)` entscheidet für Formulare, Chat und Schreiben gleich, welcher Wert heute gilt. Dafür vergleicht es die eigenen Angaben mit allen passenden [Fakten](#fakten). Gespeichert wird nichts. Es muss im Namen der betroffenen Person laufen (`Zugriff.alsPerson`), auch in Hintergrundarbeit: Es zählt nur, was sie sehen darf.
+
+- **Der jüngste gültige Wert gewinnt.** Bei Dokumenten zählt der späteste Tag, für den eines ihn nennt (`gilt_ab`), nie der Tag des Einlesens. Eine eigene Angabe zählt ab dem Tag des Eintrags. Ein neueres Dokument schlägt sie also, auch ohne dass die Person schon zugestimmt hat. Steht der Tag eines Dokuments nicht fest, zählt es nur, wenn es sonst nichts gibt.
+- **Angekündigtes** gilt ab seinem Stichtag. Bis dahin zählen auch neuere Dokumente nicht, die den Wert ohne diesen Tag nennen.
+- **Abgelaufenes** gilt nicht, auch wenn es noch jemand nennt. Dann gilt der nächstältere Wert aus einem Dokument, nur bei Ausweisen nicht: Der ältere ist erst recht abgelaufen.
+- **Kommt nicht infrage:** Abgelehntes, frühere eigene Werte, Nummern mit falscher Prüfziffer und alles, was nicht so aussieht wie eine solche Angabe.
+- **Bleibt immer gleich** (Geburtsdatum, Steuer-ID und so weiter): Hier schlägt kein Dokument die eigene Angabe.
+- **Verlesen:** Unterscheidet sich ein von einem Bild abgelesener Wert höchstens in zwei Zeichen von einem sicheren, gewinnt er nicht. Ist er neuer, steht er im Hinweis.
+- **Gleichstand:** Bei demselben Tag gewinnt die eigene Angabe, dann der sicher gelesene Wert.
+
+Spricht etwas gegen den Wert, nennt `hinweis` den Grund und `andere` die Alternative. `hinweistext()` macht daraus einen Satz:
+
+| Hinweis            | Wann                                                                                                                                                         |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ABGELAUFEN`       | Es gilt keiner mehr, oder ein neuerer ist abgelaufen                                                                                                         |
+| `NEUER_ALS_ANGABE` | Der Wert steht in einem neueren Dokument, die Person hat einen anderen angegeben                                                                             |
+| `WIDERSPRUCH`      | Ein anderer kommt noch vor, seit es den geltenden gibt, und zuletzt höchstens 180 Tage vor ihm. Ebenso ein Dokument ohne Datum, solange nichts bestätigt ist |
+| `GEWECHSELT`       | Der Wert gilt seit weniger als 90 Tagen, davor galt ein anderer                                                                                              |
 
 ## Hintergrundarbeit
 
@@ -1571,6 +1592,7 @@ So gut wie alles, was die App kann, soll auch per Nachricht gehen. Der `Funktion
 „Wie lautet meine Steuernummer?“ beantwortet `Sofortantwort` aus den gespeicherten [Fakten](#fakten), ohne Suche und ohne LLM. Der Wert steht da, bevor ein LLM ein Wort geschrieben hätte, und auch, wenn keines erreichbar ist:
 
 - **Wonach sie fragt,** erkennt `Faktfrage`: IBAN, Steuernummer, Steuer-Identifikationsnummer und Nummern, die lange gelten, wie Kunden-, Vertrags- oder Versicherungsnummer, auch „bei den Stadtwerken“. Bleibt ein Wort übrig, das sie nicht kennt, oder steht ein Jahr dabei, ist es eine gewöhnliche Frage. Rechnungsnummern gehören nicht dazu, davon gibt es zu viele.
+- **Die eigene:** Bei „meine IBAN“ und allem, was es auch unter [Meine Angaben](#meine-angaben) gibt, entscheidet [dieselbe Regel wie in Formularen](#welcher-wert-gilt), und ihr Hinweis steht dabei. Fragt jemand nach der Nummer einer anderen Person oder nach „unserer“, zählen nur die Dokumente.
 - **Wessen Nummer** gemeint ist, sagt die [`Fragedeutung`](#nach-wem-gefragt-ist). Findet sich nichts Passendes, geht es mit Suche und LLM weiter.
 - **Ältere Werte** stehen unter „Weitere Angaben“ oder kommen auf „Und die älteren?“.
 - **Gespeichert** ist in `nachricht_fakt` nur, welche Fakten es waren. Wert und Prüfung kommen bei jedem Ansehen frisch aus der Datenbank, eine Berichtigung zeigt sich also auch in alten Gesprächen. Darf die Person ein Dokument nicht mehr sehen, verschwindet die Antwort. Das LLM erfährt die Werte nicht.

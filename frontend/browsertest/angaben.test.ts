@@ -91,6 +91,14 @@ test('eine Anschrift aus einem Dokument übernehmen, im Chat ändern und entfern
   await expect(anschrift).toContainText('Aus dem Dokument');
 
   await page.goto('/assistent');
+  await page.locator('textarea').fill('Wie lautet meine Anschrift?');
+  await page.locator('main form button').last().click();
+  await expect(page.locator('ol p.text').last()).toHaveText(
+    `Anschrift: ${strasse}, 12345 Musterstadt`,
+  );
+  await passtInDieBreite(page);
+
+  await page.goto('/assistent');
   await page.locator('textarea').fill('Meine neue Anschrift ist Neuer Weg 9, 12346 Musterstadt');
   await page.locator('main form button').last().click();
   await page.getByRole('button', { name: 'Ausführen' }).last().click();
@@ -100,6 +108,17 @@ test('eine Anschrift aus einem Dokument übernehmen, im Chat ändern und entfern
   await anschrift.getByText('Frühere Werte (1)').click();
   await expect(anschrift.locator('details')).toContainText(strasse);
   await passtInDieBreite(page);
+
+  // Kurz nach dem Wechsel steht der frühere Wert dabei.
+  await page.goto('/assistent');
+  await page.locator('textarea').fill('Wie lautet meine Anschrift?');
+  await page.locator('main form button').last().click();
+  const antwort = page.locator('ol p.text').last();
+  await expect(antwort).toContainText('Anschrift: Neuer Weg 9, 12346 Musterstadt');
+  await expect(antwort).toContainText('Dieser Wert ist neu, Stand');
+  await expect(antwort).toContainText(strasse);
+  await passtInDieBreite(page);
+  await page.goto('/einstellungen/angaben');
 
   await anschrift.getByRole('button', { name: 'Anschrift ändern' }).click();
   await expect(anschrift.getByLabel('Anschrift', { exact: true })).toBeFocused();

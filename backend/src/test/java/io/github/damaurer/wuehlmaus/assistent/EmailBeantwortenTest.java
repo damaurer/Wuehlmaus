@@ -146,6 +146,28 @@ class EmailBeantwortenTest {
     }
 
     @Test
+    void eigeneAngabenGehenVorUndHinweiseStehenDabei() throws Exception {
+        UUID email = email("Amt <amt@example.com>", "Bescheid", "Nennen Sie uns Ihre Daten.");
+        nummer(erika, "iban", null, "DE89 3704 0044 0532 0130 00", null);
+        daten.aendere("""
+                insert into stammdatum (person_id, art, wert, vergleichswert, gueltig_bis, herkunft)
+                values (?, 'iban', ?, replace(?, ' ', ''), null, 'eingabe'),
+                       (?, 'ausweisnummer', 'L01X00T47', 'L01X00T47', date '2020-02-01', 'eingabe')
+                """, erika, IBAN, IBAN, erika);
+        server.entwurf = json.writeValueAsString(Map.of("saetze", List.of("Meine IBAN ist " + IBAN + ".")));
+
+        Entwurf entwurf = entwirf(email, "Nenne ihnen meine IBAN und meine Ausweisnummer");
+
+        assertThat(server.letzterEntwurf.path("messages").toString())
+                .contains("IBAN: " + IBAN)
+                .doesNotContain("DE89", "L01X00T47");
+        assertThat(entwurf.ergaenzungen())
+                .containsExactly(new Fremdsatz("Meine IBAN ist " + IBAN + ".", Herkunft.ANGABEN, null));
+        assertThat(Deutsch.von(entwurf.hinweis()))
+                .startsWith("Nummer des Personalausweises: „L01X00T47“ ist am 01.02.2020 abgelaufen.");
+    }
+
+    @Test
     void ohneBrauchbareAntwortSagtDieAppWarumEsKeinenEntwurfGibt() throws Exception {
         UUID email = email("Amt <amt@example.com>", "Bescheid", "Text");
         for (String unfug : List.of("Das weiß ich nicht.", "{\"saetze\": []}", "{\"saetze\": 3}", "{\"saetze\"")) {

@@ -6,9 +6,12 @@ import io.github.damaurer.wuehlmaus.fakten.Angabenpruefung;
 import io.github.damaurer.wuehlmaus.fakten.Faktart;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.regex.Pattern;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 
 /** Steht kleingeschrieben in der Datenbank. Die Seite zeigt sie in dieser Reihenfolge. */
@@ -59,6 +62,19 @@ public enum Stammdatenart {
     /** Wie das LLM solche Nummern nennt, siehe {@code Faktenauskunft.Gesucht}. */
     List<String> bezeichnungen() {
         return bezeichnungen;
+    }
+
+    /**
+     * Welche eigene Angabe mit einer Nummer gemeint ist.
+     *
+     * @param bezeichnung nur für {@link Faktart#NUMMER}. „Versicherungsnummer“ allein kann viele meinen
+     */
+    public static Optional<Stammdatenart> zu(Faktart faktart, @Nullable String bezeichnung) {
+        return Arrays.stream(values())
+                .filter(art -> art.faktart == faktart && art.ausDokumenten())
+                .filter(art -> faktart != Faktart.NUMMER
+                        || !"versicherungsnummer".equals(bezeichnung) && art.bezeichnungen.contains(bezeichnung))
+                .findFirst();
     }
 
     /** Orte, Rufnummern und E-Mail-Adressen erkennt die App in Dokumenten nicht als die einer Person. */

@@ -23,6 +23,8 @@ final class Entwurfspruefung {
     enum Herkunft {
         /** Eine Nummer aus einem Dokument, nach der die Person im Auftrag gefragt hat */
         DOKUMENT,
+        /** Wie eben, sie steht aber nur in den eigenen Angaben der Person */
+        ANGABEN,
         /** Alles, was dazukam, steht auch in der beantworteten E-Mail */
         E_MAIL,
         /** Vom Modell */
@@ -37,8 +39,8 @@ final class Entwurfspruefung {
     record Fremdsatz(
             String satz, Herkunft herkunft, @Nullable Long dokument) {}
 
-    /** @param dokument in dem sie steht */
-    record Angabe(String wert, long dokument) {}
+    /** @param dokument in dem sie steht. Fehlt, wenn die Person sie selbst angegeben hat */
+    record Angabe(String wert, @Nullable Long dokument) {}
 
     /** Ohne eigene Aussage. Alles, was einen Satz enger, weiter oder sicherer macht, fehlt hier mit Absicht. */
     private static final Set<String> OHNE_AUSSAGE = woerter("""
@@ -94,18 +96,21 @@ final class Entwurfspruefung {
         List<Fremdsatz> ergebnis = new ArrayList<>();
         for (String satz : saetze) {
             String rest = satz;
-            Long dokument = null;
+            Angabe eingesetzt = null;
             for (Angabe angabe : angaben) {
                 String danach = ohne(rest, angabe.wert());
                 if (!danach.equals(rest)) {
                     rest = danach;
-                    dokument = angabe.dokument();
+                    eingesetzt = angabe;
                 }
             }
             if (!stammtAus(rest, false)) {
                 ergebnis.add(new Fremdsatz(satz, stammtAus(rest, true) ? Herkunft.E_MAIL : Herkunft.FREI, null));
-            } else if (dokument != null) {
-                ergebnis.add(new Fremdsatz(satz, Herkunft.DOKUMENT, dokument));
+            } else if (eingesetzt != null) {
+                ergebnis.add(new Fremdsatz(
+                        satz,
+                        eingesetzt.dokument() == null ? Herkunft.ANGABEN : Herkunft.DOKUMENT,
+                        eingesetzt.dokument()));
             } else if (verneinungFehlt && !woerterMitAussage(rest).isEmpty()) {
                 ergebnis.add(new Fremdsatz(satz, Herkunft.FREI, null));
             }

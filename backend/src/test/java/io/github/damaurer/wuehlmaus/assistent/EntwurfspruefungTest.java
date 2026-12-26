@@ -55,7 +55,7 @@ class EntwurfspruefungTest {
     @Test
     void nummernAusDokumentenNennenIhreQuelle() {
         var pruefung = new Entwurfspruefung(
-                "Nenne ihnen meine IBAN", EMAIL, List.of(new Angabe("DE02 1203 0000 0000 2020 51", 12)));
+                "Nenne ihnen meine IBAN", EMAIL, List.of(new Angabe("DE02 1203 0000 0000 2020 51", 12L)));
         assertThat(pruefung.pruefe(
                         List.of("Meine IBAN: DE02120300000000202051.", "Meine IBAN: DE02 1203 0000 0000 2020 52.")))
                 .containsExactly(

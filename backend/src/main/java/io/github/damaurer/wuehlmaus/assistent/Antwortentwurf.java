@@ -18,6 +18,10 @@ import io.github.damaurer.wuehlmaus.fakten.Faktenauskunft.Gesucht;
 import io.github.damaurer.wuehlmaus.modelle.Llm;
 import io.github.damaurer.wuehlmaus.modelle.LlmNichtBereit;
 import io.github.damaurer.wuehlmaus.postfaecher.Posteingang.Empfangen;
+import io.github.damaurer.wuehlmaus.stammdaten.AktuelleAngaben;
+import io.github.damaurer.wuehlmaus.stammdaten.AktuelleAngaben.AktuelleAngabe;
+import io.github.damaurer.wuehlmaus.stammdaten.AktuelleAngaben.Angabenwert;
+import io.github.damaurer.wuehlmaus.stammdaten.Stammdatenart;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -117,6 +121,7 @@ class Antwortentwurf {
     private final Llm llm;
     private final Chatvorrang vorrang;
     private final Faktenauskunft fakten;
+    private final AktuelleAngaben angaben;
     private final Dokumente dokumente;
     private final JdbcClient jdbc;
     private final ZoneId zeitzone;
@@ -128,12 +133,14 @@ class Antwortentwurf {
             Llm llm,
             Chatvorrang vorrang,
             Faktenauskunft fakten,
+            AktuelleAngaben angaben,
             Dokumente dokumente,
             JdbcClient jdbc,
             @Value("${wuehlmaus.zeitzone}") ZoneId zeitzone) {
         this.llm = llm;
         this.vorrang = vorrang;
         this.fakten = fakten;
+        this.angaben = angaben;
         this.dokumente = dokumente;
         this.jdbc = jdbc;
         this.zeitzone = zeitzone;
@@ -193,7 +200,30 @@ class Antwortentwurf {
         List<Text> fehlende = new ArrayList<>();
         for (Erbeten erbeten : Faktfrage.erbeten(auftrag)) {
             Faktfrage gefragt = erbeten.frage();
-            List<Fund> funde = passende(ich, email, erbeten);
+            AktuelleAngabe eigene = eigene(ich, erbeten);
+            if (eigene != null && (eigene.gilt() != null || eigene.hinweis() != null)) {
+                Angabenwert gilt = eigene.gilt();
+                if (gilt != null) {
+                    Fund fund = gilt.fund();
+                    nummern.add(new Nummer(
+                            bezeichnung(gefragt),
+                            new Angabe(
+                                    gilt.wert(),
+                                    fund == null ? null : fund.dokument().nummer())));
+                }
+                if (eigene.hinweis() != null) {
+                    fehlende.add(Text.von(
+                            "antwort.entwurf.nummerHinweis",
+                            "was",
+                            eigene.art().text(),
+                            "hinweis",
+                            eigene.hinweistext()));
+                }
+                continue;
+            }
+            // Was laut der Person nicht stimmt, soll auch in keiner E-Mail stehen.
+            List<Fund> funde =
+                    eigene != null && !eigene.abgelehnte().isEmpty() ? List.of() : passende(ich, email, erbeten);
             if (funde.size() == 1) {
                 Fund fund = funde.getFirst();
                 nummern.add(new Nummer(
@@ -246,6 +276,15 @@ class Antwortentwurf {
                         nummern.stream().map(Nummer::angabe).toList()),
                 name,
                 fehlende.stream().reduce(Text::dann).orElse(null));
+    }
+
+    /** Für „meine …“ gilt dieselbe Regel wie in Formularen. Leer, wenn es dazu keine eigene Angabe geben kann. */
+    private @Nullable AktuelleAngabe eigene(UUID ich, Erbeten erbeten) {
+        return erbeten.gemeinsam()
+                ? null
+                : Stammdatenart.zu(erbeten.frage().art(), erbeten.frage().bezeichnung())
+                        .map(art -> angaben.zu(ich, art))
+                        .orElse(null);
     }
 
     /** Kundennummern und Ähnliches nur aus Dokumenten desselben Absenders, sonst bekäme einer die eines anderen. */

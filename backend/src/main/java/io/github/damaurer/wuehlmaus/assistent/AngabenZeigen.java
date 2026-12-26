@@ -3,6 +3,10 @@ package io.github.damaurer.wuehlmaus.assistent;
 import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.assistent.Chatfunktion.Lesen;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Dokument;
+import io.github.damaurer.wuehlmaus.fakten.Faktenauskunft.Fund;
+import io.github.damaurer.wuehlmaus.stammdaten.AktuelleAngaben;
+import io.github.damaurer.wuehlmaus.stammdaten.AktuelleAngaben.AktuelleAngabe;
+import io.github.damaurer.wuehlmaus.stammdaten.AktuelleAngaben.Angabenwert;
 import io.github.damaurer.wuehlmaus.stammdaten.Stammdaten;
 import io.github.damaurer.wuehlmaus.stammdaten.Stammdaten.Angabenstand;
 import io.github.damaurer.wuehlmaus.stammdaten.Stammdatenart;
@@ -33,9 +37,11 @@ class AngabenZeigen implements Lesen {
                     + Angabenwort.SACHE + "(?: an)?");
 
     private final Stammdaten stammdaten;
+    private final AktuelleAngaben angaben;
 
-    AngabenZeigen(Stammdaten stammdaten) {
+    AngabenZeigen(Stammdaten stammdaten, AktuelleAngaben angaben) {
         this.stammdaten = stammdaten;
+        this.angaben = angaben;
     }
 
     @Override
@@ -67,12 +73,41 @@ class AngabenZeigen implements Lesen {
         if (art == null || Faktfrage.aus(auftrag.text()) != null) {
             return null;
         }
-        // Ohne eigene Angabe steht sie vielleicht in einem Dokument.
-        return stammdaten.stand(auftrag.ich()).stream()
-                .filter(stand -> stand.art() == art && stand.aktuell() != null)
-                .findFirst()
-                .map(stand -> auskunft(zeile(stand), List.of(stand)))
-                .orElse(null);
+        return eine(angaben.zu(auftrag.ich(), art));
+    }
+
+    private static @Nullable Auskunft eine(AktuelleAngabe angabe) {
+        Angabenwert gilt = angabe.gilt();
+        Text hinweis = angabe.hinweistext();
+        if (gilt == null) {
+            // Vielleicht findet die Suche mehr.
+            return hinweis == null ? null : new Auskunft(hinweis, List.of(), dokumente(angabe), Sprungziel.ANGABEN);
+        }
+        Text text = gilt.bestaetigt()
+                ? zeile(angabe.art(), gilt.wert(), false)
+                : Text.von(
+                        "chat.stammdaten.ausDokument",
+                        "was",
+                        angabe.art().text(),
+                        "wert",
+                        gilt.wert(),
+                        "ungeprueft",
+                        gilt.ungeprueft() ? "ja" : "nein");
+        return new Auskunft(
+                hinweis == null ? text : text.dann(hinweis),
+                gilt.fund() == null ? List.of() : List.of(gilt.fund().dokument()),
+                dokumente(angabe),
+                Sprungziel.ANGABEN);
+    }
+
+    /** Woher die Werte im Hinweis stammen. */
+    private static List<Dokument> dokumente(AktuelleAngabe angabe) {
+        return angabe.andere().stream()
+                .map(Angabenwert::fund)
+                .filter(Objects::nonNull)
+                .map(Fund::dokument)
+                .distinct()
+                .toList();
     }
 
     private static Auskunft auskunft(Text text, List<Angabenstand> genannt) {
@@ -85,13 +120,11 @@ class AngabenZeigen implements Lesen {
     }
 
     private static Text zeile(Angabenstand stand) {
+        return zeile(stand.art(), Objects.requireNonNull(stand.aktuell()).wert(), stand.abgelaufen());
+    }
+
+    private static Text zeile(Stammdatenart art, String wert, boolean abgelaufen) {
         return Text.von(
-                "chat.stammdaten.zeile",
-                "was",
-                stand.art().text(),
-                "wert",
-                Objects.requireNonNull(stand.aktuell()).wert(),
-                "abgelaufen",
-                stand.abgelaufen() ? "ja" : "nein");
+                "chat.stammdaten.zeile", "was", art.text(), "wert", wert, "abgelaufen", abgelaufen ? "ja" : "nein");
     }
 }

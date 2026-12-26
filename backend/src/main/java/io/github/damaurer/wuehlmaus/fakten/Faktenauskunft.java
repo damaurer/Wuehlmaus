@@ -120,6 +120,24 @@ public class Faktenauskunft {
      */
     public record Auskunft(List<Fund> aktuelle, List<Fund> weitere) {}
 
+    /**
+     * Seit wann und bis wann ein Wert in den Dokumenten gilt.
+     *
+     * @param fund wo er am sichersten steht, sonst das neueste Dokument
+     * @param zuerst der früheste Tag, ab dem er gilt. Fehlt, wenn kein Dokument einen nennt
+     * @param zuletzt der späteste, höchstens heute
+     * @param gueltigBis der späteste Tag, den ein Dokument nennt
+     * @param kuenftig gilt erst ab einem späteren Tag
+     * @param falsch Die Prüfziffer stimmt nirgends
+     */
+    public record Wertverlauf(
+            Fund fund,
+            @Nullable LocalDate zuerst,
+            @Nullable LocalDate zuletzt,
+            @Nullable LocalDate gueltigBis,
+            boolean kuenftig,
+            boolean falsch) {}
+
     private record Zeile(Kennung kennung, String vergleichswert, List<UUID> personen, Faktangabe angabe) {}
 
     /** Derselbe Wert steht oft in vielen Dokumenten. */
@@ -413,6 +431,68 @@ public class Faktenauskunft {
                 .map(Wert::fund)
                 .toList();
         return new Auskunft(aktuelle.values().stream().map(Wert::fund).toList(), weitere);
+    }
+
+    /**
+     * Alle Werte, die eine Person betreffen, der neueste zuerst. Welcher davon gilt, entscheidet diese Klasse hier nicht.
+     *
+     * <p>Kündigt ein Dokument einen Wert für später an, gilt er auch dann noch nicht, wenn ihn ein neueres schon ohne
+     * Tag nennt.
+     */
+    public List<Wertverlauf> verlauf(UUID ich, Gesucht gesucht, LocalDate heute) {
+        record Tage(
+                UUID fakt,
+                @Nullable LocalDate zuerst,
+                @Nullable LocalDate zuletzt,
+                @Nullable LocalDate gueltigBis,
+                boolean kuenftig,
+                boolean falsch) {}
+        List<Tage> werte = jdbc.sql("""
+                        with infrage as (
+                          select g.id, g.vergleichswert, g.gilt_ab, g.gueltig_bis, g.pruefung = 'offen' as offen, d.nummer,
+                                 g.gilt_ab > :heute or g.gueltig_ab is null and d.datum >=
+                                   min(d.datum) filter (where g.gueltig_ab > :heute) over (partition by g.vergleichswert)
+                                   as wartet
+                            from fakt_geltung g join dokument d on d.id = g.dokument_id
+                           where g.art = :art and g.fremd is false
+                             and (:auchGemeinsame and g.gemeinsam or g.personen && cast(:personen as uuid[]))
+                        """ + MIT_BEZEICHNUNG + """
+                        ), einzeln as (
+                          select id, vergleichswert, gilt_ab, gueltig_bis, offen, nummer, coalesce(wartet, false) as wartet
+                            from infrage)
+                        select (array_agg(id order by offen, wartet, gilt_ab desc nulls last, nummer desc))[1] as fakt,
+                               min(gilt_ab) filter (where not wartet) as zuerst,
+                               max(gilt_ab) filter (where not wartet) as zuletzt,
+                               max(gueltig_bis) as gueltig_bis, bool_and(wartet) as kuenftig,
+                               :mitPruefziffer and bool_and(offen) as falsch
+                          from einzeln group by vergleichswert
+                         order by zuletzt desc nulls last, max(nummer) desc
+                        """)
+                .param("heute", heute)
+                .param("art", gesucht.art().gespeichert())
+                .param("bezeichnung", gesucht.bezeichnung())
+                .param("auchGemeinsame", gesucht.auchGemeinsame())
+                .param("personen", gesucht.personen().toArray(UUID[]::new))
+                .param("mitPruefziffer", gesucht.art().mitPruefziffer())
+                .query(Tage.class)
+                .list();
+        List<Zeile> zeilen = jdbc.sql(ABFRAGE + " where g.id = any (:fakten)")
+                .param("fakten", werte.stream().map(Tage::fakt).toArray(UUID[]::new))
+                .query(Faktenauskunft::lies)
+                .list();
+        Map<UUID, Fund> funde = sichtbare(ich, zeilen).stream()
+                .map(Sichtbar::fund)
+                .collect(toMap(fund -> fund.angabe().id(), Function.identity()));
+        return werte.stream()
+                .filter(wert -> funde.containsKey(wert.fakt()))
+                .map(wert -> new Wertverlauf(
+                        funde.get(wert.fakt()),
+                        wert.zuerst(),
+                        wert.zuletzt(),
+                        wert.gueltigBis(),
+                        wert.kuenftig(),
+                        wert.falsch()))
+                .toList();
     }
 
     private record Sichtbar(Zeile zeile, Dokument dokument) {

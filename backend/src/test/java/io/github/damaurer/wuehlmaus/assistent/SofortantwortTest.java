@@ -79,7 +79,7 @@ class SofortantwortTest {
         daten = new Testdokumente(jdbc);
         // Aus anderen Tests derselben Datenbank darf hier niemand gleich heißen.
         aendere("update person set name = 'Niemand'");
-        aendere("update fakt set fremd = true");
+        aendere("update fakt set fremd = true, person_id = null");
         erika = daten.person("Erika Muster");
         max = daten.person("Max Muster");
     }
@@ -126,7 +126,9 @@ class SofortantwortTest {
         assertThat(antwort.karten())
                 .extracting(k -> k.dokument().id(), Karte::quelle)
                 .containsExactly(org.assertj.core.api.Assertions.tuple(neu, true));
-        assertThat(Deutsch.von(antwort.eigenerText())).isEqualTo("Das ist die neueste Angabe. Es gibt noch 2 weitere.");
+        assertThat(Deutsch.von(antwort.eigenerText()))
+                .isEqualTo("Das ist die neueste Angabe. Es gibt noch 2 weitere. In deinen Dokumenten steht auch"
+                        + " „198/215/00002“. Prüfe, was stimmt.");
         Faktangabe angabe = antwort.fakten().getFirst().angabe();
         assertThat(angabe.giltAb()).isEqualTo(LocalDate.of(2025, 5, 6));
         assertThat(angabe.personen()).containsExactly("Erika Muster");
@@ -144,6 +146,52 @@ class SofortantwortTest {
         Nachricht antwort = frage(erika, null, FRAGE).nachrichten().getLast();
         assertThat(werte(antwort)).containsExactly("198/215/00001");
         assertThat(weitere(antwort)).containsExactlyInAnyOrder("198/215/00002", "198/215/00003");
+    }
+
+    /** Dieselbe Regel wie in Formularen, siehe AktuelleAngabenTest. */
+    @Test
+    void eigeneAngabenZaehlenMitAberNurBeiFragenNachDenEigenen() {
+        steuernummer(erika, "198/215/00001", "2020-01-01");
+        eigene("steuernummer", "473/902/88776", null);
+        Nachricht antwort = frage(erika, null, FRAGE).nachrichten().getLast();
+        assertThat(werte(antwort)).isEmpty();
+        assertThat(weitere(antwort)).containsExactly("198/215/00001");
+        assertThat(Deutsch.von(antwort.eigenerText()))
+                .isEqualTo("Steuernummer: 473/902/88776. So hast du es unter „Meine Angaben“ eingetragen.");
+        // Max erfährt davon nichts.
+        assertThat(werte(frage(max, null, "Wie lautet Erikas Steuernummer?")
+                        .nachrichten()
+                        .getLast()))
+                .containsExactly("198/215/00001");
+
+        // Steht sie auch in einem Dokument, erscheint sie wie gewohnt mit ihrer Stelle.
+        steuernummer(erika, "473/902/88776", "2021-01-01");
+        antwort = frage(erika, null, FRAGE).nachrichten().getLast();
+        assertThat(werte(antwort)).containsExactly("473/902/88776");
+        assertThat(Deutsch.von(antwort.eigenerText())).startsWith("So steht es unter „Meine Angaben“ und auch");
+        assertThat(weitere(antwort)).containsExactly("198/215/00001");
+    }
+
+    @Test
+    void wasLautDerPersonNichtStimmtNenntSieNicht() {
+        UUID dokument = steuernummer(erika, "198/215/00001", "2020-01-01");
+        aendere("""
+                insert into stammdatum_abgelehnt (person_id, art, vergleichswert, dokument_id)
+                values (?, 'steuernummer', '19821500001', ?)
+                """, erika, dokument);
+        Nachricht antwort = frage(erika, null, FRAGE).nachrichten().getLast();
+        assertThat(antwort.fakten()).isEmpty();
+        assertThat(Deutsch.von(antwort.eigenerText())).contains("du hast angegeben, dass sie nicht stimmt");
+    }
+
+    @Test
+    void einAbgelaufenerAusweisStehtNurImSatz() {
+        eigene("ausweisnummer", "L01X00T47", "2020-02-01");
+        Nachricht antwort = frage(erika, null, "Wie lautet meine Ausweisnummer?")
+                .nachrichten()
+                .getLast();
+        assertThat(antwort.fakten()).isEmpty();
+        assertThat(Deutsch.von(antwort.eigenerText())).startsWith("„L01X00T47“ ist am 01.02.2020 abgelaufen.");
     }
 
     @Test
@@ -696,6 +744,13 @@ class SofortantwortTest {
 
     private Gespraech gespraeche(UUID person, UUID id) {
         return Zugriff.alsPerson(person, () -> gespraeche.lies(person, id));
+    }
+
+    private void eigene(String art, String wert, @Nullable String bis) {
+        aendere("""
+                insert into stammdatum (person_id, art, wert, vergleichswert, gueltig_bis, herkunft)
+                values (?, ?, ?, replace(?, '/', ''), ?::date, 'eingabe')
+                """, erika, art, wert, wert, bis);
     }
 
     private UUID steuernummer(UUID besitzer, String nummer, @Nullable String datum) {
