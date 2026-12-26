@@ -1,6 +1,10 @@
+---
+stand: geplant
+---
+
 # Websuche
 
-Wühlmaus kann auf Wunsch im Internet nachschlagen, etwa die Anschrift einer Behörde. Die Websuche ist ausgeschaltet, bis der Verwalter sie einrichtet.
+Wühlmaus soll auf Wunsch im Internet nachschlagen können, etwa die Anschrift einer Behörde. Bisher sucht es nur in deinen Dokumenten. Auch später bleibt die Websuche aus, bis der Verwalter sie einrichtet.
 
 ## Zwei Wege
 

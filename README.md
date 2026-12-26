@@ -9,14 +9,14 @@
 </p>
 
 > [!NOTE]
-> **Wühlmaus ist in Planung.** Es gibt noch keine lauffähige Version. Alles, was hier steht, beschreibt das Ziel und kann sich noch ändern.
+> **Wühlmaus ist noch jung.** Es läuft, ist aber mit echten Dokumenten im Alltag noch nicht erprobt. Was fertig ist und was noch fehlt, zeigt der [Stand des Projekts](https://damaurer.github.io/Wuehlmaus/hintergrund/stand).
 
 > [!WARNING]
 > **Nur für das Heimnetz.** Wühlmaus wird ausschließlich für den Betrieb im eigenen Heimnetz entwickelt, nicht für das öffentliche Internet. Mach die App nicht von außen erreichbar, etwa über eine Portfreigabe im Router. Sie verwaltet sehr persönliche Dokumente.
 
 ## Was ist Wühlmaus?
 
-Wühlmaus soll Briefe, Rechnungen, Verträge und Bescheide selbstständig einlesen, in Ordner einsortieren und archivieren. Wenn du etwas brauchst, fragst du im Chat:
+Wühlmaus liest Briefe, Rechnungen, Verträge und Bescheide selbstständig ein, sortiert sie in Ordner und archiviert sie. Wenn du etwas brauchst, fragst du im Chat:
 
 > **Du:** Wie lautet meine Steuernummer?
 >
@@ -26,30 +26,31 @@ Wühlmaus soll Briefe, Rechnungen, Verträge und Bescheide selbstständig einles
 
 Du bekommst die Information selbst, das passende Dokument zum Öffnen und den Ort, an dem es liegt: als Datei und, wenn es ein Papieroriginal gibt, auch im Regal.
 
-## Geplante Funktionen
+## Funktionen
 
 **Einlesen und Ordnen**
-- Dokumente vom Handy, vom PC, aus E-Mail-Postfächern, Cloudspeichern und überwachten Ordnern übernehmen
+- Dokumente vom PC, vom Handy, aus E-Mail-Postfächern und überwachten Ordnern übernehmen
 - Dokumente automatisch anhand ihres Inhalts einordnen; sieben Tage lang lässt sich jede Einordnung ändern, danach gilt sie als angenommen
 - Festhalten, wo das Papieroriginal liegt, mit QR-Etiketten für die Ordner
 
 **Fragen und Finden**
 - Fragen im Chat beantworten, mit Quelle und Fundort
-- Fast alle Funktionen der App auch über den Chat erreichen
-- Auf Wunsch im Web suchen
+- Viele Funktionen der App auch über den Chat erreichen
 
 **Im Alltag helfen**
-- An Fristen erinnern und einen Überblick über Verträge, Rechnungen, Käufe und Garantien geben
-- Formulare mit den aktuellsten Daten vorausfüllen und E-Mails beantworten
+- An Fristen erinnern und einen Überblick über Verträge und Rechnungen geben
+- Formulare mit den aktuellsten Daten vorausfüllen, Kündigungen vorbereiten und E-Mails beantworten
 - Eine Steuermappe und eine Notfallmappe zusammenstellen
 
 **Mit mehreren Personen nutzen**
 - Dokumente und Ordner bei Bedarf auf einzelne Personen oder Gruppen beschränken
 - Zuständige für Ordner und Dokumenttypen festlegen
 
+**Geplant** sind unter anderem HTTPS, Kamera und Teilen-Menü am Handy, Cloudspeicher, eine Websuche und eine Übersicht über Käufe und Garantien.
+
 ## Passende Aktenschränke
 
-Für die Papieroriginale genügt jedes Regal, in dem beschriftete Ordner stehen. Wühlmaus soll sich den Ort bis zum einzelnen Ordner merken, das QR-Etikett kommt auf den Ordnerrücken. Wer neu kauft, achtet auf mindestens 33 cm lichte Fachhöhe, 30 cm Innentiefe und gut 3 kg Traglast je vollem Ordner.
+Für die Papieroriginale genügt jedes Regal, in dem beschriftete Ordner stehen. Wühlmaus merkt sich den Ort bis zum einzelnen Ordner, das QR-Etikett kommt auf den Ordnerrücken. Wer neu kauft, achtet auf mindestens 33 cm lichte Fachhöhe, 30 cm Innentiefe und gut 3 kg Traglast je vollem Ordner.
 
 - **Empfehlung:** abschließbarer Stahlschrank mit Flügeltüren und fünf Ordnerhöhen, zum Beispiel Bisley Universal
 - **In Holzoptik:** zum Beispiel die Hammerbacher H-Serie, mit geringerer Traglast je Boden
@@ -62,15 +63,15 @@ Die Auswahl beruht auf Herstellerangaben und Händlerseiten, nicht auf eigenen T
 
 - Deine Dokumente verwaltest du im eigenen Heimnetz, einen Wühlmaus-Dienst im Internet gibt es nicht.
 - Das Sprachmodell wählst du selbst. Läuft es ebenfalls im Heimnetz, bleiben die Dokumenttexte beim Fragen dort.
-- Ist kein Sprachmodell eingerichtet oder erreichbar, soll ein kleines eingebautes Modell einspringen, das ohne Verbindung nach außen auskommt.
-- Verbindungen nach außen, etwa zu E-Mail-Postfächern, Cloudspeichern oder zur Websuche, richtest du ausdrücklich selbst ein.
+- Ist kein Sprachmodell eingerichtet oder erreichbar, springt ein kleines eingebautes Modell ein, das ohne Verbindung nach außen auskommt.
+- Verbindungen nach außen, etwa zu E-Mail-Postfächern, richtest du ausdrücklich selbst ein.
 - Formulare verschickt Wühlmaus erst, wenn du es bestätigst.
 
-## Geplante Technik
+## Technik
 
 | Baustein | Technik |
 | --- | --- |
-| Oberfläche | Angular, als installierbare Web-App (PWA) |
+| Oberfläche | Angular |
 | Backend | Spring Boot |
 | Datenbank | PostgreSQL mit pgvector |
 | Sprachmodell | frei wählbar, über eine OpenAI-kompatible Schnittstelle |
@@ -78,9 +79,9 @@ Die Auswahl beruht auf Herstellerangaben und Händlerseiten, nicht auf eigenen T
 
 ## Installation
 
-Eine Anleitung folgt mit der ersten lauffähigen Version.
+Wühlmaus startet mit Docker Compose. Die Anleitung Schritt für Schritt steht im Wiki unter [Installation](https://damaurer.github.io/Wuehlmaus/start/installation).
 
-Benutzung und Einstellungen beschreibt das [Wiki](https://damaurer.github.io/Wuehlmaus/), das mit der App wächst.
+Benutzung und Einstellungen beschreibt ebenfalls das [Wiki](https://damaurer.github.io/Wuehlmaus/).
 
 ## Mitverfolgen
 

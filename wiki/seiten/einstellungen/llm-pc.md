@@ -1,6 +1,12 @@
+---
+stand: geplant
+---
+
 # LLM-PC einschalten
 
-Läuft dein Sprachmodell auf einem eigenen PC, kann Wühlmaus ihn bei Bedarf über das Netzwerk wecken (Wake-on-LAN). Der PC muss dann nicht dauernd laufen.
+Läuft dein Sprachmodell auf einem eigenen PC, soll Wühlmaus ihn künftig bei Bedarf über das Netzwerk wecken (Wake-on-LAN). Der PC muss dann nicht dauernd laufen.
+
+Bis dahin gilt: Schläft der PC, antwortet das [Ersatzmodell](/einstellungen/sprachmodell#eingebautes-ersatzmodell). Sobald er läuft, nutzt Wühlmaus ihn von selbst wieder.
 
 ## Den PC vorbereiten
 

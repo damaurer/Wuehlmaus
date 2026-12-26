@@ -24,7 +24,7 @@ npm run build   # prüft auch interne Links
   | --- | --- |
   | `geplant` | noch nicht gebaut; gilt auch, wenn die Angabe fehlt |
   | `teilweise` | zum Teil gebaut; den Rest auf der Seite als geplant kennzeichnen |
-  | `fertig` | gebaut und nach der Seite ausprobiert |
+  | `fertig` | gebaut, Texte und Befehle mit App und `docs/entwicklung.md` abgeglichen |
   | `ohne` | kein Hinweis, etwa bei Seiten über das Projekt selbst |
 
 - Nur erfundene Beispiele verwenden, keine echten Namen, Nummern oder Dokumente.

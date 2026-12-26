@@ -1,10 +1,22 @@
+---
+stand: fertig
+---
+
 # Personen und Zugriff
 
-Jede Person hat ein eigenes Konto. Ohne weitere Einstellung kann jede alle Dokumente sehen; Wühlmaus zeigt zuerst die eigenen. Was privat bleiben soll, schränkst du ein.
+Jede Person hat ein eigenes Konto. Ohne weitere Einstellung kann jede alle eingeordneten Dokumente sehen; Wühlmaus zeigt zuerst die eigenen und die gemeinsamen. Was privat bleiben soll, schränkst du ein.
 
 ::: warning Ein Konto bedeutet weiten Einblick
 Lege Konten nur für Menschen an, die alles sehen dürfen, was nicht eingeschränkt ist.
 :::
+
+## Konten anlegen
+
+Der Verwalter tippt unter „Einstellungen“, „Personen“ auf „Person anlegen“. Er vergibt ein vorläufiges Passwort mit mindestens zehn Zeichen, und die Person legt beim ersten Anmelden ein eigenes fest.
+
+- **Rollen:** „Nutzer“ oder „Verwalter“. Ein zweiter Verwalter kann helfen, falls du dein Passwort vergisst. Nachträglich ändern lässt sich die Rolle noch nicht.
+- **Sperren** meldet eine Person überall ab. Ihre Dokumente bleiben.
+- **Name:** Trage Vor- und Nachnamen so ein, wie sie in Briefen stehen. Daran erkennt Wühlmaus, wem ein Dokument gehört.
 
 ## Drei Begriffe
 
@@ -16,24 +28,30 @@ Lege Konten nur für Menschen an, die alles sehen dürfen, was nicht eingeschrä
 
 ## Zugriff einschränken
 
-1. Öffne den Ordner oder das Dokument unter „Personen und Zugriff“.
-2. Wähle „Nur Ausgewählte“.
-3. Wähle Personen oder Gruppen und speichere.
+1. Öffne das Dokument und dort „Wer es sieht“, oder für einen Ordner „Dokumente“, „Zugriff auf Ordner“.
+2. Tippe auf „Ändern, wer es sieht“ und wähle „Nur bestimmte Personen und Gruppen“.
+3. Unter „Danach“ siehst du vorab, wer dazukommt und wer es nicht mehr sieht. Speichere dann.
 
-- Eine Einschränkung gilt auch für alle Unterordner und neuen Dokumente darin.
+Im Chat geht es auch: „Den Ordner Gesundheit dürfen nur ich und Kim sehen“.
+
+- Eine Einschränkung am Ordner gilt auch für alles darunter und für neue Dokumente darin.
 - Ein einzelnes Dokument kann enger eingeschränkt sein als sein Ordner, nie weiter.
 - Alle anderen sehen es nirgends, auch nicht im Chat, in der Suche oder in Zählern.
 - Ändern kann das nur, wer selbst Zugriff hat. Auch der Verwalter sieht Eingeschränktes sonst nicht in der App.
+- Niemand kann sich selbst aussperren oder etwas vor der Person verbergen, der es gehört.
+
+Bevor ein Dokument eingeordnet ist, sieht es nur, wer es gebracht hat.
 
 ## Gruppen
 
-Mit Gruppen wie „Eltern“ schränkst du mehrere Personen auf einmal ein. Konten und Gruppen legt der Verwalter an.
+Mit Gruppen wie „Eltern“ schränkst du für mehrere Personen auf einmal ein. Der Verwalter legt sie unter „Einstellungen“, „Gruppen“ an. Änderungen wirken sofort.
 
 ## Verantwortliche
 
-Verantwortliche legst du für Ordner oder für Dokumenttypen wie „Rechnung“ fest.
+Wer verantwortlich ist, bekommt die Hinweise auf neue Dokumente und sieht sie im Eingang. Eingestellt wird das unter „Eingang“, „Verantwortliche“, für Ordner oder für Arten von Dokumenten wie „Rechnung“.
 
-- Ohne Regel sind alle Personen verantwortlich.
+- Ohne Regel sind alle verantwortlich, die das Dokument sehen.
 - Eine Ordnerregel gilt auch für Unterordner, solange diese keine eigene haben.
-- Nennen Ordner und Dokumenttyp verschiedene Personen, sind alle verantwortlich.
+- Nennen Ordner und Art verschiedene Personen, sind alle verantwortlich.
 - Verantwortlich zu sein gibt keinen Zugriff auf eingeschränkte Dokumente.
+- Regeln für Arten legt nur der Verwalter fest.

@@ -1,28 +1,62 @@
+---
+stand: teilweise
+---
+
 # Überblick im Alltag
 
-Unter „Überblick“ sammelt Wühlmaus, was sich aus deinen Dokumenten ergibt: Fristen, Verträge, Rechnungen und mehr. Du siehst zuerst deine eigenen Einträge.
+Unter „Überblick“ sammelt Wühlmaus, was sich aus deinen Dokumenten ergibt: Fristen, Verträge, Rechnungen und mehr. Du siehst zuerst deine eigenen und gemeinsame Einträge, mit „Alle“ auch die übrigen, die du sehen darfst.
 
-| Bereich | Was du dort findest |
-| --- | --- |
-| Fristen | Erkannte Fristen, mit einem Tipp in den Handykalender |
-| Verträge | Kosten pro Monat, Laufzeit und spätester Kündigungstag |
-| Rechnungen | Offene Rechnungen mit Fälligkeit und GiroCode |
-| Steuermappe | Belege des Jahres nach Themen, als Paket zum Herunterladen |
-| Käufe und Garantien | Kaufbeleg, Garantieende und Entwurf einer Reklamation |
-| Vergleich mit dem Vorjahr | Auffällige Änderungen in Bescheiden und Abrechnungen |
-| Umzug und neue Bankverbindung | Liste, wer es erfahren muss, mit fertigen Schreiben |
-| Notfallmappe | Das Wichtigste für Angehörige. [Eigene Seite](/benutzung/notfallmappe) |
+Ein Bereich erscheint erst, wenn es etwas dazu gibt. Beträge und Fristen aus Briefen liest nur ein eigenes [Sprachmodell](/einstellungen/sprachmodell) aus, nicht das Ersatzmodell.
 
 ## Fristen
 
-Bei Steuerbescheiden berechnet Wühlmaus das Ende der Einspruchsfrist und zeigt den Rechenweg. Das ist eine Hilfe und keine Rechtsauskunft. Prüfe wichtige Fristen immer am Dokument.
+Wühlmaus zeigt die Fristen des nächsten Jahres. Mit „In den Kalender“ bekommst du einen Termin samt Erinnerung, mit „Google Kalender“ einen Link für dessen App. „Erledigt“ hakt eine Frist für alle ab.
+
+Bei Steuerbescheiden berechnet Wühlmaus das Ende der Einspruchsfrist und zeigt den Rechenweg. Wähle dafür unter „Einstellungen“ dein Bundesland. Das ist eine Hilfe und keine Rechtsauskunft. Prüfe wichtige Fristen immer am Dokument.
 
 ## Rechnungen
 
-Den GiroCode scannst du mit deiner Banking-App. Vergleiche vorher Empfänger, IBAN und Betrag mit der Rechnung; Wühlmaus zeigt die Fundstelle daneben. Weicht die IBAN von früheren Rechnungen desselben Absenders ab, bekommst du eine Warnung. Wühlmaus selbst überweist nichts und hat keinen Zugang zu deinem Konto.
+„Bezahlen“ zeigt Empfänger, IBAN, Betrag und Verwendungszweck mit ihrer Fundstelle und dazu einen GiroCode für deine Banking-App. Ist eine Angabe unsicher, vergleichst du erst alles mit der Rechnung und tippst auf „Die Angaben stimmen“. Danach erscheint der Code.
 
-Liest du Kontoauszüge als CSV oder CAMT ein, hakt Wühlmaus bezahlte Rechnungen von selbst ab.
+Nennt ein Absender ein anderes Konto als bisher, warnt Wühlmaus. Frage dann beim Absender nach, und zwar nicht über die Kontaktdaten auf dieser Rechnung.
+
+Wühlmaus selbst überweist nichts und hat keinen Zugang zu deinem Konto. Hast du bezahlt, tippe auf „Bezahlt“.
+
+## Kontobewegungen
+
+Lade die Umsätze bei deiner Bank als CAMT oder CSV herunter und füge sie hinzu wie jede andere Datei. Dann kann Wühlmaus:
+
+- bezahlte Rechnungen von selbst abhaken, wenn Betrag, IBAN und Rechnungsnummer stimmen
+- bei unklaren Buchungen fragen, ob sie zu einer Rechnung passen
+- im Chat beantworten, was du an wen gezahlt hast
+
+Bei CSV ordnest du einmal je Bank die Spalten zu.
+
+## Verträge
+
+Die Liste zeigt für jeden Vertrag die Kosten im Monat und den Tag, bis zu dem eine Kündigung spätestens ankommen muss. Fehlt eine Angabe, steht dort „Es fehlt: …“, und du kannst sie selbst eintragen. Verträge ohne Dokument legst du von Hand an.
+
+„Als Frist übernehmen“ setzt den Kündigungstag auf die Fristenliste, „Kündigung vorbereiten“ öffnet den [Brief](/benutzung/schreiben). Gesetzliche Kündigungsrechte kennt Wühlmaus nicht.
+
+## Regelmäßige Dokumente
+
+Kommt etwas immer wieder, etwa der Kontoauszug, fragt Wühlmaus, ob es darauf achten soll. Nach „Darauf achten“ meldet es, wenn eines ausbleibt. Mit „Fehlt nicht“ oder „Kommt nicht mehr“ stellst du das richtig.
+
+## Vergleich mit dem Vorjahr
+
+Wühlmaus stellt Abrechnungen und Bescheide denen vom Vorjahr gegenüber. Was sich um mindestens 10 % und 20 € geändert hat, fällt auf. Dazu meldet es Verträge, die teurer geworden sind.
 
 ## Steuermappe
 
-Welche Belege steuerlich zählen, entscheidest du oder deine Steuerberatung. Wühlmaus sammelt, sortiert und nennt, was vermutlich fehlt.
+Übers Jahr sammelt Wühlmaus Belege für die Steuererklärung nach Themen. Bei Unsicherem fragt es „Gehört das dazu?“. Es nennt auch, was im Vorjahr da war und jetzt vermutlich fehlt.
+
+„Alles als Paket“ lädt ein ZIP mit allen Belegen und einem Inhaltsverzeichnis herunter. Welche Belege steuerlich zählen, entscheidest du oder deine Steuerberatung.
+
+## Formulare und Notfallmappe
+
+Offene Formulare stehen ebenfalls im Überblick, siehe [Formulare](/benutzung/formulare). Die [Notfallmappe](/benutzung/notfallmappe) hat eine eigene Seite.
+
+## Geplant
+
+- Käufe und Garantien
+- Umzug und neue Bankverbindung: eine Liste, wer es erfahren muss

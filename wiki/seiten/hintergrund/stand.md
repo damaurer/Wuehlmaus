@@ -4,31 +4,37 @@ stand: ohne
 
 # Stand des Projekts
 
-Wühlmaus ist in Planung. Es gibt noch keine lauffähige Version, und dieses Wiki beschreibt das Ziel. Einen Termin für die erste Version gibt es nicht.
+Wühlmaus läuft und deckt den größten Teil des Plans ab, ist aber noch jung. Im Alltag mit echten Dokumenten ist es noch nicht erprobt, und eine Prüfung der Sicherheit vor diesem Probebetrieb steht noch aus. Behalte deine Originale und richte die [Sicherung](/start/aktualisieren-sichern) ein, wenn du es schon ausprobierst.
 
-## Vorgesehene Reihenfolge
+| Bereich | Stand |
+| --- | --- |
+| Start mit Docker, Einrichtungsassistent, Konten | fertig |
+| Einlesen, Texterkennung, Suche, Chat mit Fundort | fertig |
+| Einordnung, sieben Tage zum Ändern, gelernte Regeln | fertig |
+| Eigenes Sprachmodell und Ersatzmodell | fertig |
+| Zugriff je Person und Gruppe, Verantwortliche | fertig |
+| Sicherung, Zurückspielen, Papierkorb, Verlauf | fertig |
+| Hochladen, überwachte Ordner, Postfächer | fertig, Outlook fehlt |
+| E-Mails beantworten und verschicken | fertig |
+| Papieroriginale, Etiketten, Abheften | fertig, Inventur und Verleihen fehlen |
+| Fristen, Rechnungen, Verträge, Steuermappe, Vorjahresvergleich | fertig |
+| Formulare, Unterschrift, Kündigungen und andere Schreiben | fertig |
+| Notfallmappe | als PDF fertig, automatische Kopien fehlen |
+| Käufe und Garantien, Hilfe beim Umzug | geplant |
+| HTTPS im Heimnetz, Installation als Handy-App | geplant |
+| Kamera und Teilen-Menü am Handy | geplant, brauchen HTTPS |
+| Cloud-Speicher und FTP | geplant |
+| LLM-PC einschalten, Websuche | geplant |
+| Weitere Sprachen | geplant |
 
-Die Reihenfolge ist ein Entwurf und kann sich ändern.
-
-| Abschnitt | Inhalt | Stand |
-| --- | --- | --- |
-| Grundgerüst | Start mit Docker, Sprachmodell und Ersatzmodell, einfaches Chatfenster | geplant |
-| Finden und fragen | Dokumente einlesen, suchen, Antworten mit Fundort | geplant |
-| Ordnen | Automatische Einordnung, sieben Tage zum Ändern, Fristen, Verträge, Rechnungen | geplant |
-| Handy und PC | Hochladen, Kamera, Teilen-Menü | geplant |
-| Papieroriginale | Ablageorte, Etiketten, Inventur | geplant |
-| Mehrere Personen und Betrieb | Konten, Zugriff, HTTPS, Sicherung, LLM-PC einschalten | geplant |
-| E-Mail, Cloud, FTP, Websuche | Weitere Quellen und Speicherorte, E-Mails beantworten | geplant |
-| Formulare | Vorausfüllen, Unterschrift, Versand | geplant |
-| Mappen und Vergleiche | Kontoabgleich, Vorjahresvergleich, Steuermappe, Garantien, Notfallmappe | geplant |
+„Fertig“ heißt: gebaut und mit erfundenen Dokumenten automatisch getestet.
 
 ## Noch offen
 
 - Einrichtung von HTTPS im Heimnetz
-- Mindestanforderungen an das Gerät, weil noch nichts gemessen ist
-- Ob E-Mail-Dokumente zunächst nur für die Person selbst sichtbar sein sollen
-- In welcher Reihenfolge FTP und die einzelnen Cloud-Speicher dazukommen
+- Mindestanforderungen an das Gerät, weil auf echten Geräten wie einer NAS noch nicht gemessen ist
+- Fertige Images zum Herunterladen, bisher baut Docker sie auf deinem Gerät
 
 ## Mitverfolgen
 
-Neuigkeiten und Aufgaben findest du auf [GitHub](https://github.com/damaurer/Wuehlmaus).
+Neuigkeiten und Aufgaben findest du auf [GitHub](https://github.com/damaurer/Wuehlmaus/issues).
