@@ -83,7 +83,7 @@ jobs:
   deploy:
     name: Docker Compose
     runs-on: ubuntu-latest
-    timeout-minutes: 30 # lädt auch die eingebauten Modelle, rund 4 GB
+    timeout-minutes: 45 # lädt rund 4 GB Modelle und wartet auf das Ersatzmodell, auf langsamen Rechnern lange
     env:
       DATENBANK_PASSWORT: nur-fuer-die-pruefung
     steps:
