@@ -3,6 +3,7 @@ package io.github.damaurer.wuehlmaus.erwartungen;
 import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.toList;
 
+import io.github.damaurer.wuehlmaus.dokumente.Absendernamen;
 import io.github.damaurer.wuehlmaus.erwartungen.Reihendokument.Nummernart;
 import io.github.damaurer.wuehlmaus.erwartungen.Reihendokument.Reihe;
 import java.time.LocalDate;
@@ -11,9 +12,7 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
@@ -21,11 +20,6 @@ import java.util.stream.Stream;
  * Bank zwei Konten, trennt sie die Nummer. Sonst fiele nicht auf, wenn der Auszug des einen fehlt.
  */
 final class Reihenbildung {
-
-    private static final Pattern RECHTSFORM = Pattern.compile(
-            "\\b(?:gmbh|mbh|ggmbh|ag|se|kg|kgaa|ohg|gbr|ug|haftungsbeschränkt|co|eg|ev|e\\. ?v|e\\. ?k|ek)\\b\\.?",
-            Pattern.UNICODE_CHARACTER_CLASS);
-    private static final Pattern KEIN_BUCHSTABE = Pattern.compile("[^\\p{L}\\p{N}]");
 
     private record Schluessel(String absender, String art) {}
 
@@ -35,7 +29,7 @@ final class Reihenbildung {
     static Collection<List<Reihendokument>> gleichartige(Collection<Reihendokument> dokumente) {
         return dokumente.stream()
                 .collect(groupingBy(
-                        dokument -> new Schluessel(name(dokument.absender()), dokument.art()),
+                        dokument -> new Schluessel(Absendernamen.kern(dokument.absender()), dokument.art()),
                         LinkedHashMap::new,
                         toList()))
                 .values();
@@ -50,14 +44,6 @@ final class Reihenbildung {
                 .filter(dokumente -> dokumente != offen)
                 .flatMap(dokumente -> nachNummer(dokumente, tage(offen)))
                 .toList();
-    }
-
-    /** „Stadtwerke Musterstadt“ und „Stadtwerke Musterstadt GmbH“ sind derselbe Absender. */
-    private static String name(String absender) {
-        String klein = absender.toLowerCase(Locale.GERMAN);
-        String ohne =
-                KEIN_BUCHSTABE.matcher(RECHTSFORM.matcher(klein).replaceAll("")).replaceAll("");
-        return ohne.isEmpty() ? klein : ohne;
     }
 
     private static Stream<Reihe> nachNummer(List<Reihendokument> dokumente, List<LocalDate> unklar) {

@@ -1,0 +1,26 @@
+li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 16px 0;
+  overflow-wrap: anywhere;
+  container: vergleich / inline-size;
+}
+
+h3 {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+
+/* Hier ist ein Link kein ganzer Eintrag wie in den anderen Listen. */
+li a {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  text-decoration: underline;
+}
+
+li a:hover {
+  background: none;
+}

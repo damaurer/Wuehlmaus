@@ -96,6 +96,14 @@ export class Ueberblick {
               adresse: '/ueberblick/regelmaessig',
               wer,
             };
+          case 'VERGLEICH':
+            return {
+              name: angabe('vergleich.titel'),
+              stand: angabe('ueberblick.vergleich', { anzahl }),
+              symbol: 'ueberblick',
+              adresse: '/ueberblick/vergleich',
+              wer,
+            };
           case 'STEUERMAPPE':
             return {
               name: angabe('steuer.titel'),

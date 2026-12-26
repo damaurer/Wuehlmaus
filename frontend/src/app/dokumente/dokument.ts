@@ -26,6 +26,7 @@ import { FormularAbschnitt } from './formular-abschnitt';
 import { KontoexportAbschnitt } from './kontoexport-abschnitt';
 import { NotfallAbschnitt } from './notfall-abschnitt';
 import { SteuerAbschnitt } from './steuer-abschnitt';
+import { VergleichAbschnitt } from './vergleich-abschnitt';
 import { VertragAbschnitt } from './vertrag-abschnitt';
 import { VersandAbschnitt } from '../versand/versand-abschnitt';
 import { Verlaufsliste, type Verlaufszeile } from './verlaufsliste';
@@ -90,6 +91,7 @@ const FAKTEN_ZUERST = 6;
     VersandAbschnitt,
     NotfallAbschnitt,
     SteuerAbschnitt,
+    VergleichAbschnitt,
     VertragAbschnitt,
   ],
   templateUrl: './dokument.html',

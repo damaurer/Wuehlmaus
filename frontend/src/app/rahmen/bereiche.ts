@@ -145,6 +145,11 @@ export const BEREICHE: readonly Bereich[] = [
         loadComponent: () => import('../ueberblick/regelmaessig').then((m) => m.Regelmaessig),
       },
       {
+        path: 'vergleich',
+        title: 'vergleich.titel' satisfies Schluessel,
+        loadComponent: () => import('../ueberblick/vergleich').then((m) => m.Vergleich),
+      },
+      {
         path: 'notfallmappe',
         title: 'notfall.titel' satisfies Schluessel,
         loadComponent: () => import('../ueberblick/notfallmappe').then((m) => m.Notfallmappe),

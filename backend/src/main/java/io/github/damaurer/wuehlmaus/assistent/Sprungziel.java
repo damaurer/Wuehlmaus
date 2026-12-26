@@ -18,6 +18,7 @@ enum Sprungziel {
     VERTRAEGE(Text.von("sprung.vertraege"), "/ueberblick/vertraege", null),
     KONTOBEWEGUNGEN(Text.von("sprung.kontobewegungen"), "/ueberblick/konten", null),
     REGELMAESSIG(Text.von("sprung.regelmaessig"), "/ueberblick/regelmaessig", null),
+    VERGLEICH(Text.von("sprung.vergleich"), "/ueberblick/vergleich", null),
     STEUERMAPPE(Text.von("sprung.steuermappe"), "/ueberblick/steuermappe", null),
     NOTFALLMAPPE(Text.von("sprung.notfallmappe"), "/ueberblick/notfallmappe", null),
     REGELN(Text.von("sprung.regeln"), "/eingang/regeln", null),
