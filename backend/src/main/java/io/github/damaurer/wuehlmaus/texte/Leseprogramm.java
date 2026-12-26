@@ -1,7 +1,9 @@
 package io.github.damaurer.wuehlmaus.texte;
 
 import ch.qos.logback.classic.LoggerContext;
+import io.github.damaurer.wuehlmaus.texte.Formularinhalt.Feldart;
 import io.github.damaurer.wuehlmaus.texte.Formularinhalt.Feldeintrag;
+import io.github.damaurer.wuehlmaus.texte.Formularinhalt.Stelle;
 import java.io.BufferedOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
@@ -28,14 +30,17 @@ final class Leseprogramm {
         ERKENNEN,
         /** Eine Seite zeichnen. Antwort: Länge und JPEG, Länge 0, wenn es nicht geht */
         ZEIGEN,
-        /** Die Felder eines Formulars lesen. Antwort: ob es eines ist, dann {@link Formularinhalt} */
+        /**
+         * Die Felder eines Formulars lesen. Danach kommen die {@link Formularblatt Seiten}. Antwort: ob es eines ist, dann
+         * {@link Formularinhalt}
+         */
         FORMULAR_LESEN,
         /**
-         * Eine Kopie mit gefüllten Feldern schreiben. Danach kommen Anzahl und Einträge. Antwort: Länge und Datei, Länge
-         * 0, wenn es nicht geht
+         * Eine Kopie mit gefüllten Feldern schreiben. Danach kommen die Drehungen der Seiten, falls die Datei selbst
+         * keine Felder hat, dann Anzahl und Einträge. Antwort: Länge und Datei, Länge 0, wenn es nicht geht
          */
         FORMULAR_FUELLEN,
-        /** Dasselbe, aber die Antwort ist eine Seite der Kopie als JPEG. Nur bei PDF, sonst Länge 0 */
+        /** Dasselbe, aber die Antwort ist eine Seite der Kopie als JPEG. Bei Word immer Länge 0 */
         FORMULAR_ZEIGEN
     }
 
@@ -67,24 +72,50 @@ final class Leseprogramm {
                 case ERKENNEN -> leser.erkenne(datei, name, seite).schreibe(aus);
                 case ZEIGEN -> antworte(leser.zeige(datei, name, seite, drehung), aus);
                 case FORMULAR_LESEN -> {
-                    Formularinhalt formular = formulare.lies(datei, name);
+                    Formularinhalt formular = formulare.lies(datei, name, Formularblatt.lies(ein));
                     aus.writeBoolean(formular != null);
                     if (formular != null) {
                         formular.schreibe(aus);
                     }
                     aus.flush();
                 }
-                case FORMULAR_FUELLEN -> antworte(formulare.fuelle(datei, name, liesEintraege(ein)), aus);
-                case FORMULAR_ZEIGEN -> antworte(formulare.zeige(datei, name, liesEintraege(ein), seite, drehung), aus);
+                case FORMULAR_FUELLEN ->
+                    antworte(formulare.fuelle(datei, name, liesDrehungen(ein), liesEintraege(ein)), aus);
+                case FORMULAR_ZEIGEN ->
+                    antworte(formulare.zeige(datei, name, liesDrehungen(ein), liesEintraege(ein), seite, drehung), aus);
             }
         }
+    }
+
+    private static @Nullable List<Integer> liesDrehungen(DataInputStream ein) throws IOException {
+        int anzahl = ein.readInt();
+        if (anzahl < 0) {
+            return null;
+        }
+        List<Integer> drehungen = new ArrayList<>();
+        for (int i = 0; i < anzahl; i++) {
+            drehungen.add(ein.readInt());
+        }
+        return drehungen;
     }
 
     private static List<Feldeintrag> liesEintraege(DataInputStream ein) throws IOException {
         int anzahl = ein.readInt();
         List<Feldeintrag> eintraege = new ArrayList<>();
         for (int i = 0; i < anzahl; i++) {
-            eintraege.add(new Feldeintrag(ein.readInt(), ein.readUTF(), ein.readInt(), ein.readBoolean()));
+            eintraege.add(new Feldeintrag(
+                    ein.readInt(),
+                    ein.readUTF(),
+                    ein.readInt(),
+                    ein.readBoolean(),
+                    ein.readBoolean()
+                            ? new Stelle(
+                                    ein.readInt(),
+                                    List.of(ein.readInt(), ein.readInt(), ein.readInt(), ein.readInt()),
+                                    Feldart.values()[ein.readByte()],
+                                    ein.readBoolean(),
+                                    ein.readInt())
+                            : null));
         }
         return eintraege;
     }

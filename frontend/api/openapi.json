@@ -1003,6 +1003,43 @@
         "tags" : [ "formular-controller" ]
       }
     },
+    "/api/dokumente/{nummer}/formular/felder" : {
+      "post" : {
+        "operationId" : "ergaenzeFeld",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Feldstelle"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/NeuesFeld"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "formular-controller" ]
+      }
+    },
     "/api/dokumente/{nummer}/formular/felder/{nr}" : {
       "put" : {
         "operationId" : "aendere_7",
@@ -1028,6 +1065,70 @@
             "application/json" : {
               "schema" : {
                 "$ref" : "#/components/schemas/Feldwert"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "formular-controller" ]
+      }
+    },
+    "/api/dokumente/{nummer}/formular/felder/{nr}/lage" : {
+      "delete" : {
+        "operationId" : "legeFeldZurueck",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "nr",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "formular-controller" ]
+      },
+      "put" : {
+        "operationId" : "verschiebeFeld",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "nr",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Feldstelle"
               }
             }
           },
@@ -6380,6 +6481,9 @@
           "beschriftung" : {
             "type" : "string"
           },
+          "eigenes" : {
+            "type" : "boolean"
+          },
           "geaendert" : {
             "type" : "boolean"
           },
@@ -6415,6 +6519,9 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "verschoben" : {
+            "type" : "boolean"
+          },
           "vorschlag" : {
             "$ref" : "#/components/schemas/Formularwert"
           },
@@ -6422,7 +6529,24 @@
             "$ref" : "#/components/schemas/Formularwert"
           }
         },
-        "required" : [ "andere", "art", "beschriftung", "geaendert", "mehrzeilig", "nr", "optionen", "seite" ]
+        "required" : [ "andere", "art", "beschriftung", "eigenes", "geaendert", "mehrzeilig", "nr", "optionen", "seite", "verschoben" ]
+      },
+      "Feldstelle" : {
+        "type" : "object",
+        "properties" : {
+          "lage" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
+          "seite" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "lage", "seite" ]
       },
       "Feldwert" : {
         "type" : "object",
@@ -6486,14 +6610,20 @@
           "llmFehlt" : {
             "type" : "boolean"
           },
+          "ohneFelder" : {
+            "type" : "boolean"
+          },
           "stand" : {
             "type" : "string"
+          },
+          "unsicher" : {
+            "type" : "boolean"
           },
           "unvollstaendig" : {
             "type" : "boolean"
           }
         },
-        "required" : [ "betroffene", "fassungen", "felder", "fuerMich", "lage", "llmFehlt", "stand", "unvollstaendig" ]
+        "required" : [ "betroffene", "fassungen", "felder", "fuerMich", "lage", "llmFehlt", "ohneFelder", "stand", "unsicher", "unvollstaendig" ]
       },
       "Formularwert" : {
         "type" : "object",
@@ -7634,6 +7764,16 @@
           }
         },
         "required" : [ "angaben" ]
+      },
+      "NeuesFeld" : {
+        "type" : "object",
+        "properties" : {
+          "nr" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "nr" ]
       },
       "NeuesKonto" : {
         "type" : "object",

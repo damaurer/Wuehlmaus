@@ -44,6 +44,9 @@
     </div>
   } @else {
     <p>{{ t('formular.gefuellt', { anzahl: gefuellte() }) }}</p>
+    @if (formular.unsicher) {
+      <p class="neben">{{ t('formular.unsicher') }}</p>
+    }
     <div class="knoepfe">
       <a app-knopf [routerLink]="['/dokumente', nummer(), 'formular']">{{
         t('formular.pruefen.oeffnen')

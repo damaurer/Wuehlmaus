@@ -1471,7 +1471,7 @@ Spricht etwas gegen den Wert, nennt `hinweis` den Grund und `andere` die Alterna
 
 ## Formulare
 
-Hat ein Dokument Felder zum Ausfüllen, trägt die Wühlmaus darin ein, was sie von der Person sicher weiß. Das Ergebnis ist eine Kopie, das Original bleibt, wie es ist. Erkannt werden PDF mit Formularfeldern (AcroForm) und Word-Dateien und -Vorlagen mit Steuerelementen oder älteren Formularfeldern. PDF, die nur ein XFA-Formular enthalten, und Formulare ohne Felder gehören nicht dazu.
+Hat ein Dokument Felder zum Ausfüllen, trägt die Wühlmaus darin ein, was sie von der Person sicher weiß. Das Ergebnis ist eine Kopie, das Original bleibt, wie es ist. Erkannt werden PDF mit Formularfeldern (AcroForm) und Word-Dateien und -Vorlagen mit Steuerelementen oder älteren Formularfeldern. Bei Scans, Fotos und PDF zum Ausdrucken sucht sie selbst, wo etwas hingehört, siehe [Formulare ohne Felder](#formulare-ohne-felder). PDF, die nur ein XFA-Formular enthalten, und Word-Dateien ohne Felder gehören nicht dazu.
 
 1. **Lesen:** `Formularleser` in `texte` läuft wie jedes Lesen in einem eigenen Prozess. Er sucht die Felder und zu jedem die Beschriftung und stellt den Text samt Marken wie `[Feld 7: IBAN]` zusammen. Der Auftrag `formular_lesen` speichert beides in `formular` und `formularfeld`.
 2. **Zuordnen:** `Feldpruefung.vermute` leitet mit festen Regeln aus Beschriftung und Überschrift ab, was in ein Feld gehört (`Formularangabe`). Das LLM sagt im Auftrag `formular_zuordnen` zu diesen Feldern nur, um wen es geht: die Person selbst, jemand anderen oder niemanden. Danach nimmt `Feldpruefung.entscheide` heraus, was mehrdeutig ist.
@@ -1501,9 +1501,30 @@ Hat ein Dokument Felder zum Ausfüllen, trägt die Wühlmaus darin ein, was sie 
 | `GET /dokumente/{nummer}/formular`                          | Lage, Frist, alle Felder mit Wert, Herkunft oder Grund, abgelegte Fassungen |
 | `PUT /dokumente/{nummer}/formular`                          | Erledigt oder wieder offen, auf Wunsch mit abgelegter Fassung               |
 | `PUT /dokumente/{nummer}/formular/felder/{nr}`              | Ein Feld ändern. Ohne `wert` gilt wieder der Vorschlag                      |
+| `PUT /dokumente/{nummer}/formular/felder/{nr}/lage`         | Ein Feld verschieben, nur ohne Felder in der Datei                          |
+| `DELETE /dokumente/{nummer}/formular/felder/{nr}/lage`      | Zurück an den alten Platz. Eigener Text verschwindet                        |
+| `POST /dokumente/{nummer}/formular/felder`                  | Platz für eigenen Text, nur ohne Felder in der Datei                        |
 | `GET /dokumente/{nummer}/formular/datei`                    | Die gefüllte Kopie zum Speichern                                            |
 | `GET /dokumente/{nummer}/formular/seiten/{nr}/bild`         | Eine Seite davon als Bild, mit `druck` ohne Gelb                            |
 | `GET`, `DELETE /dokumente/{nummer}/formular/fassungen/{id}` | Eine abgelegte Fassung holen oder löschen                                   |
+
+### Formulare ohne Felder
+
+Auf Scans, Fotos und PDF, deren Datei keine Felder kennt, erkennt `Papierformular` sie am Aussehen. Danach gilt alles wie bei anderen Formularen, nur `formular.ohne_felder` ist gesetzt.
+
+1. **Lohnt es sich?** Nur wenn auf den ersten 20 Seiten ein Wort aus `Papierformular.MERKMAL` steht, etwa „Antrag“ oder „ausfüllen“. Bei Scans wartet die Suche, bis alle Seiten erkannt sind. Wer das Muster ändert, muss schon gelesene Dokumente mit einer Migration neu einreihen wie in V62.
+2. **Linien:** `Liniensuche` findet auf dem gerade gerichteten Bild Linien, auch gepunktete, umrandete Zellen und Kästchen. Schrift kennt sie nicht.
+3. **Felder:** `Feldsuche` bringt sie mit den Wörtern der Texterkennung zusammen: freier Platz über einer Linie oder in einer Zelle, Kästchen zum Ankreuzen, einzelne Kästchen je Zeichen. Schon Ausgefülltes ist kein Feld. Die Beschriftung sucht `Umfeld` wie bei PDF mit Feldern.
+4. **Ein Formular** ist es ab drei beschrifteten Textfeldern. Sind keine Linien zu finden, genügen drei gängige Beschriftungen und ein deutliches Wort wie „Antrag“. Dann bleibt offen, wo die Felder liegen.
+5. **Füllen:** Der Text steht fest auf der Seite, in Blau wie mit dem Kugelschreiber. Aus einem Foto wird dabei ein PDF. Felder ohne Platz fehlen in der Kopie, die Seite sagt das.
+
+- **Unsicher** (`formular.unsicher`) ist die Erkennung, wenn die Schrift schlecht zu lesen ist, das Blatt schief liegt, viele Felder keine Beschriftung haben oder nur Beschriftungen zu finden waren. Dann zeigt die Seite gleich die Liste zum Abschreiben, mit Feld und Wert. Sonst ist sie einen Knopf entfernt.
+- **Verschieben und ergänzen:** Was die Person verschiebt oder an Text ergänzt, steht je Person in `formularstelle`, siehe `Formularstellen`. Eigene Texte haben Nummern über 1000.
+- **Nummern:** Eine neue Texterkennung kann andere Felder ergeben. Arbeitet schon jemand an dem Formular, behält es deshalb die bisherigen, solange die Datei dieselbe ist.
+- **Lage** meint immer die Seite, wie sie zu sehen ist, in Zehntausendsteln. Auf schiefen Blättern bleibt der Text waagerecht und stimmt am Anfang des Felds am besten.
+- **Grenzen:** Reihen für einzelne Zeichen, die nur kleine Striche statt Kästchen haben, gelten als eine Linie. Blasse gepunktete Linien gehen auf schlechten Scans verloren.
+
+`PapierformularTest` prüft das mit drei erfundenen Vordrucken aus `Testpapier`, je als PDF, guter Scan, schlechter Scan und Foto. Dieselben Vordrucke dienten beim Bauen, mit echten Formularen ist noch nichts gemessen. Von den 100 Testdokumenten hält die App keines für ein Formular.
 
 ### Formulare messen
 

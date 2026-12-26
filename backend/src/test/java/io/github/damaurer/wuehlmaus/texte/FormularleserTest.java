@@ -36,7 +36,7 @@ class FormularleserTest {
 
     @Test
     void liestDieFelderEinerPdfDateiMitDemWasDanebenSteht() throws Exception {
-        Formularinhalt formular = leser.lies(Testformulare.pdf(ordner), "antrag.pdf");
+        Formularinhalt formular = leser.lies(Testformulare.pdf(ordner), "antrag.pdf", List.of());
 
         assertThat(formular.gesperrt()).isFalse();
         assertThat(formular.felder()).extracting(Formularfeld::nr).containsExactlyElementsOf(bis(15));
@@ -68,7 +68,7 @@ class FormularleserTest {
 
     @Test
     void liestDieFelderEinerWordVorlage() throws Exception {
-        Formularinhalt formular = leser.lies(Testformulare.word(ordner), "vorlage.dotx");
+        Formularinhalt formular = leser.lies(Testformulare.word(ordner), "vorlage.dotx", List.of());
 
         assertThat(formular.felder())
                 .extracting(Formularfeld::nr, Formularfeld::art, Formularfeld::beschriftung, Formularfeld::laenge)
@@ -97,7 +97,7 @@ class FormularleserTest {
         Path pdf = fuelle(original, "a.pdf", new Feldeintrag(1, "Beispiel", false), new Feldeintrag(5, "Łódź", true));
 
         assertThat(original).hasBinaryContent(vorher);
-        assertThat(leser.lies(pdf, "a.pdf").felder())
+        assertThat(leser.lies(pdf, "a.pdf", List.of()).felder())
                 .extracting(Formularfeld::eingetragen)
                 .containsExactly(
                         "Beispiel",
@@ -137,7 +137,7 @@ class FormularleserTest {
                 new Feldeintrag(4, "14.03.1986", false),
                 new Feldeintrag(6, "04271635847", true),
                 new Feldeintrag(8, "DE02 1203 0000 0000 2020 51", true));
-        Formularinhalt gefuellt = leser.lies(word, "a.dotx");
+        Formularinhalt gefuellt = leser.lies(word, "a.dotx", List.of());
         assertThat(gefuellt.felder())
                 .extracting(Formularfeld::eingetragen)
                 .containsExactly(
@@ -160,7 +160,7 @@ class FormularleserTest {
     @Test
     void kreuztAnUndWaehltAus() throws Exception {
         Path datei = Files.write(ordner.resolve("wahl.pdf"), Testformulare.wahl());
-        List<Formularfeld> felder = leser.lies(datei, "wahl.pdf").felder();
+        List<Formularfeld> felder = leser.lies(datei, "wahl.pdf", List.of()).felder();
         assertThat(felder)
                 .extracting(
                         Formularfeld::art,
@@ -179,10 +179,10 @@ class FormularleserTest {
         Path kopie = fuelle(
                 datei,
                 "wahl.pdf",
-                new Feldeintrag(1, "nein", 1, false),
+                new Feldeintrag(1, "nein", 1, false, null),
                 new Feldeintrag(2, "x", false),
-                new Feldeintrag(3, "Auto", 1, false));
-        assertThat(leser.lies(kopie, "wahl.pdf").felder())
+                new Feldeintrag(3, "Auto", 1, false, null));
+        assertThat(leser.lies(kopie, "wahl.pdf", List.of()).felder())
                 .extracting(Formularfeld::eingetragen)
                 .containsExactly("nein", "x", "Auto", null);
 
@@ -192,7 +192,7 @@ class FormularleserTest {
                 new Feldeintrag(1, "", false),
                 new Feldeintrag(2, "", false),
                 new Feldeintrag(3, "", false));
-        assertThat(leser.lies(geleert, "wahl.pdf").felder())
+        assertThat(leser.lies(geleert, "wahl.pdf", List.of()).felder())
                 .extracting(Formularfeld::eingetragen)
                 .containsOnlyNulls();
 
@@ -209,8 +209,8 @@ class FormularleserTest {
                 Testformulare.pdf(ordner),
                 "a.pdf",
                 new Feldeintrag(12, "x", false),
-                new Feldeintrag(13, "verheiratet", 1, false));
-        assertThat(leser.lies(pdf, "a.pdf").felder().subList(11, 13))
+                new Feldeintrag(13, "verheiratet", 1, false, null));
+        assertThat(leser.lies(pdf, "a.pdf", List.of()).felder().subList(11, 13))
                 .extracting(Formularfeld::eingetragen)
                 .containsExactly("x", "verheiratet");
         try (PDDocument gefuellt = Loader.loadPDF(pdf.toFile())) {
@@ -226,8 +226,8 @@ class FormularleserTest {
                 Testformulare.word(ordner),
                 "a.dotx",
                 new Feldeintrag(5, "x", false),
-                new Feldeintrag(9, "verheiratet", 1, false));
-        List<Formularfeld> felder = leser.lies(word, "a.dotx").felder();
+                new Feldeintrag(9, "verheiratet", 1, false, null));
+        List<Formularfeld> felder = leser.lies(word, "a.dotx", List.of()).felder();
         assertThat(felder.get(4).eingetragen()).isEqualTo("x");
         assertThat(felder.get(8).eingetragen()).isEqualTo("verheiratet");
     }
@@ -235,11 +235,11 @@ class FormularleserTest {
     @Test
     void zeigtEineSeiteDerGefuelltenKopie() throws Exception {
         Path datei = Testformulare.pdf(ordner);
-        byte[] leer = leser.zeige(datei, "a.pdf", List.of(), 1, 0);
-        byte[] gefuellt = leser.zeige(datei, "a.pdf", List.of(new Feldeintrag(1, "Beispiel", false)), 1, 0);
+        byte[] leer = leser.zeige(datei, "a.pdf", null, List.of(), 1, 0);
+        byte[] gefuellt = leser.zeige(datei, "a.pdf", null, List.of(new Feldeintrag(1, "Beispiel", false)), 1, 0);
         assertThat(ImageIO.read(new ByteArrayInputStream(gefuellt)).getHeight()).isGreaterThan(1000);
         assertThat(gefuellt).isNotEqualTo(leer);
-        assertThat(leser.zeige(Testformulare.word(ordner), "a.dotx", List.of(), 1, 0))
+        assertThat(leser.zeige(Testformulare.word(ordner), "a.dotx", null, List.of(), 1, 0))
                 .isNull();
     }
 
@@ -256,8 +256,8 @@ class FormularleserTest {
             pdf.save(unterschrieben.toFile());
         }
         for (Path datei : List.of(gesperrt, unterschrieben)) {
-            assertThat(leser.lies(datei, "a.pdf").gesperrt()).isTrue();
-            assertThat(leser.fuelle(datei, "a.pdf", List.of(new Feldeintrag(1, "Beispiel", false))))
+            assertThat(leser.lies(datei, "a.pdf", List.of()).gesperrt()).isTrue();
+            assertThat(leser.fuelle(datei, "a.pdf", null, List.of(new Feldeintrag(1, "Beispiel", false))))
                     .isNull();
         }
     }
@@ -286,7 +286,7 @@ class FormularleserTest {
     @ParameterizedTest
     @ValueSource(strings = {"brief.pdf", "brief.docx", "brief.doc", "geschuetzt.pdf", "kaputt.pdf", "kaputt.docx"})
     void andereDateienSindKeineFormulare(String name) {
-        assertThat(leser.lies(DateileserTest.datei(name), name)).isNull();
+        assertThat(leser.lies(DateileserTest.datei(name), name, List.of())).isNull();
     }
 
     @Test
@@ -294,14 +294,16 @@ class FormularleserTest {
         Path datei = Testformulare.pdf(ordner);
         var prozesse = new Leseprozesse(Duration.ofMinutes(1));
         try {
-            assertThat(prozesse.liesFormular(datei, "a.pdf")).isEqualTo(leser.lies(datei, "a.pdf"));
-            assertThat(prozesse.liesFormular(DateileserTest.datei("brief.pdf"), "brief.pdf"))
+            assertThat(prozesse.liesFormular(datei, "a.pdf", List.of()))
+                    .isEqualTo(leser.lies(datei, "a.pdf", List.of()));
+            assertThat(prozesse.liesFormular(DateileserTest.datei("brief.pdf"), "brief.pdf", List.of()))
                     .isNull();
             Path kopie = Files.write(
                     ordner.resolve("kopie.pdf"),
-                    prozesse.fuelleFormular(datei, "a.pdf", List.of(new Feldeintrag(2, "Jonas", true))));
-            assertThat(leser.lies(kopie, "a.pdf").felder().get(1).eingetragen()).isEqualTo("Jonas");
-            assertThat(prozesse.fuelleFormular(DateileserTest.datei("kaputt.pdf"), "kaputt.pdf", List.of()))
+                    prozesse.fuelleFormular(datei, "a.pdf", null, List.of(new Feldeintrag(2, "Jonas", true))));
+            assertThat(leser.lies(kopie, "a.pdf", List.of()).felder().get(1).eingetragen())
+                    .isEqualTo("Jonas");
+            assertThat(prozesse.fuelleFormular(DateileserTest.datei("kaputt.pdf"), "kaputt.pdf", null, List.of()))
                     .isEmpty();
         } finally {
             prozesse.destroy();
@@ -309,7 +311,7 @@ class FormularleserTest {
     }
 
     private Path fuelle(Path datei, String name, Feldeintrag... eintraege) throws Exception {
-        return Files.write(ordner.resolve("kopie-" + name), leser.fuelle(datei, name, List.of(eintraege)));
+        return Files.write(ordner.resolve("kopie-" + name), leser.fuelle(datei, name, null, List.of(eintraege)));
     }
 
     private static float[] farbe(PDDocument pdf, String feld) {

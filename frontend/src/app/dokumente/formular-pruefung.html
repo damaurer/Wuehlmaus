@@ -90,6 +90,23 @@
                 </button>
               </div>
             </div>
+            @if (bearbeitbar() && aufPapier()) {
+              @if (schiebt(); as jetzt) {
+                <app-formular-schieber
+                  [name]="geschoben()"
+                  [lage]="jetzt.lage"
+                  [speichere]="setzeHin"
+                  (lageChange)="schiebeNach($event)"
+                  (abgebrochen)="schiebt.set(undefined)"
+                />
+              } @else {
+                <div class="gruppe">
+                  <button type="button" app-knopf (click)="beginneSchieben()">
+                    {{ t('formular.ergaenzeText') }}
+                  </button>
+                </div>
+              }
+            }
             <div class="blaetter">
               @if (!bearbeitbar() || zeigt('ORIGINAL')) {
                 <app-formular-seitenbild
@@ -105,6 +122,8 @@
                   [titel]="t('formular.seite.ausgefuellt', { seite: seite() })"
                   [breite]="stufen[stufe()]"
                   [markiert]="markiert()"
+                  [schiebbar]="!!schiebt()"
+                  (verschoben)="schiebeNach($event)"
                 />
               }
             </div>
@@ -182,34 +201,69 @@
                   }
                 </ul>
               }
-              @for (gruppe of gruppen(); track gruppe.seite) {
-                @if (gruppen().length > 1) {
-                  <h3>
-                    {{ t('formular.seite', { seite: gruppe.seite, seiten: seiten() || 1 }) }}
-                  </h3>
+              @if (f.ohneFelder) {
+                @if (f.unsicher) {
+                  <p class="hinweis">{{ t('formular.unsicher') }}</p>
+                } @else {
+                  <p class="neben">{{ t('formular.ohneFelder') }}</p>
                 }
-                <ul>
-                  @for (eintrag of gruppe.felder; track eintrag.feld.nr) {
-                    <li>
-                      <app-formular-feld
-                        [nummer]="nummer()"
-                        [feld]="eintrag.feld"
-                        [hinweis]="eintrag.hinweis"
-                        [zeigbar]="alsBild()"
-                        [gezeigt]="gezeigt()?.nr === eintrag.feld.nr"
-                        (bearbeitet)="zeige(eintrag.feld, false)"
-                        (zeigen)="zeige(eintrag.feld, true)"
-                        (geaendert)="formular.reload()"
-                      />
-                    </li>
+                <div class="gruppe" role="group" [attr.aria-label]="t('formular.felder.wahl')">
+                  <button
+                    type="button"
+                    app-knopf
+                    [attr.aria-pressed]="!abschreiben()"
+                    (click)="abschreiben.set(false)"
+                  >
+                    {{ t('formular.aufDemBlatt') }}
+                  </button>
+                  <button
+                    type="button"
+                    app-knopf
+                    [attr.aria-pressed]="abschreiben()"
+                    (click)="abschreiben.set(true)"
+                  >
+                    {{ t('formular.abschreiben') }}
+                  </button>
+                </div>
+              }
+              @if (f.ohneFelder && abschreiben()) {
+                <app-formular-abschreibliste [felder]="f.felder" />
+              } @else {
+                @for (gruppe of gruppen(); track gruppe.seite) {
+                  @if (gruppen().length > 1) {
+                    <h3>
+                      {{ t('formular.seite', { seite: gruppe.seite, seiten: seiten() || 1 }) }}
+                    </h3>
                   }
-                </ul>
+                  <ul>
+                    @for (eintrag of gruppe.felder; track eintrag.feld.nr) {
+                      <li>
+                        <app-formular-feld
+                          [nummer]="nummer()"
+                          [feld]="eintrag.feld"
+                          [hinweis]="eintrag.hinweis"
+                          [zeigbar]="alsBild()"
+                          [gezeigt]="gezeigt()?.nr === eintrag.feld.nr"
+                          (bearbeitet)="zeige(eintrag.feld, false)"
+                          (zeigen)="zeige(eintrag.feld, true)"
+                          (geaendert)="formular.reload()"
+                          [schiebbar]="aufPapier() && !schiebt()"
+                          (verschieben)="beginneSchieben(eintrag.feld)"
+                          (zuruecklegen)="legeZurueck(eintrag.feld)"
+                        />
+                      </li>
+                    }
+                  </ul>
+                }
               }
             </section>
             <section class="fertig">
               <h2>{{ t('formular.fertig') }}</h2>
               @if (leere(); as anzahl) {
                 <p>{{ t('formular.fertig.offen', { anzahl }) }}</p>
+              }
+              @if (ohnePlatz(); as anzahl) {
+                <p>{{ t('formular.fertig.ohnePlatz', { anzahl }) }}</p>
               }
               <p>{{ t('formular.fertig.sichtbar') }}</p>
               <p class="neben">{{ t('formular.fertig.versand') }}</p>

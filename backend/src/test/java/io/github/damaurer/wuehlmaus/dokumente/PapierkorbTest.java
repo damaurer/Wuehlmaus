@@ -502,6 +502,10 @@ class PapierkorbTest {
                 insert into formulareintrag (dokument_id, person_id, sha256, nr, wert) values (?, ?, sha256('x'), 1, ?)
                 """, dokument, erika, titel);
         aendere("""
+                insert into formularstelle (dokument_id, person_id, sha256, nr, seite, lage)
+                values (?, ?, sha256('x'), 1, 1, '{0,0,1000,1000}')
+                """, dokument, erika);
+        aendere("""
                 insert into formular_erledigt (dokument_id, sha256, person_id) values (?, sha256('x'), ?)
                 """, dokument, erika);
         String fassung = "Archiv/" + titel + " ausgefüllt.pdf";

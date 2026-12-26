@@ -19,6 +19,7 @@ import { Eingabe } from '../bausteine/eingabe';
 import { Formular } from '../bausteine/formular';
 import { Knopf } from '../bausteine/knopf';
 import { type Angabe, Texte, angabe } from '../sprache/texte';
+import { feldname } from './formular-feldname';
 
 export type Feld = components['schemas']['Feldansicht'];
 
@@ -61,11 +62,14 @@ export class FormularFeld {
   /** Es ist gespeichert. */
   readonly geaendert = output();
 
-  protected readonly name = computed(
-    () => this.feld().beschriftung || this.t('formular.feld', { nr: this.feld().nr }),
-  );
+  /** Nur bei Scans und Fotos liegt ein Feld dort, wo die Person es haben will. */
+  readonly schiebbar = input(false);
+  readonly verschieben = output();
+  readonly zuruecklegen = output();
+
+  protected readonly name = computed(() => feldname(this.feld(), this.t));
   protected readonly grund = computed(() => {
-    const grund = this.feld().grund;
+    const grund = this.feld().eigenes ? undefined : this.feld().grund;
     return grund && GRUENDE[grund];
   });
   protected readonly hoechstens = computed(() => this.feld().laenge ?? ZEICHEN_HOECHSTENS);

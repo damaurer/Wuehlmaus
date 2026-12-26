@@ -22,7 +22,11 @@ import { type Angabe, Texte, angabe } from '../sprache/texte';
 import { Betrachter } from './betrachter';
 import { type Fakt, Faktkarte } from './faktkarte';
 import { Fassungsliste } from './fassungsliste';
+import { FormularAbschreibliste } from './formular-abschreibliste';
 import { type Feld, FormularFeld } from './formular-feld';
+import { feldname } from './formular-feldname';
+import type { Lage } from './formular-lage';
+import { FormularSchieber } from './formular-schieber';
 import { FormularSeitenbild } from './formular-seitenbild';
 
 type Ansicht = 'ORIGINAL' | 'AUSGEFUELLT' | 'BEIDE';
@@ -38,6 +42,9 @@ const STUFEN = [100, 150, 200, 300];
 /** Erst ab hier ist neben den Feldern Platz für zwei Seiten. Steht so auch im Stylesheet. */
 const BREIT = '(min-width: 1200px)';
 
+/** Dort beginnt neuer Text, bis die Person ihn an seinen Platz bringt. */
+const EIGENES: Lage = [1000, 1000, 5000, 1200];
+
 /** Ein vorausgefülltes Formular prüfen, ändern und fertigstellen. Links die Seiten, rechts die Felder. */
 @Component({
   selector: 'app-formular-pruefung',
@@ -45,7 +52,9 @@ const BREIT = '(min-width: 1200px)';
     Betrachter,
     Faktkarte,
     Fassungsliste,
+    FormularAbschreibliste,
     FormularFeld,
+    FormularSchieber,
     FormularSeitenbild,
     Knopf,
     RouterLink,
@@ -145,7 +154,28 @@ export class FormularPruefung {
     source: this.nummer,
     computation: () => undefined,
   });
+  /** Ein Scan oder Foto: Nur dort haben Felder keinen festen Platz. */
+  protected readonly aufPapier = computed(() => !!this.ansicht()?.ohneFelder && this.alsBild());
+  private readonly unsicher = computed(() => !!this.ansicht()?.unsicher);
+  protected readonly ohnePlatz = computed(() =>
+    this.aufPapier() ? this.ansicht()!.felder.filter(({ wert, lage }) => wert && !lage).length : 0,
+  );
+  /** Statt der Felder nur, was in welches gehört. */
+  protected readonly abschreiben = linkedSignal(() => this.unsicher());
+  /** Was gerade seinen Platz sucht. Ohne Feld ist es neuer Text. */
+  protected readonly schiebt = linkedSignal<number, { feld?: Feld; lage: Lage } | undefined>({
+    source: this.nummer,
+    computation: () => undefined,
+  });
+  protected readonly geschoben = computed(() => {
+    const feld = this.schiebt()?.feld;
+    return feld && feldname(feld, this.t);
+  });
   protected readonly markiert = computed(() => {
+    const schiebt = this.schiebt();
+    if (schiebt) {
+      return schiebt.lage;
+    }
     const feld = this.gezeigt();
     return feld?.seite === this.seite() ? feld.lage : undefined;
   });
@@ -192,6 +222,64 @@ export class FormularPruefung {
     if (springe) {
       this.bilder().forEach((bild) => bild.zeigeStelle());
     }
+  }
+
+  /** @param feld fehlt bei neuem Text */
+  protected beginneSchieben(feld?: Feld) {
+    this.meldung.set(undefined);
+    this.fehler.set(undefined);
+    if (!this.zeigt('AUSGEFUELLT')) {
+      this.gewaehlt.set('AUSGEFUELLT');
+    }
+    if (feld) {
+      this.seite.set(feld.seite);
+    }
+    this.schiebt.set({ feld, lage: feld?.lage ?? EIGENES });
+  }
+
+  protected schiebeNach(lage: Lage) {
+    this.schiebt.update((alt) => alt && { ...alt, lage });
+  }
+
+  /** Für `app-formular`, das Fehler selbst zeigt. */
+  protected readonly setzeHin = async ({ wert }: Record<string, string>) => {
+    const { feld, lage } = this.schiebt()!;
+    const inhalt = { seite: this.seite(), lage: [...lage] };
+    if (feld) {
+      await this.aenderung.sende('put', '/api/dokumente/{nummer}/formular/felder/{nr}/lage', {
+        pfad: { nummer: this.nummer(), nr: feld.nr },
+        inhalt,
+      });
+    } else {
+      const { nr } = await this.aenderung.sende('post', '/api/dokumente/{nummer}/formular/felder', {
+        pfad: { nummer: this.nummer() },
+        inhalt,
+      });
+      await this.aenderung.sende('put', '/api/dokumente/{nummer}/formular/felder/{nr}', {
+        pfad: { nummer: this.nummer(), nr },
+        inhalt: { wert },
+      });
+    }
+    this.schiebt.set(undefined);
+    this.gezeigt.set(undefined);
+    this.geaendert(
+      feld
+        ? angabe('formular.gemeldet.verschoben', { feld: feldname(feld, this.t) })
+        : angabe('formular.gemeldet.ergaenzt'),
+    );
+  };
+
+  protected legeZurueck(feld: Feld) {
+    this.gezeigt.set(undefined);
+    return this.sende(
+      () =>
+        this.aenderung.sende('delete', '/api/dokumente/{nummer}/formular/felder/{nr}/lage', {
+          pfad: { nummer: this.nummer(), nr: feld.nr },
+        }),
+      angabe(feld.eigenes ? 'formular.gemeldet.entfernt' : 'formular.gemeldet.zurueckgelegt', {
+        feld: feldname(feld, this.t),
+      }),
+    );
   }
 
   protected geaendert(meldung: Angabe) {

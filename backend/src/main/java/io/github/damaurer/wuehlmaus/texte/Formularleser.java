@@ -11,7 +11,7 @@ import org.apache.tika.parser.AutoDetectParser;
 import org.apache.tika.parser.ParseContext;
 import org.jspecify.annotations.Nullable;
 
-/** Erkennt Formulare mit Feldern und füllt Kopien davon. Läuft nur im {@link Leseprogramm}. */
+/** Erkennt Formulare und füllt Kopien davon. Läuft nur im {@link Leseprogramm}. */
 final class Formularleser {
 
     static final String PDF = "application/pdf";
@@ -25,35 +25,72 @@ final class Formularleser {
 
     private final AutoDetectParser formate = new AutoDetectParser();
 
-    /** {@code null}, wenn es kein Formular ist. */
+    Formularleser() {
+        Umwandler.melde();
+    }
+
+    /**
+     * @param blaetter Seiten, auf denen nach Linien und Kästchen zu suchen ist, falls die Datei keine Felder hat
+     * @return {@code null}, wenn es kein Formular ist
+     */
     @Nullable
-    Formularinhalt lies(Path datei, String name) {
+    Formularinhalt lies(Path datei, String name, List<Formularblatt> blaetter) {
         try {
             String format = format(datei, name);
-            Formularinhalt inhalt = format.equals(PDF)
-                    ? PdfFormular.lies(datei)
-                    : WORD.contains(format) ? WordFormular.lies(datei) : null;
-            return inhalt != null && inhalt.istFormular() ? inhalt : null;
+            if (WORD.contains(format)) {
+                return nurFormular(WordFormular.lies(datei));
+            }
+            boolean pdf = format.equals(PDF);
+            Formularinhalt mitFeldern = pdf ? nurFormular(PdfFormular.lies(datei)) : null;
+            return mitFeldern != null || blaetter.isEmpty() || !pdf && !istBild(format)
+                    ? mitFeldern
+                    : Papierformular.lies(datei, pdf, blaetter);
         } catch (Exception | StackOverflowError e) {
             return null;
         }
     }
 
-    /** {@code null}, wenn es nicht geht. */
-    byte @Nullable [] fuelle(Path datei, String name, List<Formularinhalt.Feldeintrag> eintraege) {
+    private static @Nullable Formularinhalt nurFormular(@Nullable Formularinhalt inhalt) {
+        return inhalt != null && inhalt.istFormular() ? inhalt : null;
+    }
+
+    static boolean istBild(String format) {
+        return format.startsWith("image/");
+    }
+
+    /**
+     * @param drehungen fehlt, wenn die Datei selbst Felder hat
+     * @return {@code null}, wenn es nicht geht
+     */
+    byte @Nullable [] fuelle(
+            Path datei, String name, @Nullable List<Integer> drehungen, List<Formularinhalt.Feldeintrag> eintraege) {
         try {
-            return format(datei, name).equals(PDF)
-                    ? PdfFormular.fuelle(datei, eintraege)
-                    : WordFormular.fuelle(datei, eintraege);
+            boolean pdf = format(datei, name).equals(PDF);
+            if (drehungen != null) {
+                return Papierformular.fuelle(datei, pdf, drehungen, eintraege);
+            }
+            return pdf ? PdfFormular.fuelle(datei, eintraege) : WordFormular.fuelle(datei, eintraege);
         } catch (Exception | StackOverflowError e) {
             return null;
         }
     }
 
     /** Eine Seite der gefüllten Kopie als JPEG, {@code null}, wenn es nicht geht. */
-    byte @Nullable [] zeige(Path datei, String name, List<Formularinhalt.Feldeintrag> eintraege, int nr, int drehung) {
+    byte @Nullable [] zeige(
+            Path datei,
+            String name,
+            @Nullable List<Integer> drehungen,
+            List<Formularinhalt.Feldeintrag> eintraege,
+            int nr,
+            int drehung) {
         try {
-            byte[] kopie = format(datei, name).equals(PDF) ? PdfFormular.fuelle(datei, eintraege) : null;
+            boolean pdf = format(datei, name).equals(PDF);
+            if (drehungen != null) {
+                // Ein Foto liegt in der Kopie schon aufrecht.
+                byte[] kopie = Papierformular.fuelle(datei, pdf, drehungen, eintraege);
+                return kopie == null ? null : Seitenbild.zeigePdf(kopie, nr, pdf ? drehung : 0);
+            }
+            byte[] kopie = pdf ? PdfFormular.fuelle(datei, eintraege) : null;
             return kopie == null ? null : Seitenbild.zeigePdf(kopie, nr, drehung);
         } catch (Exception | StackOverflowError e) {
             return null;

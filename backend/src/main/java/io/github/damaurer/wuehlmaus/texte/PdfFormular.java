@@ -4,6 +4,8 @@ import io.github.damaurer.wuehlmaus.texte.Formularinhalt.Feldart;
 import io.github.damaurer.wuehlmaus.texte.Formularinhalt.Feldeintrag;
 import io.github.damaurer.wuehlmaus.texte.Formularinhalt.Formularfeld;
 import io.github.damaurer.wuehlmaus.texte.Textsammler.Rohwort;
+import io.github.damaurer.wuehlmaus.texte.Umfeld.Kasten;
+import io.github.damaurer.wuehlmaus.texte.Umfeld.Teil;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -12,7 +14,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -55,23 +56,12 @@ import org.jspecify.annotations.Nullable;
 final class PdfFormular {
 
     /** Fast alle Zeichen, falls die Schrift eines Feldes eines nicht kennt. PDFBox bringt sie mit. */
-    private static final String ERSATZSCHRIFT = "/org/apache/pdfbox/resources/ttf/LiberationSans-Regular.ttf";
+    static final String ERSATZSCHRIFT = "/org/apache/pdfbox/resources/ttf/LiberationSans-Regular.ttf";
 
     /** Helles Gelb, auch gedruckt gut zu lesen */
-    private static final float[] UNGEPRUEFT = {1f, 0.93f, 0.6f};
+    static final float[] UNGEPRUEFT = {1f, 0.93f, 0.6f};
 
     private static final int SCHLUESSELLAENGE = 256;
-
-    /** Weiter als so viele Zehntausendstel der Seite steht keine Beschriftung von ihrem Feld entfernt. */
-    private static final int DARUEBER = 280;
-
-    /** Mit einer Beschriftung weiter links zählt darüber nur, was so nah steht. */
-    private static final int DICHT_DARUEBER = 120;
-
-    private static final int DARUNTER = 200;
-
-    /** Steht links etwas so nah, gehört es sicher zum Feld. Sonst geht vor, was dicht darüber steht. */
-    private static final int LINKS_NAH = 400;
 
     /** „Text1“ oder „undefined_3“ sagen nichts. Kein Teil lässt sich aus anderen zusammensetzen, sonst rechnet das ewig. */
     private static final Pattern NICHTSSAGEND = Pattern.compile(
@@ -89,20 +79,7 @@ final class PdfFormular {
     private record Stelle(PDTerminalField feld, int seite, int[] lage) {}
 
     /** Ein Kreis oder Kästchen eines Feldes, siehe {@link #waehltAus}. {@code lage} fehlt, wenn es auf einer anderen Seite steht. */
-    private record Kasten(PDAnnotationWidget feld, int @Nullable [] lage) {}
-
-    /** Ein Wort oder ein Feld auf einer Seite. */
-    private record Teil(
-            int[] lage, @Nullable String wort, @Nullable Stelle stelle) {
-
-        int mitte() {
-            return (lage[1] + lage[3]) / 2;
-        }
-
-        int hoehe() {
-            return lage[3] - lage[1];
-        }
-    }
+    private record Wahlkasten(PDAnnotationWidget feld, int @Nullable [] lage) {}
 
     /** {@code null}, wenn die Datei keine Felder hat. */
     static @Nullable Formularinhalt lies(Path datei) throws IOException {
@@ -156,17 +133,21 @@ final class PdfFormular {
             formular.setXFA(null);
             // Damit erlaubt der Aussteller Zusatzfunktionen, aber nur für die unveränderte Datei.
             pdf.getDocumentCatalog().getCOSObject().removeItem(COSName.PERMS);
-            if (pdf.isEncrypted()) {
-                // Was der Aussteller verboten hat, bleibt es auch in der Kopie.
-                var schutz = new StandardProtectionPolicy(
-                        UUID.randomUUID().toString(), "", pdf.getCurrentAccessPermission());
-                schutz.setEncryptionKeyLength(SCHLUESSELLAENGE);
-                pdf.protect(schutz);
-            }
-            var fertig = new ByteArrayOutputStream();
-            pdf.save(fertig);
-            return fertig.toByteArray();
+            return speichere(pdf);
         }
+    }
+
+    static byte[] speichere(PDDocument pdf) throws IOException {
+        if (pdf.isEncrypted()) {
+            // Was der Aussteller verboten hat, bleibt es auch in der Kopie.
+            var schutz =
+                    new StandardProtectionPolicy(UUID.randomUUID().toString(), "", pdf.getCurrentAccessPermission());
+            schutz.setEncryptionKeyLength(SCHLUESSELLAENGE);
+            pdf.protect(schutz);
+        }
+        var fertig = new ByteArrayOutputStream();
+        pdf.save(fertig);
+        return fertig.toByteArray();
     }
 
     private static boolean gesperrt(PDDocument pdf, PDAcroForm formular) {
@@ -327,10 +308,7 @@ final class PdfFormular {
         List<Stelle> geordnet = new ArrayList<>();
         stellen.stream().collect(Collectors.groupingBy(Stelle::seite)).entrySet().stream()
                 .sorted(Map.Entry.comparingByKey())
-                .forEach(seite -> zeilen(seite.getValue().stream()
-                                .map(stelle -> new Teil(stelle.lage(), null, stelle))
-                                .toList())
-                        .forEach(zeile -> zeile.forEach(teil -> geordnet.add(teil.stelle()))));
+                .forEach(seite -> geordnet.addAll(Umfeld.ordne(seite.getValue(), Stelle::lage)));
         return geordnet;
     }
 
@@ -340,22 +318,6 @@ final class PdfFormular {
                 && !(feld instanceof PDTextField text && (text.isPassword() || text.isFileSelect()));
     }
 
-    /** Was ungefähr auf einer Höhe steht, von links nach rechts, die oberste Zeile zuerst. */
-    private static List<List<Teil>> zeilen(List<Teil> teile) {
-        List<List<Teil>> zeilen = new ArrayList<>();
-        for (Teil teil :
-                teile.stream().sorted(Comparator.comparingInt(Teil::mitte)).toList()) {
-            Teil erster = zeilen.isEmpty() ? null : zeilen.getLast().getFirst();
-            if (erster != null && teil.mitte() - erster.mitte() <= Math.min(teil.hoehe(), erster.hoehe()) / 2) {
-                zeilen.getLast().add(teil);
-            } else {
-                zeilen.add(new ArrayList<>(List.of(teil)));
-            }
-        }
-        zeilen.forEach(zeile -> zeile.sort(Comparator.comparingInt(teil -> teil.lage()[0])));
-        return zeilen;
-    }
-
     private static void liesSeite(
             PDDocument pdf,
             int seite,
@@ -363,30 +325,17 @@ final class PdfFormular {
             List<Stelle> alle,
             List<Formularfeld> felder,
             StringBuilder text) {
-        List<Teil> woerter = woerter(pdf, seite).stream()
-                .map(wort -> new Teil(wort.lage(), wort.text(), null))
-                .toList();
-        Map<Stelle, Formularfeld> gelesen = new HashMap<>();
+        List<Teil> woerter = woerter(pdf, seite).stream().map(Teil::aus).toList();
+        List<Formularfeld> gelesen = new ArrayList<>();
         for (Stelle stelle : darauf) {
             int nr = alle.indexOf(stelle) + 1;
             if (nr <= Formularinhalt.FELDER_HOECHSTENS) {
                 Formularfeld feld = lies(pdf, stelle, nr, woerter, darauf);
-                gelesen.put(stelle, feld);
+                gelesen.add(feld);
                 felder.add(feld);
             }
         }
-        List<Teil> teile = new ArrayList<>(woerter);
-        gelesen.keySet().forEach(stelle -> teile.add(new Teil(stelle.lage(), null, stelle)));
-        for (List<Teil> zeile : zeilen(teile)) {
-            text.append(zeile.stream()
-                            .map(teil -> teil.wort() == null
-                                    ? Formularinhalt.marke(gelesen.get(teil.stelle()))
-                                    : Formularinhalt.bereinige(teil.wort()))
-                            .filter(wort -> !wort.isEmpty())
-                            .collect(Collectors.joining(" ")))
-                    .append('\n');
-        }
-        text.append('\n');
+        Umfeld.schreibe(woerter, gelesen, text);
     }
 
     private static List<Rohwort> woerter(PDDocument pdf, int seite) {
@@ -466,8 +415,8 @@ final class PdfFormular {
             hier = List.of();
         }
         List<COSDictionary> aufDerSeite = hier;
-        List<Kasten> kaesten = stelle.feld().getWidgets().stream()
-                .map(kasten -> new Kasten(
+        List<Wahlkasten> kaesten = stelle.feld().getWidgets().stream()
+                .map(kasten -> new Wahlkasten(
                         kasten,
                         kasten.getRectangle() != null
                                         && aufDerSeite.stream().anyMatch(eine -> eine == kasten.getCOSObject())
@@ -476,29 +425,16 @@ final class PdfFormular {
                 .toList();
         List<int[]> daneben = Stream.concat(
                         darauf.stream().map(Stelle::lage),
-                        kaesten.stream().map(Kasten::lage).filter(Objects::nonNull))
+                        kaesten.stream().map(Wahlkasten::lage).filter(Objects::nonNull))
                 .toList();
         List<String> namen = new ArrayList<>();
-        for (Kasten kasten : kaesten) {
+        for (Wahlkasten kasten : kaesten) {
             int[] lage = kasten.lage();
-            String text = lage == null ? "" : rechts(lage, woerter, daneben);
+            String text = lage == null ? "" : Umfeld.rechts(lage, woerter, daneben);
             String wert = anwert(kasten.feld());
             namen.add(!text.isEmpty() ? text : NICHTSSAGEND.matcher(wert).matches() ? "" + (namen.size() + 1) : wert);
         }
         return namen;
-    }
-
-    /** Was in derselben Zeile bis zum nächsten Feld folgt. */
-    private static String rechts(int[] feld, List<Teil> woerter, List<int[]> felder) {
-        int bis = felder.stream()
-                .filter(anderes -> anderes[0] >= feld[2] && anderes[1] < feld[3] && anderes[3] > feld[1])
-                .mapToInt(anderes -> anderes[0])
-                .min()
-                .orElse(Integer.MAX_VALUE);
-        return satz(woerter.stream()
-                .filter(wort -> wort.mitte() >= feld[1] && wort.mitte() <= feld[3])
-                .filter(wort -> mitteX(wort) > feld[2] && mitteX(wort) < bis)
-                .toList());
     }
 
     private static String beschriftung(Stelle stelle, Feldart art, List<Teil> woerter, List<Stelle> darauf) {
@@ -506,7 +442,13 @@ final class PdfFormular {
         if (hinweis != null && !NICHTSSAGEND.matcher(hinweis).matches()) {
             return Formularinhalt.bereinige(hinweis);
         }
-        String daneben = daneben(stelle.lage(), art, woerter, darauf);
+        String daneben = Umfeld.beschriftung(
+                stelle.lage(),
+                art == Feldart.ANKREUZEN,
+                woerter,
+                darauf.stream()
+                        .map(anderes -> new Kasten(anderes.lage(), anderes.feld() instanceof PDButton))
+                        .toList());
         if (!daneben.isEmpty()) {
             return daneben;
         }
@@ -514,79 +456,6 @@ final class PdfFormular {
         return name == null || NICHTSSAGEND.matcher(name).matches()
                 ? ""
                 : Formularinhalt.bereinige(name.replace('_', ' '));
-    }
-
-    private static String daneben(int[] feld, Feldart art, List<Teil> woerter, List<Stelle> darauf) {
-        List<Teil> zeile = woerter.stream()
-                .filter(wort -> wort.mitte() >= feld[1] && wort.mitte() <= feld[3])
-                .toList();
-        if (art == Feldart.ANKREUZEN) {
-            // Was anzukreuzen ist, steht meistens rechts vom Kästchen.
-            String rechts =
-                    rechts(feld, woerter, darauf.stream().map(Stelle::lage).toList());
-            if (!rechts.isEmpty()) {
-                return rechts;
-            }
-        }
-        Stelle voriges = darauf.stream()
-                .filter(anderes -> anderes.lage()[2] <= feld[0])
-                .filter(anderes -> anderes.lage()[1] < feld[3] && anderes.lage()[3] > feld[1])
-                .max(Comparator.comparingInt(anderes -> anderes.lage()[2]))
-                .orElse(null);
-        int ab = voriges == null ? 0 : voriges.lage()[2];
-        List<Teil> davor = zeile.stream()
-                .filter(wort -> mitteX(wort) < feld[0] && mitteX(wort) >= ab)
-                .toList();
-        String links = satz(davor);
-        int abstand =
-                davor.stream().mapToInt(wort -> feld[0] - wort.lage()[2]).min().orElse(Integer.MAX_VALUE);
-        if (!links.isEmpty() && (abstand <= LINKS_NAH || links.endsWith(":"))) {
-            return links;
-        }
-        if (voriges != null && voriges.feld() instanceof PDButton) {
-            // Das gehört zum Kästchen davor.
-            links = "";
-        }
-        int darueber = links.isEmpty() ? DARUEBER : DICHT_DARUEBER;
-        int mitte = (feld[1] + feld[3]) / 2;
-        String oben = satz(naechsteZeile(woerter.stream()
-                .filter(wort -> wort.lage()[2] > feld[0] && wort.lage()[0] < feld[2])
-                .filter(wort -> wort.mitte() < mitte && feld[1] - wort.lage()[3] <= darueber)
-                .sorted(Comparator.comparingInt(Teil::mitte).reversed())
-                .toList()));
-        if (!oben.isEmpty()) {
-            return oben;
-        }
-        // Unter der Linie, wie oft bei „Ort, Datum“. Nur, wenn dort nicht das nächste Feld beginnt.
-        return links.isEmpty()
-                ? satz(naechsteZeile(woerter.stream()
-                        .filter(wort -> wort.lage()[2] > feld[0] && wort.lage()[0] < feld[2])
-                        .filter(wort -> wort.mitte() > feld[3] && wort.lage()[1] - feld[3] <= DARUNTER)
-                        .sorted(Comparator.comparingInt(Teil::mitte))
-                        .toList()))
-                : links;
-    }
-
-    /** @param woerter die dem Feld nächsten zuerst */
-    private static List<Teil> naechsteZeile(List<Teil> woerter) {
-        return woerter.isEmpty()
-                ? woerter
-                : woerter.stream()
-                        .filter(wort ->
-                                Math.abs(wort.mitte() - woerter.getFirst().mitte())
-                                        <= woerter.getFirst().hoehe() / 2)
-                        .toList();
-    }
-
-    private static String satz(List<Teil> woerter) {
-        return Formularinhalt.bereinige(woerter.stream()
-                .sorted(Comparator.comparingInt(PdfFormular::mitteX))
-                .map(Teil::wort)
-                .collect(Collectors.joining(" ")));
-    }
-
-    private static int mitteX(Teil wort) {
-        return (wort.lage()[0] + wort.lage()[2]) / 2;
     }
 
     private static int[] lage(PDPage seite, PDRectangle kasten) {

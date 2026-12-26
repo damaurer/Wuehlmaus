@@ -477,6 +477,22 @@ class RechteTest {
                                     .content("{\"wert\": \"x\"}")
                                     .with(csrf()))),
                     Map.entry(
+                            "PUT /api/dokumente/{nummer}/formular/felder/{nr}/lage",
+                            List.of(geheim -> put("/api/dokumente/" + geheim.nummer() + "/formular/felder/1/lage")
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"seite\": 1, \"lage\": [0, 0, 1000, 1000]}")
+                                    .with(csrf()))),
+                    Map.entry(
+                            "DELETE /api/dokumente/{nummer}/formular/felder/{nr}/lage",
+                            List.of(geheim -> delete("/api/dokumente/" + geheim.nummer() + "/formular/felder/1/lage")
+                                    .with(csrf()))),
+                    Map.entry(
+                            "POST /api/dokumente/{nummer}/formular/felder",
+                            List.of(geheim -> post("/api/dokumente/" + geheim.nummer() + "/formular/felder")
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"seite\": 1, \"lage\": [0, 0, 1000, 1000]}")
+                                    .with(csrf()))),
+                    Map.entry(
                             "GET /api/dokumente/{nummer}/formular/seiten/{nr}/bild",
                             List.of(geheim -> get(
                                     "/api/dokumente/" + geheim.nummer() + "/formular/seiten/1/bild?trotzdem=true"))),
@@ -894,8 +910,9 @@ class RechteTest {
         daten.aendere(
                 "insert into erwartung (dokument_id, wunsch, rhythmus) values (?, 'erinnern', 'monat')", dokument);
         daten.aendere("""
-                insert into formular (dokument_id, sha256, gesperrt, unvollstaendig, text, zugeordnet, zugeordnet_am)
-                values (?, sha256('x'), false, false, ?, true, now())
+                insert into formular (dokument_id, sha256, gesperrt, unvollstaendig, ohne_felder, text, zugeordnet,
+                                      zugeordnet_am)
+                values (?, sha256('x'), false, false, true, ?, true, now())
                 """, dokument, INHALT);
         daten.aendere("""
                 insert into formularfeld (dokument_id, nr, seite, art, beschriftung) values (?, 1, 1, 'text', ?)
@@ -904,6 +921,10 @@ class RechteTest {
                 "insert into formulareintrag (dokument_id, person_id, sha256, nr, wert) values (?, ?, sha256('x'), 1, 'y')",
                 dokument,
                 besitzerin);
+        daten.aendere("""
+                insert into formularstelle (dokument_id, person_id, sha256, nr, seite, lage)
+                values (?, ?, sha256('x'), 1, 1, '{0,0,1000,1000}')
+                """, dokument, besitzerin);
         // Zu einer anderen Datei, sonst wäre das Formular nicht mehr offen.
         daten.aendere("""
                 insert into formular_erledigt (dokument_id, sha256, person_id) values (?, sha256('y'), ?)

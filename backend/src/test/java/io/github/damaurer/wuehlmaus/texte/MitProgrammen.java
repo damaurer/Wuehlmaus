@@ -11,7 +11,7 @@ import org.junit.jupiter.api.extension.ExtensionContext;
  * Überspringt Tests, wenn die Programme zur Texterkennung fehlen. Beim Pull Request müssen sie laufen,
  * dort scheitern sie stattdessen.
  */
-class MitProgrammen implements ExecutionCondition {
+public class MitProgrammen implements ExecutionCondition {
 
     private static final boolean VORHANDEN = Tesseract.vorhanden()
             && Stream.of("heif-convert", "opj_decompress")

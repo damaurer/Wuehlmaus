@@ -43,6 +43,9 @@ final class Seitenbild {
     /** Eine Seite in A4 mit rund 190 dpi: am Bildschirm auch vergrößert scharf, als JPEG einige hundert KB. */
     private static final int ANZEIGE_PUNKTE = 3_500_000;
 
+    /** Eine Seite in A4 mit 300 dpi */
+    private static final int KOPIE_PUNKTE = 9_000_000;
+
     private static final int VORSCHAU_PUNKTE = 450_000;
 
     private static final float JPEG_GUETE = 0.85f;
@@ -89,6 +92,13 @@ final class Seitenbild {
         PdfLeser.uebernimmFormularfelder(pdf);
         BufferedImage bild = zeichne(pdf, nr, ANZEIGE_PUNKTE);
         return jpeg(drehung == 0 ? bild : richteAus(new Aufnahme(bild, false, drehung / 90), ANZEIGE_PUNKTE));
+    }
+
+    /** Eine Seite einer Bilddatei, so gut wie sie ist und aufrecht, als JPEG. */
+    static byte[] kopiere(Path datei, int nr, int drehung) throws IOException {
+        Aufnahme aufnahme = lies(datei, nr);
+        return jpeg(richteAus(
+                new Aufnahme(aufnahme.bild(), aufnahme.gespiegelt(), aufnahme.viertel() + drehung / 90), KOPIE_PUNKTE));
     }
 
     /** Wie {@link #zeigePdf}, für Dateien, die selbst ein Bild sind. */

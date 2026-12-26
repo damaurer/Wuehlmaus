@@ -9,6 +9,7 @@ import io.github.damaurer.wuehlmaus.dokumente.Fassungen;
 import io.github.damaurer.wuehlmaus.formulare.Formulare.Formular;
 import io.github.damaurer.wuehlmaus.texte.Formulardateien.Kopie;
 import java.io.IOException;
+import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
@@ -22,6 +23,7 @@ class Formularbearbeitung {
     private final Dokumente dokumente;
     private final Formulare formulare;
     private final Formulareintraege eintraege;
+    private final Formularstellen stellen;
     private final Formularansichten ansichten;
     private final Formularerledigung erledigung;
     private final Fassungen fassungen;
@@ -31,6 +33,7 @@ class Formularbearbeitung {
             Dokumente dokumente,
             Formulare formulare,
             Formulareintraege eintraege,
+            Formularstellen stellen,
             Formularansichten ansichten,
             Formularerledigung erledigung,
             Fassungen fassungen,
@@ -38,6 +41,7 @@ class Formularbearbeitung {
         this.dokumente = dokumente;
         this.formulare = formulare;
         this.eintraege = eintraege;
+        this.stellen = stellen;
         this.ansichten = ansichten;
         this.erledigung = erledigung;
         this.fassungen = fassungen;
@@ -47,6 +51,25 @@ class Formularbearbeitung {
     /** @param wert {@code null}, damit wieder der Vorschlag der App gilt */
     void aendere(UUID ich, long nummer, int nr, @Nullable String wert) {
         eintraege.setze(ich, offenes(ich, nummer), nr, wert);
+    }
+
+    /** Nur bei Formularen, deren Datei keine Felder kennt. */
+    void verschiebe(UUID ich, long nummer, int nr, int seite, List<Integer> lage) {
+        stellen.setze(ich, offenes(ich, nummer), nr, seite, lage);
+    }
+
+    /** Danach liegt das Feld wieder dort, wo die App es gefunden hat. Selbst ergänzte verschwinden samt Eintrag. */
+    void legeZurueck(UUID ich, long nummer, int nr) {
+        Formular formular = offenes(ich, nummer);
+        if (Formularstellen.istEigenes(nr)) {
+            eintraege.setze(ich, formular, nr, null);
+        }
+        stellen.entferne(ich, formular, nr);
+    }
+
+    /** @return die Nummer des neuen Felds */
+    int ergaenze(UUID ich, long nummer, int seite, List<Integer> lage) {
+        return stellen.ergaenze(ich, offenes(ich, nummer), seite, lage);
     }
 
     /**
@@ -62,7 +85,7 @@ class Formularbearbeitung {
             return;
         }
         Kopie kopie = ansichten.datei(ich, nummer, trotzdem, false);
-        fassungen.lege(ich, formular.dokument(), kopie.name(), kopie.inhalt(), () -> {
+        fassungen.lege(ich, formular.dokument(), kopie.name(), kopie.mime(), kopie.inhalt(), () -> {
             if (!erledigung.wechsle(ich, formular.dokument(), formular.datei().sha256(), true)) {
                 throw schonErledigt();
             }
@@ -92,6 +115,7 @@ class Formularbearbeitung {
         return formulare
                 .zu(dokumente.finde(ich, nummer).id())
                 .filter(formular -> formular.zugeordnet() && !formular.inhalt().gesperrt())
+                .map(formular -> stellen.setzeEin(ich, formular))
                 .orElseThrow(NichtGefunden::new);
     }
 

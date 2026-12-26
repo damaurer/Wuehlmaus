@@ -36,29 +36,29 @@ final class Abbild {
     private final Random zufall;
     private final float[] rauschen = new float[RAUSCHEN];
 
-    private Abbild(Testdokument dokument) {
-        zufall = new Random(dokument.name().hashCode());
+    private Abbild(String name) {
+        zufall = new Random(name.hashCode());
         for (int i = 0; i < RAUSCHEN; i++) {
             rauschen[i] = (float) zufall.nextGaussian();
         }
     }
 
-    static byte[] erzeuge(Testdokument dokument, byte[] pdf) throws IOException {
-        Abbild abbild = new Abbild(dokument);
+    static byte[] erzeuge(String name, Testdokument.Wiedergabe wiedergabe, byte[] pdf) throws IOException {
+        Abbild abbild = new Abbild(name);
         try (PDDocument vorlage = Loader.loadPDF(pdf)) {
-            return switch (dokument.wiedergabe()) {
+            return switch (wiedergabe) {
                 case TEXT -> throw new IllegalArgumentException("Hat kein Abbild");
-                case SCAN, SCAN_SCHLECHT -> abbild.scan(vorlage, dokument);
+                case SCAN, SCAN_SCHLECHT -> abbild.scan(vorlage, name, wiedergabe);
                 case FOTO -> abbild.foto(vorlage);
             };
         }
     }
 
-    private byte[] scan(PDDocument vorlage, Testdokument dokument) throws IOException {
-        boolean schlecht = dokument.wiedergabe() == Testdokument.Wiedergabe.SCAN_SCHLECHT;
+    private byte[] scan(PDDocument vorlage, String name, Testdokument.Wiedergabe wiedergabe) throws IOException {
+        boolean schlecht = wiedergabe == Testdokument.Wiedergabe.SCAN_SCHLECHT;
         int dpi = schlecht ? 150 : 300;
         try (PDDocument ziel = new PDDocument()) {
-            ziel.setDocumentId((long) dokument.name().hashCode());
+            ziel.setDocumentId((long) name.hashCode());
             PDFRenderer zeichner = new PDFRenderer(vorlage);
             for (int i = 0; i < vorlage.getNumberOfPages(); i++) {
                 BufferedImage seite = zeichner.renderImageWithDPI(i, dpi, ImageType.GRAY);

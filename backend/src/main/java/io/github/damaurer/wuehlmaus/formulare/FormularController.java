@@ -24,6 +24,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -35,6 +36,14 @@ class FormularController {
 
     /** @param wert leer, damit das Feld leer bleibt. Fehlt, damit wieder der Vorschlag der App gilt */
     record Feldwert(@Nullable String wert) {}
+
+    /**
+     * @param seite beginnt bei 1
+     * @param lage links, oben, rechts, unten in Zehntausendsteln der Seite, wie sie zu sehen ist
+     */
+    record Feldstelle(int seite, List<Integer> lage) {}
+
+    record NeuesFeld(int nr) {}
 
     /**
      * @param fassung die ausgefüllte Datei zum Original legen. Nur, wenn es damit erledigt ist
@@ -85,6 +94,31 @@ class FormularController {
             @PathVariable int nr,
             @RequestBody Feldwert feld) {
         bearbeitung.aendere(ich.id(), nummer, nr, feld.wert());
+    }
+
+    /** Nur bei Scans und Fotos. Auf allen anderen liegt ein Feld dort, wo die Datei es sagt. */
+    @PutMapping("/dokumente/{nummer}/formular/felder/{nr}/lage")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void verschiebeFeld(
+            @AuthenticationPrincipal Angemeldet ich,
+            @PathVariable long nummer,
+            @PathVariable int nr,
+            @RequestBody Feldstelle stelle) {
+        bearbeitung.verschiebe(ich.id(), nummer, nr, stelle.seite(), stelle.lage());
+    }
+
+    /** Legt ein verschobenes Feld zurück und entfernt ein selbst ergänztes. */
+    @DeleteMapping("/dokumente/{nummer}/formular/felder/{nr}/lage")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void legeFeldZurueck(@AuthenticationPrincipal Angemeldet ich, @PathVariable long nummer, @PathVariable int nr) {
+        bearbeitung.legeZurueck(ich.id(), nummer, nr);
+    }
+
+    /** Ergänzt Text an einer Stelle, an der die App kein Feld gefunden hat. Nur bei Scans und Fotos. */
+    @PostMapping("/dokumente/{nummer}/formular/felder")
+    NeuesFeld ergaenzeFeld(
+            @AuthenticationPrincipal Angemeldet ich, @PathVariable long nummer, @RequestBody Feldstelle stelle) {
+        return new NeuesFeld(bearbeitung.ergaenze(ich.id(), nummer, stelle.seite(), stelle.lage()));
     }
 
     @PutMapping("/dokumente/{nummer}/formular")
