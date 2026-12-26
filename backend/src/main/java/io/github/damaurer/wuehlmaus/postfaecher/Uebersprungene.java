@@ -52,7 +52,9 @@ class Uebersprungene implements Auftragsart {
         ABSENDER,
         ZU_GROSS,
         /** Der Mailserver gab ihren Inhalt nicht heraus */
-        UNLESBAR;
+        UNLESBAR,
+        /** Eine Notfallmappe hängt daran, die soll nie im offenen Archiv liegen */
+        NOTFALLMAPPE;
 
         String gespeichert() {
             return name().toLowerCase(Locale.ROOT);

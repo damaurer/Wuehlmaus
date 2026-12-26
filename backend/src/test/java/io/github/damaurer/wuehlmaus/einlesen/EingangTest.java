@@ -134,6 +134,27 @@ class EingangTest {
         ueberwachung.start();
     }
 
+    /** Sie soll nie im offenen Archiv liegen, auch wenn jemand sie nach dem Drucken in den Eingang legt. */
+    @Test
+    void eineNotfallmappeWirdKeinDokument() throws Exception {
+        String inhalt = "Notfallmappe " + marke;
+        daten.aendere("insert into ausgegebene_mappe (sha256) values (sha256(convert_to(?, 'UTF8')))", inhalt);
+        Path datei = Files.writeString(ablage.resolve("Eingang/Mappe " + marke + ".txt"), inhalt);
+        lege("Danach " + marke + ".txt", "Danach");
+        warteAufDokument("Intern/Danach " + marke + ".txt");
+        warteBis(() -> assertThat(vermerkt("Eingang/Mappe " + marke + ".txt")).isTrue());
+        assertThat(datei).hasContent(inhalt);
+        assertThat(orte(inhalt)).containsExactly("Eingang/Mappe " + marke + ".txt");
+    }
+
+    private boolean vermerkt(String pfad) {
+        return Zugriff.alsDienst(() -> jdbc.sql(
+                        "select exists (select from geloeschte_datei where pfad = sha256(convert_to(?, 'UTF8')))")
+                .param(pfad)
+                .query(Boolean.class)
+                .single());
+    }
+
     @Test
     void ausDemEingangKommtSieRichtigBenanntInsArchiv() throws Exception {
         String inhalt = lege("Scans/Scan " + marke + ".PDF", "Beitragsrechnung");

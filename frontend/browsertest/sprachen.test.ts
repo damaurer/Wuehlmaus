@@ -583,6 +583,45 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
       await page.locator('app-steuermappe button[aria-expanded]').last().click();
       await expect(page.locator('app-steuermappe .beleg')).toHaveCount(3);
       await istBenutzbar(page, code, richtung);
+      const notfall = {
+        dokument: {
+          ...beleg.dokument,
+          original: { zustand: 'VORGESCHLAGEN', fragen: false, ort: ['Büro'], ortEntfernt: false },
+        },
+        name: beleg.dokument.titel,
+        thema: 'VOLLMACHTEN',
+        zustand: 'GESAMMELT',
+        beschraenkt: false,
+        kopie: true,
+        neueres: 5,
+      };
+      await page.route('**/api/notfallmappe', (route) =>
+        route.fulfill({
+          json: {
+            mappe: {
+              eingerichtet: true,
+              zugangsdaten: 'Notizbuch im Schreibtisch',
+              hinweise: 'Zuerst Lina anrufen',
+              haushalt: true,
+              angaben: [{ art: 'GEBURTSDATUM', wert: '03.05.1980', ungeprueft: true }],
+              themen: [{ thema: 'VOLLMACHTEN', eintraege: [notfall] }],
+              vorschlaege: [{ ...notfall, zustand: 'VORGESCHLAGEN' }],
+              zurueckgehaltene: [{ ...notfall, zustand: 'ZURUECKGEHALTEN', beschraenkt: true }],
+              ausgeschlossene: [{ ...notfall, zustand: 'AUSGESCHLOSSEN' }],
+            },
+            imHaushalt: ['Erika', 'Max'],
+          },
+        }),
+      );
+      await page.goto('/ueberblick/notfallmappe');
+      const klappen = page.locator('app-notfallmappe button[aria-expanded]');
+      await klappen.first().click();
+      await klappen.last().click();
+      await expect(page.locator('app-notfallmappe li')).toHaveCount(4);
+      await istBenutzbar(page, code, richtung);
+      await page.locator('app-notfallmappe section button').first().click();
+      await expect(page.locator('app-notfallangaben textarea')).toHaveCount(2);
+      await istBenutzbar(page, code, richtung);
       await page.unrouteAll();
       await page.goto('/ueberblick/vertraege/neu');
       await expect(page.locator('app-vertragsfelder select')).toHaveCount(3);

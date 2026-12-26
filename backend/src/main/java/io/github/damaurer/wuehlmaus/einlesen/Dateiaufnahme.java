@@ -11,6 +11,7 @@ import io.github.damaurer.wuehlmaus.ablage.Pruefsumme;
 import io.github.damaurer.wuehlmaus.ablage.Quellenordner;
 import io.github.damaurer.wuehlmaus.auftraege.Auftrag;
 import io.github.damaurer.wuehlmaus.auftraege.Auftragsart;
+import io.github.damaurer.wuehlmaus.dokumente.AusgegebeneMappen;
 import io.github.damaurer.wuehlmaus.dokumente.DateiGeaendert;
 import io.github.damaurer.wuehlmaus.dokumente.Dateibewegungen;
 import io.github.damaurer.wuehlmaus.dokumente.Dateibewegungen.Bewegung;
@@ -24,6 +25,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.MediaTypeFactory;
@@ -46,6 +48,7 @@ class Dateiaufnahme implements Auftragsart {
     private final Quellenordner quellen;
     private final Funde funde;
     private final Dokumentaufnahme aufnahme;
+    private final AusgegebeneMappen mappen;
     private final Konten konten;
     private final Dateiablage dateiablage;
     private final Dateibewegungen bewegungen;
@@ -56,6 +59,7 @@ class Dateiaufnahme implements Auftragsart {
             Quellenordner quellen,
             Funde funde,
             Dokumentaufnahme aufnahme,
+            AusgegebeneMappen mappen,
             Konten konten,
             Dateiablage dateiablage,
             Dateibewegungen bewegungen,
@@ -67,6 +71,7 @@ class Dateiaufnahme implements Auftragsart {
         this.bestand = bestand;
         this.funde = funde;
         this.aufnahme = aufnahme;
+        this.mappen = mappen;
         this.konten = konten;
     }
 
@@ -125,16 +130,7 @@ class Dateiaufnahme implements Auftragsart {
             if (!danach.equals(stand)) {
                 return () -> funde.warteWeiter(fund, danach);
             }
-            NeueDatei neu = new NeueDatei(
-                    fund.quelle().id(),
-                    stand,
-                    null,
-                    false,
-                    summe,
-                    mime(pfad),
-                    Dateiname.titel(pfad),
-                    fund.altbestand(),
-                    einlieferer);
+            NeueDatei neu = neu(fund, stand, null, false, summe, einlieferer);
             return () -> {
                 if (!aufnahme.bleibtGeloescht(neu)) {
                     aufnahme.nimmAuf(neu);
@@ -173,17 +169,21 @@ class Dateiaufnahme implements Auftragsart {
                 if (!danach.equals(stand)) {
                     return () -> funde.warteWeiter(fund, danach);
                 }
+                if (mappen.enthalten(summe)) {
+                    NeueDatei mappe = neu(fund, stand, null, false, summe, einlieferer);
+                    return () -> {
+                        aufnahme.bleibtGeloescht(mappe);
+                        funde.loesche(fund);
+                    };
+                }
                 bewegung = bewegungen.holeHerein(pfad, summe);
             }
-            NeueDatei neu = new NeueDatei(
-                    fund.quelle().id(),
+            NeueDatei neu = neu(
+                    fund,
                     ablage.angaben(bewegung.nach()),
                     pfad,
                     Dateibewegungen.istDuplikat(bewegung),
                     bewegung.pruefsumme(),
-                    mime(pfad),
-                    Dateiname.titel(pfad),
-                    fund.altbestand(),
                     einlieferer);
             return () -> {
                 bewegungen.schliesseAb(bewegung, aufnahme.nimmAuf(neu));
@@ -206,6 +206,26 @@ class Dateiaufnahme implements Auftragsart {
             }
             return () -> funde.loesche(fund);
         }
+    }
+
+    private static NeueDatei neu(
+            Fund fund,
+            Eintrag.Datei stand,
+            @Nullable Ablagepfad vorher,
+            boolean duplikat,
+            Pruefsumme summe,
+            UUID einlieferer) {
+        Ablagepfad pfad = fund.datei().pfad();
+        return new NeueDatei(
+                fund.quelle().id(),
+                stand,
+                vorher,
+                duplikat,
+                summe,
+                mime(pfad),
+                Dateiname.titel(pfad),
+                fund.altbestand(),
+                einlieferer);
     }
 
     /**

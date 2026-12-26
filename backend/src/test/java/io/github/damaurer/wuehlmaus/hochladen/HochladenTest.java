@@ -161,6 +161,26 @@ class HochladenTest {
         assertThat(imLager()).isEmpty();
     }
 
+    /** Sie soll nie im offenen Archiv liegen, auch nicht in einem ZIP versteckt. */
+    @Test
+    void eineNotfallmappeWirdKeinDokument() throws Exception {
+        byte[] mappe = text("Notfallmappe");
+        Zugriff.alsDienst(() -> jdbc.sql("insert into ausgegebene_mappe (sha256) values (sha256(?))")
+                .param(mappe)
+                .update());
+        lade(erika, "Notfallmappe.pdf", mappe);
+        lade(erika, "Alles.zip", zip(Map.entry("Mappe.pdf", mappe), Map.entry("Brief.txt", text("Brief"))));
+
+        Hochladestand stand = warteAufEnde(erika);
+        assertThat(stand.neu()).isOne();
+        assertThat(gruende(stand))
+                .containsExactlyInAnyOrder(
+                        "Notfallmappe.pdf: hochladen.problem.notfallmappe",
+                        "Mappe.pdf: hochladen.problem.notfallmappe");
+        assertThat(dokumente(erika)).hasSize(1);
+        assertThat(imLager()).isEmpty();
+    }
+
     @Test
     void nachEinemAbbruchGehtEsNachDemLetztenStueckWeiter() throws Exception {
         byte[] inhalt = new byte[2 * Hochladungen.STUECK + 1000];

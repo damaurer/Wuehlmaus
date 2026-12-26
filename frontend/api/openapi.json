@@ -181,7 +181,7 @@
     },
     "/api/anmeldung/ersteinrichtung" : {
       "post" : {
-        "operationId" : "richteEin_1",
+        "operationId" : "richteEin_2",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -571,7 +571,7 @@
     },
     "/api/dokumente/{nummer}/buchungen/{vorgang}" : {
       "put" : {
-        "operationId" : "entscheide_1",
+        "operationId" : "entscheide_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "nummer",
@@ -1485,6 +1485,61 @@
           }
         },
         "tags" : [ "kontobewegungen-controller" ]
+      }
+    },
+    "/api/dokumente/{nummer}/notfallmappe" : {
+      "get" : {
+        "operationId" : "zu_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Eintragsauskunft"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "notfallmappe-controller" ]
+      },
+      "put" : {
+        "operationId" : "entscheide_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Eintragswunsch"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "notfallmappe-controller" ]
       }
     },
     "/api/dokumente/{nummer}/original" : {
@@ -3382,6 +3437,80 @@
         "tags" : [ "neuigkeiten-controller" ]
       }
     },
+    "/api/notfallmappe" : {
+      "delete" : {
+        "operationId" : "loeseAuf",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "notfallmappe-controller" ]
+      },
+      "get" : {
+        "operationId" : "zeige",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Mappenansicht"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "notfallmappe-controller" ]
+      },
+      "put" : {
+        "operationId" : "richteEin_1",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Einrichtungswunsch"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "notfallmappe-controller" ]
+      }
+    },
+    "/api/notfallmappe/pdf" : {
+      "get" : {
+        "operationId" : "drucke",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "haushalt",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "notfallmappe-controller" ]
+      }
+    },
     "/api/notizen" : {
       "post" : {
         "operationId" : "legeAn_5",
@@ -4560,7 +4689,7 @@
     },
     "/api/stammdaten/vorschlaege" : {
       "post" : {
-        "operationId" : "entscheide_2",
+        "operationId" : "entscheide_3",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -4601,7 +4730,7 @@
     },
     "/api/steuermappe" : {
       "get" : {
-        "operationId" : "zeige_1",
+        "operationId" : "zeige_2",
         "parameters" : [ {
           "in" : "query",
           "name" : "jahr",
@@ -4799,7 +4928,7 @@
     },
     "/api/ueberblick" : {
       "get" : {
-        "operationId" : "zeige",
+        "operationId" : "zeige_1",
         "parameters" : [ {
           "in" : "query",
           "name" : "alle",
@@ -6820,6 +6949,67 @@
         },
         "required" : [ "absender", "id", "vonHand", "wirkung", "zustand" ]
       },
+      "Einrichtungswunsch" : {
+        "type" : "object",
+        "properties" : {
+          "haushalt" : {
+            "type" : "boolean"
+          },
+          "hinweise" : {
+            "type" : "string"
+          },
+          "zugangsdaten" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "haushalt" ]
+      },
+      "Eintragsauskunft" : {
+        "type" : "object",
+        "properties" : {
+          "beschraenkt" : {
+            "type" : "boolean"
+          },
+          "eingerichtet" : {
+            "type" : "boolean"
+          },
+          "erlaubt" : {
+            "type" : "boolean"
+          },
+          "kopie" : {
+            "type" : "boolean"
+          },
+          "thema" : {
+            "type" : "string",
+            "enum" : [ "KONTEN", "VERSICHERUNGEN", "VOLLMACHTEN", "VERTRAEGE", "WICHTIGES" ]
+          },
+          "zustand" : {
+            "type" : "string",
+            "enum" : [ "AUFGENOMMEN", "GESAMMELT", "VORGESCHLAGEN", "ZURUECKGEHALTEN", "AUSGESCHLOSSEN" ]
+          }
+        },
+        "required" : [ "beschraenkt", "eingerichtet", "erlaubt", "kopie" ]
+      },
+      "Eintragswunsch" : {
+        "type" : "object",
+        "properties" : {
+          "beschraenktes" : {
+            "type" : "boolean"
+          },
+          "kopie" : {
+            "type" : "boolean"
+          },
+          "thema" : {
+            "type" : "string",
+            "enum" : [ "KONTEN", "VERSICHERUNGEN", "VOLLMACHTEN", "VERTRAEGE", "WICHTIGES" ]
+          },
+          "wunsch" : {
+            "type" : "string",
+            "enum" : [ "OFFEN", "AUFNEHMEN", "AUSSCHLIESSEN" ]
+          }
+        },
+        "required" : [ "beschraenktes", "kopie", "wunsch" ]
+      },
       "Einzelheiten" : {
         "type" : "object",
         "properties" : {
@@ -8413,6 +8603,21 @@
         },
         "required" : [ "anzahl", "einheit", "termine" ]
       },
+      "Mappenansicht" : {
+        "type" : "object",
+        "properties" : {
+          "imHaushalt" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "mappe" : {
+            "$ref" : "#/components/schemas/Notfallmappe"
+          }
+        },
+        "required" : [ "imHaushalt", "mappe" ]
+      },
       "Marke" : {
         "type" : "object",
         "properties" : {
@@ -8829,6 +9034,90 @@
         },
         "required" : [ "adresse", "art", "bis", "text" ]
       },
+      "Notfalleintrag" : {
+        "type" : "object",
+        "properties" : {
+          "beschraenkt" : {
+            "type" : "boolean"
+          },
+          "dokument" : {
+            "$ref" : "#/components/schemas/Dokument"
+          },
+          "imMonat" : {
+            "type" : "number"
+          },
+          "kopie" : {
+            "type" : "boolean"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "neueres" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "nummer" : {
+            "type" : "string"
+          },
+          "thema" : {
+            "type" : "string",
+            "enum" : [ "KONTEN", "VERSICHERUNGEN", "VOLLMACHTEN", "VERTRAEGE", "WICHTIGES" ]
+          },
+          "zustand" : {
+            "type" : "string",
+            "enum" : [ "AUFGENOMMEN", "GESAMMELT", "VORGESCHLAGEN", "ZURUECKGEHALTEN", "AUSGESCHLOSSEN" ]
+          }
+        },
+        "required" : [ "beschraenkt", "dokument", "kopie", "name", "thema", "zustand" ]
+      },
+      "Notfallmappe" : {
+        "type" : "object",
+        "properties" : {
+          "angaben" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Personenangabe"
+            }
+          },
+          "ausgeschlossene" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Notfalleintrag"
+            }
+          },
+          "eingerichtet" : {
+            "type" : "boolean"
+          },
+          "haushalt" : {
+            "type" : "boolean"
+          },
+          "hinweise" : {
+            "type" : "string"
+          },
+          "themen" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Themenliste"
+            }
+          },
+          "vorschlaege" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Notfalleintrag"
+            }
+          },
+          "zugangsdaten" : {
+            "type" : "string"
+          },
+          "zurueckgehaltene" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Notfalleintrag"
+            }
+          }
+        },
+        "required" : [ "angaben", "ausgeschlossene", "eingerichtet", "haushalt", "themen", "vorschlaege", "zurueckgehaltene" ]
+      },
       "Notizaenderung" : {
         "type" : "object",
         "properties" : {
@@ -9125,6 +9414,22 @@
           }
         },
         "required" : [ "bisher", "neu" ]
+      },
+      "Personenangabe" : {
+        "type" : "object",
+        "properties" : {
+          "art" : {
+            "type" : "string",
+            "enum" : [ "ANSCHRIFT", "GEBURTSDATUM", "GEBURTSORT", "TELEFON", "EMAIL", "IBAN", "STEUER_ID", "STEUERNUMMER", "SOZIALVERSICHERUNGSNUMMER", "KRANKENVERSICHERTENNUMMER", "AUSWEISNUMMER" ]
+          },
+          "ungeprueft" : {
+            "type" : "boolean"
+          },
+          "wert" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "art", "ungeprueft", "wert" ]
       },
       "Personensumme" : {
         "type" : "object",
@@ -10003,6 +10308,22 @@
         },
         "required" : [ "schluessel", "werte" ]
       },
+      "Themenliste" : {
+        "type" : "object",
+        "properties" : {
+          "eintraege" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Notfalleintrag"
+            }
+          },
+          "thema" : {
+            "type" : "string",
+            "enum" : [ "KONTEN", "VERSICHERUNGEN", "VOLLMACHTEN", "VERTRAEGE", "WICHTIGES" ]
+          }
+        },
+        "required" : [ "eintraege", "thema" ]
+      },
       "Treffer" : {
         "type" : "object",
         "properties" : {
@@ -10080,7 +10401,7 @@
           },
           "grund" : {
             "type" : "string",
-            "enum" : [ "KEIN_BELEG", "NEWSLETTER", "WERBUNG", "ABSENDER", "ZU_GROSS", "UNLESBAR" ]
+            "enum" : [ "KEIN_BELEG", "NEWSLETTER", "WERBUNG", "ABSENDER", "ZU_GROSS", "UNLESBAR", "NOTFALLMAPPE" ]
           },
           "id" : {
             "type" : "string",

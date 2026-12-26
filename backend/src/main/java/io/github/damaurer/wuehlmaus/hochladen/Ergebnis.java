@@ -17,6 +17,8 @@ enum Ergebnis {
     ARCHIV_UNLESBAR,
     ARCHIV_ZU_GROSS,
     KEIN_PLATZ,
+    /** Soll nie im offenen Archiv liegen */
+    NOTFALLMAPPE,
     GESTOERT;
 
     /** Warum kein Dokument daraus wurde. */
@@ -30,6 +32,7 @@ enum Ergebnis {
             case ARCHIV_UNLESBAR -> Text.von("hochladen.problem.archivUnlesbar");
             case ARCHIV_ZU_GROSS -> Text.von("hochladen.problem.archivZuGross");
             case KEIN_PLATZ -> Text.von("hochladen.problem.keinPlatz");
+            case NOTFALLMAPPE -> Text.von("hochladen.problem.notfallmappe");
             case GESTOERT -> Text.von("hochladen.problem.gestoert");
         };
     }

@@ -476,6 +476,22 @@ class PostfaecherTest {
         warteBis(() -> assertThat(quelle(erika).problem()).isNull());
     }
 
+    /** Ihr Anhang soll nie im offenen Archiv liegen, und die Nachricht enthält ihn. */
+    @Test
+    void eineNotfallmappeImAnhangBleibtDraussen() throws Exception {
+        daten.aendere(
+                "insert into ausgegebene_mappe (sha256) values (sha256(convert_to(?, 'UTF8')))", "Mappe " + marke);
+        Testmailserver.lege(posteingang, mitAnhang("Für den Notfall", "Mappe.txt", "Mappe " + marke));
+        Testmailserver.lege(posteingang, mitAnhang("Deine Rechnung", "a.txt", "Strom " + marke));
+        verbinde(erika, angaben(true), 204);
+        UUID id = postfach(erika).id();
+        warteBis(() -> assertThat(eingelesen(id)).isEqualTo(2));
+        assertThat(titel(id)).containsExactly("a");
+        assertThat(uebersprungene(erika, id))
+                .extracting(Uebersprungen::betreff, Uebersprungen::grund)
+                .containsExactly(tuple("Für den Notfall", Grund.NOTFALLMAPPE));
+    }
+
     @Test
     void werbungStehtMitGrundInDerListeUndLaesstSichDochEinlesen() throws Exception {
         String katalog = alsNewsletter(mitAnhang("Unser Katalog", "Katalog.txt", "Katalog " + marke));

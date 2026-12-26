@@ -6,6 +6,7 @@ import io.github.damaurer.wuehlmaus.ablage.Dateiablage;
 import io.github.damaurer.wuehlmaus.dokumente.Anlagenaufnahme;
 import io.github.damaurer.wuehlmaus.dokumente.Anlagenaufnahme.Abgelegt;
 import io.github.damaurer.wuehlmaus.dokumente.Anlagenaufnahme.Anlage;
+import io.github.damaurer.wuehlmaus.dokumente.AusgegebeneMappen;
 import io.github.damaurer.wuehlmaus.dokumente.Ordnerschema;
 import io.github.damaurer.wuehlmaus.postfaecher.Abholung.Nachricht;
 import io.github.damaurer.wuehlmaus.postfaecher.Abholung.Teil;
@@ -53,10 +54,16 @@ class Nachrichtenaufnahme {
     private final JdbcClient jdbc;
     private final TransactionTemplate transaktion;
     private final Anlagenaufnahme anlagen;
+    private final AusgegebeneMappen mappen;
     private final Dateiablage dateiablage;
 
     Nachrichtenaufnahme(
-            JdbcClient jdbc, TransactionTemplate transaktion, Anlagenaufnahme anlagen, Dateiablage dateiablage) {
+            JdbcClient jdbc,
+            TransactionTemplate transaktion,
+            Anlagenaufnahme anlagen,
+            AusgegebeneMappen mappen,
+            Dateiablage dateiablage) {
+        this.mappen = mappen;
         this.jdbc = jdbc;
         this.transaktion = transaktion;
         this.anlagen = anlagen;
@@ -96,6 +103,11 @@ class Nachrichtenaufnahme {
     void nimm(Postfach postfach, Kopf kopf, Nachricht nachricht) throws IOException, InterruptedException {
         List<Teil> dokumente = nachricht.anhaenge();
         Lage lage = lage(postfach, kopf);
+        if (dokumente.stream().anyMatch(teil -> mappen.enthalten(teil.inhalt()))) {
+            // Auch die Nachricht selbst bliebe sonst samt Anhang liegen.
+            ueberspringe(postfach, kopf, lage, Grund.NOTFALLMAPPE);
+            return;
+        }
         // Was die Person selbst will, zählt mehr als alles, was in der Nachricht steht.
         if (lage != Lage.GEWUENSCHT && !Boolean.TRUE.equals(absenderEinlesen(postfach, kopf))) {
             Optional<Grund> grund = Werbeerkennung.grund(

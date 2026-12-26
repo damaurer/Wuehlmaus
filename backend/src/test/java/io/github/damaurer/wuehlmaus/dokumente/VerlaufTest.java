@@ -98,6 +98,8 @@ class VerlaufTest {
             "PUT /api/dokumente/{nummer}/schreiben/{art}/felder/{feld}",
             "DELETE /api/dokumente/{nummer}/schreiben/{art}/felder",
             "POST /api/dokumente/{nummer}/schreiben/{art}/versand",
+            // Die Notfallmappe geht nur ihre Person etwas an, siehe NotfallmappenTest.
+            "PUT /api/dokumente/{nummer}/notfallmappe",
             "POST /api/ordner/{id}/beschraenkung/vorschau",
             // Was für einen Ordner gilt, steht am Dokument, siehe BeschraenkungenTest.
             "PUT /api/ordner/{id}/beschraenkung",
