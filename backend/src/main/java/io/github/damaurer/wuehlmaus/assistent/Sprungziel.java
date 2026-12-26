@@ -18,6 +18,7 @@ enum Sprungziel {
     VERTRAEGE(Text.von("sprung.vertraege"), "/ueberblick/vertraege", null),
     KONTOBEWEGUNGEN(Text.von("sprung.kontobewegungen"), "/ueberblick/konten", null),
     REGELMAESSIG(Text.von("sprung.regelmaessig"), "/ueberblick/regelmaessig", null),
+    STEUERMAPPE(Text.von("sprung.steuermappe"), "/ueberblick/steuermappe", null),
     REGELN(Text.von("sprung.regeln"), "/eingang/regeln", null),
     VERANTWORTLICHE(Text.von("sprung.verantwortliche"), "/eingang/verantwortliche", null),
     VERLAUF(Text.von("sprung.verlauf"), "/dokumente/verlauf", null),
@@ -58,13 +59,15 @@ enum Sprungziel {
             @Nullable Antwortziel antwort) {}
 
     /** Was außer der Stelle noch feststehen muss. Liegt als JSON in der Datenbank. */
-    sealed interface Sprungangaben permits Antwortziel, Schreibenziel {}
+    sealed interface Sprungangaben permits Antwortziel, Schreibenziel, Steuerjahr {}
 
     /** @param auftrag was in der Antwort stehen soll, manchmal leer */
     public record Antwortziel(UUID email, String auftrag) implements Sprungangaben {}
 
     /** @param dokument Nummer */
     record Schreibenziel(long dokument, Schreibenart art) implements Sprungangaben {}
+
+    record Steuerjahr(int jahr) implements Sprungangaben {}
 
     private final Sprung sprung;
 
@@ -90,10 +93,12 @@ enum Sprungziel {
                 if (angaben == null) {
                     return ziel.sprung;
                 }
-                Sprungangaben gelesen = ziel == SCHREIBEN
-                        ? json.readValue(angaben, Schreibenziel.class)
-                        : json.readValue(angaben, Antwortziel.class);
-                return ziel.sprung(gelesen);
+                Class<? extends Sprungangaben> art = switch (ziel) {
+                    case SCHREIBEN -> Schreibenziel.class;
+                    case STEUERMAPPE -> Steuerjahr.class;
+                    default -> Antwortziel.class;
+                };
+                return ziel.sprung(json.readValue(angaben, art));
             }
         }
         return null;
@@ -109,6 +114,7 @@ enum Sprungziel {
                                 + ziel.art().gespeichert(),
                         null,
                         null);
+            case Steuerjahr jahr -> new Sprung(sprung.text(), sprung.adresse() + "/" + jahr.jahr(), null, null);
         };
     }
 }

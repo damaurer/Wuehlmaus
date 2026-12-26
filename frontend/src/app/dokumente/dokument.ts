@@ -24,6 +24,7 @@ import { Texte, angabe } from '../sprache/texte';
 import { Umzuege } from './umzuege';
 import { FormularAbschnitt } from './formular-abschnitt';
 import { KontoexportAbschnitt } from './kontoexport-abschnitt';
+import { SteuerAbschnitt } from './steuer-abschnitt';
 import { VertragAbschnitt } from './vertrag-abschnitt';
 import { VersandAbschnitt } from '../versand/versand-abschnitt';
 import { Verlaufsliste, type Verlaufszeile } from './verlaufsliste';
@@ -86,6 +87,7 @@ const FAKTEN_ZUERST = 6;
     FormularAbschnitt,
     KontoexportAbschnitt,
     VersandAbschnitt,
+    SteuerAbschnitt,
     VertragAbschnitt,
   ],
   templateUrl: './dokument.html',

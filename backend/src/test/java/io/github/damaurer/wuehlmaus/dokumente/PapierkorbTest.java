@@ -491,6 +491,7 @@ class PapierkorbTest {
                 values (?, 'anschrift', ?, ?)
                 """, erika, titel, dokument);
         aendere("insert into erwartung (dokument_id, wunsch, rhythmus) values (?, 'erinnern', 'monat')", dokument);
+        aendere("insert into steuerbeleg (dokument_id, wunsch, betrag) values (?, 'aufnehmen', 1)", dokument);
         aendere("""
                 insert into formular (dokument_id, sha256, gesperrt, unvollstaendig, text, zugeordnet, zugeordnet_am)
                 values (?, sha256('x'), false, false, ?, true, now())

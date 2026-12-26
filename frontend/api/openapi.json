@@ -571,7 +571,7 @@
     },
     "/api/dokumente/{nummer}/buchungen/{vorgang}" : {
       "put" : {
-        "operationId" : "entscheide",
+        "operationId" : "entscheide_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "nummer",
@@ -1916,6 +1916,91 @@
           }
         },
         "tags" : [ "seitenansicht-controller" ]
+      }
+    },
+    "/api/dokumente/{nummer}/steuerbeleg" : {
+      "get" : {
+        "operationId" : "zu",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Belegauskunft"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "steuermappe-controller" ]
+      },
+      "put" : {
+        "operationId" : "entscheide",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Belegwunsch"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "steuermappe-controller" ]
+      }
+    },
+    "/api/dokumente/{nummer}/steuerbeleg/nachfolger" : {
+      "put" : {
+        "operationId" : "setzeNachfolger",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Nachfolgerwunsch"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "steuermappe-controller" ]
       }
     },
     "/api/dokumente/{nummer}/verlauf/{eintrag}/ruecknahme" : {
@@ -4475,7 +4560,7 @@
     },
     "/api/stammdaten/vorschlaege" : {
       "post" : {
-        "operationId" : "entscheide_1",
+        "operationId" : "entscheide_2",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -4512,6 +4597,101 @@
           }
         },
         "tags" : [ "stammdaten-controller" ]
+      }
+    },
+    "/api/steuermappe" : {
+      "get" : {
+        "operationId" : "zeige_1",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "jahr",
+          "required" : false,
+          "schema" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          }
+        }, {
+          "in" : "query",
+          "name" : "alle",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "in" : "query",
+          "name" : "verantwortlich",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "in" : "query",
+          "name" : "besitzer",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Steuermappe"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "steuermappe-controller" ]
+      }
+    },
+    "/api/steuermappe/{jahr}/paket" : {
+      "get" : {
+        "operationId" : "packe",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "jahr",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "in" : "query",
+          "name" : "alle",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "in" : "query",
+          "name" : "verantwortlich",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "in" : "query",
+          "name" : "besitzer",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "steuermappe-controller" ]
       }
     },
     "/api/suche" : {
@@ -6068,6 +6248,97 @@
         },
         "required" : [ "befehle", "ergebnis", "punkt", "text" ]
       },
+      "Beleg" : {
+        "type" : "object",
+        "properties" : {
+          "abgelesen" : {
+            "type" : "boolean"
+          },
+          "betrag" : {
+            "type" : "number"
+          },
+          "dokument" : {
+            "$ref" : "#/components/schemas/Dokument"
+          },
+          "doppelt" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "thema" : {
+            "type" : "string",
+            "enum" : [ "EINKOMMEN", "KAPITAL", "ARBEIT", "SPENDEN", "HANDWERKER", "VERSICHERUNGEN", "GESUNDHEIT", "KINDER", "SONSTIGES" ]
+          },
+          "zustand" : {
+            "type" : "string",
+            "enum" : [ "AUFGENOMMEN", "GESAMMELT", "VORGESCHLAGEN", "AUSGESCHLOSSEN" ]
+          }
+        },
+        "required" : [ "abgelesen", "dokument", "thema", "zustand" ]
+      },
+      "Belegauskunft" : {
+        "type" : "object",
+        "properties" : {
+          "betrag" : {
+            "type" : "number"
+          },
+          "jahr" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "thema" : {
+            "type" : "string",
+            "enum" : [ "EINKOMMEN", "KAPITAL", "ARBEIT", "SPENDEN", "HANDWERKER", "VERSICHERUNGEN", "GESUNDHEIT", "KINDER", "SONSTIGES" ]
+          },
+          "zustand" : {
+            "type" : "string",
+            "enum" : [ "AUFGENOMMEN", "GESAMMELT", "VORGESCHLAGEN", "AUSGESCHLOSSEN" ]
+          }
+        }
+      },
+      "Belegthema" : {
+        "type" : "object",
+        "properties" : {
+          "belege" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Beleg"
+            }
+          },
+          "ohneBetrag" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "summe" : {
+            "type" : "number"
+          },
+          "thema" : {
+            "type" : "string",
+            "enum" : [ "EINKOMMEN", "KAPITAL", "ARBEIT", "SPENDEN", "HANDWERKER", "VERSICHERUNGEN", "GESUNDHEIT", "KINDER", "SONSTIGES" ]
+          }
+        },
+        "required" : [ "belege", "ohneBetrag", "summe", "thema" ]
+      },
+      "Belegwunsch" : {
+        "type" : "object",
+        "properties" : {
+          "betrag" : {
+            "type" : "number"
+          },
+          "jahr" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "thema" : {
+            "type" : "string",
+            "enum" : [ "EINKOMMEN", "KAPITAL", "ARBEIT", "SPENDEN", "HANDWERKER", "VERSICHERUNGEN", "GESUNDHEIT", "KINDER", "SONSTIGES" ]
+          },
+          "wunsch" : {
+            "type" : "string",
+            "enum" : [ "OFFEN", "AUFNEHMEN", "AUSSCHLIESSEN" ]
+          }
+        },
+        "required" : [ "wunsch" ]
+      },
       "Bereich" : {
         "type" : "object",
         "properties" : {
@@ -6077,7 +6348,11 @@
           },
           "art" : {
             "type" : "string",
-            "enum" : [ "FORMULARE", "RECHNUNGEN", "VERTRAEGE", "KONTEN", "REGELMAESSIG", "ABHEFTEN" ]
+            "enum" : [ "FORMULARE", "RECHNUNGEN", "VERTRAEGE", "KONTEN", "REGELMAESSIG", "STEUERMAPPE", "ABHEFTEN" ]
+          },
+          "jahr" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         },
         "required" : [ "anzahl", "art" ]
@@ -7039,6 +7314,26 @@
           }
         },
         "required" : [ "am", "groesse", "id", "loeschbar", "name", "unterschrieben" ]
+      },
+      "Fehlbeleg" : {
+        "type" : "object",
+        "properties" : {
+          "absender" : {
+            "type" : "string"
+          },
+          "dokument" : {
+            "$ref" : "#/components/schemas/Dokument"
+          },
+          "erwartet" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "thema" : {
+            "type" : "string",
+            "enum" : [ "EINKOMMEN", "KAPITAL", "ARBEIT", "SPENDEN", "HANDWERKER", "VERSICHERUNGEN", "GESUNDHEIT", "KINDER", "SONSTIGES" ]
+          }
+        },
+        "required" : [ "absender", "dokument", "erwartet", "thema" ]
       },
       "Feld" : {
         "type" : "object",
@@ -8177,6 +8472,15 @@
           }
         },
         "required" : [ "id", "name" ]
+      },
+      "Nachfolgerwunsch" : {
+        "type" : "object",
+        "properties" : {
+          "erwartet" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "erwartet" ]
       },
       "Nachholen" : {
         "type" : "object",
@@ -9596,6 +9900,47 @@
           }
         },
         "required" : [ "marken", "seite", "text" ]
+      },
+      "Steuermappe" : {
+        "type" : "object",
+        "properties" : {
+          "ausgeschlossene" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Beleg"
+            }
+          },
+          "fehlende" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Fehlbeleg"
+            }
+          },
+          "jahr" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "jahre" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
+          "themen" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Belegthema"
+            }
+          },
+          "vorschlaege" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Beleg"
+            }
+          }
+        },
+        "required" : [ "ausgeschlossene", "fehlende", "jahr", "jahre", "themen", "vorschlaege" ]
       },
       "Suchergebnis" : {
         "type" : "object",

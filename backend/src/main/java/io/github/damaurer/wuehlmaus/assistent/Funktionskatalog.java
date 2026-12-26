@@ -115,7 +115,8 @@ class Funktionskatalog {
                 }
                 List<Dokument> genannt = new ArrayList<>(auskunft.gezeigt());
                 genannt.addAll(auskunft.genannt());
-                yield new Ergebnis(auskunft.text(), auskunft.gezeigt(), genannt, null, auskunft.sprung(), null);
+                yield new Ergebnis(
+                        auskunft.text(), auskunft.gezeigt(), genannt, null, auskunft.sprung(), auskunft.angaben());
             }
             case Aendern aendern -> {
                 var vorbereitung = aendern.bereiteVor(auftrag);

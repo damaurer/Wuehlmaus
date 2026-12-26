@@ -34,12 +34,19 @@ sealed interface Chatfunktion {
     /**
      * @param gezeigt erscheinen als Karten
      * @param genannt stehen nur im Text. Sieht die Person eines davon nicht mehr, verschwindet er
+     * @param angaben nur bei {@link Sprungziel#STEUERMAPPE}
      */
     record Auskunft(
             Text text,
             List<Dokument> gezeigt,
             List<Dokument> genannt,
-            @Nullable Sprungziel sprung) {}
+            @Nullable Sprungziel sprung,
+            @Nullable Sprungangaben angaben) {
+
+        Auskunft(Text text, List<Dokument> gezeigt, List<Dokument> genannt, @Nullable Sprungziel sprung) {
+            this(text, gezeigt, genannt, sprung, null);
+        }
+    }
 
     /**
      * @param plan fehlt, wenn die App nachfragt
