@@ -239,7 +239,7 @@
     },
     "/api/dokumente" : {
       "get" : {
-        "operationId" : "liste_11",
+        "operationId" : "liste_12",
         "parameters" : [ {
           "in" : "query",
           "name" : "alle",
@@ -703,7 +703,7 @@
     },
     "/api/dokumente/{nummer}/fakten" : {
       "get" : {
-        "operationId" : "liste_12",
+        "operationId" : "liste_13",
         "parameters" : [ {
           "in" : "path",
           "name" : "nummer",
@@ -2058,6 +2058,33 @@
         "tags" : [ "steuermappe-controller" ]
       }
     },
+    "/api/dokumente/{nummer}/vergleich" : {
+      "get" : {
+        "operationId" : "zuDokument_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Dokumentvergleich"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "vergleiche-controller" ]
+      }
+    },
     "/api/dokumente/{nummer}/verlauf/{eintrag}/ruecknahme" : {
       "post" : {
         "operationId" : "nimmZurueck_1",
@@ -2541,7 +2568,7 @@
     },
     "/api/erwartungen" : {
       "get" : {
-        "operationId" : "liste_10",
+        "operationId" : "liste_11",
         "parameters" : [ {
           "in" : "query",
           "name" : "alle",
@@ -2693,7 +2720,7 @@
     },
     "/api/fristen" : {
       "get" : {
-        "operationId" : "liste_9",
+        "operationId" : "liste_10",
         "parameters" : [ {
           "in" : "query",
           "name" : "art",
@@ -3394,7 +3421,7 @@
     },
     "/api/neuigkeiten" : {
       "get" : {
-        "operationId" : "liste_8",
+        "operationId" : "liste_9",
         "responses" : {
           "200" : {
             "content" : {
@@ -3842,7 +3869,7 @@
     },
     "/api/papierkorb" : {
       "get" : {
-        "operationId" : "liste_7",
+        "operationId" : "liste_8",
         "responses" : {
           "200" : {
             "content" : {
@@ -4343,7 +4370,7 @@
     },
     "/api/postfaecher/{id}/uebersprungen" : {
       "get" : {
-        "operationId" : "liste_6",
+        "operationId" : "liste_7",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -5280,7 +5307,7 @@
     },
     "/api/verantwortliche" : {
       "get" : {
-        "operationId" : "liste_5",
+        "operationId" : "liste_6",
         "responses" : {
           "200" : {
             "content" : {
@@ -5354,6 +5381,49 @@
           }
         },
         "tags" : [ "verantwortliche-controller" ]
+      }
+    },
+    "/api/vergleiche" : {
+      "get" : {
+        "operationId" : "liste_5",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "alle",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "in" : "query",
+          "name" : "verantwortlich",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "in" : "query",
+          "name" : "besitzer",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Vergleichsliste"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "vergleiche-controller" ]
       }
     },
     "/api/verlauf" : {
@@ -5934,6 +6004,39 @@
         },
         "required" : [ "dokumente", "zustand" ]
       },
+      "Abrechnungsvergleich" : {
+        "type" : "object",
+        "properties" : {
+          "abgelesen" : {
+            "type" : "boolean"
+          },
+          "auffaellig" : {
+            "type" : "boolean"
+          },
+          "dokument" : {
+            "$ref" : "#/components/schemas/Dokument"
+          },
+          "verschiedenLang" : {
+            "type" : "boolean"
+          },
+          "vorgaenger" : {
+            "$ref" : "#/components/schemas/Dokument"
+          },
+          "werte" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Vergleichswert"
+            }
+          },
+          "zeitraum" : {
+            "$ref" : "#/components/schemas/Vergleichszeitraum"
+          },
+          "zeitraumVorher" : {
+            "$ref" : "#/components/schemas/Vergleichszeitraum"
+          }
+        },
+        "required" : [ "abgelesen", "auffaellig", "dokument", "verschiedenLang", "vorgaenger", "werte", "zeitraum", "zeitraumVorher" ]
+      },
       "Absenderregel" : {
         "type" : "object",
         "properties" : {
@@ -6477,7 +6580,7 @@
           },
           "art" : {
             "type" : "string",
-            "enum" : [ "FORMULARE", "RECHNUNGEN", "VERTRAEGE", "KONTEN", "REGELMAESSIG", "STEUERMAPPE", "ABHEFTEN" ]
+            "enum" : [ "FORMULARE", "RECHNUNGEN", "VERTRAEGE", "KONTEN", "REGELMAESSIG", "VERGLEICH", "STEUERMAPPE", "ABHEFTEN" ]
           },
           "jahr" : {
             "type" : "integer",
@@ -6766,6 +6869,17 @@
           }
         },
         "required" : [ "dokumente", "gesamt" ]
+      },
+      "Dokumentvergleich" : {
+        "type" : "object",
+        "properties" : {
+          "abrechnung" : {
+            "$ref" : "#/components/schemas/Abrechnungsvergleich"
+          },
+          "preis" : {
+            "$ref" : "#/components/schemas/Preiserhoehung"
+          }
+        }
       },
       "Durchgang" : {
         "type" : "object",
@@ -9540,6 +9654,47 @@
         },
         "required" : [ "moeglich", "postfaecher" ]
       },
+      "Preiserhoehung" : {
+        "type" : "object",
+        "properties" : {
+          "abgelesen" : {
+            "type" : "boolean"
+          },
+          "dokument" : {
+            "$ref" : "#/components/schemas/Dokument"
+          },
+          "jetzt" : {
+            "$ref" : "#/components/schemas/Vergleichsstelle"
+          },
+          "kuendbarBis" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "prozent" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "quelle" : {
+            "type" : "string",
+            "enum" : [ "SCHREIBEN", "BUCHUNGEN" ]
+          },
+          "seit" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "takt" : {
+            "type" : "string",
+            "enum" : [ "WOCHE", "VIER_WOCHEN", "MONAT", "QUARTAL", "HALBJAHR", "JAHR" ]
+          },
+          "vorher" : {
+            "$ref" : "#/components/schemas/Vergleichsstelle"
+          }
+        },
+        "required" : [ "abgelesen", "dokument", "jetzt", "name", "prozent", "quelle", "seit", "vorher" ]
+      },
       "Quelle" : {
         "type" : "object",
         "properties" : {
@@ -10648,6 +10803,95 @@
           }
         },
         "required" : [ "nachher", "vorher" ]
+      },
+      "Vergleichsliste" : {
+        "type" : "object",
+        "properties" : {
+          "abrechnungen" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Abrechnungsvergleich"
+            }
+          },
+          "preise" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Preiserhoehung"
+            }
+          }
+        },
+        "required" : [ "abrechnungen", "preise" ]
+      },
+      "Vergleichsstelle" : {
+        "type" : "object",
+        "properties" : {
+          "anfang" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "dokument" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "ende" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "seite" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "wert" : {
+            "type" : "number"
+          }
+        },
+        "required" : [ "anfang", "dokument", "ende", "wert" ]
+      },
+      "Vergleichswert" : {
+        "type" : "object",
+        "properties" : {
+          "auffaellig" : {
+            "type" : "boolean"
+          },
+          "einheit" : {
+            "type" : "string"
+          },
+          "hauptwert" : {
+            "type" : "boolean"
+          },
+          "jetzt" : {
+            "$ref" : "#/components/schemas/Vergleichsstelle"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "prozent" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "vorher" : {
+            "$ref" : "#/components/schemas/Vergleichsstelle"
+          }
+        },
+        "required" : [ "auffaellig", "einheit", "hauptwert", "jetzt", "name", "vorher" ]
+      },
+      "Vergleichszeitraum" : {
+        "type" : "object",
+        "properties" : {
+          "bis" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "tage" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "von" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        },
+        "required" : [ "bis", "tage", "von" ]
       },
       "VerglicheneZahlung" : {
         "type" : "object",

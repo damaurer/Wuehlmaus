@@ -426,6 +426,15 @@ class RechteTest {
                                     geheim -> get("/api/erwartungen?verantwortlich=true"),
                                     geheim -> get("/api/erwartungen?besitzer=" + geheim.besitzerin()))),
                     Map.entry(
+                            "GET /api/vergleiche",
+                            List.of(
+                                    geheim -> get("/api/vergleiche?alle=true"),
+                                    geheim -> get("/api/vergleiche?verantwortlich=true"),
+                                    geheim -> get("/api/vergleiche?besitzer=" + geheim.besitzerin()))),
+                    Map.entry(
+                            "GET /api/dokumente/{nummer}/vergleich",
+                            List.of(geheim -> get("/api/dokumente/" + geheim.nummer() + "/vergleich"))),
+                    Map.entry(
                             "PUT /api/erwartungen/{nummer}",
                             List.of(geheim -> put("/api/erwartungen/" + geheim.nummer())
                                     .contentType(MediaType.APPLICATION_JSON)
@@ -989,7 +998,10 @@ class RechteTest {
                 "insert into seite (dokument_id, nr, text, gewinnung) values (?, 1, ?, 'struktur')", dokument, INHALT);
         daten.aendere("insert into abschnitt (dokument_id, seite, nr, text) values (?, 1, 1, ?)", dokument, INHALT);
         // Auf der ersten Seite gäbe es sonst kein Bild mehr.
-        daten.aendere("insert into seite (dokument_id, nr, text, gewinnung) values (?, 2, 'x', 'struktur')", dokument);
+        daten.aendere(
+                "insert into seite (dokument_id, nr, text, gewinnung) values (?, 2, ?, 'struktur')",
+                dokument,
+                "Der Preis steigt von 9,00 EUR auf 10,00 EUR.");
         daten.aendere(
                 "insert into erechnung (dokument_id, seite, format, gutschrift, angaben) values (?, 2, 'x', false, '[]')",
                 dokument);

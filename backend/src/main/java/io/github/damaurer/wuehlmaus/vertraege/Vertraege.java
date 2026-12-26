@@ -187,8 +187,8 @@ public class Vertraege implements Fristenquelle {
     public List<Vertragsstamm> laufendeMitQuellen(UUID ich, Vorfilter vorfilter) {
         List<Berechnet> alle =
                 berechne(ich).filter(berechnet -> berechnet.vertrag().laeuft()).toList();
-        List<Vertrag> passende =
-                passende(ich, vorfilter, alle.stream().map(Berechnet::vertrag).toList());
+        Set<Vertrag> passende = Set.copyOf(
+                passende(ich, vorfilter, alle.stream().map(Berechnet::vertrag).toList()));
         return alle.stream()
                 .filter(berechnet -> passende.contains(berechnet.vertrag()))
                 .map(berechnet -> new Vertragsstamm(

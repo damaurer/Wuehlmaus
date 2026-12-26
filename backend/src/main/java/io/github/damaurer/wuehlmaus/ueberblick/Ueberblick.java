@@ -12,6 +12,8 @@ import io.github.damaurer.wuehlmaus.formulare.OffeneFormulare;
 import io.github.damaurer.wuehlmaus.kontobewegungen.Kontobewegungen;
 import io.github.damaurer.wuehlmaus.steuern.Steuermappen;
 import io.github.damaurer.wuehlmaus.steuern.Steuermappen.Kurzstand;
+import io.github.damaurer.wuehlmaus.vergleiche.Vergleiche;
+import io.github.damaurer.wuehlmaus.vergleiche.Vergleiche.Vergleichsliste;
 import io.github.damaurer.wuehlmaus.vertraege.Vertraege;
 import java.util.List;
 import java.util.UUID;
@@ -36,6 +38,8 @@ class Ueberblick {
         KONTEN,
         /** Regelmäßige Dokumente, auf die die App achtet oder achten könnte */
         REGELMAESSIG,
+        /** Abrechnungen neben ihrem Vorgänger und Verträge, die teurer geworden sind */
+        VERGLEICH,
         /** Belege und Vorschläge für die Steuererklärung */
         STEUERMAPPE,
         ABHEFTEN
@@ -59,6 +63,7 @@ class Ueberblick {
     private final Vertraege vertraege;
     private final Kontobewegungen kontobewegungen;
     private final Erwartungen erwartungen;
+    private final Vergleiche vergleiche;
     private final Steuermappen steuermappen;
     private final Abheften abheften;
     private final OffeneFormulare formulare;
@@ -68,6 +73,7 @@ class Ueberblick {
             Vertraege vertraege,
             Kontobewegungen kontobewegungen,
             Erwartungen erwartungen,
+            Vergleiche vergleiche,
             Steuermappen steuermappen,
             Abheften abheften,
             OffeneFormulare formulare) {
@@ -76,12 +82,14 @@ class Ueberblick {
         this.vertraege = vertraege;
         this.kontobewegungen = kontobewegungen;
         this.erwartungen = erwartungen;
+        this.vergleiche = vergleiche;
         this.steuermappen = steuermappen;
         this.abheften = abheften;
     }
 
     Ueberblicksstand zeige(UUID ich, Vorfilter vorfilter) {
         Kurzstand steuern = steuermappen.kurz(ich, vorfilter);
+        Vergleichsliste vergleich = vergleiche.liste(ich, vorfilter);
         List<Frist> alle = fristen.alle(ich, vorfilter);
         return new Ueberblicksstand(
                 Fristen.nurArt(alle, null).erste(FRISTEN),
@@ -104,6 +112,10 @@ class Ueberblick {
                                         erwartungen.liste(ich, vorfilter).stream()
                                                 .filter(eine -> eine.zustand() != Zustand.AUS)
                                                 .count()),
+                                new Bereich(
+                                        Bereichsart.VERGLEICH,
+                                        vergleich.abrechnungen().size()
+                                                + vergleich.preise().size()),
                                 new Bereich(Bereichsart.STEUERMAPPE, steuern.anzahl(), steuern.jahr()),
                                 new Bereich(Bereichsart.ABHEFTEN, abheften.anzahl(ich, vorfilter)))
                         .filter(bereich -> bereich.anzahl() > 0)
