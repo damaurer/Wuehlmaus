@@ -93,7 +93,7 @@ describe('Formular prüfen', () => {
       geruest.detectChanges();
       return http.expectOne({ method: 'GET', url });
     });
-    anfrage.flush(antwort);
+    anfrage.flush(structuredClone(antwort)); // wie vom Server jedes Mal neu
     await beruhige();
   }
 
@@ -153,12 +153,16 @@ describe('Formular prüfen', () => {
     geruest.detectChanges();
     expect(eines(4).querySelector('input')?.value).toBe('DE11');
     knopf(eines(4), 'DE33').click();
+    knopf(eines(1), 'Ändern').click();
     await speichert({ wert: 'DE33' }, 4);
     await beantworte(ADRESSE, { ...bereit, stand: 'b2' });
     expect(eines(4).querySelector('.meldung')?.textContent).toBe('IBAN ist geändert.');
     expect(document.activeElement).toBe(eines(4).querySelector('.meldung'));
     expect(bilder()).toEqual([`${ADRESSE}/seiten/1/bild?ngsw-bypass&stand=b2`]);
     expect(eines(4).querySelector('form')).toBeNull();
+    // Was daneben schon offen ist, bleibt offen.
+    expect(eines(1).querySelector('form')).not.toBeNull();
+    knopf(eines(1), 'Abbrechen').click();
 
     knopf(eines(2), 'Stimmt so').click();
     await speichert({ wert: 'Musterstraße 5' }, 2);

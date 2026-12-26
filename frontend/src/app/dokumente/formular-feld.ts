@@ -69,10 +69,7 @@ export class FormularFeld {
     return grund && GRUENDE[grund];
   });
   protected readonly hoechstens = computed(() => this.feld().laenge ?? ZEICHEN_HOECHSTENS);
-  protected readonly offen = linkedSignal({
-    source: () => this.feld().nr,
-    computation: () => false,
-  });
+  protected readonly offen = linkedSignal({ source: this.nummer, computation: () => false });
   protected readonly fehler = signal<Angabe | undefined>(undefined);
   /** Steht am Feld, damit am Handy niemand an den Anfang der Seite springt. */
   protected readonly meldung = signal<Angabe | undefined>(undefined);
