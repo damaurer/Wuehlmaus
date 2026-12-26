@@ -1,5 +1,6 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import type { Schluessel } from '../../sprachen/sprachen';
 import { Aenderung, fehlertext, lies } from '../api/api';
 import type { components } from '../api/beschreibung';
 import { Knopf } from '../bausteine/knopf';
@@ -7,13 +8,13 @@ import { type Angabe, Texte, angabe } from '../sprache/texte';
 
 type Fassung = components['schemas']['Fassung'];
 
-/** Die ausgefüllten Dateien, die beim Original liegen. Löschen kann sie nur, wer sie abgelegt hat. */
+/** Ausgefüllte Formulare oder eigene Schreiben, die beim Original liegen. Löschen kann sie nur, wer sie abgelegt hat. */
 @Component({
   selector: 'app-fassungsliste',
   imports: [Knopf, RouterLink],
   template: `
     @if (fassungen().length) {
-      <h3>{{ t('formular.fassungen') }}</h3>
+      <h3>{{ t(titel()) }}</h3>
       <ul>
         @for (fassung of fassungen(); track fassung.id) {
           <li>
@@ -52,8 +53,12 @@ type Fassung = components['schemas']['Fassung'];
               <div class="knoepfe">
                 <a
                   app-knopf
-                  routerLink="/versand/formular"
-                  [queryParams]="{ dokument: nummer(), fassung: fassung.id }"
+                  [routerLink]="fassung.schreiben ? '/versand/schreiben' : '/versand/formular'"
+                  [queryParams]="{
+                    dokument: nummer(),
+                    art: fassung.schreiben?.toLowerCase(),
+                    fassung: fassung.id,
+                  }"
                   [attr.aria-label]="t('formular.fassung.senden', { name: fassung.name })"
                   >{{ t('formular.senden') }}</a
                 >
@@ -92,6 +97,7 @@ export class Fassungsliste {
 
   readonly nummer = input.required<number>();
   readonly fassungen = input.required<readonly Fassung[]>();
+  readonly titel = input<Schluessel>('formular.fassungen');
   /** Mit einer Meldung, die das sagt. */
   readonly geloescht = output<Angabe>();
 

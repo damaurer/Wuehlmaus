@@ -508,6 +508,9 @@ class PapierkorbTest {
         aendere("""
                 insert into formular_erledigt (dokument_id, sha256, person_id) values (?, sha256('x'), ?)
                 """, dokument, erika);
+        aendere("""
+                insert into schreibeneintrag (dokument_id, person_id, art, feld, wert) values (?, ?, 'kuendigung', 'TEXT', ?)
+                """, dokument, erika, titel);
         String fassung = "Archiv/" + titel + " ausgefüllt.pdf";
         Files.createDirectories(ablage.resolve("Archiv"));
         Files.writeString(ablage.resolve(fassung), titel);

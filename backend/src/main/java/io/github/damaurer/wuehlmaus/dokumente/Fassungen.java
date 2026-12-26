@@ -25,7 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Ausgefüllte Fassungen von Formularen. Sie liegen in der eigenen Ablage im selben Ordner wie das Original, ziehen mit ihm
+ * Ausgefüllte Fassungen von Formularen und Schreiben zu einem Dokument. Sie liegen in der eigenen Ablage im selben Ordner wie das Original, ziehen mit ihm
  * um, und wer das Dokument sieht, sieht auch sie. Nur eine mit Unterschrift sieht allein, wer unterschrieben hat, und sie
  * liegt nie im offenen Archiv. Gelesen und durchsucht werden sie nicht.
  */
@@ -37,6 +37,7 @@ public class Fassungen {
      * @param person von der sie stammt. Fehlt, wenn es das Konto nicht mehr gibt
      * @param loeschbar nur, wer sie abgelegt hat, kann sie löschen
      * @param unterschrieben sieht nur, von wem sie stammt
+     * @param schreiben fehlt bei einem ausgefüllten Formular
      */
     public record Fassung(
             UUID id,
@@ -45,26 +46,34 @@ public class Fassungen {
             Instant am,
             @Nullable String person,
             boolean loeschbar,
-            boolean unterschrieben) {}
+            boolean unterschrieben,
+            @Nullable Schreibenart schreiben) {}
 
     /**
      * @param name den hat sie, bis das Dokument einen Ordner hat
      * @param mime fehlt, wenn es das Format des Originals ist
      * @param unterschrieben mit der Unterschrift der Person, die sie ablegt
+     * @param schreiben fehlt bei einem ausgefüllten Formular
      */
-    public record NeueFassung(String name, @Nullable String mime, byte[] inhalt, boolean unterschrieben) {}
+    public record NeueFassung(
+            String name,
+            @Nullable String mime,
+            byte[] inhalt,
+            boolean unterschrieben,
+            @Nullable Schreibenart schreiben) {}
 
     /**
      * Für Fassungen, die mit einer E-Mail hinausgehen sollen.
      *
      * @param karte die der E-Mail
-     * @param vorlage Prüfsumme des leeren Formulars
+     * @param vorlage Prüfsumme des leeren Formulars. Fehlt bei einem Schreiben
      */
-    public record Versandentwurf(UUID karte, String vorlage) {}
+    public record Versandentwurf(UUID karte, @Nullable String vorlage) {}
 
     /**
      * @param name so heißt sie als Anhang, egal wie die Datei im Archiv gerade heißt
      * @param entwurf sie geht erst noch hinaus, siehe {@link #bereiteVor}
+     * @param schreiben fehlt bei einem ausgefüllten Formular
      */
     public record Versandfassung(
             UUID id,
@@ -72,11 +81,21 @@ public class Fassungen {
             Originale.Original datei,
             String name,
             boolean unterschrieben,
-            boolean entwurf) {}
+            boolean entwurf,
+            @Nullable Schreibenart schreiben) {}
 
-    /** @param vorlage Prüfsumme des leeren Formulars. Fehlt, wenn die Fassung schon vorher beim Original lag */
+    /**
+     * @param vorlage Prüfsumme des leeren Formulars. Fehlt bei einem Schreiben, und wenn die Fassung schon vorher beim
+     *     Original lag
+     * @param entwurf sie entstand für diese E-Mail
+     * @param schreiben fehlt bei einem ausgefüllten Formular
+     */
     public record Verschickte(
-            UUID dokument, boolean unterschrieben, @Nullable String vorlage) {}
+            UUID dokument,
+            boolean unterschrieben,
+            @Nullable String vorlage,
+            boolean entwurf,
+            @Nullable Schreibenart schreiben) {}
 
     private record Abgelegte(Ablagepfad pfad, Pruefsumme summe, NeueFassung fassung) {}
 
@@ -105,17 +124,23 @@ public class Fassungen {
         this.originale = originale;
     }
 
-    /** Die neueste zuerst. Ob die Person das Dokument sehen darf, prüft der Zeilenschutz. */
-    public List<Fassung> zu(UUID ich, UUID dokument) {
+    /**
+     * Die neueste zuerst. Ob die Person das Dokument sehen darf, prüft der Zeilenschutz.
+     *
+     * @param schreiben nur Schreiben, sonst nur ausgefüllte Formulare
+     */
+    public List<Fassung> zu(UUID ich, UUID dokument, boolean schreiben) {
         return jdbc.sql("""
                         select f.id, f.pfad, f.groesse, f.fassung_am, p.name, f.fassung_von = :ich as eigene,
-                               f.unterschrieben
+                               f.unterschrieben, f.schreiben
                           from datei f left join person p on p.id = f.fassung_von
                          where f.dokument_id = :dokument and f.fassung_am is not null and f.versandkarte_id is null
+                           and (f.schreiben is not null) = :schreiben
                          order by f.fassung_am desc, f.id
                         """)
                 .param("ich", ich)
                 .param("dokument", dokument)
+                .param("schreiben", schreiben)
                 .query((satz, zeile) -> new Fassung(
                         satz.getObject("id", UUID.class),
                         Dateibewegungen.name(new Ablagepfad(satz.getString("pfad"))),
@@ -123,7 +148,8 @@ public class Fassungen {
                         satz.getObject("fassung_am", OffsetDateTime.class).toInstant(),
                         satz.getString("name"),
                         satz.getBoolean("eigene"),
-                        satz.getBoolean("unterschrieben")))
+                        satz.getBoolean("unterschrieben"),
+                        Schreibenart.aus(satz.getString("schreiben"))))
                 .list();
     }
 
@@ -193,10 +219,11 @@ public class Fassungen {
         NeueFassung neu = eine.fassung();
         return jdbc.sql("""
                         insert into datei (dokument_id, ablage_id, pfad, sha256, groesse, geaendert_am, mime,
-                                           fassung_am, fassung_von, unterschrieben, versandkarte_id, vorlage_sha256)
+                                           fassung_am, fassung_von, unterschrieben, versandkarte_id, vorlage_sha256,
+                                           schreiben)
                         select ?, a.id, ?, decode(?, 'hex'), ?, now(), coalesce(?::text, (
                                  select f.mime from datei f where f.dokument_id = ? and f.fassung_am is null
-                                  order by f.id limit 1), 'application/octet-stream'), now(), ?, ?, ?, decode(?, 'hex')
+                                  order by f.id limit 1), 'application/octet-stream'), now(), ?, ?, ?, decode(?, 'hex'), ?
                           from ablage a
                         returning id
                         """)
@@ -210,7 +237,8 @@ public class Fassungen {
                         ich,
                         neu.unterschrieben(),
                         entwurf == null ? null : entwurf.karte(),
-                        entwurf == null ? null : entwurf.vorlage())
+                        entwurf == null ? null : entwurf.vorlage(),
+                        neu.schreiben() == null ? null : neu.schreiben().gespeichert())
                 .query(UUID.class)
                 .single();
     }
@@ -233,15 +261,24 @@ public class Fassungen {
 
     /** Mit den Rechten der Person: Entwürfe und Unterschriebenes gibt es nur, wenn sie von ihr stammen. */
     public Optional<Versandfassung> zumVersand(UUID ich, UUID fassung) {
-        record Zeile(UUID dokument, boolean unterschrieben, boolean entwurf) {}
+        record Zeile(
+                UUID dokument,
+                boolean unterschrieben,
+                boolean entwurf,
+                @Nullable Schreibenart schreiben) {}
         return jdbc.sql("""
-                        select dokument_id as dokument, unterschrieben, versandkarte_id is not null as entwurf from datei
+                        select dokument_id as dokument, unterschrieben, versandkarte_id is not null as entwurf, schreiben
+                          from datei
                          where id = :fassung and fassung_am is not null and vermisst_seit is null
                            and (fassung_von = :ich or not unterschrieben and versandkarte_id is null)
                         """)
                 .param("fassung", fassung)
                 .param("ich", ich)
-                .query(Zeile.class)
+                .query((satz, nr) -> new Zeile(
+                        satz.getObject("dokument", UUID.class),
+                        satz.getBoolean("unterschrieben"),
+                        satz.getBoolean("entwurf"),
+                        Schreibenart.aus(satz.getString("schreiben"))))
                 .optional()
                 .flatMap(zeile -> originale
                         .fassung(zeile.dokument(), fassung)
@@ -251,15 +288,17 @@ public class Fassungen {
                                         fassung,
                                         dokument,
                                         datei,
-                                        name(dokument, datei, zeile.unterschrieben()),
+                                        name(dokument, datei, zeile.unterschrieben(), zeile.schreiben()),
                                         zeile.unterschrieben(),
-                                        zeile.entwurf()))));
+                                        zeile.entwurf(),
+                                        zeile.schreiben()))));
     }
 
-    private static String name(Dokument dokument, Originale.Original datei, boolean unterschrieben) {
+    private static String name(
+            Dokument dokument, Originale.Original datei, boolean unterschrieben, @Nullable Schreibenart schreiben) {
         String endung = Namen.endung(datei.name());
         return Namen.bereinigter(dokument.titel()
-                + (unterschrieben ? Archivierung.UNTERSCHRIEBEN : Archivierung.AUSGEFUELLT)
+                + Archivierung.zusatz(unterschrieben, schreiben)
                 + (endung.isEmpty() ? "" : "." + endung));
     }
 
@@ -270,11 +309,18 @@ public class Fassungen {
     @Transactional(propagation = Propagation.MANDATORY)
     public List<Verschickte> uebernimm(List<UUID> verschickte) {
         List<Verschickte> liste = jdbc.sql("""
-                        select dokument_id as dokument, unterschrieben, encode(vorlage_sha256, 'hex') as vorlage from datei
+                        select dokument_id as dokument, unterschrieben, encode(vorlage_sha256, 'hex') as vorlage,
+                               versandkarte_id is not null as entwurf, schreiben
+                          from datei
                          where id = any (?) and fassung_am is not null
                         """)
                 .param(verschickte.toArray(UUID[]::new))
-                .query(Verschickte.class)
+                .query((satz, nr) -> new Verschickte(
+                        satz.getObject("dokument", UUID.class),
+                        satz.getBoolean("unterschrieben"),
+                        satz.getString("vorlage"),
+                        satz.getBoolean("entwurf"),
+                        Schreibenart.aus(satz.getString("schreiben"))))
                 .list();
         jdbc.sql("""
                         update datei set versandkarte_id = null, vorlage_sha256 = null

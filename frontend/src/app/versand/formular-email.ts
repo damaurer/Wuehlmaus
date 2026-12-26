@@ -6,6 +6,7 @@ import { Formular } from '../bausteine/formular';
 import { Knopf } from '../bausteine/knopf';
 import { Seite } from '../bausteine/seite';
 import { Texte } from '../sprache/texte';
+import { Empfaengerliste, sichereAdresse } from './empfaengerliste';
 import { type Anhang, Versandfelder, versandangaben } from './versandfelder';
 
 /**
@@ -14,7 +15,7 @@ import { type Anhang, Versandfelder, versandangaben } from './versandfelder';
  */
 @Component({
   selector: 'app-formular-email',
-  imports: [Formular, Knopf, RouterLink, Seite, Versandfelder],
+  imports: [Empfaengerliste, Formular, Knopf, RouterLink, Seite, Versandfelder],
   template: `
     <app-seite [titel]="t('formular.senden')">
       <a aktionen app-knopf [routerLink]="['/dokumente', nummer(), 'formular']">{{
@@ -28,36 +29,11 @@ import { type Anhang, Versandfelder, versandangaben } from './versandfelder';
         }
       </div>
       @if (vorschlag.hasValue() && formular(); as anhang) {
-        <section aria-labelledby="empfaenger">
-          <h2 id="empfaenger">{{ t('formular.senden.vorgeschlagen') }}</h2>
-          @if (vorschlag.value().empfaenger.length) {
-            <ul>
-              @for (einer of vorschlag.value().empfaenger; track einer.adresse) {
-                <li>
-                  <strong
-                    ><bdi>{{ einer.adresse }}</bdi></strong
-                  >
-                  @for (herkunft of einer.herkunft; track $index) {
-                    <p class="neben">{{ t(herkunft) }}</p>
-                  }
-                  @if (einer.warnung) {
-                    <p class="hinweis">{{ t(einer.warnung) }}</p>
-                  }
-                  <button
-                    type="button"
-                    app-knopf
-                    [attr.aria-label]="t('formular.senden.nimm', { adresse: einer.adresse })"
-                    (click)="felder()?.nimmEmpfaenger(einer.adresse)"
-                  >
-                    {{ t('formular.senden.uebernehmen') }}
-                  </button>
-                </li>
-              }
-            </ul>
-          } @else {
-            <p>{{ t('formular.senden.ohneVorschlag') }}</p>
-          }
-        </section>
+        <app-empfaengerliste
+          [vorschlaege]="vorschlag.value().empfaenger"
+          [ohne]="t('formular.senden.ohneVorschlag')"
+          (gewaehlt)="felder()?.nimmEmpfaenger($event)"
+        />
         <form [app-formular]="speichere">
           <app-versandfelder
             [empfaenger]="vorgewaehlt()"
@@ -71,7 +47,11 @@ import { type Anhang, Versandfelder, versandangaben } from './versandfelder';
       }
     </app-seite>
   `,
-  styleUrl: './formular-email.css',
+  styles: `
+    [role='alert']:empty {
+      display: none;
+    }
+  `,
 })
 export class FormularEmail {
   protected readonly t = inject(Texte).t;
@@ -102,11 +82,9 @@ export class FormularEmail {
     return name === undefined ? undefined : { dokument: this.nummer(), fassung, name };
   });
   protected readonly fehlt = computed(() => this.ansicht.hasValue() && !this.formular());
-  /** Eine Adresse, vor der die Wühlmaus warnt, setzt nur die Person selbst ein. */
-  protected readonly vorgewaehlt = computed(() => {
-    const erster = this.vorschlag.hasValue() ? this.vorschlag.value().empfaenger[0] : undefined;
-    return erster && !erster.warnung ? erster.adresse : '';
-  });
+  protected readonly vorgewaehlt = computed(() =>
+    this.vorschlag.hasValue() ? sichereAdresse(this.vorschlag.value().empfaenger) : '',
+  );
   protected readonly anhaenge = linkedSignal<number, readonly Anhang[]>({
     source: this.nummer,
     computation: () => [],

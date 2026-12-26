@@ -1,7 +1,7 @@
 <app-seite [titel]="titel()" [breit]="true">
   <a aktionen app-knopf [routerLink]="['/dokumente', nummer()]">{{ t('formular.zumDokument') }}</a>
   @if (bearbeitbar() && alsBild()) {
-    <button aktionen type="button" app-knopf [disabled]="!!druckseiten()" (click)="drucke()">
+    <button aktionen type="button" app-knopf [disabled]="druck.laeuft()" (click)="drucke()">
       {{ t('formular.drucken') }}
     </button>
   }
@@ -10,7 +10,7 @@
   }
 
   <p #gemeldet class="meldung" role="status" tabindex="-1">
-    {{ druckseiten() ? t('formular.drucken.laedt') : t(meldung()) }}
+    {{ druck.laeuft() ? t('formular.drucken.laedt') : t(meldung()) }}
   </p>
   <div role="alert">
     @if (fehler(); as text) {
@@ -343,10 +343,4 @@
   }
 </app-seite>
 
-@if (druckseiten(); as adressen) {
-  <div class="druck" aria-hidden="true">
-    @for (adresse of adressen; track adresse) {
-      <img alt="" [src]="adresse" (load)="seiteGeladen()" (error)="druckGescheitert()" />
-    }
-  </div>
-}
+<app-druckseiten #druck (gescheitert)="druckGescheitert()" />

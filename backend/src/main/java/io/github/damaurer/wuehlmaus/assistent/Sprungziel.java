@@ -1,9 +1,11 @@
 package io.github.damaurer.wuehlmaus.assistent;
 
 import io.github.damaurer.wuehlmaus.api.Text;
+import io.github.damaurer.wuehlmaus.dokumente.Schreibenart;
 import java.util.Locale;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import tools.jackson.databind.json.JsonMapper;
 
 /** Stellen der App, zu denen eine Antwort führen kann. Steht kleingeschrieben in der Datenbank. */
 enum Sprungziel {
@@ -29,6 +31,8 @@ enum Sprungziel {
     POSTAUSGANG(Text.von("sprung.postausgang"), "/versand", null),
     /** Nur zusammen mit einem {@link Antwortziel} */
     ANTWORT(Text.von("sprung.antwort"), "/versand/antwort", null),
+    /** Nur zusammen mit einem {@link Schreibenziel} */
+    SCHREIBEN(Text.von("sprung.schreiben"), "/dokumente", null),
     EINSTELLUNGEN(Text.von("sprung.einstellungen"), "/einstellungen", null),
     KONTO(Text.von("sprung.konto"), "/einstellungen", "konto"),
     ANGABEN(Text.von("sprung.angaben"), "/einstellungen/angaben", null),
@@ -53,8 +57,14 @@ enum Sprungziel {
             @Nullable String abschnitt,
             @Nullable Antwortziel antwort) {}
 
+    /** Was außer der Stelle noch feststehen muss. Liegt als JSON in der Datenbank. */
+    sealed interface Sprungangaben permits Antwortziel, Schreibenziel {}
+
     /** @param auftrag was in der Antwort stehen soll, manchmal leer */
-    public record Antwortziel(UUID email, String auftrag) {}
+    public record Antwortziel(UUID email, String auftrag) implements Sprungangaben {}
+
+    /** @param dokument Nummer */
+    record Schreibenziel(long dokument, Schreibenart art) implements Sprungangaben {}
 
     private final Sprung sprung;
 
@@ -70,13 +80,35 @@ enum Sprungziel {
         return name().toLowerCase(Locale.ROOT);
     }
 
-    /** @return {@code null} auch dann, wenn es die Stelle inzwischen nicht mehr gibt */
-    static @Nullable Sprung aus(@Nullable String gespeichert, @Nullable Antwortziel antwort) {
+    /**
+     * @param angaben als JSON
+     * @return {@code null} auch dann, wenn es die Stelle inzwischen nicht mehr gibt
+     */
+    static @Nullable Sprung aus(@Nullable String gespeichert, @Nullable String angaben, JsonMapper json) {
         for (Sprungziel ziel : values()) {
             if (ziel.gespeichert().equals(gespeichert)) {
-                return new Sprung(ziel.sprung.text(), ziel.sprung.adresse(), ziel.sprung.abschnitt(), antwort);
+                if (angaben == null) {
+                    return ziel.sprung;
+                }
+                Sprungangaben gelesen = ziel == SCHREIBEN
+                        ? json.readValue(angaben, Schreibenziel.class)
+                        : json.readValue(angaben, Antwortziel.class);
+                return ziel.sprung(gelesen);
             }
         }
         return null;
+    }
+
+    private Sprung sprung(Sprungangaben angaben) {
+        return switch (angaben) {
+            case Antwortziel antwort -> new Sprung(sprung.text(), sprung.adresse(), sprung.abschnitt(), antwort);
+            case Schreibenziel ziel ->
+                new Sprung(
+                        sprung.text(),
+                        sprung.adresse() + "/" + ziel.dokument() + "/schreiben/"
+                                + ziel.art().gespeichert(),
+                        null,
+                        null);
+        };
     }
 }

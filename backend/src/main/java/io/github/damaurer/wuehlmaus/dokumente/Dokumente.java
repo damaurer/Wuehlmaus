@@ -150,6 +150,7 @@ public class Dokumente {
      * @param vermisstSeit fehlt, solange die Datei an ihrem Platz ist
      * @param quelle Name des überwachten Ordners, in dem sie liegt, sonst fehlt er
      * @param ausgefuellt eine der {@link Fassungen}, nicht das Original
+     * @param schreiben nur bei einem Schreiben, das zum Dokument gehört
      */
     public record Dateiort(
             String pfad,
@@ -158,7 +159,8 @@ public class Dokumente {
             long groesse,
             @Nullable Instant vermisstSeit,
             @Nullable String quelle,
-            boolean ausgefuellt) {}
+            boolean ausgefuellt,
+            @Nullable Schreibenart schreiben) {}
 
     /**
      * @param name wie die Quelle heißt. Bei Bestand, Eingang und Hochgeladenem steht das schon in der Art. Die Adresse eines
@@ -308,7 +310,7 @@ public class Dokumente {
         List<Dateiort> dateien = jdbc.sql("""
                         select f.pfad, f.ablage_id is not null as eigene, f.duplikat, f.groesse, f.vermisst_seit,
                                case when q.art = 'ordner' then q.name end as quelle,
-                               f.fassung_am is not null as ausgefuellt
+                               f.fassung_am is not null as ausgefuellt, f.schreiben
                           from datei f left join quelle q on q.id = f.quelle_id
                          where f.dokument_id = ? and f.versandkarte_id is null
                          order by ausgefuellt, f.vermisst_seit is not null, f.duplikat, f.ablage_id is null, f.id
@@ -321,7 +323,8 @@ public class Dokumente {
                         satz.getLong("groesse"),
                         zeitpunkt(satz, "vermisst_seit"),
                         satz.getString("quelle"),
-                        satz.getBoolean("ausgefuellt")))
+                        satz.getBoolean("ausgefuellt"),
+                        Schreibenart.aus(satz.getString("schreiben"))))
                 .list();
         List<Eingang> eingaenge = jdbc.sql("""
                         select q.art, case when q.art <> 'postfach' or q.person_id = ? then q.name end as name,

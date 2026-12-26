@@ -7,7 +7,7 @@ import io.github.damaurer.wuehlmaus.assistent.Chatfunktion.Lesen;
 import io.github.damaurer.wuehlmaus.assistent.Chatfunktion.Springen;
 import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Faktantwort;
 import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Nachricht;
-import io.github.damaurer.wuehlmaus.assistent.Sprungziel.Antwortziel;
+import io.github.damaurer.wuehlmaus.assistent.Sprungziel.Sprungangaben;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Dokument;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -53,7 +53,7 @@ class Funktionskatalog {
             List<Dokument> genannt,
             @Nullable Plan<?> plan,
             @Nullable Sprungziel sprung,
-            @Nullable Antwortziel antwort) {
+            @Nullable Sprungangaben angaben) {
 
         private static Ergebnis nurText(Text text) {
             return new Ergebnis(text, List.of(), List.of(), null, null, null);
@@ -134,7 +134,7 @@ class Funktionskatalog {
                 yield hinweis == null
                         ? null
                         : new Ergebnis(
-                                hinweis.text(), List.of(), hinweis.genannt(), null, hinweis.ziel(), hinweis.antwort());
+                                hinweis.text(), List.of(), hinweis.genannt(), null, hinweis.ziel(), hinweis.angaben());
             }
         };
     }

@@ -10,6 +10,7 @@ import io.github.damaurer.wuehlmaus.dokumente.Fassungen;
 import io.github.damaurer.wuehlmaus.dokumente.Fassungen.Versandfassung;
 import io.github.damaurer.wuehlmaus.dokumente.Originale;
 import io.github.damaurer.wuehlmaus.dokumente.Originale.Original;
+import io.github.damaurer.wuehlmaus.dokumente.Schreibenart;
 import io.github.damaurer.wuehlmaus.fakten.Faktenauskunft;
 import io.github.damaurer.wuehlmaus.postfaecher.Postausgang;
 import io.github.damaurer.wuehlmaus.postfaecher.Postausgang.Absender;
@@ -79,9 +80,15 @@ class Versandkarten {
      * @param dokument die Nummer. Fehlt, wenn die Person es oder die Fassung nicht mehr sehen darf
      * @param fassung fehlt, wenn das Original selbst mitgeht
      * @param unterschrieben mit der eigenen Unterschrift
+     * @param schreiben fehlt bei allem, was kein eigenes Schreiben ist
      */
     record Versandanhang(
-            @Nullable Long dokument, @Nullable UUID fassung, String name, long groesse, boolean unterschrieben) {}
+            @Nullable Long dokument,
+            @Nullable UUID fassung,
+            String name,
+            long groesse,
+            boolean unterschrieben,
+            @Nullable Schreibenart schreiben) {}
 
     /**
      * @param antwortAuf die E-Mail, auf die sie antwortet
@@ -224,7 +231,7 @@ class Versandkarten {
     Versandkarte finde(UUID ich, UUID id) {
         List<Versandanhang> anhaenge = jdbc.sql("""
                         select case when a.fassung_id is null or f.id is not null then d.nummer end as nummer, a.fassung_id,
-                               a.name, a.groesse, coalesce(f.unterschrieben, false) as unterschrieben
+                               a.name, a.groesse, coalesce(f.unterschrieben, false) as unterschrieben, f.schreiben
                           from versandanhang a left join dokument d on d.id = a.dokument_id
                           left join datei f on f.id = a.fassung_id
                          where a.karte_id = ? order by a.nr
@@ -235,7 +242,8 @@ class Versandkarten {
                         satz.getObject("fassung_id", UUID.class),
                         satz.getString("name"),
                         satz.getLong("groesse"),
-                        satz.getBoolean("unterschrieben")))
+                        satz.getBoolean("unterschrieben"),
+                        Schreibenart.aus(satz.getString("schreiben"))))
                 .list();
         return Zugriff.alsDienst(() -> jdbc.sql(ABFRAGE + " and k.id = :id")
                 .param("ich", ich)
@@ -429,11 +437,7 @@ class Versandkarten {
         for (Beilage beilage : fassung.anhaenge()) {
             if (beilage.fassung() != null) {
                 for (Anhangpruefung pruefung : pruefungen) {
-                    warnungen.addAll(pruefung.warnungen(
-                            ich,
-                            empfaenger,
-                            beilage.dokument(),
-                            beilage.fassung().entwurf()));
+                    warnungen.addAll(pruefung.warnungen(ich, empfaenger, beilage.fassung()));
                 }
             }
         }

@@ -103,7 +103,7 @@ public class OffeneFormulare {
     }
 
     /** Ob sich ein Formular an die Person richtet. */
-    static boolean betrifft(Dokumente dokumente, UUID ich, UUID dokument) {
+    public static boolean betrifft(Dokumente dokumente, UUID ich, UUID dokument) {
         return !betreffende(dokumente, ich, List.of(dokument)).isEmpty();
     }
 

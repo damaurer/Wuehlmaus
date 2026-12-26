@@ -119,9 +119,16 @@
                   @if (anhang.unterschrieben) {
                     <span class="neben">{{ t('versand.anhang.unterschrieben') }}</span>
                   }
-                  <a [routerLink]="['/dokumente', anhang.dokument, 'formular']">{{
-                    t('versand.anhang.zumFormular')
-                  }}</a>
+                  @if (anhang.schreiben; as art) {
+                    <a
+                      [routerLink]="['/dokumente', anhang.dokument, 'schreiben', art.toLowerCase()]"
+                      >{{ t('schreiben.zumSchreiben') }}</a
+                    >
+                  } @else {
+                    <a [routerLink]="['/dokumente', anhang.dokument, 'formular']">{{
+                      t('versand.anhang.zumFormular')
+                    }}</a>
+                  }
                 } @else if (anhang.dokument) {
                   <a [routerLink]="['/dokumente', anhang.dokument]"
                     ><bdi>{{

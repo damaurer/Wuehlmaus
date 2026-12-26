@@ -15,6 +15,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import type { Schluessel } from '../../sprachen/sprachen';
 import { Aenderung, fehlertext, lies } from '../api/api';
+import { Druckseiten } from '../bausteine/druckseiten';
 import { Knopf } from '../bausteine/knopf';
 import { Seite } from '../bausteine/seite';
 import { Symbolbild } from '../bausteine/symbol';
@@ -60,6 +61,7 @@ interface Geschobenes {
   selector: 'app-formular-pruefung',
   imports: [
     Betrachter,
+    Druckseiten,
     Faktkarte,
     Fassungsliste,
     FormularAbschreibliste,
@@ -73,7 +75,6 @@ interface Geschobenes {
   ],
   templateUrl: './formular-pruefung.html',
   styleUrls: ['./einordnung-abschnitt.css', './formular-pruefung.css'],
-  host: { '[class.druckt]': '!!druckseiten()' },
 })
 export class FormularPruefung {
   protected readonly texte = inject(Texte);
@@ -211,10 +212,7 @@ export class FormularPruefung {
   private readonly zusatz = computed(() => (this.trotzdem() ? '&trotzdem=true' : ''));
   private readonly bilder = viewChildren(FormularSeitenbild);
 
-  /** Adressen der Seiten, solange sie gedruckt werden. */
-  protected readonly druckseiten = signal<string[] | undefined>(undefined);
-  private geladen = 0;
-
+  private readonly druckseiten = viewChild.required(Druckseiten);
   protected readonly meldung = signal<Angabe | undefined>(undefined);
   protected readonly fehler = signal<Angabe | undefined>(undefined);
   protected readonly laeuft = signal(false);
@@ -388,26 +386,14 @@ export class FormularPruefung {
     afterNextRender(() => this.gemeldet()?.nativeElement.focus(), { injector: this.injector });
   }
 
-  /** Druckt die Seiten als Bilder. Den Druck einer Datei kann eine Seite im Browser nicht anstoßen. */
   protected drucke() {
-    this.geladen = 0;
     this.fehler.set(undefined);
-    this.druckseiten.set(
+    this.druckseiten().drucke(
       Array.from({ length: this.seiten() }, (_, i) => `${this.bild(i + 1)}&druck=true`),
     );
   }
 
-  protected seiteGeladen() {
-    if (++this.geladen === this.druckseiten()?.length) {
-      this.fenster?.addEventListener('afterprint', () => this.druckseiten.set(undefined), {
-        once: true,
-      });
-      this.fenster?.print();
-    }
-  }
-
   protected druckGescheitert() {
-    this.druckseiten.set(undefined);
     this.fehler.set(angabe('formular.bildFehlt'));
   }
 }

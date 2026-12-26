@@ -4,6 +4,8 @@ import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.dokumente.Absendernamen;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Dokument;
+import io.github.damaurer.wuehlmaus.dokumente.Fassungen.Versandfassung;
+import io.github.damaurer.wuehlmaus.dokumente.Schreibenart;
 import io.github.damaurer.wuehlmaus.postfaecher.Postausgang;
 import io.github.damaurer.wuehlmaus.postfaecher.Posteingang;
 import io.github.damaurer.wuehlmaus.versand.Anhangpruefung;
@@ -24,18 +26,21 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * Wohin ein Formular zurückgeht. Was im Formular selbst steht, beweist nichts: Ein Fälscher schreibt dort seine eigene
+ * Wohin ein Formular zurückgeht oder ein Schreiben zu einem Dokument. Was im Formular selbst steht, beweist nichts: Ein Fälscher schreibt dort seine eigene
  * Adresse hinein. Deshalb zählt zum Vergleich nur, was in früheren Dokumenten desselben Absenders steht. Was früher war,
  * entscheidet wie beim Konto auf Rechnungen die Nummer des Dokuments, denn ein Datum kann der Fälscher wählen.
+ *
+ * <p>Nur bei einer Kündigung zählt auch der Vertrag selbst. Er ist oft das erste Dokument, und wer dort eine falsche Adresse
+ * hineinschreibt, hat nichts davon.
  */
 @Component
-class Formularempfaenger implements Anhangpruefung {
+public class Formularempfaenger implements Anhangpruefung {
 
     /**
      * @param herkunft woher die App die Adresse kennt
      * @param warnung was dagegen spricht. Fehlt, wenn sie zum Absender passt
      */
-    record Empfaengervorschlag(
+    public record Empfaengervorschlag(
             String adresse, List<Text> herkunft, @Nullable Text warnung) {}
 
     private record Fund(String adresse, Dokument dokument) {}
@@ -126,20 +131,41 @@ class Formularempfaenger implements Anhangpruefung {
 
     /** Was zum Absender passt, zuerst. Danach, was im Formular steht. Läuft mit {@code Zugriff.alsPerson}. */
     List<Empfaengervorschlag> vorschlaege(UUID ich, Dokument dokument) {
+        return vorschlaege(ich, dokument, null);
+    }
+
+    /**
+     * Wie für ein Formular, aber für ein Schreiben zu diesem Dokument. Läuft mit {@code Zugriff.alsPerson}.
+     *
+     * @param schreiben fehlt bei einem Formular
+     */
+    public List<Empfaengervorschlag> vorschlaege(UUID ich, Dokument dokument, @Nullable Schreibenart schreiben) {
         Map<String, List<Text>> herkunft = new LinkedHashMap<>();
         Set<String> eigene = eigene(ich);
         jdbc.sql("select nr, text from seite where dokument_id = ? and text like '%@%' order by nr")
                 .param(dokument.id())
                 .query(satz -> {
                     for (String adresse : adressen(satz.getString("text"))) {
-                        merke(herkunft, adresse, Text.von("formular.empfaenger.formular", "seite", satz.getInt("nr")));
+                        merke(
+                                herkunft,
+                                adresse,
+                                schreiben == null
+                                        ? Text.von("formular.empfaenger.formular", "seite", satz.getInt("nr"))
+                                        : Text.von("schreiben.empfaenger.dokument", "seite", satz.getInt("nr")));
                     }
                 });
         for (var email : posteingang.zuDokumenten(ich, List.of(dokument.id()))) {
-            merke(herkunft, email.empfaenger(), Text.von("formular.empfaenger.email"));
+            merke(
+                    herkunft,
+                    email.empfaenger(),
+                    schreiben == null ? Text.von("formular.empfaenger.email") : Text.von("schreiben.empfaenger.email"));
         }
-        List<Fund> fruehere = fruehere(ich, dokument);
+        List<Fund> fruehere = belege(ich, dokument, schreiben);
         for (Fund fund : fruehere) {
+            // Was im Dokument selbst steht, ist oben schon gemerkt.
+            if (fund.dokument().id().equals(dokument.id())) {
+                continue;
+            }
             merke(
                     herkunft,
                     fund.adresse(),
@@ -151,7 +177,7 @@ class Formularempfaenger implements Anhangpruefung {
         return herkunft.entrySet().stream()
                 .filter(eine -> !eigene.contains(eine.getKey()))
                 .map(eine -> new Empfaengervorschlag(
-                        eine.getKey(), eine.getValue(), warnung(eine.getKey(), dokument, fruehere)))
+                        eine.getKey(), eine.getValue(), warnung(eine.getKey(), dokument, fruehere, schreiben)))
                 .sorted(Comparator.comparing(vorschlag -> vorschlag.warnung() != null))
                 .limit(VORSCHLAEGE_HOECHSTENS)
                 .toList();
@@ -170,18 +196,22 @@ class Formularempfaenger implements Anhangpruefung {
     }
 
     @Override
-    public List<Text> warnungen(UUID ich, String empfaenger, Dokument dokument, boolean entwurf) {
+    public List<Text> warnungen(UUID ich, String empfaenger, Versandfassung fassung) {
+        Dokument dokument = fassung.dokument();
         List<Text> warnungen = new ArrayList<>();
-        Text fremd = warnung(empfaenger, dokument, fruehere(ich, dokument));
+        Text fremd = warnung(empfaenger, dokument, belege(ich, dokument, fassung.schreiben()), fassung.schreiben());
         if (fremd != null) {
             warnungen.add(fremd);
+        }
+        if (fassung.schreiben() != null) {
+            return warnungen;
         }
         formulare.zu(dokument.id()).ifPresent(formular -> {
             if (regeln.verlangtOriginal(formular)) {
                 warnungen.add(Text.von("versand.warnung.original", "titel", dokument.titel()));
             }
             // Liegt die Fassung schon beim Original, ist es natürlich erledigt.
-            if (entwurf
+            if (fassung.entwurf()
                     && erledigung.zu(dokument.id(), formular.datei().sha256()).isPresent()) {
                 warnungen.add(Text.von("versand.warnung.erledigt", "titel", dokument.titel()));
             }
@@ -189,26 +219,47 @@ class Formularempfaenger implements Anhangpruefung {
         return warnungen;
     }
 
-    private static @Nullable Text warnung(String adresse, Dokument dokument, List<Fund> fruehere) {
+    private static @Nullable Text warnung(
+            String adresse, Dokument dokument, List<Fund> fruehere, @Nullable Schreibenart schreiben) {
         if (dokument.absender() == null) {
             return Text.von("versand.warnung.ohneAbsender", "adresse", adresse, "titel", dokument.titel());
         }
         if (fruehere.isEmpty()) {
-            return Text.von("versand.warnung.ungeprueft", "adresse", adresse, "absender", dokument.absender());
+            return schreiben == null
+                    ? Text.von("versand.warnung.ungeprueft", "adresse", adresse, "absender", dokument.absender())
+                    : Text.von(
+                            "versand.warnung.ungeprueftZuSchreiben",
+                            "adresse",
+                            adresse,
+                            "absender",
+                            dokument.absender());
         }
         if (fruehere.stream().anyMatch(fund -> passt(adresse, fund.adresse()))) {
             return null;
         }
-        return Text.von(
-                "versand.warnung.fremd",
-                "adresse",
-                adresse,
-                "absender",
-                dokument.absender(),
-                "bekannt",
-                fruehere.getFirst().adresse(),
-                "quelle",
-                fruehere.getFirst().dokument().titel());
+        String bekannt = fruehere.getFirst().adresse();
+        String quelle = fruehere.getFirst().dokument().titel();
+        return schreiben == null
+                ? Text.von(
+                        "versand.warnung.fremd",
+                        "adresse",
+                        adresse,
+                        "absender",
+                        dokument.absender(),
+                        "bekannt",
+                        bekannt,
+                        "quelle",
+                        quelle)
+                : Text.von(
+                        "versand.warnung.fremdZuSchreiben",
+                        "adresse",
+                        adresse,
+                        "absender",
+                        dokument.absender(),
+                        "bekannt",
+                        bekannt,
+                        "quelle",
+                        quelle);
     }
 
     /** Dieselbe Adresse oder eine derselben Firma oder Behörde, auch unter einer Unterdomain. */
@@ -237,24 +288,26 @@ class Formularempfaenger implements Anhangpruefung {
 
     /**
      * Aus Dokumenten, die vor dem Formular und nicht mit derselben E-Mail kamen, das neueste zuerst. Andere Formulare und
-     * was mit ihnen kam, zählen nicht: Sonst machte eine Fälschung die nächste glaubwürdig.
+     * was mit ihnen kam, zählen nicht: Sonst machte eine Fälschung die nächste glaubwürdig. Bei einer Kündigung kommt der
+     * Vertrag dazu.
      */
-    private List<Fund> fruehere(UUID ich, Dokument dokument) {
+    private List<Fund> belege(UUID ich, Dokument dokument, @Nullable Schreibenart schreiben) {
         if (dokument.absender() == null) {
             return List.of();
         }
         List<UUID> ids = jdbc.sql("""
                         select d.id from dokument d join absender a on a.id = d.absender_id
-                         where d.nummer < :nummer and %s = %s and %s <> ''
+                         where %s = %s and %s <> '' and (:mitDiesem and d.id = :dokument or d.nummer < :nummer
                            and not exists (select from formular f where f.dokument_id = d.id)
                            and not exists (select from email_dokument e join email_dokument f on f.email_id = e.email_id
                                             where e.dokument_id = d.id and (f.dokument_id = :dokument
-                                              or exists (select from formular x where x.dokument_id = f.dokument_id)))
+                                              or exists (select from formular x where x.dokument_id = f.dokument_id))))
                          order by d.nummer desc limit :hoechstens
                         """.formatted(
                                 Absendernamen.vergleichbar("a.name"),
                                 Absendernamen.vergleichbar("cast(:absender as text)"),
                                 Absendernamen.vergleichbar("a.name")))
+                .param("mitDiesem", schreiben == Schreibenart.KUENDIGUNG)
                 .param("nummer", dokument.nummer())
                 .param("absender", dokument.absender())
                 .param("dokument", dokument.id())

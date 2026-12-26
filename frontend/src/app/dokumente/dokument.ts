@@ -18,6 +18,8 @@ import { LoeschAbschnitt } from './loesch-abschnitt';
 import { NotizAbschnitt } from './notiz-abschnitt';
 import { OriginalAbschnitt } from './original-abschnitt';
 import { Rechnungsabgleich } from './rechnungsabgleich';
+import { SCHREIBEN } from '../schreiben/arten';
+import { SchreibenAbschnitt } from '../schreiben/schreiben-abschnitt';
 import { Texte, angabe } from '../sprache/texte';
 import { Umzuege } from './umzuege';
 import { FormularAbschnitt } from './formular-abschnitt';
@@ -77,6 +79,7 @@ const FAKTEN_ZUERST = 6;
     OriginalAbschnitt,
     Rechnungsabgleich,
     RouterLink,
+    SchreibenAbschnitt,
     Seite,
     Umzuege,
     Verlaufsliste,
@@ -97,6 +100,7 @@ export class Dokumentseite {
   private readonly angaben = toSignal(this.weg.queryParamMap, { requireSync: true });
 
   protected readonly herkunft = herkunft;
+  protected readonly schreiben = SCHREIBEN;
   protected readonly fehlertext = fehlertext;
   protected readonly teile = this.texte.teile;
   protected readonly aufzaehlung = this.texte.aufzaehlung;

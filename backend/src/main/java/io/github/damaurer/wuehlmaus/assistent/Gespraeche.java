@@ -17,7 +17,6 @@ import io.github.damaurer.wuehlmaus.assistent.Funktionskatalog.Ergebnis;
 import io.github.damaurer.wuehlmaus.assistent.Grundlagen.Grundlage;
 import io.github.damaurer.wuehlmaus.assistent.Grundlagen.Lesestoff;
 import io.github.damaurer.wuehlmaus.assistent.Grundlagen.Runde;
-import io.github.damaurer.wuehlmaus.assistent.Sprungziel.Antwortziel;
 import io.github.damaurer.wuehlmaus.assistent.Sprungziel.Sprung;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente;
@@ -319,7 +318,7 @@ public class Gespraeche {
                                 ergebnis.sprung() == null
                                         ? null
                                         : ergebnis.sprung().gespeichert(),
-                                ergebnis.antwort() == null ? null : json.writeValueAsString(ergebnis.antwort()),
+                                ergebnis.angaben() == null ? null : json.writeValueAsString(ergebnis.angaben()),
                                 antwort.id())
                         .update();
                 int nr = 1;
@@ -890,7 +889,6 @@ public class Gespraeche {
         }
         boolean eigener = rolle == Rolle.WUEHLMAUS && zeile.getBoolean("auftrag");
         String lage = zeile.getString("beleglage");
-        String angaben = zeile.getString("sprung_angaben");
         Integer[] grenzen = (Integer[]) zeile.getArray("unbelegt").getArray();
         return new Nachricht(
                 id,
@@ -908,8 +906,7 @@ public class Gespraeche {
                 gesucht,
                 zeile.getBoolean("auftrag"),
                 null,
-                Sprungziel.aus(
-                        zeile.getString("sprung"), angaben == null ? null : json.readValue(angaben, Antwortziel.class)),
+                Sprungziel.aus(zeile.getString("sprung"), zeile.getString("sprung_angaben"), json),
                 List.of(),
                 List.of(),
                 zeile.getBoolean("ersatzmodell"));

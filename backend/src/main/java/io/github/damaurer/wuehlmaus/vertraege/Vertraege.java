@@ -116,14 +116,14 @@ public class Vertraege implements Fristenquelle {
      * @param dokument Nummer. Fehlt, wenn jemand sie selbst gemacht hat, ebenso {@code seite}
      * @param anfang Stelle im Text der Seite, bis {@code ende}
      */
-    record Herkunft(
+    public record Herkunft(
             Feld feld, @Nullable Long dokument, @Nullable Integer seite, int anfang, int ende, boolean ungeprueft) {}
 
     /** @param haupt an ihm hängt der Vertrag */
-    record Zugehoerig(Dokument dokument, @Nullable String art, boolean haupt) {}
+    public record Zugehoerig(Dokument dokument, @Nullable String art, boolean haupt) {}
 
     /** @param dokumente das neueste zuerst */
-    record Vertragseinzelheiten(Vertrag vertrag, List<Herkunft> herkunft, List<Zugehoerig> dokumente) {}
+    public record Vertragseinzelheiten(Vertrag vertrag, List<Herkunft> herkunft, List<Zugehoerig> dokumente) {}
 
     /** @param person Name, fehlt für gemeinsame Verträge */
     record Personensumme(@Nullable String person, BigDecimal imMonat) {}
@@ -190,7 +190,12 @@ public class Vertraege implements Fristenquelle {
     }
 
     /** @param nummer irgendeines der Dokumente, die dazugehören. Wirft {@link NichtGefunden}, wenn es keines ist */
-    Vertragseinzelheiten einzelheiten(UUID ich, long nummer) {
+    public Vertragseinzelheiten einzelheiten(UUID ich, long nummer) {
+        return finde(ich, nummer).orElseThrow(NichtGefunden::new);
+    }
+
+    /** Leer, wenn das Dokument zu keinem Vertrag gehört. */
+    public Optional<Vertragseinzelheiten> finde(UUID ich, long nummer) {
         return zuDokument(ich, nummer)
                 .map(berechnet -> new Vertragseinzelheiten(
                         berechnet.vertrag(),
@@ -206,8 +211,7 @@ public class Vertraege implements Fristenquelle {
                                                         .vertrag()
                                                         .dokument()
                                                         .id())))
-                                .toList()))
-                .orElseThrow(NichtGefunden::new);
+                                .toList()));
     }
 
     private static Herkunft herkunft(Fundort ort, Map<UUID, Dokument> dokumente) {

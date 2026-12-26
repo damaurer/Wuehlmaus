@@ -238,9 +238,9 @@ public class Formularansichten {
                 Integer.toHexString(Objects.hash(
                         eintraege(formular, felder, true, null), unterschrieben(felder) ? unterschrift.seit() : null)),
                 erledigung.zu(dokument.id(), formular.datei().sha256()).orElse(null),
-                fassungen.zu(ich, dokument.id()),
+                fassungen.zu(ich, dokument.id(), false),
                 unterschrift.lage(),
-                versand.offene(ich, dokument.id()).orElse(null),
+                versand.offene(ich, dokument.id(), null).orElse(null),
                 regeln.verlangtOriginal(formular));
     }
 
@@ -267,10 +267,10 @@ public class Formularansichten {
         List<NeueFassung> neue = new ArrayList<>();
         if (unterschrieben(felder)) {
             Kopie mit = fuelle(formular, eintraege(formular, felder, false, bildDazu(ich, felder)));
-            neue.add(new NeueFassung(mit.name(), mit.mime(), mit.inhalt(), true));
+            neue.add(new NeueFassung(mit.name(), mit.mime(), mit.inhalt(), true, null));
         }
         Kopie ohne = fuelle(formular, eintraege(formular, felder, false, null));
-        neue.add(new NeueFassung(ohne.name(), ohne.mime(), ohne.inhalt(), false));
+        neue.add(new NeueFassung(ohne.name(), ohne.mime(), ohne.inhalt(), false, null));
         return neue;
     }
 
