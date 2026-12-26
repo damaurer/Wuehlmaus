@@ -1,5 +1,6 @@
 package io.github.damaurer.wuehlmaus.texte;
 
+import io.github.damaurer.wuehlmaus.texte.Formularinhalt.Feldeintrag;
 import io.github.damaurer.wuehlmaus.texte.Leseprogramm.Aufgabe;
 import java.io.BufferedInputStream;
 import java.io.DataInputStream;
@@ -10,6 +11,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -18,6 +20,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -40,6 +43,14 @@ class Leseprozesse implements DisposableBean {
         Abgebrochen(String grund) {
             super(grund);
         }
+    }
+
+    /** Was eine Aufgabe über die üblichen Angaben hinaus braucht. */
+    @FunctionalInterface
+    private interface Zusatz {
+        Zusatz KEINER = ziel -> {};
+
+        void schreibe(DataOutputStream ziel) throws IOException;
     }
 
     @FunctionalInterface
@@ -100,20 +111,65 @@ class Leseprozesse implements DisposableBean {
      * @throws Abgebrochen wenn es zu lange dauert oder der Prozess dabei endet
      */
     byte[] zeige(Path datei, String name, int nr, int drehung) throws IOException, InterruptedException {
-        return frage(datei, name, Aufgabe.ZEIGEN, nr, drehung, antwort -> {
-            byte[] jpeg = new byte[antwort.readInt()];
-            antwort.readFully(jpeg);
-            return jpeg;
-        });
+        return frage(datei, name, Aufgabe.ZEIGEN, nr, drehung, Leseprozesse::liesDatei);
+    }
+
+    /**
+     * Liest die Felder eines Formulars.
+     *
+     * @return {@code null}, wenn die Datei keines ist
+     * @throws Abgebrochen wenn es zu lange dauert oder der Prozess dabei endet
+     */
+    @Nullable
+    Formularinhalt liesFormular(Path datei, String name) throws IOException, InterruptedException {
+        return frage(
+                datei,
+                name,
+                Aufgabe.FORMULAR_LESEN,
+                0,
+                0,
+                antwort -> antwort.readBoolean() ? Formularinhalt.lies(antwort) : null);
+    }
+
+    /**
+     * Schreibt eine Kopie mit gefüllten Feldern.
+     *
+     * @return leer, wenn sich die Datei nicht ausfüllen lässt
+     * @throws Abgebrochen wenn es zu lange dauert oder der Prozess dabei endet
+     */
+    byte[] fuelleFormular(Path datei, String name, List<Feldeintrag> eintraege)
+            throws IOException, InterruptedException {
+        Zusatz zusatz = ziel -> {
+            ziel.writeInt(eintraege.size());
+            for (Feldeintrag eintrag : eintraege) {
+                ziel.writeInt(eintrag.nr());
+                ziel.writeUTF(eintrag.wert());
+                ziel.writeBoolean(eintrag.ungeprueft());
+            }
+        };
+        return frage(datei, name, Aufgabe.FORMULAR_FUELLEN, 0, 0, zusatz, Leseprozesse::liesDatei);
+    }
+
+    private static byte[] liesDatei(DataInputStream antwort) throws IOException {
+        byte[] inhalt = new byte[antwort.readInt()];
+        antwort.readFully(inhalt);
+        return inhalt;
     }
 
     private <T> T frage(Path datei, String name, Aufgabe aufgabe, int seite, int drehung, Antwort<T> form)
+            throws IOException, InterruptedException {
+        return frage(datei, name, aufgabe, seite, drehung, Zusatz.KEINER, form);
+    }
+
+    private <T> T frage(
+            Path datei, String name, Aufgabe aufgabe, int seite, int drehung, Zusatz zusatz, Antwort<T> form)
             throws IOException, InterruptedException {
         Prozess prozess = nimm();
         boolean gelungen = false;
         try {
             // In einem eigenen Thread, denn das Warten auf eine Antwort lässt sich nicht unterbrechen.
-            Future<T> antwort = gespraeche.submit(() -> prozess.frage(datei, name, aufgabe, seite, drehung, form));
+            Future<T> antwort =
+                    gespraeche.submit(() -> prozess.frage(datei, name, aufgabe, seite, drehung, zusatz, form));
             T ergebnis = antwort.get(hoechstdauer.toMillis(), TimeUnit.MILLISECONDS);
             gelungen = true;
             return ergebnis;
@@ -213,13 +269,14 @@ class Leseprozesse implements DisposableBean {
             return prozess.isAlive();
         }
 
-        <T> T frage(Path datei, String name, Aufgabe aufgabe, int seite, int drehung, Antwort<T> form)
+        <T> T frage(Path datei, String name, Aufgabe aufgabe, int seite, int drehung, Zusatz zusatz, Antwort<T> form)
                 throws IOException {
             anfrage.writeUTF(datei.toAbsolutePath().toString());
             anfrage.writeUTF(name);
             anfrage.writeByte(aufgabe.ordinal());
             anfrage.writeInt(seite);
             anfrage.writeInt(drehung);
+            zusatz.schreibe(anfrage);
             anfrage.flush();
             gelesen++;
             return form.lies(antwort);

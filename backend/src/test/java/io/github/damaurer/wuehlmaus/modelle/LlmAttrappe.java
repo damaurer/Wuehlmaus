@@ -7,8 +7,10 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -63,6 +65,11 @@ public final class LlmAttrappe implements AutoCloseable {
     public volatile String fakten = "{\"angaben\": []}";
     /** Womit sie danach gefragt wurde. */
     public final List<JsonNode> faktenAnfragen = new CopyOnWriteArrayList<>();
+
+    /** Beschriftungen von Feldern eines Formulars, in denen es um jemand anderen geht. */
+    public volatile Set<String> fremdeFelder = Set.of();
+    /** Womit sie danach gefragt wurde. */
+    public final List<JsonNode> formularanfragen = new CopyOnWriteArrayList<>();
 
     /** Was sie antwortet, wenn sie eine E-Mail beantworten soll. */
     public volatile String entwurf = "{\"saetze\": []}";
@@ -270,6 +277,19 @@ public final class LlmAttrappe implements AutoCloseable {
         if (anfrage.path("response_format").toString().contains("saetze")) {
             letzterEntwurf = anfrage;
             return entwurf;
+        }
+        if (anfrage.path("response_format").toString().contains("Feld ")) {
+            formularanfragen.add(anfrage);
+            Map<String, String> antwort = new LinkedHashMap<>();
+            anfrage.path("response_format")
+                    .findValue("properties")
+                    .propertyNames()
+                    .forEach(feld -> antwort.put(
+                            feld,
+                            fremdeFelder.contains(feld.replaceFirst("^Feld \\d+: ", ""))
+                                    ? "jemand anderes"
+                                    : "Person selbst"));
+            return JSON.writeValueAsString(antwort);
         }
         if (anfrage.has("response_format") && kenntFormat) {
             return "{\"brief_datum\": \"2025-11-03\", \"brief_betrag\": 487.36}";

@@ -317,6 +317,15 @@ public class Fristen {
                 .toList();
     }
 
+    /** Bis wann ein Dokument beantwortet sein will: die früheste offene Frist ab heute, an der nichts zu bezahlen ist. */
+    public Optional<LocalDate> antwort(UUID ich, long nummer) {
+        return gelesene(ich, dokumente.finde(ich, nummer).id()).stream()
+                .map(Fristfund::frist)
+                .filter(frist -> frist.erledigt() == null && frist.tage() >= 0 && frist.art() != Fristart.ZAHLUNG)
+                .map(Frist::tag)
+                .min(Comparator.naturalOrder());
+    }
+
     private List<Fristfund> zahlungsfunde(UUID ich, UUID dokument) {
         return gelesene(ich, dokument).stream()
                 .filter(fund -> fund.frist().art() == Fristart.ZAHLUNG)

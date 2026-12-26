@@ -41,6 +41,7 @@ class SprachschluesselTest {
             "CamtLeser.java",
             "CiiRechnung.java",
             "ERechnungLeser.java",
+            "Feldanfrage.java",
             "Rechnungsansicht.java",
             "Rechnungsfakten.java",
             "UblRechnung.java",

@@ -609,7 +609,7 @@
     },
     "/api/dokumente/{nummer}/datei" : {
       "get" : {
-        "operationId" : "datei_2",
+        "operationId" : "datei_3",
         "parameters" : [ {
           "in" : "path",
           "name" : "nummer",
@@ -667,7 +667,7 @@
     },
     "/api/dokumente/{nummer}/emails/{id}/datei" : {
       "get" : {
-        "operationId" : "datei_1",
+        "operationId" : "datei_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "nummer",
@@ -840,6 +840,77 @@
           }
         },
         "tags" : [ "fakten-controller" ]
+      }
+    },
+    "/api/dokumente/{nummer}/formular" : {
+      "get" : {
+        "operationId" : "formular",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "trotzdem",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Formularansicht"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "formular-controller" ]
+      }
+    },
+    "/api/dokumente/{nummer}/formular/datei" : {
+      "get" : {
+        "operationId" : "datei_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "trotzdem",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/octet-stream" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "formular-controller" ]
       }
     },
     "/api/dokumente/{nummer}/fristen/{angabe}/erledigt" : {
@@ -6036,6 +6107,87 @@
           }
         },
         "required" : [ "weitere", "wert" ]
+      },
+      "Feldansicht" : {
+        "type" : "object",
+        "properties" : {
+          "art" : {
+            "type" : "string",
+            "enum" : [ "TEXT", "ANKREUZEN", "AUSWAHL", "UNTERSCHRIFT" ]
+          },
+          "beschriftung" : {
+            "type" : "string"
+          },
+          "grund" : {
+            "type" : "string",
+            "enum" : [ "ENTSCHEIDUNG", "UNTERSCHRIFT", "UNBEKANNT", "FEHLT", "NAME_UNKLAR", "PASST_NICHT" ]
+          },
+          "nr" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "wert" : {
+            "$ref" : "#/components/schemas/Formularwert"
+          }
+        },
+        "required" : [ "art", "beschriftung", "nr" ]
+      },
+      "Formularansicht" : {
+        "type" : "object",
+        "properties" : {
+          "betroffene" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "felder" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Feldansicht"
+            }
+          },
+          "frist" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "fuerMich" : {
+            "type" : "boolean"
+          },
+          "lage" : {
+            "type" : "string",
+            "enum" : [ "KEINES", "WARTET", "BEREIT", "GESPERRT" ]
+          },
+          "llmFehlt" : {
+            "type" : "boolean"
+          },
+          "unvollstaendig" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "betroffene", "felder", "fuerMich", "lage", "llmFehlt", "unvollstaendig" ]
+      },
+      "Formularwert" : {
+        "type" : "object",
+        "properties" : {
+          "fakt" : {
+            "$ref" : "#/components/schemas/Faktangabe"
+          },
+          "hinweis" : {
+            "$ref" : "#/components/schemas/Text"
+          },
+          "pruefen" : {
+            "type" : "boolean"
+          },
+          "quelle" : {
+            "type" : "string",
+            "enum" : [ "KONTO", "ANGABE", "DOKUMENT" ]
+          },
+          "wert" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "pruefen", "quelle", "wert" ]
       },
       "Fortschritt" : {
         "type" : "object",

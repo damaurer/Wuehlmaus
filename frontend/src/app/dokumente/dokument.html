@@ -91,6 +91,7 @@
               }
             </section>
           }
+          <app-formular-abschnitt [nummer]="nummer()!" (veraltet)="ladeNeu()" />
           @if (fakten.hasValue() && fakten.value().length) {
             <section>
               <h2>{{ t('fakt.titel') }}</h2>

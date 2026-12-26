@@ -85,6 +85,15 @@ final class PdfLeser {
         }
     }
 
+    /** Jedes Wort einer Seite mit seiner Lage. */
+    static List<Rohwort> woerter(PDDocument pdf, int nr) throws IOException {
+        Seitenleser leser = new Seitenleser(pdf.getPage(nr - 1));
+        leser.setStartPage(nr);
+        leser.setEndPage(nr);
+        leser.getText(pdf);
+        return leser.woerter;
+    }
+
     private static void liesSeite(PDDocument pdf, int nr, Textsammler sammler) {
         String text = "";
         boolean brauchbar;

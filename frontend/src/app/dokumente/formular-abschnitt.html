@@ -1,0 +1,115 @@
+@if (ansicht(); as formular) {
+  <h2>{{ t('formular.titel') }}</h2>
+  @if (formular.betroffene.length || formular.frist) {
+    <p class="neben zeile">
+      @if (formular.betroffene.length) {
+        <span>{{ t('formular.fuer', { namen: texte.aufzaehlung(formular.betroffene) }) }}</span>
+      }
+      @if (formular.frist; as tag) {
+        <span>{{ t('formular.frist', { tag: texte.kalendertag(tag) }) }}</span>
+      }
+    </p>
+  }
+  @if (formular.lage === 'GESPERRT') {
+    <p>{{ t('formular.gesperrt') }}</p>
+  } @else if (formular.lage === 'WARTET') {
+    <p>{{ t(formular.llmFehlt ? 'formular.wartet.ohneLlm' : 'formular.wartet') }}</p>
+  } @else if (!zeigtFelder()) {
+    <p>
+      {{
+        formular.betroffene.length
+          ? t('formular.betrifft', { namen: texte.aufzaehlung(formular.betroffene) })
+          : t('formular.betrifftAndere')
+      }}
+    </p>
+    <div class="knoepfe">
+      <button type="button" app-knopf (click)="trotzdem.set(true)">
+        {{ t('formular.trotzdem') }}
+      </button>
+    </div>
+  } @else {
+    <p>{{ t('formular.gefuellt', { anzahl: gefuellte().length }) }}</p>
+    @if (formular.unvollstaendig) {
+      <p class="hinweis">{{ t('formular.unvollstaendig') }}</p>
+    }
+    @if (gefuellte().length) {
+      <div class="knoepfe">
+        <a app-knopf art="haupt" download [href]="datei()">{{ t('formular.speichern') }}</a>
+      </div>
+      <p class="neben">{{ t('formular.speichern.hilfe') }}</p>
+      @if (ungeprueft().length) {
+        <h3>{{ t('formular.gelb') }}</h3>
+        <ul>
+          @for (fakt of ungeprueft(); track fakt.id) {
+            <li><app-faktkarte [fakt]="fakt" (veraltet)="geprueft()" /></li>
+          }
+        </ul>
+      }
+      <h3>{{ t('formular.eingetragen') }}</h3>
+      <ul class="felder">
+        @for (feld of gefuellte(); track feld.nr) {
+          <li>
+            <p class="kopf">
+              <bdi class="neben">{{
+                feld.beschriftung || t('formular.feld', { nr: feld.nr })
+              }}</bdi>
+              @if (feld.wert.pruefen) {
+                <span class="zeichen">{{ t('formular.pruefen') }}</span>
+              }
+            </p>
+            <p class="wert">
+              <bdi>{{ feld.wert.wert }}</bdi>
+            </p>
+            @switch (feld.wert.quelle) {
+              @case ('KONTO') {
+                <p class="neben">{{ t('formular.quelle.konto') }}</p>
+              }
+              @case ('ANGABE') {
+                <a routerLink="/einstellungen/angaben">{{ t('formular.quelle.angabe') }}</a>
+              }
+              @case ('DOKUMENT') {
+                @if (feld.wert.fakt; as fakt) {
+                  <a
+                    [routerLink]="['/dokumente', fakt.dokument]"
+                    [queryParams]="{ seite: fakt.seite, stelle: fakt.anfang + '-' + fakt.ende }"
+                    >{{
+                      t('formular.quelle.dokument', {
+                        nummer: '' + fakt.dokument,
+                        seite: fakt.seite,
+                      })
+                    }}</a
+                  >
+                }
+              }
+            }
+            @if (feld.hinweis) {
+              <p class="hinweis">{{ feld.hinweis }}</p>
+            }
+          </li>
+        }
+      </ul>
+    }
+    @if (offene().length) {
+      <details>
+        <summary>{{ t('formular.offen', { anzahl: offene().length }) }}</summary>
+        <ul class="felder">
+          @for (feld of offene(); track feld.nr) {
+            <li>
+              <p>
+                <bdi>{{ feld.beschriftung || t('formular.feld', { nr: feld.nr }) }}</bdi>
+              </p>
+              <p class="neben">{{ t(feld.text) }}</p>
+              @if (feld.grund === 'FEHLT') {
+                <a
+                  routerLink="/einstellungen/angaben"
+                  [attr.aria-label]="t('formular.ergaenzenZu', { feld: feld.beschriftung })"
+                  >{{ t('formular.ergaenzen') }}</a
+                >
+              }
+            </li>
+          }
+        </ul>
+      </details>
+    }
+  }
+}

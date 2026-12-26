@@ -1,24 +1,14 @@
 package io.github.damaurer.wuehlmaus.texte;
 
-import io.github.damaurer.wuehlmaus.ablage.AblageNichtErreichbar;
-import io.github.damaurer.wuehlmaus.api.Abgelehnt;
 import io.github.damaurer.wuehlmaus.api.NichtGefunden;
 import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente;
-import io.github.damaurer.wuehlmaus.dokumente.Originale;
-import io.github.damaurer.wuehlmaus.dokumente.Originale.Original;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.NoSuchFileException;
-import java.nio.file.Path;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.Locale;
 import java.util.UUID;
-import java.util.concurrent.Semaphore;
-import java.util.concurrent.TimeUnit;
 import org.jspecify.annotations.Nullable;
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
@@ -31,11 +21,6 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @Component
 public class Seitenansicht {
-
-    /** Jede Seite braucht einen Leseprozess mit eigenem Speicher. Weitere Anfragen warten so lange. */
-    private static final int GLEICHZEITIG = 2;
-
-    private static final int SEKUNDEN_WARTEN = 60;
 
     /**
      * @param ergebnis fehlt, solange das Dokument noch nicht gelesen ist
@@ -62,23 +47,19 @@ public class Seitenansicht {
 
     private final JdbcClient jdbc;
     private final Dokumente dokumente;
-    private final Originale originale;
-    private final Arbeitskopien arbeitskopien;
+    private final Sofortarbeit sofortarbeit;
     private final Leseprozesse leseprozesse;
     private final JsonMapper json;
-    private final Semaphore plaetze = new Semaphore(GLEICHZEITIG, true);
 
     Seitenansicht(
             JdbcClient jdbc,
             Dokumente dokumente,
-            Originale originale,
-            Arbeitskopien arbeitskopien,
+            Sofortarbeit sofortarbeit,
             Leseprozesse leseprozesse,
             JsonMapper json) {
         this.jdbc = jdbc;
         this.dokumente = dokumente;
-        this.originale = originale;
-        this.arbeitskopien = arbeitskopien;
+        this.sofortarbeit = sofortarbeit;
         this.leseprozesse = leseprozesse;
         this.json = json;
     }
@@ -151,40 +132,13 @@ public class Seitenansicht {
                 .query(Integer.class)
                 .optional()
                 .orElseThrow(NichtGefunden::new);
-        if (!plaetze.tryAcquire(SEKUNDEN_WARTEN, TimeUnit.SECONDS)) {
-            throw nichtZuZeigen(Text.von("dokument.fehler.vielZuTun"));
-        }
-        try {
-            return zeichne(dokument, nr, drehung);
-        } catch (Leseprozesse.Abgebrochen e) {
-            throw nichtZuZeigen(Text.von("dokument.fehler.seiteNichtZuZeigen"));
-        } catch (AblageNichtErreichbar e) {
-            throw nichtZuZeigen(Text.von("dokument.fehler.ordnerNichtErreichbar"));
-        } finally {
-            plaetze.release();
-        }
-    }
-
-    private byte[] zeichne(UUID dokument, int nr, int drehung) throws IOException, InterruptedException {
-        for (Original original : originale.zu(dokument)) {
-            Path kopie = Files.createTempFile("wuehlmaus-ansicht", null);
-            try {
-                arbeitskopien.hole(original, kopie);
-                byte[] jpeg = leseprozesse.zeige(kopie, original.name(), nr, drehung);
-                if (jpeg.length == 0) {
-                    throw nichtZuZeigen(Text.von("dokument.fehler.seiteNichtZuZeigen"));
-                }
-                return jpeg;
-            } catch (NoSuchFileException e) {
-                // Vielleicht liegt derselbe Inhalt noch woanders.
-            } finally {
-                Files.deleteIfExists(kopie);
+        Text nichtZuZeigen = Text.von("dokument.fehler.seiteNichtZuZeigen");
+        return sofortarbeit.mit(dokument, nichtZuZeigen, (kopie, original) -> {
+            byte[] jpeg = leseprozesse.zeige(kopie, original.name(), nr, drehung);
+            if (jpeg.length == 0) {
+                throw Sofortarbeit.gehtNicht(nichtZuZeigen);
             }
-        }
-        throw nichtZuZeigen(Text.von("dokument.fehler.dateiVerschwunden"));
-    }
-
-    private static Abgelehnt nichtZuZeigen(Text text) {
-        return new Abgelehnt(HttpStatus.SERVICE_UNAVAILABLE, text);
+            return jpeg;
+        });
     }
 }

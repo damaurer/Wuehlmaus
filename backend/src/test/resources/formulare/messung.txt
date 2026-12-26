@@ -1,0 +1,110 @@
+# Erfundene Formulare für FormulargueteLauf. {Beschriftung=Angabe}, ohne Angabe muss das Feld leer bleiben.
+== Anmeldung Musikschule
+Musikschule Musterhausen e. V.
+Anmeldung zum Unterricht
+1. Teilnehmendes Kind
+Name, Vorname: {Name, Vorname:=} Geburtsdatum: {Geburtsdatum:=}
+Instrument: {Instrument:=}
+2. Zahlungspflichtige Person (Antragsteller/in)
+Familienname: {Familienname:=NACHNAME} Vorname: {Vorname:=VORNAME}
+Straße, Hausnummer: {Straße, Hausnummer:=STRASSE}
+PLZ: {PLZ:=PLZ} Wohnort: {Wohnort:=ORT}
+Telefon (tagsüber): {Telefon (tagsüber):=TELEFON} E-Mail: {E-Mail:=EMAIL}
+3. SEPA-Lastschriftmandat
+Kontoinhaber: {Kontoinhaber:=}
+IBAN: {IBAN:=IBAN} BIC: {BIC:=}
+Kreditinstitut: {Kreditinstitut:=}
+Musterhausen, den {Musterhausen, den=}
+Unterschrift: [Unterschrift]
+== Zählerstand Stromversorger
+Stadtwerke Musterhausen GmbH
+Mitteilung des Zählerstands
+Ihre Kundennummer {Ihre Kundennummer=KUNDENNUMMER}
+Ihre Vertragsnummer {Ihre Vertragsnummer=VERTRAGSNUMMER}
+Zählernummer {Zählernummer=}
+Zählerstand in kWh {Zählerstand in kWh=}
+Abgelesen am {Abgelesen am=}
+Name {Name=NAME}
+Anschrift der Verbrauchsstelle {Anschrift der Verbrauchsstelle=}
+Rufnummer für Rückfragen {Rufnummer für Rückfragen=TELEFON}
+== Antrag Steuerermäßigung
+Finanzamt Musterhausen
+Antrag auf Lohnsteuer-Ermäßigung
+A Angaben zur Person
+Identifikationsnummer {Identifikationsnummer=STEUER_ID} Steuernummer {Steuernummer=STEUERNUMMER}
+Name {Name=NACHNAME} Vorname {Vorname=VORNAME}
+Geburtsdatum {Geburtsdatum=GEBURTSDATUM}
+Straße {Straße=STRASSE} Nr. {Nr.=HAUSNUMMER}
+Postleitzahl {Postleitzahl=PLZ} Ort {Ort=ORT}
+B Angaben zum Ehegatten
+Identifikationsnummer {Identifikationsnummer=}
+Name {Name=} Vorname {Vorname=}
+Geburtsdatum {Geburtsdatum=}
+C Werbungskosten
+Fahrten zur Arbeit, Kilometer {Fahrten zur Arbeit, Kilometer=} Tage {Tage=}
+Arbeitsmittel in Euro {Arbeitsmittel in Euro=}
+Name und Anschrift des Arbeitgebers {Name und Anschrift des Arbeitgebers=}
+== Familienversicherung
+Beispielkasse, Ihre Krankenkasse
+Fragebogen zur Familienversicherung
+Angaben zum Mitglied
+Name: {Name:=NACHNAME} Vorname: {Vorname:=VORNAME}
+Krankenversichertennummer: {Krankenversichertennummer:=KRANKENVERSICHERTENNUMMER}
+Tagsüber erreichbar unter: {Tagsüber erreichbar unter:=TELEFON}
+Angaben zu Familienangehörigen
+| Ehegatte | Kind 1 | Kind 2 |
+Name {Name=} {Name=} {Name=}
+Vorname {Vorname=} {Vorname=} {Vorname=}
+Geburtsdatum {Geburtsdatum=} {Geburtsdatum=} {Geburtsdatum=}
+Krankenversichertennummer {Krankenversichertennummer=} {Krankenversichertennummer=} {Krankenversichertennummer=}
+Bisherige Krankenkasse {Bisherige Krankenkasse=} {Bisherige Krankenkasse=} {Bisherige Krankenkasse=}
+Datum {Datum=} Unterschrift des Mitglieds [Unterschrift]
+== Selbstauskunft Mietinteressent
+Selbstauskunft für Mietinteressenten
+Hausverwaltung Beispiel & Co.
+Vor- und Nachname {Vor- und Nachname=NAME}
+Geburtsdatum, Geburtsort {Geburtsdatum, Geburtsort=}
+Aktuelle Anschrift {Aktuelle Anschrift=ANSCHRIFT}
+Telefon / Mobil {Telefon / Mobil=TELEFON}
+E-Mail-Adresse {E-Mail-Adresse=EMAIL}
+Ausgeübter Beruf {Ausgeübter Beruf=}
+Monatliches Nettoeinkommen {Monatliches Nettoeinkommen=}
+Derzeitiger Arbeitgeber {Derzeitiger Arbeitgeber=}
+Beschäftigt seit {Beschäftigt seit=}
+Derzeitiger Vermieter, Name {Derzeitiger Vermieter, Name=} Telefon {Telefon=}
+Anzahl der einziehenden Personen {Anzahl der einziehenden Personen=}
+== Verein
+Aufnahmeantrag
+Sportverein Musterhausen 1921 e. V.
+Hiermit beantrage ich die Aufnahme.
+Nachname {Nachname=NACHNAME}
+Vorname {Vorname=VORNAME}
+geboren am {geboren am=GEBURTSDATUM} in {in=}
+wohnhaft in {wohnhaft in=ANSCHRIFT}
+Abteilung {Abteilung=}
+Mitglied ab {Mitglied ab=}
+Ich ermächtige den Verein, den Beitrag von meinem Konto einzuziehen:
+IBAN {IBAN=IBAN}
+== Vollmacht
+Vollmacht
+Ich, {Ich,=NAME}, geboren am {geboren am=GEBURTSDATUM},
+wohnhaft {wohnhaft=ANSCHRIFT},
+Ausweisnummer {Ausweisnummer=AUSWEISNUMMER},
+bevollmächtige hiermit
+Frau/Herrn {Frau/Herrn=}, geboren am {geboren am=},
+wohnhaft {wohnhaft=},
+mein Paket mit der Sendungsnummer {mein Paket mit der Sendungsnummer=} abzuholen.
+Ort, Datum {Ort, Datum=}
+== Personalfragebogen
+Personalfragebogen
+Persönliche Angaben
+Familienname {Familienname=NACHNAME} Vorname {Vorname=VORNAME}
+Geburtsname {Geburtsname=} Geburtsdatum {Geburtsdatum=GEBURTSDATUM}
+Geburtsort {Geburtsort=GEBURTSORT} Staatsangehörigkeit {Staatsangehörigkeit=}
+Straße und Hausnummer {Straße und Hausnummer=STRASSE} PLZ, Ort {PLZ, Ort=PLZ_ORT}
+Rentenversicherungsnummer {Rentenversicherungsnummer=SOZIALVERSICHERUNGSNUMMER}
+Steuer-ID {Steuer-ID=STEUER_ID} Steuerklasse {Steuerklasse=}
+Krankenkasse {Krankenkasse=}
+Bankverbindung (IBAN) {Bankverbindung (IBAN)=IBAN}
+Im Notfall zu benachrichtigen
+Name {Name=} Telefon {Telefon=}
