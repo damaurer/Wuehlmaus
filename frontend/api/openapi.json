@@ -239,7 +239,7 @@
     },
     "/api/dokumente" : {
       "get" : {
-        "operationId" : "liste_10",
+        "operationId" : "liste_11",
         "parameters" : [ {
           "in" : "query",
           "name" : "alle",
@@ -703,7 +703,7 @@
     },
     "/api/dokumente/{nummer}/fakten" : {
       "get" : {
-        "operationId" : "liste_11",
+        "operationId" : "liste_12",
         "parameters" : [ {
           "in" : "path",
           "name" : "nummer",
@@ -1526,6 +1526,112 @@
           }
         },
         "tags" : [ "einrichtung-controller" ]
+      }
+    },
+    "/api/erwartungen" : {
+      "get" : {
+        "operationId" : "liste_10",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "alle",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "in" : "query",
+          "name" : "verantwortlich",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "in" : "query",
+          "name" : "besitzer",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Erwartung"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "erwartungen-controller" ]
+      }
+    },
+    "/api/erwartungen/{nummer}" : {
+      "put" : {
+        "operationId" : "erinnere",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Erinnerungswunsch"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "erwartungen-controller" ]
+      }
+    },
+    "/api/erwartungen/{nummer}/entfallen" : {
+      "put" : {
+        "operationId" : "setzeEntfallen",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Ausfall"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "erwartungen-controller" ]
       }
     },
     "/api/fristen" : {
@@ -4452,6 +4558,19 @@
         },
         "required" : [ "art", "id", "ohneZugriff", "regel" ]
       },
+      "Ausfall" : {
+        "type" : "object",
+        "properties" : {
+          "entfallen" : {
+            "type" : "boolean"
+          },
+          "tag" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        },
+        "required" : [ "entfallen", "tag" ]
+      },
       "Aussenziel" : {
         "type" : "object",
         "properties" : {
@@ -4516,7 +4635,7 @@
           },
           "art" : {
             "type" : "string",
-            "enum" : [ "RECHNUNGEN", "VERTRAEGE", "KONTEN", "ABHEFTEN" ]
+            "enum" : [ "RECHNUNGEN", "VERTRAEGE", "KONTEN", "REGELMAESSIG", "ABHEFTEN" ]
           }
         },
         "required" : [ "anzahl", "art" ]
@@ -5022,6 +5141,15 @@
         },
         "required" : [ "titel" ]
       },
+      "Erinnerungswunsch" : {
+        "type" : "object",
+        "properties" : {
+          "erinnern" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "erinnern" ]
+      },
       "Erledigung" : {
         "type" : "object",
         "properties" : {
@@ -5081,6 +5209,58 @@
           }
         },
         "required" : [ "anmeldename", "code", "name", "passwort" ]
+      },
+      "Erwartung" : {
+        "type" : "object",
+        "properties" : {
+          "absender" : {
+            "type" : "string"
+          },
+          "art" : {
+            "type" : "string"
+          },
+          "dokument" : {
+            "$ref" : "#/components/schemas/Dokument"
+          },
+          "dokumente" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "entfallen" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "date"
+            }
+          },
+          "fehlt" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "date"
+            }
+          },
+          "letztes" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "naechstes" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "nummer" : {
+            "type" : "string"
+          },
+          "rhythmus" : {
+            "type" : "string",
+            "enum" : [ "MONAT", "QUARTAL", "HALBJAHR", "JAHR" ]
+          },
+          "zustand" : {
+            "type" : "string",
+            "enum" : [ "VORSCHLAG", "ERWARTET", "AUS" ]
+          }
+        },
+        "required" : [ "absender", "art", "dokument", "dokumente", "entfallen", "fehlt", "letztes", "rhythmus", "zustand" ]
       },
       "Exportansicht" : {
         "type" : "object",

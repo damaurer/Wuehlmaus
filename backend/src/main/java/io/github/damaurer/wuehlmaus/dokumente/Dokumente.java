@@ -22,6 +22,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
@@ -640,6 +641,15 @@ public class Dokumente {
                 .param("ids", ids.toArray(UUID[]::new))
                 .query(Dokumente::lies)
                 .list());
+    }
+
+    /** Wie {@link #finde(UUID, Collection)}, wenn die Ids genügen. Das geht auch bei Tausenden schnell. */
+    public Set<UUID> sichtbare(UUID ich, Collection<UUID> ids) {
+        return jdbc.sql("select d.id from dokument d where d.id = any (:ids) and " + SICHTBAR)
+                .param("ich", ich)
+                .param("ids", ids.toArray(UUID[]::new))
+                .query(UUID.class)
+                .set();
     }
 
     /** Nur die davon, die zum Vorfilter gehören. */

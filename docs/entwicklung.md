@@ -403,6 +403,7 @@ Jedes Paket direkt unter `io.github.damaurer.wuehlmaus` ist ein Modul. Wofür es
 | `vertraege`        | [Verträge](#verträge) aus den Dokumenten zusammentragen, Kosten und Kündigungstag ausrechnen, eigene Angaben dazu                                                                                                                                                                                                                         |
 | `zahlungen`        | [Rechnungen bezahlen](#rechnungen-bezahlen): Angaben zusammentragen, Konto vergleichen, GiroCode                                                                                                                                                                                                                                          |
 | `kontobewegungen`  | [Kontobewegungen](#kontobewegungen): Kontoexporte einlesen, doppelte Buchungen erkennen, Rechnungen als bezahlt abhaken                                                                                                                                                                                                                   |
+| `erwartungen`      | [Regelmäßige Dokumente](#regelmäßige-dokumente): Reihen erkennen und melden, was ausbleibt                                                                                                                                                                                                                                                |
 | `ueberblick`       | Der [Überblick](#überblick): die nächsten Fristen und die Bereiche, in denen etwas offen ist                                                                                                                                                                                                                                              |
 | `assistent`        | Gespräche mit dem Assistenten und die Antworten des LLM                                                                                                                                                                                                                                                                                   |
 | `einrichtung`      | Schritte nach dem ersten Konto und was davon offen ist                                                                                                                                                                                                                                                                                    |
@@ -532,7 +533,7 @@ Bereich/Besitzer/Kategorie/Jahr/Datum Absender - Titel
 | `app/eingang/`              | Offene [Vorschläge](#vorschläge), ihr Zähler im Menü, die [gelernten Regeln](#gelernte-regeln) und was noch [abzuheften](#abheften) ist. Das Formular für einen anderen Ordner (`app-ordnerwahl`) liegt bei den Dokumenten                                                                                                                                                                                       |
 | `app/hochladen/`            | Dateien auswählen, hineinziehen und [übertragen](#hochladen), für Eingang und Chat                                                                                                                                                                                                                                                                                                                               |
 | `app/neuigkeiten/`          | Die Zeilen über jeder Ansicht mit dem, was [seit dem letzten Besuch](#neuigkeiten) dazukam                                                                                                                                                                                                                                                                                                                       |
-| `app/ueberblick/`           | Der [Überblick](#überblick), die Listen der Fristen (`app-fristenliste`) und die [Verträge](#verträge)                                                                                                                                                                                                                                                                                                           |
+| `app/ueberblick/`           | Der [Überblick](#überblick), die Listen der Fristen (`app-fristenliste`), die [Verträge](#verträge) und die [regelmäßigen Dokumente](#regelmäßige-dokumente)                                                                                                                                                                                                                                                     |
 | `app/assistent/`            | Gespräche, Eingabefeld, die Antwort, während sie entsteht, und die Bestätigungskarte (`app-aktionskarte`)                                                                                                                                                                                                                                                                                                        |
 | `sprachen/`, `app/sprache/` | [Texte und Sprachen](#texte-und-sprachen)                                                                                                                                                                                                                                                                                                                                                                        |
 | `app/rahmen/`               | Menü, Hinweis ohne Heimnetz, Installation als App, neue Version                                                                                                                                                                                                                                                                                                                                                  |
@@ -1189,16 +1190,18 @@ Legt jemand ein Dokument in einen anderen Ordner, entsteht daraus eine Regel, zu
 
 Wer die App öffnet oder zu ihr zurückkehrt, sieht oben je Bereich höchstens eine Zeile, zum Beispiel „5 neue Dokumente seit deinem letzten Besuch, 1 davon unsicher.“ Antippen führt zur Liste. Mitteilungen über das Internet gibt es nicht.
 
-| Quelle                   | Zählt                                                                                              | Führt zu                                |
-| ------------------------ | -------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| `NeueDokumente`          | Dokumente, die dazukamen und um die sich die Person [kümmert](#verantwortliche)                    | `/dokumente?neuSeit=…`                  |
-| `EndendeVorschlaege`     | offene [Vorschläge](#vorschläge), die in höchstens zwei Tagen als angenommen gelten                | `/eingang`                              |
-| `EndendeFristen`         | [Fristen](#überblick), die in höchstens sieben Tagen enden, jede einmal                            | `/ueberblick?wer=verantwortlich`        |
-| `NeueKontoexporte`       | [Kontoexporte](#kontobewegungen), bei denen noch niemand die Spalten zugeordnet hat                | `/ueberblick/konten?wer=verantwortlich` |
-| `NeueFristen`            | neue [Fristen](#überblick), die später als in sieben Tagen enden                                   | `/ueberblick/fristen?neuSeit=…`         |
-| `AbzuheftendesPapier`    | alles, was noch [abzuheften](#abheften) ist, sobald ein Ordner dazu feststeht und dann wöchentlich | `/eingang/abheften`                     |
-| `NachgeholtePostfaecher` | [ältere E-Mails](#ältere-e-mails), sobald ein Postfach damit fertig ist                            | `/quellen`                              |
-| `ZugriffVonAussen`       | nichts, sagt nur dem Verwalter, dass die App von außen erreichbar sein könnte                      | `/einstellungen`                        |
+| Quelle                   | Zählt                                                                                              | Führt zu                                      |
+| ------------------------ | -------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `NeueDokumente`          | Dokumente, die dazukamen und um die sich die Person [kümmert](#verantwortliche)                    | `/dokumente?neuSeit=…`                        |
+| `EndendeVorschlaege`     | offene [Vorschläge](#vorschläge), die in höchstens zwei Tagen als angenommen gelten                | `/eingang`                                    |
+| `EndendeFristen`         | [Fristen](#überblick), die in höchstens sieben Tagen enden, jede einmal                            | `/ueberblick?wer=verantwortlich`              |
+| `FehlendeDokumente`      | [regelmäßige Dokumente](#regelmäßige-dokumente), die ausgeblieben sind, jedes einmal               | `/ueberblick/regelmaessig?wer=verantwortlich` |
+| `NeueKontoexporte`       | [Kontoexporte](#kontobewegungen), bei denen noch niemand die Spalten zugeordnet hat                | `/ueberblick/konten?wer=verantwortlich`       |
+| `NeueFristen`            | neue [Fristen](#überblick), die später als in sieben Tagen enden                                   | `/ueberblick/fristen?neuSeit=…`               |
+| `NeueErwartungen`        | Dokumente, die regelmäßig kommen und auf die noch niemand achten lässt, je Reihe einmal            | `/ueberblick/regelmaessig?wer=verantwortlich` |
+| `AbzuheftendesPapier`    | alles, was noch [abzuheften](#abheften) ist, sobald ein Ordner dazu feststeht und dann wöchentlich | `/eingang/abheften`                           |
+| `NachgeholtePostfaecher` | [ältere E-Mails](#ältere-e-mails), sobald ein Postfach damit fertig ist                            | `/quellen`                                    |
+| `ZugriffVonAussen`       | nichts, sagt nur dem Verwalter, dass die App von außen erreichbar sein könnte                      | `/einstellungen`                              |
 
 - **Neuer Bereich:** eine Bean vom Typ `Neuigkeitenquelle` in dem Modul, dem die Daten gehören. Sie liefert Satz, Adresse und Zeitpunkt, mehr ist nicht nötig. Sie zählt nur, was die Person sehen darf, und nennt keine Titel.
 - **Gesehen:** Antippen oder Schließen merkt sich in `neuigkeit_gesehen` je Person und Art, bis wohin sie alles kennt. Den Zeitpunkt nennt die Zeile selbst (`bis`). Was zwischen Anzeige und Antippen dazukam, erscheint deshalb noch. Anzeigen allein ändert nichts, denn wer die App nur kurz öffnet, hat vielleicht nicht hingesehen. Ohne Eintrag gilt `person.angelegt_am`.
@@ -1355,6 +1358,28 @@ Die Übersicht unter „Überblick“ zeigt alle Verträge und Abos mit ihren Ko
 | `PUT /vertraege/{nummer}/frist`          | Den Kündigungstag unter die Fristen nehmen oder wieder heraus                   |
 | `GET`, `PUT /dokumente/{nummer}/vertrag` | Zu welchem Vertrag ein Dokument gehört                                          |
 
+## Regelmäßige Dokumente
+
+Fehlt der Kontoauszug vom November, merkt es die Wühlmaus. Wie bei den [Verträgen](#verträge) ist nichts davon gespeichert: Die App rechnet die Reihen bei jedem Aufruf aus den Dokumenten aus, die die Person sehen darf. In der Tabelle `erwartung` steht nur, was jemand dazu entschieden hat. Ein LLM ist nicht beteiligt. Selbst abrufen kann die Wühlmaus nichts.
+
+1. **Reihen bilden:** `Reihenbildung` legt zusammen, was denselben Absender, dieselbe Art und denselben Besitzer hat. Rechtsformen wie „GmbH“ zählen beim Absender nicht. Laufen bei einem Absender zwei Vertragsnummern, IBANs oder Kundennummern nebeneinander, sind es zwei Reihen. Folgt eine Nummer auf die andere, geht dieselbe Reihe weiter.
+2. **Rhythmus erkennen:** `Zeitreihe` vergleicht die Abstände der letzten zwölf Dokumente. Ab vier Dokumenten erkennt sie einen monatlichen Rhythmus, ab drei einen vierteljährlichen, halbjährlichen oder jährlichen.
+3. **Vorschlagen:** Die App fragt, ob sie darauf achten soll. Erst wenn jemand zustimmt, meldet sie, was fehlt.
+4. **Melden:** Nach einer Karenz, etwa zwei Wochen bei monatlichen Dokumenten, gilt eines als ausgeblieben. Die Zahlen stehen in `Rhythmus`.
+
+- **Welcher Tag:** Maßgeblich ist das Datum im Dokument. Gezählt wird immer vom vorigen aus, ein neuer Tag im Monat stört also nicht. Deshalb heißt es „etwa vom“. Eine Korrektur zwischendurch verschiebt nichts.
+- **Im Zweifel still:** Dokumente ohne erkannte Nummer oder ohne Besitzer füllen Lücken in jeder Reihe, zu der sie gehören könnten. Zufällige Rechnungen ergeben in `ZeitreiheTest` bei höchstens einer von zwanzig Mengen einen Rhythmus.
+- **Fehlt nicht:** Gab es einmal keines, lässt sich dieser eine Tag abhaken. „Kommt nicht mehr“ beendet die ganze Erwartung. Beides gilt für alle, die das Dokument sehen, jeder von ihnen darf es ändern, und im [Verlauf](#verlauf) steht es als `erwartung_geaendert`.
+- **Zurück** reicht die Suche nach Lücken drei Jahre.
+- **Kontoexporte** zählen nicht mit, sie überschneiden sich und kommen, wann jemand sie herunterlädt.
+- **Tempo:** 20.000 Dokumente in 400 Reihen brauchen auf dem Entwicklungsrechner rund eine Sekunde. Vollständig geladen wird deshalb nur das neueste Dokument jeder Reihe.
+
+| Adresse unter `/api`                  | Zweck                                                                 |
+| ------------------------------------- | --------------------------------------------------------------------- |
+| `GET /erwartungen`                    | Alle Reihen mit dem, was fehlt, auch vorgeschlagene und abgeschaltete |
+| `PUT /erwartungen/{nummer}`           | Darauf achten oder nicht mehr, `nummer` ist eines der Dokumente       |
+| `PUT /erwartungen/{nummer}/entfallen` | An einem Tag fehlt keines, oder doch                                  |
+
 ## Hintergrundarbeit
 
 Was länger dauert oder einen Neustart überstehen muss, läuft als Auftrag aus der Tabelle `auftrag`. Eine Art von Aufträgen ist eine Bean vom Typ `Auftragsart`, eingestellt wird mit `Auftraege.stelleEin` in `Zugriff.alsDienst`:
@@ -1433,11 +1458,11 @@ Aus dem Chat ändert sich nur etwas über eine Bestätigungskarte. `Aktionen` sp
 
 So gut wie alles, was die App kann, soll auch per Nachricht gehen. Der `Funktionskatalog` prüft jede Nachricht, bevor die App in Dokumenten sucht. Passt eine `Chatfunktion`, antwortet die App selbst, sonst wird daraus eine Frage an die Dokumente:
 
-| Art        | Darf                                                               | Beispiele                                                                                                                                                                                                     |
-| ---------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Lesen`    | Text und Dokumente zeigen                                          | `DokumentZeigen`, `EinlesestandZeigen`, `QuellenZeigen`, `NeuesZeigen`, `SichtbarkeitZeigen`, `PapierortZeigen`, `AbzuheftendesZeigen`, `FristenZeigen`, `ZahlungZeigen`, `AusgabenZeigen`, `VertraegeZeigen` |
-| `Aendern`  | nur eine [Bestätigungskarte](#änderungen-aus-dem-chat) vorbereiten | `Umbenennen`, `VerschiebenImChat`, `NotizAnlegen`, `NotizBearbeiten`, `ZuruecklegenImChat`, `AngabePruefen`, `NummerUmhaengen`, `BeschraenkenImChat`, `AbheftenImChat`, `BezahltImChat`, `QuelleSchalten`     |
-| `Springen` | nur an eine Stelle der App führen (`Sprungziel`)                   | `EinstellungenOeffnen`                                                                                                                                                                                        |
+| Art        | Darf                                                               | Beispiele                                                                                                                                                                                                                        |
+| ---------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Lesen`    | Text und Dokumente zeigen                                          | `DokumentZeigen`, `EinlesestandZeigen`, `QuellenZeigen`, `NeuesZeigen`, `SichtbarkeitZeigen`, `PapierortZeigen`, `AbzuheftendesZeigen`, `FristenZeigen`, `ZahlungZeigen`, `AusgabenZeigen`, `VertraegeZeigen`, `FehlendesZeigen` |
+| `Aendern`  | nur eine [Bestätigungskarte](#änderungen-aus-dem-chat) vorbereiten | `Umbenennen`, `VerschiebenImChat`, `NotizAnlegen`, `NotizBearbeiten`, `ZuruecklegenImChat`, `AngabePruefen`, `NummerUmhaengen`, `BeschraenkenImChat`, `AbheftenImChat`, `BezahltImChat`, `QuelleSchalten`                        |
+| `Springen` | nur an eine Stelle der App führen (`Sprungziel`)                   | `EinstellungenOeffnen`                                                                                                                                                                                                           |
 
 - **Nur als Sprung** gibt es alles Heikle: Zugangsdaten, Konten und Gruppen, Verantwortliche, Wechsel der Ablage, Sicherung zurückspielen. Endgültiges Löschen gibt es im Chat gar nicht, nur den Weg in den [Papierkorb](#papierkorb).
 - **Neue Funktion:** eine Bean im Modul `assistent`, die `Lesen`, `Aendern` oder `Springen` umsetzt. Mehr ist nicht nötig. Was sie sagt, ist ein `Text`. `FunktionskatalogTest` prüft von selbst, dass ihre `beispiele()` genau sie meinen und dass sie keine Frage des Testsatzes für sich hält. Was sie tut, steht wie sonst im Modul, dem es gehört.

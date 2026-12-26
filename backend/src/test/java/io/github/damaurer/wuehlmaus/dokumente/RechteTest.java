@@ -12,6 +12,7 @@ import io.github.damaurer.wuehlmaus.Datenbankcontainer;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.personen.Person;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -160,6 +161,9 @@ class RechteTest {
     private static final String INHALT = "Zaunkönigsteuer";
 
     private static final int JAHR = 1923;
+
+    /** An diesem Tag wäre das nächste Dokument zu erwarten gewesen. Ohne den 29. bis 31., sonst wäre es nicht genau ein Monat. */
+    private static final LocalDate ERWARTET = LocalDate.now().minusMonths(1).withDayOfMonth(5);
 
     /** Das geheime Dokument samt Besitzerin. Vor dem Anlegen stehen hier Werte, die es nicht gibt. */
     private record Geheim(
@@ -374,6 +378,24 @@ class RechteTest {
                             List.of(geheim -> put("/api/vertraege/" + geheim.nummer() + "/frist")
                                     .contentType(MediaType.APPLICATION_JSON)
                                     .content("{\"alsFrist\": true}")
+                                    .with(csrf()))),
+                    Map.entry(
+                            "GET /api/erwartungen",
+                            List.of(
+                                    geheim -> get("/api/erwartungen?alle=true"),
+                                    geheim -> get("/api/erwartungen?verantwortlich=true"),
+                                    geheim -> get("/api/erwartungen?besitzer=" + geheim.besitzerin()))),
+                    Map.entry(
+                            "PUT /api/erwartungen/{nummer}",
+                            List.of(geheim -> put("/api/erwartungen/" + geheim.nummer())
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"erinnern\": true}")
+                                    .with(csrf()))),
+                    Map.entry(
+                            "PUT /api/erwartungen/{nummer}/entfallen",
+                            List.of(geheim -> put("/api/erwartungen/" + geheim.nummer() + "/entfallen")
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"tag\": \"" + ERWARTET + "\", \"entfallen\": false}")
                                     .with(csrf()))),
                     Map.entry(
                             "GET /api/dokumente/{nummer}/vertrag",
@@ -808,6 +830,10 @@ class RechteTest {
                 insert into vertragsdokument (dokument_id, angaben, angaben_am, als_frist)
                 values (?, jsonb_build_object('name', ?::text), current_date, true)
                 """, dokument, INHALT);
+        // Seit zwei Monaten kam nichts mehr. Wer es nicht sehen darf, erfährt auch das nicht.
+        daten.aendere("update dokument set datum = ? where id = ?", ERWARTET.minusMonths(1), dokument);
+        daten.aendere(
+                "insert into erwartung (dokument_id, wunsch, rhythmus) values (?, 'erinnern', 'monat')", dokument);
         daten.aendere("""
                 insert into kontoexport (dokument_id, art, konto, kopf, zeilen)
                 values (?, 'csv', '', ?::text, jsonb_build_array(jsonb_build_array(?::text, 'Betrag'),
@@ -925,6 +951,7 @@ class RechteTest {
                         .replace("/api/dokumente/" + geheim.nummer(), "/api/dokumente/…")
                         .replace("/api/notizen/" + geheim.nummer(), "/api/notizen/…")
                         .replace("/api/vertraege/" + geheim.nummer(), "/api/vertraege/…")
+                        .replace("/api/erwartungen/" + geheim.nummer(), "/api/erwartungen/…")
                         .replace("/api/papierkorb/" + geheim.nummer(), "/api/papierkorb/…")
                         .replace("/api/suche/" + geheim.nummer(), "/api/suche/…")
                         .replace("/api/ordner/" + geheim.ordnerId(), "/api/ordner/…")

@@ -444,6 +444,30 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
       await page.locator('main button[aria-expanded]').click();
       await expect(page.locator('app-vertragsfelder select')).toHaveCount(3);
       await istBenutzbar(page, code, richtung);
+      const erwartung = {
+        dokument: vertrag.dokument,
+        art: 'Kontoauszug',
+        absender: 'Bank Beispiel',
+        nummer: '3000',
+        rhythmus: 'QUARTAL',
+        zustand: 'ERWARTET',
+        dokumente: 9,
+        letztes: '2026-09-30',
+        fehlt: ['2026-06-30', '2026-03-31'],
+        entfallen: ['2025-12-31'],
+        naechstes: '2026-12-30',
+      };
+      const erwartungen = [
+        erwartung,
+        { ...erwartung, rhythmus: 'JAHR', zustand: 'VORSCHLAG', fehlt: [], entfallen: [] },
+        { ...erwartung, rhythmus: 'HALBJAHR', zustand: 'AUS', fehlt: [], naechstes: undefined },
+      ].map((eine, i) => ({ ...eine, dokument: { ...eine.dokument, nummer: i + 1 } }));
+      await page.route('**/api/erwartungen?*', (route) => route.fulfill({ json: erwartungen }));
+      await page.goto('/ueberblick/regelmaessig?wer=alle');
+      await page.locator('main button[aria-expanded]').click();
+      await expect(page.locator('app-regelmaessig .was')).toHaveCount(3);
+      await page.locator('main summary').first().click();
+      await istBenutzbar(page, code, richtung);
       await page.unrouteAll();
       await page.goto('/ueberblick/vertraege/neu');
       await expect(page.locator('app-vertragsfelder select')).toHaveCount(3);
