@@ -1,0 +1,240 @@
+<app-seite [titel]="t('zahlung.titel')">
+  <a aktionen app-knopf routerLink="/ueberblick/rechnungen">{{ t('zahlung.zurueck') }}</a>
+  <p #stand role="status" tabindex="-1">{{ t(meldung()) }}</p>
+  <div role="alert">
+    @if (fehler()) {
+      <p class="hinweis">{{ t(fehler()) }}</p>
+    }
+    @if (fehlt()) {
+      <p>{{ t('fehler.nichtGefunden') }}</p>
+    } @else if (zahlung.error(); as grund) {
+      <p class="hinweis">{{ t(fehlertext(grund)) }}</p>
+    }
+  </div>
+
+  @if (zahlung.hasValue()) {
+    @let wert = zahlung.value();
+    <section>
+      <p class="rechnung">
+        <a [routerLink]="['/dokumente', wert.dokument.nummer]"
+          ><bdi>{{ wert.dokument.titel }}</bdi></a
+        >
+        <span class="neben">{{ wem(wert) }}</span>
+        @if (wert.frist; as frist) {
+          <span class="neben">{{
+            t('zahlung.faellig', { tag: texte.kalendertag(frist.tag) })
+          }}</span>
+        }
+      </p>
+
+      @if (bezahlt(); as erledigt) {
+        <p class="hinweis">
+          {{
+            erledigt.person
+              ? t('frist.bezahltVon', {
+                  tag: texte.kalendertag(erledigt.am),
+                  person: erledigt.person,
+                })
+              : t('frist.bezahltAm', { tag: texte.kalendertag(erledigt.am) })
+          }}
+        </p>
+        <button type="button" app-knopf (click)="setzeBezahlt(false)">
+          {{ t('frist.wiederOeffnen') }}
+        </button>
+      } @else {
+        @if (wert.hindernis; as hindernis) {
+          <p class="hinweis">{{ t(hindernisse[hindernis]) }}</p>
+        }
+        @if (!nichtsZuZahlen()) {
+          @switch (wert.konto?.art) {
+            @case ('ABWEICHEND') {
+              <div class="hinweis warnung">
+                <h2>{{ t('zahlung.konto.abweichend.titel') }}</h2>
+                <p>{{ t('zahlung.konto.abweichend') }}</p>
+                @if (wert.konto?.dokument; as bisher) {
+                  <p>
+                    {{ t('zahlung.konto.bisher') }}
+                    <bdi class="nummer">{{ gruppiert(wert.konto?.bisher ?? '') }}</bdi>
+                    <br />
+                    <a [routerLink]="['/dokumente', bisher.nummer]"
+                      ><bdi>{{ bisher.titel }}</bdi></a
+                    >
+                  </p>
+                }
+              </div>
+            }
+            @case ('ERSTES') {
+              <p class="hinweis">{{ t('zahlung.konto.erstes') }}</p>
+            }
+            @case ('OHNE_ABSENDER') {
+              <p class="hinweis">{{ t('zahlung.konto.ohneAbsender') }}</p>
+            }
+          }
+          @if (wert.abbuchung) {
+            <p class="hinweis">{{ t('zahlung.abbuchung') }}</p>
+          }
+        }
+      }
+    </section>
+
+    @if (!nichtsZuZahlen()) {
+      @if (wert.code; as code) {
+        <section>
+          <h2>{{ t('zahlung.code') }}</h2>
+          <p>{{ t('zahlung.code.hilfe') }}</p>
+          <svg
+            class="code"
+            role="img"
+            shape-rendering="crispEdges"
+            [attr.viewBox]="'0 0 ' + code.seite + ' ' + code.seite"
+            [attr.aria-label]="t('zahlung.code.bild')"
+          >
+            <rect width="100%" height="100%" fill="#fff" />
+            <path [attr.d]="code.pfad" fill="#000" />
+          </svg>
+          <button type="button" app-knopf (click)="speichereBild(code)">
+            {{ t('zahlung.code.speichern') }}
+          </button>
+          <p class="neben">{{ t('zahlung.code.handy') }}</p>
+        </section>
+      }
+
+      <section>
+        <h2>{{ t('zahlung.angaben') }}</h2>
+        <dl>
+          @for (feld of felder(); track feld.feld) {
+            <div>
+              <dt>{{ t(feld.name) }}</dt>
+              <dd>
+                @if (feld.wert) {
+                  <span class="wert">
+                    <bdi [class.nummer]="feld.feld === 'iban'">{{ feld.gezeigt }}</bdi>
+                    <button
+                      type="button"
+                      app-knopf
+                      [attr.aria-label]="t('fakt.kopierenVon', { was: t(feld.name) })"
+                      (click)="kopiere(feld)"
+                    >
+                      {{ t('betrachter.kopieren') }}
+                    </button>
+                  </span>
+                }
+                @if (feld.frage; as frage) {
+                  <span class="frage">{{ t(fragen[frage]) }}</span>
+                }
+                @if (feld.auch.length) {
+                  <span class="neben">{{
+                    t('zahlung.auchImDokument', { werte: texte.aufzaehlung(feld.auch) })
+                  }}</span>
+                }
+                @if (feld.stelle; as stelle) {
+                  <a
+                    class="neben"
+                    [routerLink]="['/dokumente', wert.dokument.nummer]"
+                    [queryParams]="{
+                      seite: stelle.seite,
+                      stelle: stelle.anfang + '-' + stelle.ende,
+                    }"
+                    [attr.aria-label]="
+                      t('zahlung.fundstelle.von', { was: t(feld.name), seite: stelle.seite })
+                    "
+                    >{{ t('zahlung.fundstelle', { seite: stelle.seite }) }}</a
+                  >
+                  @if (feld.frage) {
+                    <!-- Erst zu sehen, dann geladen: Jeder Ausschnitt braucht das Bild einer ganzen Seite. -->
+                    @defer (on viewport) {
+                      <app-ausschnitt
+                        [nummer]="wert.dokument.nummer"
+                        [seite]="stelle.seite"
+                        [anfang]="stelle.anfang"
+                        [ende]="stelle.ende"
+                      />
+                    } @placeholder {
+                      <span class="neben">{{ t('fakt.vergleiche') }}</span>
+                    }
+                  }
+                }
+              </dd>
+            </div>
+          }
+        </dl>
+        @if (wert.bestaetigt; as bestaetigt) {
+          <p class="neben">
+            {{
+              bestaetigt.person
+                ? t('zahlung.bestaetigtVon', {
+                    tag: texte.kalendertag(bestaetigt.am),
+                    person: bestaetigt.person,
+                  })
+                : t('zahlung.bestaetigtAm', { tag: texte.kalendertag(bestaetigt.am) })
+            }}
+          </p>
+        }
+        @if (wert.code || wert.bestaetigt) {
+          <button
+            type="button"
+            app-knopf
+            [attr.aria-expanded]="bearbeitet()"
+            (click)="bearbeitet.set(!bearbeitet())"
+          >
+            {{ t('zahlung.aendern') }}
+          </button>
+        }
+      </section>
+
+      @if (bearbeitet()) {
+        <section>
+          <h2>{{ t('zahlung.vergleichen') }}</h2>
+          <p>{{ t('zahlung.vergleichen.hilfe') }}</p>
+          <form [app-formular]="speichere">
+            <app-eingabe
+              [titel]="t('zahlung.empfaenger')"
+              feld="empfaenger"
+              [hoechstens]="70"
+              [wert]="eingabe('empfaenger')"
+            />
+            <app-eingabe
+              [titel]="t('zahlung.iban')"
+              feld="iban"
+              [technisch]="true"
+              [hoechstens]="50"
+              [wert]="eingabe('iban')"
+            />
+            <app-eingabe
+              [titel]="t('zahlung.betragInEuro')"
+              feld="betrag"
+              [hoechstens]="20"
+              [wert]="eingabe('betrag')"
+            />
+            <app-eingabe
+              [titel]="t('zahlung.zweck')"
+              feld="zweck"
+              [pflicht]="false"
+              [hoechstens]="140"
+              [hilfe]="t('zahlung.zweck.hilfe')"
+              [wert]="eingabe('zweck')"
+            />
+            @if (neuesKonto()) {
+              <label class="nachgefragt">
+                <input type="checkbox" name="neuesKonto" value="ja" />
+                {{ t('zahlung.nachgefragt') }}
+              </label>
+            }
+            <button type="submit" app-knopf art="haupt">{{ t('zahlung.stimmt') }}</button>
+          </form>
+        </section>
+      }
+
+      @if (wert.frist) {
+        <section>
+          <h2>{{ t('zahlung.erledigt') }}</h2>
+          <p>{{ t('zahlung.erledigt.hilfe') }}</p>
+          <button type="button" app-knopf (click)="setzeBezahlt(true)">
+            {{ t('frist.bezahlt') }}
+          </button>
+        </section>
+      }
+      <p class="neben">{{ t('zahlung.nurVorbereitet') }}</p>
+    }
+  }
+</app-seite>

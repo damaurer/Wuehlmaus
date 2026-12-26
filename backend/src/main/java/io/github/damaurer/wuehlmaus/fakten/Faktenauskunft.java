@@ -235,6 +235,18 @@ public class Faktenauskunft {
         return sichtbare(ich, zeilen).stream().map(Sichtbar::fund).toList();
     }
 
+    /** Alles, was zum Bezahlen eines Dokuments wichtig sein kann, wie es darin aufeinanderfolgt. */
+    public List<Fund> zahlungsangaben(UUID ich, UUID dokument) {
+        List<Zeile> zeilen = jdbc.sql(ABFRAGE + """
+                         where g.dokument_id = :dokument and g.art in ('iban', 'nummer', 'betrag', 'frist')
+                         order by g.seite, g.anfang, g.id
+                        """)
+                .param("dokument", dokument)
+                .query(Faktenauskunft::lies)
+                .list();
+        return sichtbare(ich, zeilen).stream().map(Sichtbar::fund).toList();
+    }
+
     /** Alle Beträge und Fristen dieser Dokumente, wie sie darin aufeinanderfolgen. */
     List<Fund> betraegeUndFristen(UUID ich, Collection<UUID> ids) {
         List<Zeile> zeilen = jdbc.sql(ABFRAGE + """

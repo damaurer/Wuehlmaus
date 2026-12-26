@@ -1,0 +1,78 @@
+.rechnung {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  overflow-wrap: anywhere;
+}
+
+.rechnung a {
+  font-weight: 600;
+}
+
+.warnung {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.warnung h2 {
+  font-size: 1.0625rem;
+}
+
+.warnung a {
+  color: inherit;
+}
+
+/* Schwarz auf Weiß und groß genug für jede Kamera. */
+.code {
+  width: min(100%, 17rem);
+  border: 1px solid var(--farbe-linie);
+  border-radius: var(--rundung);
+}
+
+dt {
+  flex: 1 0 9rem;
+  color: var(--farbe-nebentext);
+}
+
+dd {
+  display: flex;
+  flex: 999 1 16rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.wert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  width: 100%;
+  font-weight: 600;
+}
+
+.nummer {
+  font-variant-numeric: tabular-nums;
+}
+
+.frage {
+  color: var(--farbe-warnung);
+}
+
+.nachgefragt {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.nachgefragt input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+}

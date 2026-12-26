@@ -385,6 +385,16 @@ class RechteTest {
                                     .content("{\"zuordnung\": \"AUTOMATISCH\"}")
                                     .with(csrf()))),
                     Map.entry(
+                            "GET /api/dokumente/{nummer}/zahlung",
+                            List.of(geheim -> get("/api/dokumente/" + geheim.nummer() + "/zahlung"))),
+                    Map.entry(
+                            "PUT /api/dokumente/{nummer}/zahlung",
+                            List.of(geheim -> put("/api/dokumente/" + geheim.nummer() + "/zahlung")
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"empfaenger\": \"" + INHALT
+                                            + "\", \"iban\": \"DE02120300000000202051\", \"betrag\": 1}")
+                                    .with(csrf()))),
+                    Map.entry(
                             "GET /api/ueberblick",
                             List.of(
                                     geheim -> get("/api/ueberblick?alle=true"),
@@ -744,6 +754,10 @@ class RechteTest {
         daten.aendere("""
                 insert into vertragsdokument (dokument_id, angaben, angaben_am, als_frist)
                 values (?, jsonb_build_object('name', ?::text), current_date, true)
+                """, dokument, INHALT);
+        daten.aendere("""
+                insert into zahlungsangabe (dokument_id, empfaenger, iban, betrag, zweck)
+                values (?, ?, 'DE02120300000000202051', 1, '')
                 """, dokument, INHALT);
         daten.aendere("""
                 insert into frist_erledigt (dokument_id, art, gelesen) select ?, 'sonstige', (current_date + 40)::text

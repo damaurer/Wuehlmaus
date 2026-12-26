@@ -1,16 +1,39 @@
 import { readFile } from 'node:fs/promises';
 import { type Page, expect, test } from '@playwright/test';
+import type jsQR from 'jsqr';
 
 const PASSWORT = 'nur-fuer-die-pruefung';
 
 /** So weit weg, dass die App die Frist als neu meldet und nicht schon an ihr Ende erinnert. */
 const TAGE = 30;
 
+/** Aus Beispielen der Deutschen Bundesbank, das Konto gibt es nicht. */
+const IBAN = 'DE02120300000000202051';
+
 async function passtInDieBreite(page: Page) {
   const zuBreit = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
   expect(zuBreit).toBeLessThanOrEqual(0);
+}
+
+/** Liest den Code vom Bildschirm, wie die Kamera einer Banking-App. */
+async function liesCode(page: Page) {
+  const bild = (await page.locator('svg.code').screenshot()).toString('base64');
+  await page.addScriptTag({ path: 'node_modules/jsqr/dist/jsQR.js' });
+  return page.evaluate(async (bild) => {
+    const foto = new Image();
+    foto.src = `data:image/png;base64,${bild}`;
+    await foto.decode();
+    const flaeche = document.createElement('canvas');
+    flaeche.width = foto.width;
+    flaeche.height = foto.height;
+    const stift = flaeche.getContext('2d')!;
+    stift.drawImage(foto, 0, 0);
+    const { data } = stift.getImageData(0, 0, foto.width, foto.height);
+    const lies = (window as unknown as { jsQR: typeof jsQR }).jsQR;
+    return lies(data, foto.width, foto.height)?.data;
+  }, bild);
 }
 
 /** Aus einer E-Rechnung liest die App die Frist auch ohne LLM. */
@@ -32,6 +55,8 @@ function rechnung(nummer: string) {
   <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>
   <cac:AccountingSupplierParty>${firma('Fahrradladen Beispiel')}</cac:AccountingSupplierParty>
   <cac:AccountingCustomerParty>${firma('Erika Beispiel')}</cac:AccountingCustomerParty>
+  <cac:PaymentMeans><cbc:PaymentMeansCode>58</cbc:PaymentMeansCode>
+    <cac:PayeeFinancialAccount><cbc:ID>${IBAN}</cbc:ID></cac:PayeeFinancialAccount></cac:PaymentMeans>
   <cac:LegalMonetaryTotal>${betrag('TaxInclusiveAmount', '89.50')}${betrag('PayableAmount', '89.50')}</cac:LegalMonetaryTotal>
 </ubl:Invoice>`;
 }
@@ -122,10 +147,29 @@ test('eine Rechnung steht mit Frist und Betrag im Überblick', async ({ page }, 
   expect(inhalt).toContain('TRIGGER:-PT63H');
   await passtInDieBreite(page);
 
-  await eintrag.getByRole('button', { name: 'Erledigt' }).click();
+  await eintrag.getByRole('button', { name: 'Bezahlt' }).click();
   await expect(eintrag).toHaveCount(0);
   await page.getByRole('button', { name: 'Rückgängig' }).click();
   await expect(eintrag).toBeVisible();
+
+  await eintrag.getByRole('link', { name: /^Bezahlen/ }).click();
+  await expect(page.getByRole('heading', { name: 'Rechnung bezahlen', level: 1 })).toBeFocused();
+  await expect(page.locator('main dl')).toContainText('DE02 1203 0000 0000 2020 51');
+  expect(await liesCode(page)).toBe(
+    `BCD\n002\n1\nSCT\n\nFahrradladen Beispiel\n${IBAN}\nEUR89.50\n\n\n${name}`,
+  );
+  await passtInDieBreite(page);
+  const [bild] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Code als Bild speichern' }).click(),
+  ]);
+  expect(bild.suggestedFilename()).toMatch(/^girocode-\d+\.png$/);
+  await page.getByRole('button', { name: 'Bezahlt', exact: true }).click();
+  await expect(page.locator('main')).toContainText('Als bezahlt gekennzeichnet am');
+  await expect(page.locator('svg.code')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Wieder öffnen' }).click();
+  await expect(page.locator('svg.code')).toBeVisible();
+  await page.getByRole('link', { name: 'Zu den Rechnungen' }).click();
 
   await eintrag.getByRole('link', { name, exact: true }).click();
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();

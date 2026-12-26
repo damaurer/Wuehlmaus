@@ -23,11 +23,19 @@ class Fristerledigung implements Verlaufsart<Fristerledigung.Erledigungsstand> {
 
     static final String ERLEDIGT = "frist_erledigt";
 
+    /** {@link Fristart#ZAHLUNG} */
+    static final String ZAHLUNG = "zahlung";
+
     /**
      * @param art kleingeschrieben, siehe {@link Fristart}
      * @param gelesen siehe {@link Merkmal}
      */
-    record Erledigungsstand(String art, List<String> gelesen, boolean erledigt) {}
+    record Erledigungsstand(String art, List<String> gelesen, boolean erledigt) {
+
+        Erledigungsstand umgekehrt() {
+            return new Erledigungsstand(art, gelesen, !erledigt);
+        }
+    }
 
     private final JdbcClient jdbc;
     private final TransactionTemplate transaktion;
@@ -43,7 +51,7 @@ class Fristerledigung implements Verlaufsart<Fristerledigung.Erledigungsstand> {
 
     /** Ist sie schon in diesem Zustand, ändert sich nichts. */
     void setze(UUID ich, long nummer, UUID angabe, boolean erledigt) {
-        Merkmal merkmal = fristen.finde(ich, nummer, angabe).merkmal();
+        Merkmal merkmal = fristen.zuErledigen(ich, nummer, angabe);
         String art = merkmal.art().name().toLowerCase(Locale.ROOT);
         Zugriff.alsDienst(() -> transaktion.execute(status -> {
             sperre(merkmal.dokument());
@@ -52,6 +60,23 @@ class Fristerledigung implements Verlaufsart<Fristerledigung.Erledigungsstand> {
             }
             return null;
         }));
+    }
+
+    /**
+     * Für {@link Bezahlung}. Läuft in einer Transaktion mit {@code Zugriff.alsDienst}. Ob die Person das darf, prüft der
+     * Aufrufer.
+     *
+     * @return ob der Stand davor noch galt. Sonst ist nichts geschehen
+     */
+    boolean wechsleBezahlt(UUID ich, UUID dokument, List<String> gelesen, boolean bezahlt) {
+        sperre(dokument);
+        if (istErledigt(dokument, ZAHLUNG, gelesen) == bezahlt) {
+            return false;
+        }
+        Erledigungsstand neu = new Erledigungsstand(ZAHLUNG, gelesen, bezahlt);
+        UUID nimmtZurueck = bezahlt ? null : protokoll.finde(dokument, ERLEDIGT, neu, neu.umgekehrt());
+        wechsle(ich, dokument, neu, nimmtZurueck);
+        return true;
     }
 
     private void wechsle(UUID ich, UUID dokument, Erledigungsstand neu, @Nullable UUID nimmtZurueck) {
@@ -66,14 +91,7 @@ class Fristerledigung implements Verlaufsart<Fristerledigung.Erledigungsstand> {
                     .params(dokument, neu.art(), gelesen)
                     .update();
         }
-        protokoll.schreibe(new Protokoll.Aenderung(
-                ich,
-                ERLEDIGT,
-                dokument,
-                null,
-                new Erledigungsstand(neu.art(), neu.gelesen(), !neu.erledigt()),
-                neu,
-                nimmtZurueck));
+        protokoll.schreibe(new Protokoll.Aenderung(ich, ERLEDIGT, dokument, null, neu.umgekehrt(), neu, nimmtZurueck));
     }
 
     private void sperre(UUID dokument) {
@@ -103,7 +121,10 @@ class Fristerledigung implements Verlaufsart<Fristerledigung.Erledigungsstand> {
 
     @Override
     public Text text(Eintrag<Erledigungsstand> eintrag) {
-        return eintrag.nachher().erledigt() ? Text.von("verlauf.fristErledigt") : Text.von("verlauf.fristOffen");
+        Erledigungsstand stand = eintrag.nachher();
+        return stand.art().equals(ZAHLUNG)
+                ? stand.erledigt() ? Text.von("verlauf.bezahlt") : Text.von("verlauf.nichtBezahlt")
+                : stand.erledigt() ? Text.von("verlauf.fristErledigt") : Text.von("verlauf.fristOffen");
     }
 
     @Override

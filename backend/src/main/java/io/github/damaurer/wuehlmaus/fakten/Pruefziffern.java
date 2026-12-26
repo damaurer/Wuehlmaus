@@ -5,7 +5,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 /** Rechnet nach, ob eine Nummer richtig abgeschrieben sein kann. */
-final class Pruefziffern {
+public final class Pruefziffern {
 
     /** Länge einer IBAN je Land, alle Länder des Zahlungsraums SEPA. */
     static final Map<String, Integer> IBAN_LAENGEN = Map.ofEntries(
@@ -57,7 +57,7 @@ final class Pruefziffern {
     private Pruefziffern() {}
 
     /** @param iban ohne Leerzeichen, in Großbuchstaben */
-    static boolean iban(String iban) {
+    public static boolean iban(String iban) {
         if (!iban.matches("[A-Z]{2}\\d{2}[A-Z0-9]+")
                 || iban.length() != IBAN_LAENGEN.getOrDefault(iban.substring(0, 2), 0)) {
             return false;

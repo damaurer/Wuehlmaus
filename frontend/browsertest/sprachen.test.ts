@@ -266,6 +266,32 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
       await page.unrouteAll();
 
       const dokument = { id: 'd', nummer: 1, titel: 'Internet', besitzer: [], gemeinsam: true };
+      const stelle = { seite: 1, anfang: 0, ende: 5 };
+      const zahlung = {
+        dokument,
+        empfaenger: { wert: 'Autohaus Beispiel GmbH', stelle, weitere: [] },
+        iban: {
+          wert: 'DE02120300000000202051',
+          stelle,
+          frage: 'NEUES_KONTO',
+          weitere: ['DE89370400440532013000'],
+        },
+        betrag: { wert: '1234.50', stelle, frage: 'RATEN', weitere: [] },
+        zweck: { wert: '', frage: 'FEHLT', weitere: [] },
+        konto: { art: 'ABWEICHEND', bisher: 'DE89370400440532013000', dokument },
+        abbuchung: true,
+        bestaetigt: { person: 'Erika', am: '2026-12-20' },
+        frist: fristen.fristen.find(({ art }) => art === 'ZAHLUNG'),
+        code: { seite: 45, pfad: 'M4 4h7v1h-7z' },
+      };
+      await page.route('**/api/dokumente/1/zahlung', (route) => route.fulfill({ json: zahlung }));
+      await page.goto('/ueberblick/rechnungen/1');
+      await expect(page.locator('svg.code')).toBeVisible();
+      await page.locator('main button[aria-expanded]').click();
+      await expect(page.locator('main form input')).toHaveCount(5);
+      await istBenutzbar(page, code, richtung);
+      await page.unrouteAll();
+
       const vertrag = {
         dokument: { ...dokument, erstelltAm: '2026-01-02T10:00:00Z' },
         name: 'Internet',

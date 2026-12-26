@@ -121,11 +121,12 @@ describe('Überblick', () => {
       '23. Dezember 2026Seit 2 Tagen vorbeiUmfrageFristAutohaus Beispiel · Erika Erledigt',
       '31. Dezember 2026In 6 TagenReifenwechselZahlbar bis · 64,00 €Autohaus Beispiel · Erika' +
         'Der Betrag ist von einem Bild abgelesen und noch nicht geprüft. Sieh im Dokument nach.' +
-        'In den KalenderGoogle Kalender Erledigt',
+        'BezahlenIn den KalenderGoogle Kalender Bezahlt',
     ]);
     expect(links()).toEqual([
       '/dokumente/8?seite=2&stelle=10-20',
       '/dokumente/7?seite=2&stelle=10-20',
+      '/ueberblick/rechnungen/7',
       // Was vorbei ist, braucht keinen Eintrag mehr.
       '/api/dokumente/7/fristen/a/kalender?ngsw-bypass',
       'https://calendar.google.com/calendar/render?action=TEMPLATE' +
@@ -256,8 +257,8 @@ describe('Überblick', () => {
       await beantworte('/api/fristen', { anzahl: danach.length, fristen: danach });
     };
 
-    await setze('[aria-label="Erledigt: Zahlbar bis, Reifenwechsel"]', true, []);
-    expect(text('app-fristenliste [role=status]')).toEqual(['Erledigt: Reifenwechsel']);
+    await setze('[aria-label="Bezahlt: Zahlbar bis, Reifenwechsel"]', true, []);
+    expect(text('app-fristenliste [role=status]')).toEqual(['Bezahlt: Reifenwechsel']);
     expect(document.activeElement).toBe(seite().querySelector('app-fristenliste [role=status]'));
     await setze('.gemeldet button', false, [rechnung]);
     expect(text('app-fristenliste [role=status]')).toEqual(['Wieder offen: Reifenwechsel']);
@@ -271,7 +272,9 @@ describe('Überblick', () => {
       anzahl: 1,
       fristen: [{ ...rechnung, erledigt }],
     });
-    expect(text('app-fristenliste .was')[0]).toContain('Erledigt am 24. Dezember 2026 von Max');
+    expect(text('app-fristenliste .was')[0]).toContain(
+      'Als bezahlt gekennzeichnet am 24. Dezember 2026 von Max',
+    );
     expect(text('app-fristenliste button')).toEqual(['Wieder öffnen']);
   });
 

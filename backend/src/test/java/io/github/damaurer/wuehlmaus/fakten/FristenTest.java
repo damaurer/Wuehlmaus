@@ -41,8 +41,10 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /** Welche Fristen anstehen und wer sie sieht, auch im Überblick. */
 @SpringBootTest
@@ -67,6 +69,9 @@ class FristenTest {
 
     @Autowired
     private JdbcClient jdbc;
+
+    @Autowired
+    private PostgreSQLContainer datenbank;
 
     @Autowired
     private Clock uhr;
@@ -319,6 +324,47 @@ class FristenTest {
         setzeErledigt(erika, wieder, false);
         assertThat(eigene(null).anzahl()).isOne();
         assertThat(eintraege(dokument)).isEqualTo(2);
+    }
+
+    @Test
+    void offeneRechnungenBleibenLaengerStehenWennSieVorherDaWaren() {
+        UUID vergessen = dokument(erika, "Rechnung");
+        frist(vergessen, "Zahlbar bis", heute.minusDays(Fristen.RECHNUNG_TAGE_DANACH));
+        eingelesenVor(91, vergessen);
+        UUID zuAlt = dokument(erika, "Rechnung");
+        frist(zuAlt, "Zahlbar bis", heute.minusDays(Fristen.RECHNUNG_TAGE_DANACH + 1));
+        eingelesenVor(100, zuAlt);
+        // Diese lag beim Einlesen schon lange da und ist vermutlich bezahlt.
+        frist(dokument(erika, "Rechnung"), "Zahlbar bis", heute.minusDays(Fristen.TAGE_DANACH + 1));
+
+        assertThat(nummern(erika, "/api/fristen?art=ZAHLUNG")).containsExactly(nummer(vergessen));
+        assertThat(eigene(null).anzahl()).isZero();
+        assertThat(api(erika, "/api/ueberblick"))
+                .bodyJson()
+                .extractingPath("$.bereiche[?(@.art == 'RECHNUNGEN')].anzahl")
+                .asArray()
+                .containsExactly(1);
+
+        setzeErledigt(erika, eigene(Fristart.ZAHLUNG).fristen().getFirst(), true);
+        assertThat(eigene(Fristart.ZAHLUNG).anzahl()).isZero();
+        assertThat(nummern(erika, "/api/fristen?art=ZAHLUNG&erledigt=true")).containsExactly(nummer(vergessen));
+    }
+
+    @Test
+    void werMitSkontoZahltMussNichtNochEinmalZahlen() {
+        UUID skonto = dokument(erika, "Rechnung");
+        frist(skonto, "Mit 2 % Skonto zahlbar bis", heute.plusDays(3));
+        frist(skonto, "Zahlbar bis", heute.plusDays(20));
+        frist(skonto, "Widerspruch bis", heute.plusDays(21));
+        UUID raten = dokument(erika, "Rechnung");
+        frist(raten, "Erste Rate zahlbar bis", heute.plusDays(4));
+        frist(raten, "Zweite Rate zahlbar bis", heute.plusDays(30));
+
+        setzeErledigt(erika, eigene(Fristart.ZAHLUNG).fristen().getFirst(), true);
+        setzeErledigt(erika, eigene(Fristart.ZAHLUNG).fristen().getFirst(), true);
+        assertThat(eigene(null).fristen())
+                .extracting(frist -> frist.dokument().id(), Frist::tage)
+                .containsExactly(tuple(skonto, 21), tuple(raten, 30));
     }
 
     @Test
@@ -632,6 +678,16 @@ class FristenTest {
                 dokument);
         aendere("insert into seite (dokument_id, nr, text, gewinnung) values (?, 1, 'x', 'struktur')", dokument);
         return dokument;
+    }
+
+    /** Das darf die App selbst nicht ändern. */
+    private void eingelesenVor(int tagen, UUID dokument) {
+        var eigentuemer =
+                new DriverManagerDataSource(datenbank.getJdbcUrl(), datenbank.getUsername(), datenbank.getPassword());
+        JdbcClient.create(eigentuemer)
+                .sql("update dokument set erstellt_am = now() - make_interval(days => ?) where id = ?")
+                .params(tagen, dokument)
+                .update();
     }
 
     private void frist(UUID dokument, String bezeichnung, LocalDate tag) {
