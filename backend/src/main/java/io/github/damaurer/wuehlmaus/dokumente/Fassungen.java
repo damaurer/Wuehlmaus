@@ -88,9 +88,10 @@ public class Fassungen {
      * Legt eine Fassung zum Original.
      *
      * @param name den hat sie, bis das Dokument einen Ordner hat
+     * @param mime fehlt, wenn es das Format des Originals ist
      * @param dazu läuft in derselben Transaktion mit {@code Zugriff.alsDienst}. Wirft es, bleibt nichts zurück
      */
-    public void lege(UUID ich, UUID dokument, String name, byte[] inhalt, Runnable dazu)
+    public void lege(UUID ich, UUID dokument, String name, @Nullable String mime, byte[] inhalt, Runnable dazu)
             throws IOException, InterruptedException {
         Path datei = Files.createTempFile("wuehlmaus-fassung", null);
         try {
@@ -106,12 +107,12 @@ public class Fassungen {
                     jdbc.sql("""
                                     insert into datei (dokument_id, ablage_id, pfad, sha256, groesse, geaendert_am, mime,
                                                        fassung_am, fassung_von)
-                                    select ?, a.id, ?, decode(?, 'hex'), ?, now(), coalesce((
+                                    select ?, a.id, ?, decode(?, 'hex'), ?, now(), coalesce(?::text, (
                                              select f.mime from datei f where f.dokument_id = ? and f.fassung_am is null
                                               order by f.id limit 1), 'application/octet-stream'), now(), ?
                                       from ablage a
                                     """)
-                            .params(dokument, pfad.wert(), summe.sha256(), inhalt.length, dokument, ich)
+                            .params(dokument, pfad.wert(), summe.sha256(), inhalt.length, mime, dokument, ich)
                             .update();
                     archivierung.veranlasse(dokument);
                     return null;

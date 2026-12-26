@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
@@ -27,13 +28,16 @@ class Formulare {
      * @param datei Prüfsumme der Datei, zu der die Nummern der Felder gehören
      * @param zugeordnet steht fest, was in welches Feld gehört
      * @param angaben Nummern der Felder und was hineingehört. Bis alles zugeordnet ist, nur ungeprüft vom LLM
+     * @param verschoben Nummern der Felder, die nicht mehr dort liegen, wo die App sie gefunden hat, siehe
+     *     {@link Formularstellen}
      */
     record Formular(
             UUID dokument,
             Pruefsumme datei,
             boolean zugeordnet,
             Formularinhalt inhalt,
-            Map<Integer, Formularangabe> angaben) {
+            Map<Integer, Formularangabe> angaben,
+            Set<Integer> verschoben) {
 
         /** Felder, um die es hier geht. Alles andere entscheidet die Person selbst. */
         List<Formularfeld> leereTextfelder() {
@@ -43,7 +47,14 @@ class Formulare {
         }
     }
 
-    private record Kopf(Pruefsumme datei, boolean gesperrt, boolean unvollstaendig, String text, boolean zugeordnet) {}
+    private record Kopf(
+            Pruefsumme datei,
+            boolean gesperrt,
+            boolean unvollstaendig,
+            boolean ohneFelder,
+            boolean unsicher,
+            String text,
+            boolean zugeordnet) {}
 
     private record Zeile(Formularfeld feld, @Nullable Formularangabe angabe) {}
 
@@ -57,13 +68,14 @@ class Formulare {
 
     /** Leer, wenn das Dokument kein Formular ist oder noch nicht danach aussieht. */
     Optional<Formular> zu(UUID dokument) {
-        return jdbc.sql(
-                        "select encode(sha256, 'hex') as datei, gesperrt, unvollstaendig, text, zugeordnet from formular where dokument_id = ?")
+        return jdbc.sql("select *, encode(sha256, 'hex') as datei from formular where dokument_id = ?")
                 .param(dokument)
                 .query((satz, nr) -> new Kopf(
                         new Pruefsumme(satz.getString("datei")),
                         satz.getBoolean("gesperrt"),
                         satz.getBoolean("unvollstaendig"),
+                        satz.getBoolean("ohne_felder"),
+                        satz.getBoolean("unsicher"),
                         satz.getString("text"),
                         satz.getBoolean("zugeordnet")))
                 .optional()
@@ -98,22 +110,29 @@ class Formulare {
                             new Formularinhalt(
                                     kopf.gesperrt(),
                                     kopf.unvollstaendig(),
+                                    kopf.ohneFelder(),
+                                    kopf.unsicher(),
                                     zeilen.stream().map(Zeile::feld).toList(),
                                     kopf.text()),
                             zeilen.stream()
                                     .filter(zeile -> zeile.angabe() != null)
                                     .collect(Collectors.toMap(
-                                            zeile -> zeile.feld().nr(), Zeile::angabe)));
+                                            zeile -> zeile.feld().nr(), Zeile::angabe)),
+                            Set.of());
                 });
     }
 
     /**
-     * Ersetzt, was von einer früheren Fassung da war.
+     * Ersetzt, was von einer früheren Fassung da war. Nur die Felder eines Scans bleiben, wenn schon jemand daran arbeitet:
+     * Nach einer neuen Texterkennung könnten sie andere Nummern haben, und an denen hängen die Einträge.
      *
      * @param inhalt {@code null}, wenn das Dokument kein Formular ist
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void ersetze(UUID dokument, Pruefsumme datei, @Nullable Formularinhalt inhalt) {
+        if (inhalt != null && inhalt.ohneFelder() && inArbeit(dokument, datei)) {
+            return;
+        }
         // Liest die App dieselbe Datei noch einmal, ist das Formular nicht neu.
         OffsetDateTime seit = jdbc.sql(
                         "select zugeordnet_am from formular where dokument_id = ? and sha256 = ? and zugeordnet_am is not null")
@@ -126,15 +145,17 @@ class Formulare {
             return;
         }
         jdbc.sql("""
-                        insert into formular (dokument_id, sha256, gesperrt, unvollstaendig, text, zugeordnet,
-                                              zugeordnet_am)
-                        values (?, ?, ?, ?, ?, false, ?)
+                        insert into formular (dokument_id, sha256, gesperrt, unvollstaendig, ohne_felder, unsicher, text,
+                                              zugeordnet, zugeordnet_am)
+                        values (?, ?, ?, ?, ?, ?, ?, false, ?)
                         """)
                 .params(
                         dokument,
                         HexFormat.of().parseHex(datei.sha256()),
                         inhalt.gesperrt(),
                         inhalt.unvollstaendig(),
+                        inhalt.ohneFelder(),
+                        inhalt.unsicher(),
                         inhalt.text(),
                         seit)
                 .update();
@@ -158,6 +179,21 @@ class Formulare {
                             feld.lage() == null ? null : feld.lage().toArray(Integer[]::new)
                         })
                         .toList());
+    }
+
+    private boolean inArbeit(UUID dokument, Pruefsumme datei) {
+        return jdbc.sql("""
+                        select exists (
+                          select from formular f
+                           where f.dokument_id = ? and f.sha256 = ? and f.ohne_felder and f.zugeordnet and (
+                             exists (select from formulareintrag e
+                                      where e.dokument_id = f.dokument_id and e.sha256 = f.sha256)
+                             or exists (select from formularstelle s
+                                         where s.dokument_id = f.dokument_id and s.sha256 = f.sha256)))
+                        """)
+                .params(dokument, HexFormat.of().parseHex(datei.sha256()))
+                .query(Boolean.class)
+                .single();
     }
 
     /**

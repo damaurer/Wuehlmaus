@@ -77,6 +77,9 @@ class FormularZeigen implements Lesen {
                             ? Text.von("chat.formular.andere")
                             : Text.von("chat.formular.betrifft", "namen", String.join(", ", formular.betroffene()));
                 }
+                if (!formular.istErledigt() && formular.unsicher()) {
+                    yield Text.von("chat.formular.papier", "gefuellt", formular.gefuellt());
+                }
                 yield formular.istErledigt()
                         ? Text.von("chat.formular.erledigt")
                         : Text.von("chat.formular.bereit", "gefuellt", formular.gefuellt(), "offen", formular.leer());

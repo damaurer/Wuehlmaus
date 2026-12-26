@@ -677,6 +677,7 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
       const amDokument = new URL(page.url()).pathname;
       for (const json of [
         formular,
+        { ...formular, ohneFelder: true, unsicher: true },
         { ...formular, fuerMich: false, felder: [] },
         { ...formular, erledigt, fassungen: [fassung] },
       ]) {

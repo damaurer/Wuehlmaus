@@ -13,10 +13,24 @@ import org.jspecify.annotations.Nullable;
  *
  * @param gesperrt lässt sich nicht ausfüllen, weil es schon unterschrieben ist oder die Datei es verbietet
  * @param unvollstaendig es gibt mehr Felder, als gelesen wurden
+ * @param ohneFelder die Datei selbst kennt keine Felder, die App hat sie am Aussehen der Seiten erkannt. Dann schreibt sie
+ *     auf die Seite, statt Felder zu füllen
+ * @param unsicher nur ohne Felder: Wahrscheinlich fehlen welche oder liegen daneben
  * @param felder in der Reihenfolge, in der man sie liest, die Nummern beginnen bei 1
  * @param text der ganze Text, mit einer Marke an der Stelle jedes Feldes, siehe {@link #marke}
  */
-public record Formularinhalt(boolean gesperrt, boolean unvollstaendig, List<Formularfeld> felder, String text) {
+public record Formularinhalt(
+        boolean gesperrt,
+        boolean unvollstaendig,
+        boolean ohneFelder,
+        boolean unsicher,
+        List<Formularfeld> felder,
+        String text) {
+
+    /** Mit Feldern, die in der Datei stehen. */
+    public Formularinhalt(boolean gesperrt, boolean unvollstaendig, List<Formularfeld> felder, String text) {
+        this(gesperrt, unvollstaendig, false, false, felder, text);
+    }
 
     /** Steht kleingeschrieben in der Datenbank. */
     public enum Feldart {
@@ -37,6 +51,7 @@ public record Formularinhalt(boolean gesperrt, boolean unvollstaendig, List<Form
      *     eine ohne Text anbietet
      * @param mehrzeilig ob das Feld mehrere Zeilen fasst
      * @param lage links, oben, rechts, unten in Zehntausendsteln der Seite, wie sie zu sehen ist. Fehlt bei Word
+     *     und wenn nur die Beschriftung zu finden war
      */
     public record Formularfeld(
             int nr,
@@ -53,13 +68,25 @@ public record Formularinhalt(boolean gesperrt, boolean unvollstaendig, List<Form
      * @param wert leer, um das Feld zu leeren. Bei einem Kästchen {@link #ANGEKREUZT}
      * @param option nur bei einer Auswahl: Stelle in {@link Formularfeld#optionen}, sonst -1
      * @param ungeprueft von einem Bild abgelesen. Das Feld bekommt dann eine Farbe
+     * @param stelle wohin der Wert kommt, nur bei {@link Formularinhalt#ohneFelder}
      */
-    public record Feldeintrag(int nr, String wert, int option, boolean ungeprueft) {
+    public record Feldeintrag(
+            int nr,
+            String wert,
+            int option,
+            boolean ungeprueft,
+            @Nullable Stelle stelle) {
 
         public Feldeintrag(int nr, String wert, boolean ungeprueft) {
-            this(nr, wert, -1, ungeprueft);
+            this(nr, wert, -1, ungeprueft, null);
         }
     }
+
+    /**
+     * @param lage wie bei {@link Formularfeld}
+     * @param zellen so viele Kästchen hat das Feld, je eines für ein Zeichen, sonst 0
+     */
+    public record Stelle(int seite, List<Integer> lage, Feldart art, boolean mehrzeilig, int zellen) {}
 
     /** Der Wert eines Kästchens mit Kreuz. */
     public static final String ANGEKREUZT = "x";
@@ -130,6 +157,8 @@ public record Formularinhalt(boolean gesperrt, boolean unvollstaendig, List<Form
     void schreibe(DataOutputStream ziel) throws IOException {
         ziel.writeBoolean(gesperrt);
         ziel.writeBoolean(unvollstaendig);
+        ziel.writeBoolean(ohneFelder);
+        ziel.writeBoolean(unsicher);
         ziel.writeInt(felder.size());
         for (Formularfeld feld : felder) {
             ziel.writeInt(feld.nr());
@@ -161,6 +190,8 @@ public record Formularinhalt(boolean gesperrt, boolean unvollstaendig, List<Form
     static Formularinhalt lies(DataInputStream quelle) throws IOException {
         boolean gesperrt = quelle.readBoolean();
         boolean unvollstaendig = quelle.readBoolean();
+        boolean ohneFelder = quelle.readBoolean();
+        boolean unsicher = quelle.readBoolean();
         int anzahl = quelle.readInt();
         List<Formularfeld> felder = new ArrayList<>();
         for (int i = 0; i < anzahl; i++) {
@@ -183,6 +214,7 @@ public record Formularinhalt(boolean gesperrt, boolean unvollstaendig, List<Form
         }
         byte[] zeichen = new byte[quelle.readInt()];
         quelle.readFully(zeichen);
-        return new Formularinhalt(gesperrt, unvollstaendig, felder, new String(zeichen, StandardCharsets.UTF_8));
+        return new Formularinhalt(
+                gesperrt, unvollstaendig, ohneFelder, unsicher, felder, new String(zeichen, StandardCharsets.UTF_8));
     }
 }

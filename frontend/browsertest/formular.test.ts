@@ -21,29 +21,53 @@ function formular(kennung: string) {
   const inhalt = zeilen
     .map((zeile, i) => `BT /F1 11 Tf 50 ${780 - 40 * i} Td (${zeile}) Tj ET`)
     .join('\n');
-  const nummern = ALLE.map((_, i) => `${6 + i} 0 R`).join(' ');
-  const teile = [
-    `<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [${nummern}] /DA (/F1 11 Tf 0 g) /DR << /Font << /F1 5 0 R >> >> >> >>`,
-    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> /Annots [${nummern}] >>`,
-    `<< /Length ${inhalt.length} >>\nstream\n${inhalt}\nendstream`,
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
-    ...ALLE.map(({ art }, i) => {
+  return pdf(
+    inhalt,
+    ALLE.map(({ art }, i) => {
       const unten = 735 - 40 * i;
       const rechts = art.includes('Btn') ? 200 : 500;
       return `<< /Type /Annot /Subtype /Widget ${art} /F 4 /T (Text${i}) /P 3 0 R /Rect [${rechts - (rechts > 200 ? 330 : 16)} ${unten} ${rechts} ${unten + 16}] >>`;
     }),
+  );
+}
+
+/** Zum Ausdrucken: Die Datei kennt keine Felder. Mit Linien sieht die App selbst, wo etwas hingehört. */
+function papier(kennung: string, mitLinien: boolean) {
+  const zeilen = [
+    `Antrag ${kennung}`,
+    'Bitte vollst\\344ndig ausf\\374llen.',
+    'Name:',
+    'Anschrift:',
+    'IBAN:',
+    'Telefon:',
   ];
-  let pdf = '%PDF-1.7\n';
+  const text = zeilen.map((zeile, i) => `BT /F1 11 Tf 50 ${780 - 40 * i} Td (${zeile}) Tj ET`);
+  const linien = zeilen.slice(2).map((_, i) => `150 ${698 - 40 * i} m 500 ${698 - 40 * i} l S`);
+  return pdf([...text, ...(mitLinien ? linien : [])].join('\n'), []);
+}
+
+/** @param felder die Beschreibung jedes Felds. Ohne ist es ein gewöhnliches PDF */
+function pdf(inhalt: string, felder: string[]) {
+  const nummern = felder.map((_, i) => `${6 + i} 0 R`).join(' ');
+  const formular = `/AcroForm << /Fields [${nummern}] /DA (/F1 11 Tf 0 g) /DR << /Font << /F1 5 0 R >> >> >>`;
+  const teile = [
+    `<< /Type /Catalog /Pages 2 0 R ${felder.length ? formular : ''} >>`,
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> /Annots [${nummern}] >>`,
+    `<< /Length ${inhalt.length} >>\nstream\n${inhalt}\nendstream`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+    ...felder,
+  ];
+  let datei = '%PDF-1.7\n';
   const stellen = teile.map((teil, i) => {
-    const stelle = pdf.length;
-    pdf += `${i + 1} 0 obj\n${teil}\nendobj\n`;
+    const stelle = datei.length;
+    datei += `${i + 1} 0 obj\n${teil}\nendobj\n`;
     return `${`${stelle}`.padStart(10, '0')} 00000 n \n`;
   });
-  const verzeichnis = pdf.length;
-  pdf += `xref\n0 ${teile.length + 1}\n0000000000 65535 f \n${stellen.join('')}`;
-  pdf += `trailer\n<< /Size ${teile.length + 1} /Root 1 0 R >>\nstartxref\n${verzeichnis}\n%%EOF\n`;
-  return Buffer.from(pdf, 'latin1');
+  const verzeichnis = datei.length;
+  datei += `xref\n0 ${teile.length + 1}\n0000000000 65535 f \n${stellen.join('')}`;
+  datei += `trailer\n<< /Size ${teile.length + 1} /Root 1 0 R >>\nstartxref\n${verzeichnis}\n%%EOF\n`;
+  return Buffer.from(datei, 'latin1');
 }
 
 /** Ein LLM, das nur Formulare versteht: Außer beim Kind geht es immer um die Person selbst. */
@@ -116,6 +140,27 @@ async function raeumeAnschriftenWeg(page: Page) {
   }
 }
 
+async function ladeHoch(page: Page, kennung: string, buffer: Buffer) {
+  await page
+    .locator('input[multiple]')
+    .setInputFiles([{ name: `Antrag ${kennung}.pdf`, mimeType: 'application/pdf', buffer }]);
+  await expect(page.getByRole('group', { name: 'Dateien hochladen' })).toContainText(
+    '1 neues Dokument.',
+    { timeout: 30_000 },
+  );
+}
+
+/** Wartet, bis das Formular bereit ist. Gelesen und zugeordnet wird im Hintergrund. */
+async function oeffneDokument(page: Page, kennung: string) {
+  await expect(async () => {
+    await page.goto(`/dokumente?wer=alle&frage=${kennung}`);
+    await page.locator('main li h2 a').first().click({ timeout: 2_000 });
+    await expect(page.locator('app-formular-abschnitt')).toContainText('Prüfen und fertigstellen', {
+      timeout: 2_000,
+    });
+  }).toPass({ timeout: 80_000 });
+}
+
 async function passtInDieBreite(page: Page) {
   const zuBreit = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -145,27 +190,14 @@ test('ein Formular lässt sich prüfen, ändern, fertigstellen und ablegen', asy
   test.setTimeout(120_000);
   const kennung = `${project.name}${Date.now()}`;
   const original = formular(kennung);
-  await page
-    .locator('input[multiple]')
-    .setInputFiles([
-      { name: `Antrag ${kennung}.pdf`, mimeType: 'application/pdf', buffer: original },
-    ]);
-  await expect(page.getByRole('group', { name: 'Dateien hochladen' })).toContainText(
-    '1 neues Dokument.',
-    { timeout: 30_000 },
-  );
+  await ladeHoch(page, kennung, original);
   await aendere(page, 'POST', '/api/stammdaten', {
     art: 'ANSCHRIFT',
     wert: 'Musterstraße 5, 12345 Musterstadt',
   });
 
   const abschnitt = page.locator('app-formular-abschnitt');
-  // Gelesen und zugeordnet wird im Hintergrund.
-  await expect(async () => {
-    await page.goto(`/dokumente?wer=alle&frage=${kennung}`);
-    await page.locator('main li h2 a').first().click({ timeout: 2_000 });
-    await expect(abschnitt).toContainText('Prüfen und fertigstellen', { timeout: 2_000 });
-  }).toPass({ timeout: 80_000 });
+  await oeffneDokument(page, kennung);
   await expect(abschnitt).toContainText('1 Feld ist mit deinen Angaben ausgefüllt.');
   const nummer = /\/dokumente\/(\d+)/.exec(page.url())![1];
   await abschnitt.getByRole('link', { name: 'Prüfen und fertigstellen' }).click();
@@ -254,4 +286,94 @@ test('ein Formular lässt sich prüfen, ändern, fertigstellen und ablegen', asy
   await expect(abschnitt).toContainText('Erledigt von');
   await expect(page.getByText('Ausgefüllte Fassung', { exact: true })).toBeVisible();
   await passtInDieBreite(page);
+});
+
+test('auf einem Formular ohne Felder lässt sich Text setzen und verschieben', async ({ page }, {
+  project,
+}) => {
+  test.setTimeout(120_000);
+  const kennung = `Papier${project.name}${Date.now()}`;
+  await ladeHoch(page, kennung, papier(kennung, true));
+  await aendere(page, 'POST', '/api/stammdaten', {
+    art: 'ANSCHRIFT',
+    wert: 'Musterstraße 5, 12345 Musterstadt',
+  });
+  await oeffneDokument(page, kennung);
+  await page.getByRole('link', { name: 'Prüfen und fertigstellen' }).click();
+
+  const feld = (name: string) =>
+    page.locator('app-formular-feld').filter({ has: page.getByText(name, { exact: true }) });
+  await expect(page.getByText('Dieses Formular ist ein Bild.')).toBeVisible();
+  await expect(feld('Anschrift').locator('.wert')).toHaveText('Musterstraße 5, 12345 Musterstadt');
+  await expect(page.locator('app-formular-feld')).toHaveCount(4);
+  const entwurf = page.getByRole('img', { name: 'Ausgefüllt, Seite 1' });
+  const geladen = () =>
+    expect
+      .poll(() => entwurf.evaluate((bild: HTMLImageElement) => bild.complete && bild.naturalWidth))
+      .toBeGreaterThan(100);
+  await geladen();
+  let vorher = await entwurf.getAttribute('src');
+
+  // Mit dem Finger oder der Maus ziehen, dann mit den Knöpfen genau ausrichten
+  await feld('Anschrift').getByRole('button', { name: 'verschieben' }).click();
+  await expect(page.getByText('Tippe auf die Stelle')).toBeInViewport();
+  const rahmen = page.locator('.schiebbar .marke');
+  await rahmen.scrollIntoViewIfNeeded();
+  const davor = (await rahmen.boundingBox())!;
+  await page.mouse.move(davor.x + 20, davor.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(davor.x + 40, davor.y + 45, { steps: 4 });
+  await page.mouse.up();
+  await expect
+    .poll(async () => Math.round((await rahmen.boundingBox())!.y - davor.y))
+    .toBeGreaterThan(35);
+  await page.getByRole('button', { name: 'Nach oben' }).click();
+  await page.getByRole('button', { name: 'Schmaler' }).click();
+  await passtInDieBreite(page);
+  await page.getByRole('button', { name: 'Hier hinsetzen' }).click();
+  await expect(page.getByText('Anschrift ist verschoben.')).toBeVisible();
+  await expect(entwurf).not.toHaveAttribute('src', vorher!);
+  await geladen();
+  await feld('Anschrift').getByRole('button', { name: 'zurück an den alten Platz' }).click();
+  await expect(page.getByText('Anschrift liegt wieder am alten Platz.')).toBeVisible();
+  await expect(entwurf).toHaveAttribute('src', vorher!);
+
+  // Eigener Text, wohin man tippt
+  await page.getByRole('button', { name: 'Text ergänzen' }).click();
+  await page.getByLabel('Eigener Text').fill('Mitglied seit 2019');
+  vorher = await entwurf.getAttribute('src');
+  await entwurf.click({ position: { x: 60, y: 200 } });
+  await page.getByRole('button', { name: 'Hier hinsetzen' }).click();
+  await expect(feld('Eigener Text').locator('.wert')).toHaveText('Mitglied seit 2019');
+  await expect(entwurf).not.toHaveAttribute('src', vorher!);
+  await geladen();
+
+  await page.getByRole('button', { name: 'Liste zum Abschreiben' }).click();
+  await expect(page.getByRole('row', { name: /Anschrift/ })).toContainText('Musterstraße 5');
+  await passtInDieBreite(page);
+  await page.getByRole('button', { name: 'Ablegen und als erledigt markieren' }).click();
+  await expect(page.locator('app-fassungsliste li')).toHaveCount(1);
+});
+
+test('ohne erkennbare Linien steht gleich die Liste zum Abschreiben da', async ({ page }, {
+  project,
+}) => {
+  test.setTimeout(120_000);
+  const kennung = `Blass${project.name}${Date.now()}`;
+  await ladeHoch(page, kennung, papier(kennung, false));
+  await aendere(page, 'POST', '/api/stammdaten', {
+    art: 'ANSCHRIFT',
+    wert: 'Musterstraße 5, 12345 Musterstadt',
+  });
+  await oeffneDokument(page, kennung);
+  await page.getByRole('link', { name: 'Prüfen und fertigstellen' }).click();
+  await expect(page.getByText('Die Wühlmaus ist sich nicht sicher')).toBeVisible();
+  await expect(page.getByRole('row', { name: /Anschrift/ })).toContainText('Musterstraße 5');
+  await expect(page.locator('app-formular-feld')).toHaveCount(0);
+  await passtInDieBreite(page);
+  await page.getByRole('button', { name: 'Auf dem Blatt ausfüllen' }).click();
+  await expect(page.locator('app-formular-feld').first()).toContainText('noch nicht auf dem Blatt');
+  await page.getByRole('button', { name: 'Anschrift auf das Blatt setzen' }).click();
+  await page.getByRole('button', { name: 'Hier hinsetzen' }).click();
+  await expect(page.getByText('Anschrift ist verschoben.')).toBeVisible();
 });

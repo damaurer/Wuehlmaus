@@ -267,4 +267,119 @@ describe('Formular prüfen', () => {
     );
     expect(bilder()[0]).toContain('&trotzdem=true&stand=');
   });
+
+  describe('auf einem Scan', () => {
+    const papier = {
+      ...bereit,
+      ohneFelder: true,
+      unsicher: false,
+      felder: [
+        feld(1, 'Name', wert('Beispiel', 'KONTO')),
+        feld(2, 'IBAN', { ...wert('DE11', 'ANGABE', { pruefen: true }), verschoben: true }),
+        feld(3, 'Bemerkungen', { grund: 'UNBEKANNT', lage: undefined }),
+        feld(5, 'Telefon', { ...wert('0123', 'ANGABE'), lage: undefined }),
+        feld(4, 'Ich stimme zu.', { art: 'ANKREUZEN', ...wert('x', 'SELBST'), geaendert: true }),
+        feld(1001, '', { ...wert('seit 2019', 'SELBST'), geaendert: true, eigenes: true }),
+      ],
+    };
+
+    async function antwortet(
+      method: string,
+      rest: string,
+      inhalt: object | null,
+      antwort: object | null,
+    ) {
+      const anfrage = await vi.waitFor(() => http.expectOne({ method, url: `${ADRESSE}${rest}` }));
+      expect(anfrage.request.body ?? null).toEqual(inhalt);
+      anfrage.flush(antwort);
+      await beruhige();
+    }
+
+    const schieber = () => element().querySelector<HTMLElement>('app-formular-schieber')!;
+
+    it('lassen sich Felder verschieben und zurücklegen', async () => {
+      await oeffne(papier);
+      expect(text('.felder')[0]).toContain('Dieses Formular ist ein Bild.');
+      knopf(eines(1), 'Verschieben').click();
+      geruest.detectChanges();
+      expect(document.activeElement?.textContent).toContain('„Name“');
+      knopf(schieber(), 'Breiter').click();
+      schieber().querySelector<HTMLButtonElement>('[aria-label="Nach unten"]')!.click();
+      geruest.detectChanges();
+      expect(element().querySelector<HTMLElement>('.schiebbar .marke')!.style.top).toBe('20.5%');
+      knopf(schieber(), 'Hier hinsetzen').click();
+      await antwortet('PUT', '/felder/1/lage', { seite: 1, lage: [1000, 2050, 3200, 2250] }, null);
+      await beantworte(ADRESSE, papier);
+      expect(schieber()).toBeNull();
+      expect(text('.meldung')[0]).toBe('Name ist verschoben.');
+
+      expect(knopf(eines(1), 'Zurück an den alten Platz')).toBeUndefined();
+      knopf(eines(2), 'Zurück an den alten Platz').click();
+      await antwortet('DELETE', '/felder/2/lage', null, null);
+      await beantworte(ADRESSE, papier);
+    });
+
+    it('zieht den Rahmen oder setzt ihn, wohin man tippt', async () => {
+      await oeffne(papier);
+      knopf(eines(3), 'Auf das Blatt setzen').click();
+      geruest.detectChanges();
+      const blatt = element().querySelector<HTMLElement>('.schiebbar')!;
+      blatt.getBoundingClientRect = () => new DOMRect(0, 0, 1000, 1000);
+      blatt.dispatchEvent(new MouseEvent('click', { clientX: 300, clientY: 500 }));
+      geruest.detectChanges();
+      const marke = blatt.querySelector<HTMLElement>('.marke')!;
+      expect([marke.style.left, marke.style.top]).toEqual(['30%', '49%']);
+      marke.setPointerCapture = () => undefined;
+      const zeiger = (art: string, clientX: number, clientY: number) =>
+        marke.dispatchEvent(new MouseEvent(art, { clientX, clientY, bubbles: true }));
+      zeiger('pointerdown', 310, 500);
+      zeiger('pointermove', 210, 700);
+      zeiger('pointerup', 210, 700);
+      zeiger('pointermove', 900, 900);
+      zeiger('click', 210, 700);
+      geruest.detectChanges();
+      expect([marke.style.left, marke.style.top]).toEqual(['20%', '69%']);
+      knopf(schieber(), 'Abbrechen').click();
+      geruest.detectChanges();
+      expect(schieber()).toBeNull();
+    });
+
+    it('lässt sich eigener Text ergänzen und entfernen', async () => {
+      await oeffne(papier);
+      knopf(element(), 'Text ergänzen').click();
+      geruest.detectChanges();
+      schieber().querySelector('input')!.value = 'Mitglied';
+      knopf(schieber(), 'Hier hinsetzen').click();
+      await antwortet(
+        'POST',
+        '/felder',
+        { seite: 1, lage: [1000, 1000, 5000, 1200] },
+        { nr: 1002 },
+      );
+      await antwortet('PUT', '/felder/1002', { wert: 'Mitglied' }, null);
+      await beantworte(ADRESSE, papier);
+      expect(eines(1001).textContent).toContain('Eigener Text');
+      knopf(eines(1001), 'Entfernen').click();
+      await antwortet('DELETE', '/felder/1001/lage', null, null);
+      await beantworte(ADRESSE, papier);
+      expect(text('.meldung')[0]).toBe('Der Text ist entfernt.');
+    });
+
+    it('steht bei unsicherer Erkennung gleich die Liste zum Abschreiben da', async () => {
+      await oeffne({ ...papier, unsicher: true });
+      expect(element().querySelector('app-formular-feld')).toBeNull();
+      expect(text('app-formular-abschreibliste tbody tr')).toEqual([
+        'NameBeispiel',
+        'IBANDE11Prüfen',
+        'Telefon0123',
+        'Ich stimme zu. Angekreuzt',
+        'Eigener Textseit 2019',
+      ]);
+      expect(text('app-formular-abschreibliste')[0]).toContain('Noch offen: Bemerkungen');
+      expect(text('.fertig')[0]).toContain('1 Angabe steht noch nicht auf dem Blatt und fehlt');
+      knopf(element(), 'Auf dem Blatt ausfüllen').click();
+      geruest.detectChanges();
+      expect(element().querySelectorAll('app-formular-feld')).toHaveLength(6);
+    });
+  });
 });

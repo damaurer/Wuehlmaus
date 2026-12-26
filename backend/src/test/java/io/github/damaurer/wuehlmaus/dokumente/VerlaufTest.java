@@ -88,6 +88,9 @@ class VerlaufTest {
             "PUT /api/dokumente/{nummer}/kontoexport/spalten",
             // Was jemand in ein Formular schreibt, geht andere erst etwas an, wenn es fertig ist, siehe FormulareTest.
             "PUT /api/dokumente/{nummer}/formular/felder/{nr}",
+            "PUT /api/dokumente/{nummer}/formular/felder/{nr}/lage",
+            "DELETE /api/dokumente/{nummer}/formular/felder/{nr}/lage",
+            "POST /api/dokumente/{nummer}/formular/felder",
             "POST /api/ordner/{id}/beschraenkung/vorschau",
             // Was für einen Ordner gilt, steht am Dokument, siehe BeschraenkungenTest.
             "PUT /api/ordner/{id}/beschraenkung",

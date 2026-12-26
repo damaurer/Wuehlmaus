@@ -52,8 +52,19 @@ public final class Testsatz {
     /** Erzeugt die Datei zu einem Dokument, je nach Wiedergabe als PDF oder JPEG. */
     public static Path schreibe(Testdokument dokument, Path ordner) throws IOException {
         byte[] pdf = Schriftsatz.setze(dokument);
-        byte[] inhalt = dokument.wiedergabe() == Testdokument.Wiedergabe.TEXT ? pdf : Abbild.erzeuge(dokument, pdf);
+        byte[] inhalt = dokument.wiedergabe() == Testdokument.Wiedergabe.TEXT
+                ? pdf
+                : bilde(dokument.name(), dokument.wiedergabe(), pdf);
         return Files.write(Files.createDirectories(ordner).resolve(dokument.dateiname()), inhalt);
+    }
+
+    /**
+     * Macht aus irgendeinem PDF einen Scan oder ein Foto.
+     *
+     * @param name bestimmt den Zufall, derselbe ergibt immer dasselbe Bild
+     */
+    public static byte[] bilde(String name, Testdokument.Wiedergabe wiedergabe, byte[] pdf) throws IOException {
+        return Abbild.erzeuge(name, wiedergabe, pdf);
     }
 
     /** Ändert sich mit jedem Dokument und jeder Frage. Nur Läufe mit gleicher Kennung sind vergleichbar. */

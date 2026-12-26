@@ -1,6 +1,7 @@
 package io.github.damaurer.wuehlmaus.texte;
 
 import io.github.damaurer.wuehlmaus.texte.Formularinhalt.Feldeintrag;
+import io.github.damaurer.wuehlmaus.texte.Formularinhalt.Stelle;
 import io.github.damaurer.wuehlmaus.texte.Leseprogramm.Aufgabe;
 import java.io.BufferedInputStream;
 import java.io.DataInputStream;
@@ -117,45 +118,78 @@ class Leseprozesse implements DisposableBean {
     /**
      * Liest die Felder eines Formulars.
      *
+     * @param blaetter Seiten, auf denen nach Linien und Kästchen zu suchen ist, falls die Datei keine Felder hat
      * @return {@code null}, wenn die Datei keines ist
      * @throws Abgebrochen wenn es zu lange dauert oder der Prozess dabei endet
      */
     @Nullable
-    Formularinhalt liesFormular(Path datei, String name) throws IOException, InterruptedException {
+    Formularinhalt liesFormular(Path datei, String name, List<Formularblatt> blaetter)
+            throws IOException, InterruptedException {
         return frage(
                 datei,
                 name,
                 Aufgabe.FORMULAR_LESEN,
                 0,
                 0,
+                ziel -> Formularblatt.schreibe(ziel, blaetter),
                 antwort -> antwort.readBoolean() ? Formularinhalt.lies(antwort) : null);
     }
 
     /**
      * Schreibt eine Kopie mit gefüllten Feldern.
      *
+     * @param drehungen fehlt, wenn die Datei selbst Felder hat, sonst je Seite, siehe {@link Erkennung}
      * @return leer, wenn sich die Datei nicht ausfüllen lässt
      * @throws Abgebrochen wenn es zu lange dauert oder der Prozess dabei endet
      */
-    byte[] fuelleFormular(Path datei, String name, List<Feldeintrag> eintraege)
+    byte[] fuelleFormular(Path datei, String name, @Nullable List<Integer> drehungen, List<Feldeintrag> eintraege)
             throws IOException, InterruptedException {
-        return frage(datei, name, Aufgabe.FORMULAR_FUELLEN, 0, 0, zusatz(eintraege), Leseprozesse::liesDatei);
+        return frage(
+                datei, name, Aufgabe.FORMULAR_FUELLEN, 0, 0, zusatz(drehungen, eintraege), Leseprozesse::liesDatei);
     }
 
-    /** Wie {@link #zeige}, nur mit gefüllten Feldern. Geht bloß mit PDF. */
-    byte[] zeigeFormular(Path datei, String name, List<Feldeintrag> eintraege, int nr, int drehung)
+    /** Wie {@link #zeige}, nur mit gefüllten Feldern. Geht nicht mit Word. */
+    byte[] zeigeFormular(
+            Path datei,
+            String name,
+            @Nullable List<Integer> drehungen,
+            List<Feldeintrag> eintraege,
+            int nr,
+            int drehung)
             throws IOException, InterruptedException {
-        return frage(datei, name, Aufgabe.FORMULAR_ZEIGEN, nr, drehung, zusatz(eintraege), Leseprozesse::liesDatei);
+        return frage(
+                datei,
+                name,
+                Aufgabe.FORMULAR_ZEIGEN,
+                nr,
+                drehung,
+                zusatz(drehungen, eintraege),
+                Leseprozesse::liesDatei);
     }
 
-    private static Zusatz zusatz(List<Feldeintrag> eintraege) {
+    private static Zusatz zusatz(@Nullable List<Integer> drehungen, List<Feldeintrag> eintraege) {
         return ziel -> {
+            ziel.writeInt(drehungen == null ? -1 : drehungen.size());
+            for (int drehung : drehungen == null ? List.<Integer>of() : drehungen) {
+                ziel.writeInt(drehung);
+            }
             ziel.writeInt(eintraege.size());
             for (Feldeintrag eintrag : eintraege) {
                 ziel.writeInt(eintrag.nr());
                 ziel.writeUTF(eintrag.wert());
                 ziel.writeInt(eintrag.option());
                 ziel.writeBoolean(eintrag.ungeprueft());
+                Stelle stelle = eintrag.stelle();
+                ziel.writeBoolean(stelle != null);
+                if (stelle != null) {
+                    ziel.writeInt(stelle.seite());
+                    for (int kante : stelle.lage()) {
+                        ziel.writeInt(kante);
+                    }
+                    ziel.writeByte(stelle.art().ordinal());
+                    ziel.writeBoolean(stelle.mehrzeilig());
+                    ziel.writeInt(stelle.zellen());
+                }
             }
         };
     }

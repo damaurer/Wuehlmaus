@@ -16,7 +16,11 @@ import io.github.damaurer.wuehlmaus.modelle.LlmAttrappe;
 import io.github.damaurer.wuehlmaus.neuigkeiten.Neuigkeitenquelle;
 import io.github.damaurer.wuehlmaus.neuigkeiten.Neuigkeitenquelle.Meldung;
 import io.github.damaurer.wuehlmaus.personen.Person.Rolle;
+import io.github.damaurer.wuehlmaus.testsatz.Testdokument.Wiedergabe;
+import io.github.damaurer.wuehlmaus.testsatz.Testsatz;
+import io.github.damaurer.wuehlmaus.texte.MitProgrammen;
 import io.github.damaurer.wuehlmaus.texte.Testformulare;
+import io.github.damaurer.wuehlmaus.texte.Testpapier;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -33,15 +37,18 @@ import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.text.PDFTextStripper;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -359,6 +366,154 @@ class FormulareTest {
         assertThat(hole(jonas, word, "/seiten/1/bild").getStatus()).isEqualTo(404);
     }
 
+    /** „Text an die Stelle setzen, Felder verschieben“, vom Foto bis zur fertigen Fassung */
+    @Test
+    @ExtendWith(MitProgrammen.class)
+    void fuelltEinFotografiertesFormular() throws Exception {
+        long nummer = lies(Files.write(
+                ordner.resolve("anmeldung.jpg"), Testsatz.bilde("anmeldung", Wiedergabe.FOTO, Testpapier.linien())));
+        gehoert(nummer, jonas);
+        JsonNode ansicht = ansicht(jonas, nummer, "");
+        assertThat(ansicht.path("ohneFelder").asBoolean()).isTrue();
+        assertThat(ansicht.path("unsicher").asBoolean()).isFalse();
+        assertThat(felder(ansicht))
+                .filteredOn(feld -> feld.wert() != null)
+                .extracting(Feld::beschriftung, Feld::wert)
+                .contains(tuple("Name", "Beispiel"), tuple("Vorname", "Jonas"), tuple("IBAN", IBAN));
+        byte[] vorher = hole(jonas, nummer, "/seiten/1/bild").getContentAsByteArray();
+
+        // Verschieben gilt nur für die Person selbst.
+        List<Integer> neueLage = List.of(1000, 9000, 4000, 9200);
+        assertThat(lege(nummer, "PUT", "/felder/1/lage", 1, neueLage).getStatus())
+                .isEqualTo(204);
+        JsonNode feld = feld(ansicht(jonas, nummer, ""), 1);
+        assertThat(feld.path("verschoben").asBoolean()).isTrue();
+        assertThat(json.convertValue(feld.path("lage"), Integer[].class)).containsExactlyElementsOf(neueLage);
+        assertThat(ansicht(jonas, nummer, "").path("stand")).isNotEqualTo(ansicht.path("stand"));
+        assertThat(hole(jonas, nummer, "/seiten/1/bild").getContentAsByteArray())
+                .isNotEqualTo(vorher);
+        assertThat(feld(ansicht(mira, nummer, "?trotzdem=true"), 1).path("lage"))
+                .isEqualTo(feld(ansicht, 1).path("lage"));
+
+        for (List<Integer> falsch : List.of(
+                List.of(1, 2, 3), List.of(0, 0, 10_001, 500), List.of(500, 0, 400, 500), List.of(0, 0, 5000, 10))) {
+            assertThat(lege(nummer, "PUT", "/felder/1/lage", 1, falsch).getStatus())
+                    .isEqualTo(400);
+        }
+        assertThat(lege(nummer, "PUT", "/felder/1/lage", 2, neueLage).getStatus())
+                .isEqualTo(400);
+        assertThat(lege(nummer, "PUT", "/felder/99/lage", 1, neueLage).getStatus())
+                .isEqualTo(404);
+
+        // Eigener Text, wo die App nichts gefunden hat
+        MockHttpServletResponse neues = lege(nummer, "POST", "/felder", 1, List.of(5000, 8000, 8000, 8200));
+        assertThat(neues.getStatus()).isEqualTo(200);
+        int eigenes = json.readTree(neues.getContentAsByteArray()).path("nr").asInt();
+        aendere(nummer, eigenes, "Mitglied seit 2019", 204);
+        assertThat(feld(ansicht(jonas, nummer, ""), eigenes).path("eigenes").asBoolean())
+                .isTrue();
+
+        // An den Nummern der Felder hängen schon Einträge. Liest die App den Scan noch einmal, bleiben sie.
+        UUID dokument = daten.neu("select id from dokument where nummer = ?", nummer);
+        daten.aendere("update formular set text = 'bleibt' where dokument_id = ?", dokument);
+        stelleEin(dokument);
+        warteBis(() -> Zugriff.alsDienst(() ->
+                jdbc.sql("""
+                        select not exists (select from auftrag where art = 'formular_lesen' and beendet_am is null
+                                                                 and angaben ->> 'dokument' = ?)
+                        """).param(dokument.toString()).query(Boolean.class).single()));
+        assertThat((String) Zugriff.alsDienst(() -> jdbc.sql("select text from formular where dokument_id = ?")
+                        .param(dokument)
+                        .query(String.class)
+                        .single()))
+                .isEqualTo("bleibt");
+
+        MockHttpServletResponse kopie = hole(jonas, nummer, "/datei");
+        assertThat(URLDecoder.decode(kopie.getHeader("Content-Disposition"), StandardCharsets.UTF_8))
+                .contains(" ausgefüllt.pdf");
+        assertThat(text(kopie)).contains("Beispiel", "Jonas", "Mitglied seit 2019");
+        stelleFertig(jonas, nummer, true, true, 204);
+        assertThat(lege(nummer, "PUT", "/felder/1/lage", 1, neueLage).getStatus())
+                .isEqualTo(409);
+        JsonNode fassung = ansicht(jonas, nummer, "").path("fassungen").get(0);
+        assertThat(fassung.path("name").asString()).endsWith(".pdf");
+        assertThat(text(hole(jonas, nummer, "/fassungen/" + fassung.path("id").asString())))
+                .contains("Mitglied seit 2019");
+        assertThat((String) Zugriff.alsDienst(
+                        () -> jdbc.sql("select mime from datei where fassung_am is not null and id = ?::uuid")
+                                .param(fassung.path("id").asString())
+                                .query(String.class)
+                                .single()))
+                .isEqualTo("application/pdf");
+        stelleFertig(jonas, nummer, false, false, 204);
+
+        assertThat(loesche(jonas, nummer, "/felder/1/lage")).isEqualTo(204);
+        assertThat(loesche(jonas, nummer, "/felder/" + eigenes + "/lage")).isEqualTo(204);
+        JsonNode danach = ansicht(jonas, nummer, "");
+        assertThat(danach.path("felder")).isEqualTo(ansicht.path("felder"));
+        assertThat((int) Zugriff.alsDienst(() -> jdbc.sql("select count(*) from formulareintrag where nr = ?")
+                        .param(eigenes)
+                        .query(Integer.class)
+                        .single()))
+                .isZero();
+    }
+
+    /** „Bei unsicherer Erkennung wird die Abschreibliste angeboten“ */
+    @Test
+    void ohneLinienGibtEsNurDieAngabenZumAbschreiben() throws Exception {
+        long nummer = lies(Files.write(ordner.resolve("blass.pdf"), Testpapier.ohneLinien()));
+        gehoert(nummer, jonas);
+        JsonNode ansicht = ansicht(jonas, nummer, "");
+        assertThat(ansicht.path("unsicher").asBoolean()).isTrue();
+        assertThat(felder(ansicht))
+                .extracting(Feld::beschriftung, Feld::wert)
+                .contains(tuple("Name", "Jonas Beispiel"), tuple("Geburtsdatum", "14.03.1986"));
+        assertThat(feld(ansicht, 1).path("lage").isArray()).isFalse();
+        assertThat(text(hole(jonas, nummer, "/datei"))).doesNotContain("Jonas Beispiel");
+
+        // Gibt die Person dem Feld einen Platz, steht es auch dort.
+        assertThat(lege(nummer, "PUT", "/felder/1/lage", 1, List.of(3000, 2000, 8000, 2200))
+                        .getStatus())
+                .isEqualTo(204);
+        assertThat(text(hole(jonas, nummer, "/datei"))).contains("Jonas Beispiel");
+    }
+
+    @Test
+    void felderEinerDateiLassenSichNichtVerschieben() throws Exception {
+        long nummer = lies(Testformulare.pdf(ordner));
+        gehoert(nummer, jonas);
+        assertThat(ansicht(jonas, nummer, "").path("ohneFelder").asBoolean()).isFalse();
+        List<Integer> lage = List.of(1000, 1000, 4000, 1200);
+        assertThat(lege(nummer, "PUT", "/felder/1/lage", 1, lage).getStatus()).isEqualTo(400);
+        assertThat(lege(nummer, "POST", "/felder", 1, lage).getStatus()).isEqualTo(400);
+    }
+
+    private MockHttpServletResponse lege(long nummer, String methode, String rest, int seite, List<Integer> lage) {
+        return mockMvc.method(HttpMethod.valueOf(methode))
+                .uri("/api/dokumente/" + nummer + "/formular" + rest)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("seite", seite, "lage", lage)))
+                .with(angemeldet(jonas, Rolle.NUTZER))
+                .with(csrf())
+                .exchange()
+                .getResponse();
+    }
+
+    private static JsonNode feld(JsonNode ansicht, int nr) {
+        return ansicht.path("felder")
+                .valueStream()
+                .filter(feld -> feld.path("nr").asInt() == nr)
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private static String text(MockHttpServletResponse kopie) throws Exception {
+        assertThat(kopie.getStatus()).isEqualTo(200);
+        try (PDDocument pdf = Loader.loadPDF(kopie.getContentAsByteArray())) {
+            return new PDFTextStripper().getText(pdf);
+        }
+    }
+
     /** „Hinweis in der Zusammenfassung, nahe Fristen oben“ */
     @Test
     void neueUndDringendeStehenInDerZusammenfassung() throws Exception {
@@ -446,14 +601,18 @@ class FormulareTest {
                 .getStatus();
     }
 
-    private void liesErneut(long nummer) throws Exception {
-        UUID dokument = daten.neu("select id from dokument where nummer = ?", nummer);
-        daten.aendere("update formular set text = 'veraltet' where dokument_id = ?", dokument);
+    private void stelleEin(UUID dokument) {
         Zugriff.alsDienst(() -> {
             auftraege.stelleEin(
                     NeuerAuftrag.fuer("formular_lesen").mitAngaben(Map.of("dokument", dokument.toString())));
             return true;
         });
+    }
+
+    private void liesErneut(long nummer) throws Exception {
+        UUID dokument = daten.neu("select id from dokument where nummer = ?", nummer);
+        daten.aendere("update formular set text = 'veraltet' where dokument_id = ?", dokument);
+        stelleEin(dokument);
         warteBis(() -> Zugriff.alsDienst(
                 () -> jdbc.sql("select zugeordnet and text <> 'veraltet' from formular where dokument_id = ?")
                         .param(dokument)
