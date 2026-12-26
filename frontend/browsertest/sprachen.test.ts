@@ -620,7 +620,16 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
         anfang: 0,
         ende: 5,
       };
-      const feld = { art: 'TEXT', beschriftung: 'Anschrift der antragstellenden Person' };
+      const feld = {
+        art: 'TEXT',
+        seite: 1,
+        beschriftung: 'Anschrift der antragstellenden Person',
+        geaendert: false,
+        andere: [],
+        optionen: [],
+        mehrzeilig: false,
+        lage: [1000, 1000, 5000, 1300],
+      };
       const formular = {
         lage: 'BEREIT',
         llmFehlt: false,
@@ -628,6 +637,8 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
         betroffene: ['Prüfung'],
         frist: '2027-02-15',
         unvollstaendig: true,
+        stand: 'a',
+        fassungen: [],
         felder: [
           {
             ...feld,
@@ -640,23 +651,51 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
               pruefen: true,
             },
           },
-          { ...feld, nr: 2, wert: { wert: 'Prüfung', quelle: 'KONTO', pruefen: false } },
+          {
+            ...feld,
+            nr: 2,
+            geaendert: true,
+            wert: { wert: 'Prüfung', quelle: 'SELBST', pruefen: false },
+            vorschlag: { wert: 'Andere', quelle: 'KONTO', pruefen: false },
+            andere: [{ wert: 'Musterstraße 5', quelle: 'ANGABE', seit: '2024-03-01' }],
+          },
+          { ...feld, nr: 5, art: 'ANKREUZEN', grund: 'ENTSCHEIDUNG' },
+          { ...feld, nr: 6, art: 'AUSWAHL', grund: 'GELEERT', optionen: ['verheiratet'] },
           { ...feld, nr: 3, grund: 'FEHLT' },
           { ...feld, nr: 4, grund: 'NAME_UNKLAR' },
         ],
       };
-      const abschnitt = page.locator('app-formular-abschnitt');
-      for (const json of [formular, { ...formular, fuerMich: false, felder: [] }]) {
+      const fassung = {
+        id: 'g',
+        name: 'Antrag ausgefüllt.pdf',
+        groesse: 2048,
+        am: '2026-12-26T10:00:00Z',
+        person: 'Prüfung',
+        loeschbar: true,
+      };
+      const erledigt = { person: 'Prüfung', am: '2026-12-26' };
+      const amDokument = new URL(page.url()).pathname;
+      for (const json of [
+        formular,
+        { ...formular, fuerMich: false, felder: [] },
+        { ...formular, erledigt, fassungen: [fassung] },
+      ]) {
         await page.route('**/api/dokumente/*/formular', (route) => route.fulfill({ json }));
-        await page.reload();
-        await expect(abschnitt.locator('h2')).toBeVisible();
-        if (json.fuerMich) {
-          await abschnitt.locator('summary').click();
-          await expect(abschnitt.locator('details li').last()).toBeVisible();
+        await page.goto(amDokument);
+        await expect(page.locator('app-formular-abschnitt h2')).toBeVisible();
+        await istBenutzbar(page, code, richtung);
+        await page.goto(`${amDokument}/formular`);
+        if (json === formular) {
+          await page.locator('app-formular-feld').nth(1).locator('button').first().click();
+          await expect(page.locator('app-formular-feld form')).toBeVisible();
+        } else {
+          await expect(page.locator('.felder button').first()).toBeVisible();
         }
         await istBenutzbar(page, code, richtung);
         await page.unrouteAll();
       }
+      await page.goto('/ueberblick/formulare');
+      await istBenutzbar(page, code, richtung);
 
       await page.goto('/gibt-es-nicht');
       await istBenutzbar(page, code, richtung);

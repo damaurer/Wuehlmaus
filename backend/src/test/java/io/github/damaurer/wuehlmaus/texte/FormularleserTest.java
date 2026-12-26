@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.tuple;
 import io.github.damaurer.wuehlmaus.texte.Formularinhalt.Feldart;
 import io.github.damaurer.wuehlmaus.texte.Formularinhalt.Feldeintrag;
 import io.github.damaurer.wuehlmaus.texte.Formularinhalt.Formularfeld;
+import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -13,7 +14,9 @@ import java.time.Duration;
 import java.util.List;
 import java.util.stream.IntStream;
 import java.util.zip.ZipFile;
+import javax.imageio.ImageIO;
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.encryption.AccessPermission;
 import org.apache.pdfbox.pdmodel.interactive.digitalsignature.PDSignature;
@@ -77,7 +80,9 @@ class FormularleserTest {
                         tuple(5, Feldart.ANKREUZEN, "Meine Angaben haben sich geändert:", null),
                         tuple(6, Feldart.TEXT, "Steuer-ID:", 11),
                         tuple(7, Feldart.TEXT, "Bemerkung", null),
-                        tuple(8, Feldart.TEXT, "IBAN", null));
+                        tuple(8, Feldart.TEXT, "IBAN", null),
+                        tuple(9, Feldart.AUSWAHL, "Familienstand:", null));
+        assertThat(formular.felder().getLast().optionen()).containsExactly("ledig", "verheiratet");
         assertThat(formular.felder())
                 .allSatisfy(feld -> assertThat(feld.eingetragen()).isNull());
         assertThat(formular.text())
@@ -143,12 +148,99 @@ class FormularleserTest {
                         null,
                         "04271635847",
                         null,
-                        "DE02 1203 0000 0000 2020 51");
+                        "DE02 1203 0000 0000 2020 51",
+                        null);
         String xml = xml(word);
         assertThat(xml)
                 .contains("w:fullDate=\"1986-03-14T00:00:00Z\"", "<w:b/><w:highlight w:val=\"yellow\"/><w:u ")
                 .doesNotContain("dataBinding");
         assertThat(xml.split("w:highlight", -1)).hasSize(3);
+    }
+
+    @Test
+    void kreuztAnUndWaehltAus() throws Exception {
+        Path datei = Files.write(ordner.resolve("wahl.pdf"), Testformulare.wahl());
+        List<Formularfeld> felder = leser.lies(datei, "wahl.pdf").felder();
+        assertThat(felder)
+                .extracting(
+                        Formularfeld::art,
+                        Formularfeld::beschriftung,
+                        Formularfeld::optionen,
+                        Formularfeld::eingetragen,
+                        Formularfeld::mehrzeilig)
+                .containsExactly(
+                        tuple(Feldart.AUSWAHL, "Haustiere:", List.of("ja", "nein"), "ja", false),
+                        tuple(Feldart.ANKREUZEN, "Ich stimme zu.", List.of(), null, false),
+                        tuple(Feldart.AUSWAHL, "Anfahrt mit", List.of("Bus", "Auto"), "Bus", false),
+                        tuple(Feldart.TEXT, "Begründung:", List.of(), null, true));
+        // Unten links ist in einer PDF-Datei der Ursprung, hier oben links.
+        assertThat(felder.get(1).lage()).containsExactly(840, 2137, 1042, 2279);
+
+        Path kopie = fuelle(
+                datei,
+                "wahl.pdf",
+                new Feldeintrag(1, "nein", 1, false),
+                new Feldeintrag(2, "x", false),
+                new Feldeintrag(3, "Auto", 1, false));
+        assertThat(leser.lies(kopie, "wahl.pdf").felder())
+                .extracting(Formularfeld::eingetragen)
+                .containsExactly("nein", "x", "Auto", null);
+
+        Path geleert = fuelle(
+                kopie,
+                "wahl2.pdf",
+                new Feldeintrag(1, "", false),
+                new Feldeintrag(2, "", false),
+                new Feldeintrag(3, "", false));
+        assertThat(leser.lies(geleert, "wahl.pdf").felder())
+                .extracting(Formularfeld::eingetragen)
+                .containsOnlyNulls();
+
+        Path zeilen = fuelle(datei, "wahl3.pdf", new Feldeintrag(4, "Erstens\nZweitens", false));
+        try (PDDocument pdf = Loader.loadPDF(zeilen.toFile())) {
+            assertThat(pdf.getDocumentCatalog().getAcroForm().getField("Text1").getValueAsString())
+                    .contains("Erstens", "Zweitens");
+        }
+    }
+
+    @Test
+    void ankreuzenGehtAuchOhneEigenesAussehenUndInWord() throws Exception {
+        Path pdf = fuelle(
+                Testformulare.pdf(ordner),
+                "a.pdf",
+                new Feldeintrag(12, "x", false),
+                new Feldeintrag(13, "verheiratet", 1, false));
+        assertThat(leser.lies(pdf, "a.pdf").felder().subList(11, 13))
+                .extracting(Formularfeld::eingetragen)
+                .containsExactly("x", "verheiratet");
+        try (PDDocument gefuellt = Loader.loadPDF(pdf.toFile())) {
+            assertThat(gefuellt.getDocumentCatalog()
+                            .getAcroForm()
+                            .getField("Familienstand")
+                            .getCOSObject()
+                            .getString(COSName.V))
+                    .isEqualTo("v");
+        }
+
+        Path word = fuelle(
+                Testformulare.word(ordner),
+                "a.dotx",
+                new Feldeintrag(5, "x", false),
+                new Feldeintrag(9, "verheiratet", 1, false));
+        List<Formularfeld> felder = leser.lies(word, "a.dotx").felder();
+        assertThat(felder.get(4).eingetragen()).isEqualTo("x");
+        assertThat(felder.get(8).eingetragen()).isEqualTo("verheiratet");
+    }
+
+    @Test
+    void zeigtEineSeiteDerGefuelltenKopie() throws Exception {
+        Path datei = Testformulare.pdf(ordner);
+        byte[] leer = leser.zeige(datei, "a.pdf", List.of(), 1, 0);
+        byte[] gefuellt = leser.zeige(datei, "a.pdf", List.of(new Feldeintrag(1, "Beispiel", false)), 1, 0);
+        assertThat(ImageIO.read(new ByteArrayInputStream(gefuellt)).getHeight()).isGreaterThan(1000);
+        assertThat(gefuellt).isNotEqualTo(leer);
+        assertThat(leser.zeige(Testformulare.word(ordner), "a.dotx", List.of(), 1, 0))
+                .isNull();
     }
 
     @Test

@@ -20,7 +20,7 @@ class FormularZeigen implements Lesen {
 
     private static final List<Pattern> MUSTER = Auftrag.muster(
             "füll(?:e|st du)? (?:mir )?(?:bitte )?(?<was>.+?)(?: für mich)?(?: bitte)? (?:vor)?aus",
-            Auftrag.BITTE + "(?:mir )?(?<was>.+?)(?: für mich)?(?: bitte)? (?:vor)?ausfüllen",
+            Auftrag.BITTE + "(?:mir )?(?<was>(?!welche ).+?)(?: für mich)?(?: bitte)? (?:vor)?ausfüllen",
             "(?:zeige?|öffne) (?:mir )?(?:bitte )?(?<was>.+?) ausgefüllt",
             "(?:zeige?|öffne) (?:mir )?(?:bitte )?(?:das|die) (?:voraus|aus)gefüllte (?:formular|datei|dokument)"
                     + "(?: zu (?<was>.+?))?");
@@ -77,12 +77,9 @@ class FormularZeigen implements Lesen {
                             ? Text.von("chat.formular.andere")
                             : Text.von("chat.formular.betrifft", "namen", String.join(", ", formular.betroffene()));
                 }
-                yield Text.von(
-                        "chat.formular.bereit",
-                        "gefuellt",
-                        formular.gefuellt(),
-                        "offen",
-                        formular.felder().size() - formular.gefuellt());
+                yield formular.istErledigt()
+                        ? Text.von("chat.formular.erledigt")
+                        : Text.von("chat.formular.bereit", "gefuellt", formular.gefuellt(), "offen", formular.leer());
             }
         };
     }

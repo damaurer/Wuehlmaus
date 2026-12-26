@@ -139,15 +139,25 @@ class Leseprozesse implements DisposableBean {
      */
     byte[] fuelleFormular(Path datei, String name, List<Feldeintrag> eintraege)
             throws IOException, InterruptedException {
-        Zusatz zusatz = ziel -> {
+        return frage(datei, name, Aufgabe.FORMULAR_FUELLEN, 0, 0, zusatz(eintraege), Leseprozesse::liesDatei);
+    }
+
+    /** Wie {@link #zeige}, nur mit gefüllten Feldern. Geht bloß mit PDF. */
+    byte[] zeigeFormular(Path datei, String name, List<Feldeintrag> eintraege, int nr, int drehung)
+            throws IOException, InterruptedException {
+        return frage(datei, name, Aufgabe.FORMULAR_ZEIGEN, nr, drehung, zusatz(eintraege), Leseprozesse::liesDatei);
+    }
+
+    private static Zusatz zusatz(List<Feldeintrag> eintraege) {
+        return ziel -> {
             ziel.writeInt(eintraege.size());
             for (Feldeintrag eintrag : eintraege) {
                 ziel.writeInt(eintrag.nr());
                 ziel.writeUTF(eintrag.wert());
+                ziel.writeInt(eintrag.option());
                 ziel.writeBoolean(eintrag.ungeprueft());
             }
         };
-        return frage(datei, name, Aufgabe.FORMULAR_FUELLEN, 0, 0, zusatz, Leseprozesse::liesDatei);
     }
 
     private static byte[] liesDatei(DataInputStream antwort) throws IOException {

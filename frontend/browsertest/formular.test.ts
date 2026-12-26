@@ -7,23 +7,31 @@ import type { AddressInfo } from 'node:net';
 const GERAET = process.env['WUEHLMAUS_GERAET'] ?? 'host.docker.internal';
 
 const FELDER = ['Name:', 'Anschrift:', 'IBAN:', 'Bemerkung:', 'Name des Kindes:'];
+const TEXTFELD = '/FT /Tx';
+/** Danach kommen ein Kästchen und eine Liste. */
+const WEITERE = [
+  { beschriftung: 'Ich beziehe Leistungen:', art: '/FT /Btn' },
+  { beschriftung: 'Familienstand:', art: '/FT /Ch /Ff 131072 /Opt [(ledig) (verheiratet)]' },
+];
+const ALLE = [...FELDER.map((beschriftung) => ({ beschriftung, art: TEXTFELD })), ...WEITERE];
 
 /** Ein erfundenes Formular mit Feldern, je Zeile eines. Die Kennung macht es zu einer neuen Datei. */
 function formular(kennung: string) {
-  const zeilen = [`Antrag ${kennung}`, ...FELDER];
+  const zeilen = [`Antrag ${kennung}`, ...ALLE.map(({ beschriftung }) => beschriftung)];
   const inhalt = zeilen
     .map((zeile, i) => `BT /F1 11 Tf 50 ${780 - 40 * i} Td (${zeile}) Tj ET`)
     .join('\n');
-  const nummern = FELDER.map((_, i) => `${6 + i} 0 R`).join(' ');
+  const nummern = ALLE.map((_, i) => `${6 + i} 0 R`).join(' ');
   const teile = [
     `<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [${nummern}] /DA (/F1 11 Tf 0 g) /DR << /Font << /F1 5 0 R >> >> >> >>`,
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
     `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> /Annots [${nummern}] >>`,
     `<< /Length ${inhalt.length} >>\nstream\n${inhalt}\nendstream`,
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
-    ...FELDER.map((_, i) => {
+    ...ALLE.map(({ art }, i) => {
       const unten = 735 - 40 * i;
-      return `<< /Type /Annot /Subtype /Widget /FT /Tx /F 4 /T (Text${i}) /P 3 0 R /Rect [170 ${unten} 500 ${unten + 20}] >>`;
+      const rechts = art.includes('Btn') ? 200 : 500;
+      return `<< /Type /Annot /Subtype /Widget ${art} /F 4 /T (Text${i}) /P 3 0 R /Rect [${rechts - (rechts > 200 ? 330 : 16)} ${unten} ${rechts} ${unten + 16}] >>`;
     }),
   ];
   let pdf = '%PDF-1.7\n';
@@ -131,9 +139,9 @@ test.afterEach(async ({ page }) => {
   await stelleLlmEin(page, 1);
 });
 
-test('ein Formular ist mit den eigenen Angaben ausgefüllt und lässt sich speichern', async ({
-  page,
-}, { project }) => {
+test('ein Formular lässt sich prüfen, ändern, fertigstellen und ablegen', async ({ page }, {
+  project,
+}) => {
   test.setTimeout(120_000);
   const kennung = `${project.name}${Date.now()}`;
   const original = formular(kennung);
@@ -156,37 +164,94 @@ test('ein Formular ist mit den eigenen Angaben ausgefüllt und lässt sich speic
   await expect(async () => {
     await page.goto(`/dokumente?wer=alle&frage=${kennung}`);
     await page.locator('main li h2 a').first().click({ timeout: 2_000 });
-    await expect(abschnitt).toContainText('Eingetragen', { timeout: 2_000 });
+    await expect(abschnitt).toContainText('Prüfen und fertigstellen', { timeout: 2_000 });
   }).toPass({ timeout: 80_000 });
   await expect(abschnitt).toContainText('1 Feld ist mit deinen Angaben ausgefüllt.');
-  await expect(abschnitt.locator('.wert')).toHaveText('Musterstraße 5, 12345 Musterstadt');
-  await expect(abschnitt.getByRole('link', { name: 'Aus „Meine Angaben“' })).toBeVisible();
-  await abschnitt.getByText('Das füllst du selbst aus (4)').click();
-  await expect(abschnitt.locator('details li').filter({ hasText: 'IBAN' })).toContainText(
-    'Diese Angabe kennt die Wühlmaus nicht von dir.',
-  );
-  await expect(abschnitt.locator('details li').filter({ hasText: 'Kindes' })).toContainText(
-    'nicht sicher',
-  );
+  const nummer = /\/dokumente\/(\d+)/.exec(page.url())![1];
+  await abschnitt.getByRole('link', { name: 'Prüfen und fertigstellen' }).click();
+  await expect(page).toHaveURL(`/dokumente/${nummer}/formular`);
+
+  const feld = (name: string) =>
+    page.locator('app-formular-feld').filter({ has: page.getByText(name, { exact: true }) });
+  await expect(feld('Anschrift').locator('.wert')).toHaveText('Musterstraße 5, 12345 Musterstadt');
+  await expect(feld('Anschrift').getByRole('link', { name: 'Aus „Meine Angaben“' })).toBeVisible();
+  await expect(feld('IBAN')).toContainText('Diese Angabe kennt die Wühlmaus nicht von dir.');
+  await expect(feld('Name des Kindes')).toContainText('nicht sicher');
   await passtInDieBreite(page);
 
+  // Am PC nebeneinander, am Handy zum Umschalten.
+  const bilder = page.locator('app-formular-seitenbild img');
+  if (project.name === 'PC') {
+    await expect(bilder).toHaveCount(2);
+  } else {
+    await expect(bilder).toHaveAccessibleName('Ausgefüllt, Seite 1');
+    await page.getByRole('button', { name: 'Original', exact: true }).click();
+    await expect(bilder).toHaveAccessibleName('Original, Seite 1');
+    await page.getByRole('button', { name: 'Ausgefüllt', exact: true }).click();
+  }
+  const entwurf = page.getByRole('img', { name: 'Ausgefüllt, Seite 1' });
+  const geladen = () =>
+    expect
+      .poll(() => entwurf.evaluate((bild: HTMLImageElement) => bild.complete && bild.naturalWidth))
+      .toBeGreaterThan(100);
+  await geladen();
+  const vorher = await entwurf.getAttribute('src');
+
+  await feld('Name des Kindes').getByRole('button', { name: 'ändern' }).click();
+  await page.getByLabel('Neuer Wert').fill('Mia Muster');
+  await page.getByRole('button', { name: 'Übernehmen' }).click();
+  await expect(feld('Name des Kindes')).toContainText('Von dir geändert');
+  await expect(entwurf).not.toHaveAttribute('src', vorher!);
+  await geladen();
+  await feld('Ich beziehe Leistungen').getByRole('checkbox').check();
+  await expect(feld('Ich beziehe Leistungen')).toContainText('Von dir geändert');
+  await feld('Familienstand').getByRole('combobox').selectOption('verheiratet');
+  await expect(feld('Familienstand')).toContainText('Von dir geändert');
+  await feld('Name des Kindes').getByRole('button', { name: 'auf der Seite zeigen' }).click();
+  await expect(page.locator('app-formular-seitenbild .marke').first()).toBeInViewport();
+
+  // Was geändert ist, bleibt es auch nach dem Neuladen.
+  await page.goto(`/dokumente/${nummer}/formular`);
+  await expect(feld('Name des Kindes').locator('.wert')).toHaveText('Mia Muster');
+  await passtInDieBreite(page);
   const [kopie] = await Promise.all([
     page.waitForEvent('download'),
-    abschnitt.getByRole('link', { name: 'Ausgefüllt speichern' }).click(),
+    page.getByRole('link', { name: 'Ausgefüllt speichern' }).click(),
   ]);
   expect(kopie.suggestedFilename()).toMatch(/ ausgefüllt\.pdf$/);
   const inhalt = await readFile(await kopie.path());
   expect(inhalt.subarray(0, 5).toString()).toBe('%PDF-');
   expect(inhalt.equals(original)).toBe(false);
-  const nummer = /\/dokumente\/(\d+)/.exec(page.url())![1];
-  const danach = await page.request.get(`/api/dokumente/${nummer}/datei`);
-  expect((await danach.body()).equals(original)).toBe(true);
 
   await page.goto('/assistent');
   await page.locator('textarea').fill(`Fülle Dokument ${nummer} aus`);
   await page.locator('main form button').last().click();
-  await expect(page.locator('ol p.text').last()).toContainText(
-    '1 Feld habe ich mit deinen Angaben ausgefüllt.',
-  );
+  await expect(page.locator('ol p.text').last()).toContainText('4 Felder habe ich');
+  await page
+    .locator('textarea')
+    .fill(`Trag die IBAN DE02120300000000202051 in Dokument ${nummer} ein`);
+  await page.locator('main form button').last().click();
+  await page.getByRole('button', { name: 'Ausführen' }).last().click();
+  await expect(page.getByRole('button', { name: 'Rückgängig' }).last()).toBeVisible();
+  await passtInDieBreite(page);
+
+  await page.goto('/ueberblick/formulare');
+  await page.getByRole('link', { name: `Antrag ${kennung}` }).click();
+  await expect(feld('IBAN').locator('.wert')).toHaveText('DE02 1203 0000 0000 2020 51');
+  await page.getByRole('button', { name: 'Ablegen und als erledigt markieren' }).click();
+  await expect(page.getByText('Das Formular ist erledigt. Die ausgefüllte')).toBeFocused();
+  await expect(page.locator('app-fassungsliste li')).toHaveCount(1);
+  await passtInDieBreite(page);
+  const [fassung] = await Promise.all([
+    page.waitForEvent('download'),
+    page.locator('app-fassungsliste a').click(),
+  ]);
+  expect((await readFile(await fassung.path())).subarray(0, 5).toString()).toBe('%PDF-');
+  const danach = await page.request.get(`/api/dokumente/${nummer}/datei`);
+  expect((await danach.body()).equals(original)).toBe(true);
+
+  await page.getByRole('link', { name: 'Zum Dokument' }).click();
+  await expect(abschnitt).toContainText('Erledigt von');
+  await expect(page.getByText('Ausgefüllte Fassung', { exact: true })).toBeVisible();
   await passtInDieBreite(page);
 });

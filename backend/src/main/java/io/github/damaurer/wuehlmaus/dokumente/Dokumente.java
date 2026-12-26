@@ -61,7 +61,7 @@ public class Dokumente {
 
     /** Der Ort der Datei. Eigene Ablage vor Bestand, Duplikate zuletzt, wie {@link Originale#zu}. */
     private static final String PFAD = """
-            (select f.pfad from datei f where f.dokument_id = d.id and f.vermisst_seit is null
+            (select f.pfad from datei f where f.dokument_id = d.id and f.vermisst_seit is null and f.fassung_am is null
               order by f.duplikat, f.ablage_id is null, f.id limit 1)
             """;
 
@@ -149,6 +149,7 @@ public class Dokumente {
      * @param duplikat denselben Inhalt gab es schon, als diese Datei ankam
      * @param vermisstSeit fehlt, solange die Datei an ihrem Platz ist
      * @param quelle Name des überwachten Ordners, in dem sie liegt, sonst fehlt er
+     * @param ausgefuellt eine der {@link Fassungen}, nicht das Original
      */
     public record Dateiort(
             String pfad,
@@ -156,7 +157,8 @@ public class Dokumente {
             boolean duplikat,
             long groesse,
             @Nullable Instant vermisstSeit,
-            @Nullable String quelle) {}
+            @Nullable String quelle,
+            boolean ausgefuellt) {}
 
     /**
      * @param name wie die Quelle heißt. Bei Bestand, Eingang und Hochgeladenem steht das schon in der Art. Die Adresse eines
@@ -192,7 +194,7 @@ public class Dokumente {
      * @param einordnung fehlt, solange es keine gibt
      * @param unlesbar das Lesen ergab keinen Text
      * @param loeschbar ob die Person es in den Papierkorb legen darf
-     * @param dateien alle mit demselben Inhalt, die für {@link Dokument#pfad} maßgebliche zuerst
+     * @param dateien alle mit demselben Inhalt, die für {@link Dokument#pfad} maßgebliche zuerst, danach ausgefüllte
      * @param eingaenge der erste zuerst, mehrere, wenn derselbe Inhalt öfter kam
      * @param bewegungen die neueste zuerst
      * @param vermutlichDasselbe andere Dokumente, deren Inhalt fast gleich ist
@@ -305,10 +307,11 @@ public class Dokumente {
                 .orElse(null);
         List<Dateiort> dateien = jdbc.sql("""
                         select f.pfad, f.ablage_id is not null as eigene, f.duplikat, f.groesse, f.vermisst_seit,
-                               case when q.art = 'ordner' then q.name end as quelle
+                               case when q.art = 'ordner' then q.name end as quelle,
+                               f.fassung_am is not null as ausgefuellt
                           from datei f left join quelle q on q.id = f.quelle_id
                          where f.dokument_id = ?
-                         order by f.vermisst_seit is not null, f.duplikat, f.ablage_id is null, f.id
+                         order by ausgefuellt, f.vermisst_seit is not null, f.duplikat, f.ablage_id is null, f.id
                         """)
                 .param(dokument.id())
                 .query((satz, zeile) -> new Dateiort(
@@ -317,7 +320,8 @@ public class Dokumente {
                         satz.getBoolean("duplikat"),
                         satz.getLong("groesse"),
                         zeitpunkt(satz, "vermisst_seit"),
-                        satz.getString("quelle")))
+                        satz.getString("quelle"),
+                        satz.getBoolean("ausgefuellt")))
                 .list();
         List<Eingang> eingaenge = jdbc.sql("""
                         select q.art, case when q.art <> 'postfach' or q.person_id = ? then q.name end as name,
@@ -396,7 +400,7 @@ public class Dokumente {
                                                   where o.datei_id = f.id and o.zustand = 'geplant') as ruecknehmbar
                           from dateibewegung b join datei f on f.id = b.datei_id join dokument d on d.id = f.dokument_id
                           left join person p on p.id = b.person_id
-                         where d.id = :dokument and
+                         where d.id = :dokument and f.fassung_am is null and
                         """ + SICHTBAR + " order by am desc, b.id desc")
                 .param("offen", Ordnerschema.OFFEN + "/")
                 .param("beschraenkt", Ordnerschema.BESCHRAENKT + "/")

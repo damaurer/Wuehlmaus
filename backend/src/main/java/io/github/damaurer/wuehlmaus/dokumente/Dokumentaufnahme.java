@@ -23,7 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
  * Macht aus Dateien Dokumente. Nur mit {@code Zugriff.alsDienst}.
  *
  * <p>Derselbe Inhalt ist dasselbe Dokument, egal wie oft und wo er liegt. Alle Dateien eines Dokuments
- * haben deshalb dieselbe Prüfsumme.
+ * haben deshalb dieselbe Prüfsumme, bis auf ausgefüllte {@link Fassungen}.
  */
 @Component
 public class Dokumentaufnahme {
@@ -360,7 +360,8 @@ public class Dokumentaufnahme {
     Optional<UUID> mitInhalt(String sha256) {
         return jdbc.sql("""
                         select f.dokument_id from datei f join dokument d on d.id = f.dokument_id
-                         where f.sha256 = decode(?, 'hex') and d.geloescht_am is null order by f.id limit 1
+                         where f.sha256 = decode(?, 'hex') and d.geloescht_am is null and f.fassung_am is null
+                         order by f.id limit 1
                         """).param(sha256).query(UUID.class).optional();
     }
 
@@ -373,7 +374,7 @@ public class Dokumentaufnahme {
         boolean anderswo = jdbc.sql("""
                         select exists (select from dokument where id = :dokument and geloescht_am is not null)
                             or exists (select from datei
-                                        where dokument_id = :dokument and vermisst_seit is null
+                                        where dokument_id = :dokument and vermisst_seit is null and fassung_am is null
                                           and not (quelle_id is not distinct from cast(:quelle as uuid) and pfad = :pfad))
                         """)
                 .param("dokument", dokument)
@@ -383,7 +384,7 @@ public class Dokumentaufnahme {
                 .single();
         if (!anderswo) {
             jdbc.sql("""
-                            delete from datei where dokument_id = :dokument and vermisst_seit is not null
+                            delete from datei where dokument_id = :dokument and vermisst_seit is not null and fassung_am is null
                                and not (quelle_id is not distinct from cast(:quelle as uuid) and pfad = :pfad)
                             """)
                     .param("dokument", dokument)

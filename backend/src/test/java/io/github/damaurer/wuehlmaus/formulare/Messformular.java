@@ -26,7 +26,7 @@ record Messformular(List<Formularfeld> felder, String text, Map<Integer, Formula
         while (feld.find()) {
             int nr = felder.size() + 1;
             String beschriftung = feld.group(1);
-            felder.add(new Formularfeld(nr, 1, Feldart.TEXT, beschriftung, null, null));
+            felder.add(new Formularfeld(nr, 1, Feldart.TEXT, beschriftung, null, null, List.of(), false, null));
             if (feld.group(2) != null && !feld.group(2).isEmpty()) {
                 angaben.put(nr, Formularangabe.valueOf(feld.group(2)));
             }

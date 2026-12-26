@@ -5,8 +5,12 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
+import org.apache.pdfbox.cos.COSDictionary;
 import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -19,9 +23,14 @@ import org.apache.pdfbox.pdmodel.font.PDFont;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts.FontName;
 import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceDictionary;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceEntry;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceStream;
 import org.apache.pdfbox.pdmodel.interactive.form.PDAcroForm;
 import org.apache.pdfbox.pdmodel.interactive.form.PDCheckBox;
 import org.apache.pdfbox.pdmodel.interactive.form.PDComboBox;
+import org.apache.pdfbox.pdmodel.interactive.form.PDListBox;
+import org.apache.pdfbox.pdmodel.interactive.form.PDRadioButton;
 import org.apache.pdfbox.pdmodel.interactive.form.PDSignatureField;
 import org.apache.pdfbox.pdmodel.interactive.form.PDTerminalField;
 import org.apache.pdfbox.pdmodel.interactive.form.PDTextField;
@@ -84,6 +93,7 @@ public final class Testformulare {
                 schreibe(stift, "Ich beziehe bereits Leistungen.", 70, 438);
                 PDComboBox auswahl = new PDComboBox(formular);
                 auswahl.setPartialName("Familienstand");
+                auswahl.setOptions(List.of("l", "v", "g"), List.of("ledig", "verheiratet", "geschieden"));
                 setze(formular, blatt, auswahl, 340, 435, 120, 16);
                 PDSignatureField unterschrift = new PDSignatureField(formular);
                 unterschrift.setPartialName("Signature1");
@@ -99,6 +109,65 @@ public final class Testformulare {
             pdf.save(fertig);
             return fertig.toByteArray();
         }
+    }
+
+    /**
+     * Kästchen, bei denen nur eines gilt, eines mit und eines ohne eigenes Aussehen, eine Liste und ein Feld mit mehreren
+     * Zeilen. Angekreuzt ist „ja“, gewählt „Bus“.
+     */
+    static byte[] wahl() throws IOException {
+        try (PDDocument pdf = new PDDocument()) {
+            PDPage blatt = new PDPage(PDRectangle.A4);
+            pdf.addPage(blatt);
+            PDAcroForm formular = formular(pdf);
+            try (PDPageContentStream stift = new PDPageContentStream(pdf, blatt)) {
+                schreibe(stift, "Haustiere:", 50, 700);
+                schreibe(stift, "ja", 170, 700);
+                schreibe(stift, "nein", 270, 700);
+                PDRadioButton kreise = new PDRadioButton(formular);
+                kreise.setPartialName("Haustiere");
+                List<PDAnnotationWidget> kaesten = new ArrayList<>();
+                for (int i = 0; i < 2; i++) {
+                    PDAnnotationWidget kasten = new PDAnnotationWidget();
+                    kasten.setRectangle(new PDRectangle(150 + 100 * i, 697, 12, 12));
+                    kasten.setPage(blatt);
+                    kasten.setAppearance(aussehen(pdf, "" + i));
+                    kasten.setAppearanceState(i == 0 ? "0" : "Off");
+                    blatt.getAnnotations().add(kasten);
+                    kaesten.add(kasten);
+                }
+                kreise.setWidgets(kaesten);
+                formular.getFields().add(kreise);
+                PDCheckBox kaestchen = new PDCheckBox(formular);
+                kaestchen.setPartialName("Kontrollkästchen1");
+                kaestchen.getWidgets().getFirst().setAppearance(aussehen(pdf, "Ein"));
+                setze(formular, blatt, kaestchen, 50, 650, 12, 12);
+                schreibe(stift, "Ich stimme zu.", 70, 653);
+                schreibe(stift, "Anfahrt mit", 50, 610);
+                PDListBox liste = new PDListBox(formular);
+                liste.setPartialName("Liste1");
+                liste.setOptions(List.of("Bus", "Auto"));
+                setze(formular, blatt, liste, 150, 590, 100, 36);
+                liste.setValue("Bus");
+                schreibe(stift, "Begründung:", 50, 540);
+                text(formular, blatt, "Text1", null, 150, 535, 200).setMultiline(true);
+            }
+            var fertig = new ByteArrayOutputStream();
+            pdf.save(fertig);
+            return fertig.toByteArray();
+        }
+    }
+
+    private static PDAppearanceDictionary aussehen(PDDocument pdf, String an) {
+        COSDictionary arten = new COSDictionary();
+        for (String art : List.of(an, "Off")) {
+            PDAppearanceStream bild = new PDAppearanceStream(pdf);
+            bild.setBBox(new PDRectangle(12, 12));
+            arten.setItem(COSName.getPDFName(art), bild);
+        }
+        PDAppearanceDictionary aussehen = new PDAppearanceDictionary();
+        aussehen.setNormalAppearance(new PDAppearanceEntry(arten));
+        return aussehen;
     }
 
     /** Je Zeile eine Beschriftung und ein Feld daneben. */
@@ -119,6 +188,10 @@ public final class Testformulare {
             pdf.save(fertig);
             return fertig.toByteArray();
         }
+    }
+
+    public static Path zeilenAls(Path ordner, String name, String... beschriftungen) throws IOException {
+        return Files.write(ordner.resolve(name), zeilen(beschriftungen));
     }
 
     private static PDAcroForm formular(PDDocument pdf) {
@@ -179,9 +252,16 @@ public final class Testformulare {
                 + absatz(lauf("Bemerkung ") + formularfeld("Text2", null))
                 + "<w:sdt><w:sdtPr><w:alias w:val=\"IBAN\"/><w:showingPlcHdr/>"
                 + "<w:dataBinding w:xpath=\"/a\" w:storeItemID=\"{0}\"/><w:text/></w:sdtPr><w:sdtContent>"
-                + absatz(lauf("Klicken oder tippen Sie hier, um Text einzugeben.")) + "</w:sdtContent></w:sdt>";
+                + absatz(lauf("Klicken oder tippen Sie hier, um Text einzugeben.")) + "</w:sdtContent></w:sdt>"
+                + absatz(lauf("Familienstand: ")
+                        + steuerelement(
+                                "<w:dropDownList><w:listItem w:displayText=\"ledig\" w:value=\"1\"/>"
+                                        + "<w:listItem w:displayText=\"verheiratet\" w:value=\"2\"/></w:dropDownList>",
+                                ""));
         Path datei = ordner.resolve("vorlage.dotx");
         try (ZipOutputStream ziel = new ZipOutputStream(Files.newOutputStream(datei))) {
+            // Sonst wären zwei davon dasselbe Dokument.
+            ziel.setComment(UUID.randomUUID().toString());
             lege(ziel, "[Content_Types].xml", """
                     <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">\
                     <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>\

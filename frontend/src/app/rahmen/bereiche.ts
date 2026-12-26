@@ -68,6 +68,12 @@ export const BEREICHE: readonly Bereich[] = [
         title: 'dokument.dokument' satisfies Schluessel,
         loadComponent: () => import('../dokumente/dokument').then((m) => m.Dokumentseite),
       },
+      {
+        path: ':nummer/formular',
+        title: 'formular.pruefen.titel' satisfies Schluessel,
+        loadComponent: () =>
+          import('../dokumente/formular-pruefung').then((m) => m.FormularPruefung),
+      },
     ],
   },
   { adresse: 'erfassen', name: 'bereich.erfassen', menue: false, leiste: true },
@@ -106,6 +112,11 @@ export const BEREICHE: readonly Bereich[] = [
         path: 'fristen',
         title: 'frist.titel' satisfies Schluessel,
         loadComponent: () => import('../ueberblick/fristen').then((m) => m.Fristen),
+      },
+      {
+        path: 'formulare',
+        title: 'formulare.titel' satisfies Schluessel,
+        loadComponent: () => import('../ueberblick/formulare').then((m) => m.Formulare),
       },
       {
         path: 'rechnungen',

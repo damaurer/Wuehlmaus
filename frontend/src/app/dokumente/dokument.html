@@ -133,6 +133,9 @@
                             )
                       }}
                     </p>
+                    @if (datei.ausgefuellt) {
+                      <p class="neben">{{ t('dokument.ausgefuellt') }}</p>
+                    }
                     @if (datei.duplikat) {
                       <p class="neben">{{ t('dokument.duplikat') }}</p>
                     }

@@ -139,7 +139,7 @@ class PapierkorbTest {
                         "nachricht",
                         "protokoll",
                         "versandkarte");
-        assertThat(dateienMit(marke)).hasSize(3);
+        assertThat(dateienMit(marke)).hasSize(4);
         List<String> vorher = tabellenMit(bleibt.toString());
 
         rufe(erika, delete("/api/dokumente/" + nummer), null, 204);
@@ -492,12 +492,25 @@ class PapierkorbTest {
                 """, erika, titel, dokument);
         aendere("insert into erwartung (dokument_id, wunsch, rhythmus) values (?, 'erinnern', 'monat')", dokument);
         aendere("""
-                insert into formular (dokument_id, sha256, gesperrt, unvollstaendig, text, zugeordnet)
-                values (?, sha256('x'), false, false, ?, true)
+                insert into formular (dokument_id, sha256, gesperrt, unvollstaendig, text, zugeordnet, zugeordnet_am)
+                values (?, sha256('x'), false, false, ?, true, now())
                 """, dokument, titel);
         aendere("""
                 insert into formularfeld (dokument_id, nr, seite, art, beschriftung) values (?, 1, 1, 'text', ?)
                 """, dokument, titel);
+        aendere("""
+                insert into formulareintrag (dokument_id, person_id, sha256, nr, wert) values (?, ?, sha256('x'), 1, ?)
+                """, dokument, erika, titel);
+        aendere("""
+                insert into formular_erledigt (dokument_id, sha256, person_id) values (?, sha256('x'), ?)
+                """, dokument, erika);
+        String fassung = "Archiv/" + titel + " ausgefüllt.pdf";
+        Files.createDirectories(ablage.resolve("Archiv"));
+        Files.writeString(ablage.resolve(fassung), titel);
+        aendere("""
+                insert into datei (dokument_id, ablage_id, pfad, sha256, groesse, mime, fassung_am, fassung_von)
+                select ?, id, ?, sha256(convert_to(?, 'UTF8')), 1, 'application/pdf', now(), ? from ablage
+                """, dokument, fassung, titel, erika);
         aendere("insert into frist_erledigt (dokument_id, art, gelesen) values (?, 'sonstige', ?)", dokument, titel);
         aendere("""
                 insert into original (dokument_id, zustand, entliehen_an, entliehen_seit)
@@ -654,7 +667,7 @@ class PapierkorbTest {
     }
 
     private String pfad(UUID dokument) {
-        return Zugriff.alsDienst(() -> jdbc.sql("select pfad from datei where dokument_id = ?")
+        return Zugriff.alsDienst(() -> jdbc.sql("select pfad from datei where dokument_id = ? and fassung_am is null")
                 .param(dokument)
                 .query(String.class)
                 .single());

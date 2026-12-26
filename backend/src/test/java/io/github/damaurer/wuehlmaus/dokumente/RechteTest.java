@@ -54,6 +54,9 @@ class RechteTest {
     static final Set<String> OHNE_DOKUMENTE = Set.of(
             // Hier liegt noch keines, siehe PapierkorbTest.
             "GET /api/papierkorb",
+            // Die gibt es nur mit einer Ablage, siehe FormulareTest.
+            "GET /api/dokumente/{nummer}/formular/fassungen/{id}",
+            "DELETE /api/dokumente/{nummer}/formular/fassungen/{id}",
             "GET /api/zustand",
             "GET /api/anmeldung",
             "POST /api/anmeldung",
@@ -460,6 +463,23 @@ class RechteTest {
                             "GET /api/dokumente/{nummer}/formular/datei",
                             List.of(geheim ->
                                     get("/api/dokumente/" + geheim.nummer() + "/formular/datei?trotzdem=true"))),
+                    Map.entry("GET /api/formulare", List.of(geheim -> get("/api/formulare?alle=true"))),
+                    Map.entry(
+                            "PUT /api/dokumente/{nummer}/formular",
+                            List.of(geheim -> put("/api/dokumente/" + geheim.nummer() + "/formular")
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"erledigt\": false, \"fassung\": false, \"trotzdem\": true}")
+                                    .with(csrf()))),
+                    Map.entry(
+                            "PUT /api/dokumente/{nummer}/formular/felder/{nr}",
+                            List.of(geheim -> put("/api/dokumente/" + geheim.nummer() + "/formular/felder/1")
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"wert\": \"x\"}")
+                                    .with(csrf()))),
+                    Map.entry(
+                            "GET /api/dokumente/{nummer}/formular/seiten/{nr}/bild",
+                            List.of(geheim -> get(
+                                    "/api/dokumente/" + geheim.nummer() + "/formular/seiten/1/bild?trotzdem=true"))),
                     Map.entry(
                             "GET /api/dokumente/{nummer}/kontoexport",
                             List.of(geheim -> get("/api/dokumente/" + geheim.nummer() + "/kontoexport"))),
@@ -874,12 +894,20 @@ class RechteTest {
         daten.aendere(
                 "insert into erwartung (dokument_id, wunsch, rhythmus) values (?, 'erinnern', 'monat')", dokument);
         daten.aendere("""
-                insert into formular (dokument_id, sha256, gesperrt, unvollstaendig, text, zugeordnet)
-                values (?, sha256('x'), false, false, ?, true)
+                insert into formular (dokument_id, sha256, gesperrt, unvollstaendig, text, zugeordnet, zugeordnet_am)
+                values (?, sha256('x'), false, false, ?, true, now())
                 """, dokument, INHALT);
         daten.aendere("""
                 insert into formularfeld (dokument_id, nr, seite, art, beschriftung) values (?, 1, 1, 'text', ?)
                 """, dokument, INHALT);
+        daten.aendere(
+                "insert into formulareintrag (dokument_id, person_id, sha256, nr, wert) values (?, ?, sha256('x'), 1, 'y')",
+                dokument,
+                besitzerin);
+        // Zu einer anderen Datei, sonst wäre das Formular nicht mehr offen.
+        daten.aendere("""
+                insert into formular_erledigt (dokument_id, sha256, person_id) values (?, sha256('y'), ?)
+                """, dokument, besitzerin);
         daten.aendere("""
                 insert into kontoexport (dokument_id, art, konto, kopf, zeilen)
                 values (?, 'csv', '', ?::text, jsonb_build_array(jsonb_build_array(?::text, 'Betrag'),

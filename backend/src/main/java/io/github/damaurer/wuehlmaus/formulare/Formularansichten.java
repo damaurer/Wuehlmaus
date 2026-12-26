@@ -3,16 +3,21 @@ package io.github.damaurer.wuehlmaus.formulare;
 import io.github.damaurer.wuehlmaus.api.NichtGefunden;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Dokument;
+import io.github.damaurer.wuehlmaus.dokumente.Fassungen;
+import io.github.damaurer.wuehlmaus.dokumente.Fassungen.Fassung;
 import io.github.damaurer.wuehlmaus.dokumente.Verantwortliche;
-import io.github.damaurer.wuehlmaus.dokumente.Vorfilter;
 import io.github.damaurer.wuehlmaus.fakten.Fristen;
 import io.github.damaurer.wuehlmaus.formulare.Formulare.Formular;
+import io.github.damaurer.wuehlmaus.formulare.Formularerledigung.Fertigmeldung;
 import io.github.damaurer.wuehlmaus.formulare.Formularwerte.Ergebnis;
 import io.github.damaurer.wuehlmaus.formulare.Formularwerte.Formularwert;
 import io.github.damaurer.wuehlmaus.formulare.Formularwerte.Leergrund;
+import io.github.damaurer.wuehlmaus.formulare.Formularwerte.Wertquelle;
+import io.github.damaurer.wuehlmaus.formulare.Formularwerte.Wertwahl;
 import io.github.damaurer.wuehlmaus.modelle.Llm;
 import io.github.damaurer.wuehlmaus.texte.Formulardateien;
 import io.github.damaurer.wuehlmaus.texte.Formulardateien.Kopie;
+import io.github.damaurer.wuehlmaus.texte.Formularinhalt;
 import io.github.damaurer.wuehlmaus.texte.Formularinhalt.Feldart;
 import io.github.damaurer.wuehlmaus.texte.Formularinhalt.Feldeintrag;
 import io.github.damaurer.wuehlmaus.texte.Formularinhalt.Formularfeld;
@@ -25,8 +30,9 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
- * Ein Formular mit den Angaben der Person, die es gerade ansieht. Gespeichert werden die Werte nirgends. So stimmen sie
- * auch nach einer Änderung noch, und niemand sieht die eines anderen.
+ * Ein Formular mit den Angaben der Person, die es gerade ansieht. Was die App vorschlägt, speichert sie nirgends. So stimmt
+ * es auch nach einer Änderung noch, und niemand sieht die Angaben eines anderen. Was die Person selbst einträgt, geht immer
+ * vor, siehe {@link Formulareintraege}.
  */
 @Component
 public class Formularansichten {
@@ -42,17 +48,30 @@ public class Formularansichten {
     }
 
     /**
-     * Ein Feld, das im Original leer ist.
-     *
-     * @param wert was in der gefüllten Kopie steht
+     * @param seite beginnt bei 1
+     * @param wert was in der gefüllten Kopie steht. Bei einem angekreuzten Kästchen {@link Formularinhalt#ANGEKREUZT}
      * @param grund warum dort nichts steht. Fehlt, wenn es einen Wert gibt
+     * @param geaendert die Person hat es selbst geändert, auch wenn es jetzt leer ist
+     * @param vorschlag was dort ohne ihre Änderung stünde. Fehlt, wenn sie nichts geändert hat oder es leer wäre
+     * @param andere was sonst noch in Frage kommt, etwa frühere Werte
+     * @param optionen nur bei {@link Feldart#AUSWAHL}
+     * @param laenge so viele Zeichen passen hinein
+     * @param lage links, oben, rechts, unten in Zehntausendsteln der Seite. Fehlt bei Word
      */
     record Feldansicht(
             int nr,
+            int seite,
             Feldart art,
             String beschriftung,
             @Nullable Formularwert wert,
-            @Nullable Leergrund grund) {}
+            @Nullable Leergrund grund,
+            boolean geaendert,
+            @Nullable Formularwert vorschlag,
+            List<Wertwahl> andere,
+            List<String> optionen,
+            boolean mehrzeilig,
+            @Nullable Integer laenge,
+            @Nullable List<Integer> lage) {}
 
     /**
      * @param llmFehlt nur solange es wartet: Ohne LLM geht es nicht weiter
@@ -60,6 +79,9 @@ public class Formularansichten {
      * @param betroffene Namen. Leer, wenn es alle angeht
      * @param frist bis dahin will der Absender eine Antwort
      * @param unvollstaendig es gibt noch mehr Felder
+     * @param stand ändert sich mit jedem Wert. Damit lädt die Oberfläche die Bilder der gefüllten Seiten neu
+     * @param erledigt fehlt, solange es offen ist
+     * @param fassungen ausgefüllte Dateien, die schon beim Original liegen, die neueste zuerst
      */
     public record Formularansicht(
             Formularlage lage,
@@ -68,10 +90,24 @@ public class Formularansichten {
             List<String> betroffene,
             @Nullable LocalDate frist,
             boolean unvollstaendig,
-            List<Feldansicht> felder) {
+            List<Feldansicht> felder,
+            String stand,
+            @Nullable Fertigmeldung erledigt,
+            List<Fassung> fassungen) {
 
+        /** So viele Felder waren leer und sind es nicht mehr. */
         public long gefuellt() {
-            return felder.stream().filter(feld -> feld.wert() != null).count();
+            return felder.stream()
+                    .filter(feld -> feld.wert() != null && feld.wert().quelle() != Wertquelle.ORIGINAL)
+                    .count();
+        }
+
+        public long leer() {
+            return felder.stream().filter(feld -> feld.wert() == null).count();
+        }
+
+        public boolean istErledigt() {
+            return erledigt != null;
         }
     }
 
@@ -82,6 +118,9 @@ public class Formularansichten {
     private final Formulardateien dateien;
     private final Fristen fristen;
     private final Llm llm;
+    private final Formulareintraege eintraege;
+    private final Formularerledigung erledigung;
+    private final Fassungen fassungen;
 
     Formularansichten(
             Dokumente dokumente,
@@ -90,7 +129,13 @@ public class Formularansichten {
             Formularwerte werte,
             Formulardateien dateien,
             Fristen fristen,
-            Llm llm) {
+            Llm llm,
+            Formulareintraege eintraege,
+            Formularerledigung erledigung,
+            Fassungen fassungen) {
+        this.eintraege = eintraege;
+        this.erledigung = erledigung;
+        this.fassungen = fassungen;
         this.dokumente = dokumente;
         this.verantwortliche = verantwortliche;
         this.formulare = formulare;
@@ -109,12 +154,15 @@ public class Formularansichten {
         Dokument dokument = dokumente.finde(ich, nummer);
         Formular formular = formulare.zu(dokument.id()).orElse(null);
         if (formular == null) {
-            return new Formularansicht(Formularlage.KEINES, false, false, List.of(), null, false, List.of());
+            return new Formularansicht(
+                    Formularlage.KEINES, false, false, List.of(), null, false, List.of(), "", null, List.of());
         }
         Formularlage lage = formular.inhalt().gesperrt()
                 ? Formularlage.GESPERRT
                 : formular.zugeordnet() ? Formularlage.BEREIT : Formularlage.WARTET;
         boolean fuerMich = betrifft(ich, dokument);
+        List<Feldansicht> felder =
+                lage == Formularlage.BEREIT && (fuerMich || trotzdem) ? felder(ich, dokument, formular) : List.of();
         return new Formularansicht(
                 lage,
                 lage == Formularlage.WARTET && !llm.bereit(),
@@ -122,46 +170,109 @@ public class Formularansichten {
                 dokument.besitzer().isEmpty() ? verantwortliche.fuer(dokument.id()) : dokument.besitzer(),
                 fristen.antwort(ich, nummer).orElse(null),
                 formular.inhalt().unvollstaendig(),
-                lage == Formularlage.BEREIT && (fuerMich || trotzdem) ? felder(ich, dokument, formular) : List.of());
+                felder,
+                Integer.toHexString(eintraege(felder, true).hashCode()),
+                erledigung.zu(dokument.id(), formular.datei().sha256()).orElse(null),
+                fassungen.zu(ich, dokument.id()));
     }
 
-    /** Das Original bleibt, wie es ist. */
-    Kopie datei(UUID ich, long nummer, boolean trotzdem) throws IOException, InterruptedException {
+    /**
+     * Das Original bleibt, wie es ist.
+     *
+     * @param markiert ob Felder, die noch jemand prüfen soll, gelb sind
+     */
+    Kopie datei(UUID ich, long nummer, boolean trotzdem, boolean markiert) throws IOException, InterruptedException {
         Dokument dokument = dokumente.finde(ich, nummer);
-        Formular formular = formulare
+        Formular formular = fuellbares(ich, dokument, trotzdem);
+        return dateien.fuelle(dokument.id(), formular.datei(), eintraege(felder(ich, dokument, formular), markiert));
+    }
+
+    /** Eine Seite davon als JPEG. */
+    byte[] bild(UUID ich, long nummer, int nr, boolean trotzdem, boolean markiert)
+            throws IOException, InterruptedException {
+        Dokument dokument = dokumente.finde(ich, nummer);
+        Formular formular = fuellbares(ich, dokument, trotzdem);
+        return dateien.zeige(dokument.id(), formular.datei(), eintraege(felder(ich, dokument, formular), markiert), nr);
+    }
+
+    private Formular fuellbares(UUID ich, Dokument dokument, boolean trotzdem) {
+        return formulare
                 .zu(dokument.id())
                 .filter(eines -> eines.zugeordnet() && (trotzdem || betrifft(ich, dokument)))
                 .orElseThrow(NichtGefunden::new);
-        List<Feldeintrag> eintraege = felder(ich, dokument, formular).stream()
-                .filter(feld -> feld.wert() != null)
-                .map(feld -> new Feldeintrag(
-                        feld.nr(), feld.wert().wert(), feld.wert().pruefen()))
-                .toList();
-        return dateien.fuelle(dokument.id(), formular.datei(), eintraege);
     }
 
-    /** Wem das Dokument gehört, sonst wer sich darum kümmert. */
+    /** Was in der Kopie anders ist als im Original. */
+    private static List<Feldeintrag> eintraege(List<Feldansicht> felder, boolean markiert) {
+        return felder.stream()
+                .filter(feld ->
+                        feld.geaendert() || feld.wert() != null && feld.wert().quelle() != Wertquelle.ORIGINAL)
+                .map(feld -> {
+                    Formularwert wert = feld.wert();
+                    return wert == null
+                            ? new Feldeintrag(feld.nr(), "", false)
+                            : new Feldeintrag(
+                                    feld.nr(),
+                                    wert.wert(),
+                                    feld.optionen().indexOf(wert.wert()),
+                                    markiert && wert.pruefen());
+                })
+                .toList();
+    }
+
     private boolean betrifft(UUID ich, Dokument dokument) {
-        Vorfilter vorfilter = dokument.besitzer().isEmpty() ? Vorfilter.FUER_MICH : Vorfilter.von(ich);
-        return !dokumente.finde(ich, List.of(dokument.id()), vorfilter).isEmpty();
+        return !OffeneFormulare.betreffende(dokumente, ich, List.of(dokument.id()))
+                .isEmpty();
     }
 
     private List<Feldansicht> felder(UUID ich, Dokument dokument, Formular formular) {
-        List<Formularfeld> leere = formular.inhalt().felder().stream()
-                .filter(feld -> feld.eingetragen() == null)
+        List<Formularfeld> alle = formular.inhalt().felder();
+        Map<Integer, Ergebnis> ergebnisse = werte.setzeEin(
+                ich,
+                dokument.absender(),
+                alle.stream().filter(feld -> feld.eingetragen() == null).toList(),
+                formular.angaben());
+        Map<Integer, List<Wertwahl>> andere = werte.andere(ich, dokument.absender(), alle, formular.angaben());
+        Map<Integer, String> eigene = eintraege.zu(ich, formular);
+        return alle.stream()
+                .map(feld -> ansicht(
+                        feld,
+                        ergebnisse.get(feld.nr()),
+                        eigene.get(feld.nr()),
+                        andere.getOrDefault(feld.nr(), List.of())))
                 .toList();
-        Map<Integer, Ergebnis> ergebnisse = werte.setzeEin(ich, dokument.absender(), leere, formular.angaben());
-        return leere.stream()
-                .map(feld -> {
-                    Ergebnis ergebnis = ergebnisse.get(feld.nr());
-                    return new Feldansicht(
-                            feld.nr(),
-                            feld.art(),
-                            feld.beschriftung().replaceFirst("\\s*:$", ""),
-                            ergebnis == null ? null : ergebnis.wert(),
-                            ergebnis == null ? grund(feld.art()) : ergebnis.grund());
-                })
-                .toList();
+    }
+
+    private static Feldansicht ansicht(
+            Formularfeld feld, @Nullable Ergebnis gefunden, @Nullable String eigener, List<Wertwahl> andere) {
+        Formularwert vorschlag = feld.eingetragen() != null
+                ? Formularwert.ohneZweifel(feld.eingetragen(), Wertquelle.ORIGINAL)
+                : gefunden == null ? null : gefunden.wert();
+        Leergrund grund = vorschlag != null ? null : gefunden == null ? grund(feld.art()) : gefunden.grund();
+        Formularwert wert = vorschlag;
+        boolean geaendert = eigener != null && Formulareintraege.gilt(feld, eigener);
+        if (geaendert) {
+            wert = eigener.isEmpty() ? null : Formularwert.ohneZweifel(eigener, Wertquelle.SELBST);
+            grund = eigener.isEmpty() ? Leergrund.GELEERT : null;
+        }
+        Formularwert steht = wert;
+        return new Feldansicht(
+                feld.nr(),
+                feld.seite(),
+                feld.art(),
+                feld.beschriftung().replaceFirst("\\s*:$", ""),
+                steht,
+                grund,
+                geaendert,
+                geaendert ? vorschlag : null,
+                andere.stream()
+                        .filter(eine -> steht == null || !steht.wert().equals(eine.wert()))
+                        .filter(eine -> vorschlag == null || !vorschlag.wert().equals(eine.wert()))
+                        .toList(),
+                feld.optionen(),
+                feld.mehrzeilig(),
+                feld.laenge(),
+                feld.lage());
     }
 
     private static Leergrund grund(Feldart art) {

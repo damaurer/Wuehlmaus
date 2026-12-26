@@ -99,14 +99,47 @@ public class Formulardateien {
             throws IOException, InterruptedException {
         Text gehtNicht = Text.von("formular.fehler.nichtZuFuellen");
         return sofortarbeit.mit(dokument, gehtNicht, (kopie, original) -> {
-            if (!original.pruefsumme().equals(datei)) {
-                throw new NichtGefunden();
-            }
+            pruefe(original, datei);
             byte[] gefuellt = leseprozesse.fuelleFormular(kopie, original.name(), eintraege);
             if (gefuellt.length == 0) {
                 throw Sofortarbeit.gehtNicht(gehtNicht);
             }
             return new Kopie(ENDUNG.matcher(original.name()).replaceFirst(" ausgefüllt$1"), gefuellt);
         });
+    }
+
+    /**
+     * Eine Seite der gefüllten Kopie als JPEG, genauso gedreht wie beim Original.
+     *
+     * @param nr beginnt bei 1
+     * @throws NichtGefunden wenn es die Seite nicht gibt, das Dokument inzwischen eine andere Datei hat oder es zu dem
+     *     Format keine Bilder gibt
+     */
+    public byte[] zeige(UUID dokument, Pruefsumme datei, List<Feldeintrag> eintraege, int nr)
+            throws IOException, InterruptedException {
+        int drehung = jdbc.sql("""
+                        select drehung from seite s where dokument_id = :dokument and nr = :nr and exists (
+                          select from datei f where f.dokument_id = s.dokument_id and f.mime = 'application/pdf')
+                        """)
+                .param("dokument", dokument)
+                .param("nr", nr)
+                .query(Integer.class)
+                .optional()
+                .orElseThrow(NichtGefunden::new);
+        Text gehtNicht = Text.von("dokument.fehler.seiteNichtZuZeigen");
+        return sofortarbeit.mit(dokument, gehtNicht, (kopie, original) -> {
+            pruefe(original, datei);
+            byte[] jpeg = leseprozesse.zeigeFormular(kopie, original.name(), eintraege, nr, drehung);
+            if (jpeg.length == 0) {
+                throw Sofortarbeit.gehtNicht(gehtNicht);
+            }
+            return jpeg;
+        });
+    }
+
+    private static void pruefe(Original original, Pruefsumme datei) {
+        if (!original.pruefsumme().equals(datei)) {
+            throw new NichtGefunden();
+        }
     }
 }

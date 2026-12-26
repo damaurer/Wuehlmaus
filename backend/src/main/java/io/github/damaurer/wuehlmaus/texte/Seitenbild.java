@@ -75,10 +75,20 @@ final class Seitenbild {
      */
     static byte[] zeigePdf(Path datei, int nr, int drehung) throws IOException {
         try (PDDocument pdf = Loader.loadPDF(datei.toFile(), PdfLeser.speicher())) {
-            PdfLeser.uebernimmFormularfelder(pdf);
-            BufferedImage bild = zeichne(pdf, nr, ANZEIGE_PUNKTE);
-            return jpeg(drehung == 0 ? bild : richteAus(new Aufnahme(bild, false, drehung / 90), ANZEIGE_PUNKTE));
+            return zeigePdf(pdf, nr, drehung);
         }
+    }
+
+    static byte[] zeigePdf(byte[] datei, int nr, int drehung) throws IOException {
+        try (PDDocument pdf = Loader.loadPDF(datei)) {
+            return zeigePdf(pdf, nr, drehung);
+        }
+    }
+
+    private static byte[] zeigePdf(PDDocument pdf, int nr, int drehung) throws IOException {
+        PdfLeser.uebernimmFormularfelder(pdf);
+        BufferedImage bild = zeichne(pdf, nr, ANZEIGE_PUNKTE);
+        return jpeg(drehung == 0 ? bild : richteAus(new Aufnahme(bild, false, drehung / 90), ANZEIGE_PUNKTE));
     }
 
     /** Wie {@link #zeigePdf}, für Dateien, die selbst ein Bild sind. */

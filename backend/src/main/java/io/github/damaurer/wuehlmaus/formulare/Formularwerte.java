@@ -12,18 +12,23 @@ import io.github.damaurer.wuehlmaus.fakten.Faktenauskunft.Pruefstand;
 import io.github.damaurer.wuehlmaus.stammdaten.AktuelleAngaben;
 import io.github.damaurer.wuehlmaus.stammdaten.AktuelleAngaben.AktuelleAngabe;
 import io.github.damaurer.wuehlmaus.stammdaten.AktuelleAngaben.Angabenwert;
+import io.github.damaurer.wuehlmaus.stammdaten.Stammdaten;
 import io.github.damaurer.wuehlmaus.stammdaten.Stammdatenart;
 import io.github.damaurer.wuehlmaus.texte.Formularinhalt.Formularfeld;
+import java.time.LocalDate;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -38,7 +43,11 @@ class Formularwerte {
         KONTO,
         /** Selbst eingetragen oder bestätigt, unter „Meine Angaben“ */
         ANGABE,
-        DOKUMENT
+        DOKUMENT,
+        /** Stand schon im Formular, als es ankam */
+        ORIGINAL,
+        /** Hat die Person in dieses Formular geschrieben */
+        SELBST
     }
 
     /** Warum ein Feld leer bleibt. */
@@ -53,7 +62,9 @@ class Formularwerte {
         /** Der Name des Kontos besteht nicht aus genau zwei Wörtern */
         NAME_UNKLAR,
         /** Länger als das Feld */
-        PASST_NICHT
+        PASST_NICHT,
+        /** Die Person hat es geleert */
+        GELEERT
     }
 
     /**
@@ -71,7 +82,26 @@ class Formularwerte {
         private Formularwert mit(String anderer) {
             return new Formularwert(anderer, quelle, fakt, hinweis, pruefen);
         }
+
+        static Formularwert ohneZweifel(String wert, Wertquelle quelle) {
+            return new Formularwert(wert, quelle, null, null, false);
+        }
     }
+
+    /**
+     * Ein anderer Wert, der in Frage kommt.
+     *
+     * @param seit fehlt, wenn es niemand weiß
+     * @param fakt wo er steht. Nur bei Werten aus Dokumenten
+     */
+    record Wertwahl(
+            String wert,
+            Wertquelle quelle,
+            @Nullable LocalDate seit,
+            @Nullable Faktangabe fakt) {}
+
+    /** So viele andere Werte stehen je Feld zur Wahl. */
+    private static final int WAHL_HOECHSTENS = 5;
 
     /** Genau eines von beiden ist da. */
     record Ergebnis(@Nullable Formularwert wert, @Nullable Leergrund grund) {}
@@ -91,8 +121,10 @@ class Formularwerte {
     private final JdbcClient jdbc;
     private final AktuelleAngaben angaben;
     private final Faktenauskunft fakten;
+    private final Stammdaten stammdaten;
 
-    Formularwerte(JdbcClient jdbc, AktuelleAngaben angaben, Faktenauskunft fakten) {
+    Formularwerte(JdbcClient jdbc, AktuelleAngaben angaben, Faktenauskunft fakten, Stammdaten stammdaten) {
+        this.stammdaten = stammdaten;
         this.jdbc = jdbc;
         this.angaben = angaben;
         this.fakten = fakten;
@@ -127,14 +159,98 @@ class Formularwerte {
             } else if (art == null) {
                 ergebnis = gefunden(nummern.computeIfAbsent(angabe, eine -> nummer(ich, eine, absender)));
             } else {
-                boolean mitHausnummer = !geordnet.subMap(feld.nr(), false, feld.nr() + NAHE_FELDER, true)
-                        .containsValue(HAUSNUMMER);
+                boolean mitHausnummer = mitHausnummer(feld, geordnet);
                 ergebnis = gefunden(bekannte.computeIfAbsent(art, eine -> bekannt(ich, eine))
                         .flatMap(wert -> teil(wert, angabe, mitHausnummer)));
             }
             ergebnisse.put(feld.nr(), passendGemacht(ergebnis, feld));
         }
         return ergebnisse;
+    }
+
+    /**
+     * Was außerdem in Frage kommt, zum Beispiel die frühere Anschrift. Läuft mit {@code Zugriff.alsPerson}.
+     *
+     * @return nur Felder, zu denen es etwas gibt. Darin kann auch der Wert sein, den {@link #setzeEin} nennt
+     */
+    Map<Integer, List<Wertwahl>> andere(
+            UUID ich, @Nullable String absender, List<Formularfeld> felder, Map<Integer, Formularangabe> zuordnung) {
+        TreeMap<Integer, Formularangabe> geordnet = new TreeMap<>(zuordnung);
+        Map<Stammdatenart, List<Wertwahl>> bekannte = new EnumMap<>(Stammdatenart.class);
+        Map<Integer, List<Wertwahl>> ergebnis = new HashMap<>();
+        for (Formularfeld feld : felder) {
+            Formularangabe angabe = zuordnung.get(feld.nr());
+            Stammdatenart art = angabe == null ? null : angabe.art();
+            List<Wertwahl> wahl;
+            if (angabe == KUNDENNUMMER || angabe == VERTRAGSNUMMER) {
+                wahl = nummern(ich, angabe, absender).stream()
+                        .map(Formularwerte::wahl)
+                        .toList();
+            } else if (art != null) {
+                wahl = bekannte.computeIfAbsent(art, eine -> bekannte(ich, eine));
+            } else {
+                continue;
+            }
+            Map<String, Wertwahl> verschiedene = new LinkedHashMap<>();
+            for (Wertwahl eine : wahl) {
+                Formularwert wert = Formularwert.ohneZweifel(eine.wert(), eine.quelle());
+                Optional.ofNullable(einsetzbar(wert, angabe, feld, geordnet).wert())
+                        .ifPresent(passend -> verschiedene.putIfAbsent(
+                                passend.wert(), new Wertwahl(passend.wert(), eine.quelle(), eine.seit(), eine.fakt())));
+            }
+            if (!verschiedene.isEmpty()) {
+                ergebnis.put(
+                        feld.nr(),
+                        verschiedene.values().stream().limit(WAHL_HOECHSTENS).toList());
+            }
+        }
+        return ergebnis;
+    }
+
+    /** Der jüngste, der nicht mehr gilt. */
+    Optional<String> frueherer(UUID ich, Stammdatenart art) {
+        Angabenwert gilt = angaben.zu(ich, art).gilt();
+        return bekannte(ich, art).stream()
+                .map(Wertwahl::wert)
+                .filter(wert -> gilt == null || !wert.equals(gilt.wert()))
+                .findFirst();
+    }
+
+    /** Was von einem Wert in dieses Feld gehört, etwa nur der Ort einer Anschrift. */
+    static Ergebnis einsetzbar(
+            Formularwert wert, Formularangabe angabe, Formularfeld feld, Map<Integer, Formularangabe> zuordnung) {
+        return passendGemacht(gefunden(teil(wert, angabe, mitHausnummer(feld, new TreeMap<>(zuordnung)))), feld);
+    }
+
+    private static boolean mitHausnummer(Formularfeld feld, TreeMap<Integer, Formularangabe> zuordnung) {
+        return !zuordnung
+                .subMap(feld.nr(), false, feld.nr() + NAHE_FELDER, true)
+                .containsValue(HAUSNUMMER);
+    }
+
+    /** Der geltende zuerst, danach die übrigen und was die Person früher angegeben hat. */
+    private List<Wertwahl> bekannte(UUID ich, Stammdatenart art) {
+        AktuelleAngabe angabe = angaben.zu(ich, art);
+        Stream<Wertwahl> geltende = Stream.concat(Stream.ofNullable(angabe.gilt()), angabe.andere().stream())
+                .map(wert -> new Wertwahl(
+                        wert.wert(),
+                        wert.bestaetigt() ? Wertquelle.ANGABE : Wertquelle.DOKUMENT,
+                        wert.seit(),
+                        wert.bestaetigt() || wert.fund() == null
+                                ? null
+                                : wert.fund().angabe()));
+        Stream<Wertwahl> eigene = stammdaten.stand(ich).stream()
+                .filter(stand -> stand.art() == art)
+                .flatMap(stand -> Stream.concat(Stream.ofNullable(stand.aktuell()), stand.fruehere().stream()))
+                .map(eintrag -> new Wertwahl(eintrag.wert(), Wertquelle.ANGABE, eintrag.gueltigAb(), null));
+        return Stream.of(geltende, eigene, angabe.weitere().stream().map(Formularwerte::wahl))
+                .flatMap(Function.identity())
+                .toList();
+    }
+
+    private static Wertwahl wahl(Fund fund) {
+        Faktangabe fakt = fund.angabe();
+        return new Wertwahl(fakt.wert(), Wertquelle.DOKUMENT, fund.dokument().datum(), fakt);
     }
 
     private static Ergebnis gefunden(Optional<Formularwert> wert) {
@@ -176,10 +292,20 @@ class Formularwerte {
     }
 
     private Optional<Formularwert> nummer(UUID ich, Formularangabe angabe, @Nullable String absender) {
-        if (absender == null) {
+        List<Fund> funde = nummern(ich, angabe, absender);
+        if (funde.size() != 1) {
             return Optional.empty();
         }
-        List<Fund> funde = fakten
+        Faktangabe fakt = funde.getFirst().angabe();
+        return Optional.of(
+                new Formularwert(fakt.wert(), Wertquelle.DOKUMENT, fakt, null, fakt.pruefung() == Pruefstand.OFFEN));
+    }
+
+    private List<Fund> nummern(UUID ich, Formularangabe angabe, @Nullable String absender) {
+        if (absender == null) {
+            return List.of();
+        }
+        return fakten
                 .schlageNach(
                         ich,
                         new Gesucht(
@@ -191,12 +317,6 @@ class Formularwerte {
                 .stream()
                 .filter(fund -> absender.equals(fund.dokument().absender()))
                 .toList();
-        if (funde.size() != 1) {
-            return Optional.empty();
-        }
-        Faktangabe fakt = funde.getFirst().angabe();
-        return Optional.of(
-                new Formularwert(fakt.wert(), Wertquelle.DOKUMENT, fakt, null, fakt.pruefung() == Pruefstand.OFFEN));
     }
 
     /** Leer, wenn sich die Anschrift nicht sicher trennen lässt. */

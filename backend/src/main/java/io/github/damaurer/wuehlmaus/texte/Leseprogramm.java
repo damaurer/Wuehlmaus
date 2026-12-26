@@ -34,7 +34,9 @@ final class Leseprogramm {
          * Eine Kopie mit gefüllten Feldern schreiben. Danach kommen Anzahl und Einträge. Antwort: Länge und Datei, Länge
          * 0, wenn es nicht geht
          */
-        FORMULAR_FUELLEN
+        FORMULAR_FUELLEN,
+        /** Dasselbe, aber die Antwort ist eine Seite der Kopie als JPEG. Nur bei PDF, sonst Länge 0 */
+        FORMULAR_ZEIGEN
     }
 
     private Leseprogramm() {}
@@ -72,16 +74,19 @@ final class Leseprogramm {
                     }
                     aus.flush();
                 }
-                case FORMULAR_FUELLEN -> {
-                    int anzahl = ein.readInt();
-                    List<Feldeintrag> eintraege = new ArrayList<>();
-                    for (int i = 0; i < anzahl; i++) {
-                        eintraege.add(new Feldeintrag(ein.readInt(), ein.readUTF(), ein.readBoolean()));
-                    }
-                    antworte(formulare.fuelle(datei, name, eintraege), aus);
-                }
+                case FORMULAR_FUELLEN -> antworte(formulare.fuelle(datei, name, liesEintraege(ein)), aus);
+                case FORMULAR_ZEIGEN -> antworte(formulare.zeige(datei, name, liesEintraege(ein), seite, drehung), aus);
             }
         }
+    }
+
+    private static List<Feldeintrag> liesEintraege(DataInputStream ein) throws IOException {
+        int anzahl = ein.readInt();
+        List<Feldeintrag> eintraege = new ArrayList<>();
+        for (int i = 0; i < anzahl; i++) {
+            eintraege.add(new Feldeintrag(ein.readInt(), ein.readUTF(), ein.readInt(), ein.readBoolean()));
+        }
+        return eintraege;
     }
 
     private static void antworte(byte @Nullable [] inhalt, DataOutputStream aus) throws IOException {

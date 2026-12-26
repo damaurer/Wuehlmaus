@@ -1,0 +1,249 @@
+<app-seite [titel]="titel()" [breit]="true">
+  <a aktionen app-knopf [routerLink]="['/dokumente', nummer()]">{{ t('formular.zumDokument') }}</a>
+  @if (bearbeitbar() && alsBild()) {
+    <button aktionen type="button" app-knopf [disabled]="!!druckseiten()" (click)="drucke()">
+      {{ t('formular.drucken') }}
+    </button>
+  }
+  @if (bearbeitbar()) {
+    <a aktionen app-knopf download [href]="datei()">{{ t('formular.speichern') }}</a>
+  }
+
+  <p #gemeldet class="meldung" role="status" tabindex="-1">
+    {{ druckseiten() ? t('formular.drucken.laedt') : t(meldung()) }}
+  </p>
+  <div role="alert">
+    @if (fehler(); as text) {
+      <p class="hinweis">{{ t(text) }}</p>
+    }
+    @if (formular.error(); as grund) {
+      <p class="hinweis">{{ t(fehlertext(grund)) }}</p>
+    }
+  </div>
+
+  @if (ansicht(); as f) {
+    @if (f.lage === 'KEINES') {
+      <p>{{ t('formular.keines') }}</p>
+    } @else {
+      <div class="spalten">
+        <section class="ansicht" [attr.aria-label]="t('formular.ansicht')">
+          @if (alsBild()) {
+            <div class="leiste">
+              @if (bearbeitbar()) {
+                <div class="gruppe" role="group" [attr.aria-label]="t('formular.ansicht.wahl')">
+                  @for (wahl of ansichten; track wahl.art) {
+                    <button
+                      type="button"
+                      app-knopf
+                      [class.nur-breit]="wahl.art === 'BEIDE'"
+                      [attr.aria-pressed]="gewaehlt() === wahl.art"
+                      (click)="gewaehlt.set(wahl.art)"
+                    >
+                      {{ t(wahl.name) }}
+                    </button>
+                  }
+                </div>
+              }
+              @if (seiten() > 1) {
+                <div class="gruppe">
+                  <button
+                    type="button"
+                    app-knopf
+                    [attr.aria-label]="t('betrachter.vorigeSeite')"
+                    [disabled]="seite() === 1"
+                    (click)="blaettere(-1)"
+                  >
+                    <app-symbol name="zurueck" />
+                  </button>
+                  <span role="status">{{
+                    t('formular.seite', { seite: seite(), seiten: seiten() })
+                  }}</span>
+                  <button
+                    type="button"
+                    app-knopf
+                    [attr.aria-label]="t('betrachter.naechsteSeite')"
+                    [disabled]="seite() === seiten()"
+                    (click)="blaettere(1)"
+                  >
+                    <app-symbol name="weiter" />
+                  </button>
+                </div>
+              }
+              <div class="gruppe">
+                <button
+                  type="button"
+                  app-knopf
+                  [attr.aria-label]="t('betrachter.kleiner')"
+                  [disabled]="stufe() === 0"
+                  (click)="stufe.set(stufe() - 1)"
+                >
+                  <app-symbol name="kleiner" />
+                </button>
+                <button
+                  type="button"
+                  app-knopf
+                  [attr.aria-label]="t('betrachter.groesser')"
+                  [disabled]="stufe() === stufen.length - 1"
+                  (click)="stufe.set(stufe() + 1)"
+                >
+                  <app-symbol name="groesser" />
+                </button>
+              </div>
+            </div>
+            <div class="blaetter">
+              @if (!bearbeitbar() || zeigt('ORIGINAL')) {
+                <app-formular-seitenbild
+                  [adresse]="original()"
+                  [titel]="t('formular.seite.original', { seite: seite() })"
+                  [breite]="stufen[stufe()]"
+                  [markiert]="markiert()"
+                />
+              }
+              @if (bearbeitbar() && zeigt('AUSGEFUELLT')) {
+                <app-formular-seitenbild
+                  [adresse]="entwurf()"
+                  [titel]="t('formular.seite.ausgefuellt', { seite: seite() })"
+                  [breite]="stufen[stufe()]"
+                  [markiert]="markiert()"
+                />
+              }
+            </div>
+          } @else if (seiten()) {
+            @if (bearbeitbar()) {
+              <p class="neben">{{ t('formular.ohneBild') }}</p>
+            }
+            <app-betrachter [nummer]="nummer()" [seiten]="seiten()" [alsBild]="false" />
+          }
+        </section>
+
+        <div class="felder">
+          @if (f.betroffene.length || f.frist) {
+            <p class="zeile">
+              @if (f.betroffene.length) {
+                <span>{{ t('formular.fuer', { namen: texte.aufzaehlung(f.betroffene) }) }}</span>
+              }
+              @if (f.frist; as tag) {
+                <strong>{{ t('formular.frist', { tag: texte.kalendertag(tag) }) }}</strong>
+              }
+            </p>
+          }
+          @if (f.erledigt; as erledigt) {
+            <section>
+              <h2>{{ t('formular.fertig') }}</h2>
+              <p>
+                {{
+                  erledigt.person
+                    ? t('formular.erledigt', {
+                        name: erledigt.person,
+                        tag: texte.kalendertag(erledigt.am),
+                      })
+                    : t('formular.erledigt.ohneName', { tag: texte.kalendertag(erledigt.am) })
+                }}
+              </p>
+              <div class="knoepfe">
+                <button type="button" app-knopf [disabled]="laeuft()" (click)="setze(false, false)">
+                  {{ t('formular.wiederOeffnen') }}
+                </button>
+              </div>
+            </section>
+          } @else if (f.lage === 'GESPERRT') {
+            <p>{{ t('formular.gesperrt') }}</p>
+          } @else if (f.lage === 'WARTET') {
+            <p>{{ t(f.llmFehlt ? 'formular.wartet.ohneLlm' : 'formular.wartet') }}</p>
+          } @else if (!erlaubt()) {
+            <p>
+              {{
+                f.betroffene.length
+                  ? t('formular.betrifft', { namen: texte.aufzaehlung(f.betroffene) })
+                  : t('formular.betrifftAndere')
+              }}
+            </p>
+            <div class="knoepfe">
+              <button type="button" app-knopf (click)="nimmMeine()">
+                {{ t('formular.trotzdem') }}
+              </button>
+            </div>
+          } @else {
+            <section>
+              <h2>{{ t('formular.felder') }}</h2>
+              <p>
+                {{ t('formular.stand', { gefuellt: gefuellte(), alle: f.felder.length }) }}
+              </p>
+              @if (gelbe(); as anzahl) {
+                <p class="hinweis">{{ t('formular.zuPruefen', { anzahl }) }}</p>
+              }
+              @if (f.unvollstaendig) {
+                <p class="hinweis">{{ t('formular.unvollstaendig') }}</p>
+              }
+              @if (ungeprueft().length) {
+                <ul>
+                  @for (fakt of ungeprueft(); track fakt.id) {
+                    <li><app-faktkarte [fakt]="fakt" (veraltet)="formular.reload()" /></li>
+                  }
+                </ul>
+              }
+              @for (gruppe of gruppen(); track gruppe.seite) {
+                @if (gruppen().length > 1) {
+                  <h3>
+                    {{ t('formular.seite', { seite: gruppe.seite, seiten: seiten() || 1 }) }}
+                  </h3>
+                }
+                <ul>
+                  @for (eintrag of gruppe.felder; track eintrag.feld.nr) {
+                    <li>
+                      <app-formular-feld
+                        [nummer]="nummer()"
+                        [feld]="eintrag.feld"
+                        [hinweis]="eintrag.hinweis"
+                        [zeigbar]="alsBild()"
+                        [gezeigt]="gezeigt()?.nr === eintrag.feld.nr"
+                        (bearbeitet)="zeige(eintrag.feld, false)"
+                        (zeigen)="zeige(eintrag.feld, true)"
+                        (geaendert)="formular.reload()"
+                      />
+                    </li>
+                  }
+                </ul>
+              }
+            </section>
+            <section class="fertig">
+              <h2>{{ t('formular.fertig') }}</h2>
+              @if (leere(); as anzahl) {
+                <p>{{ t('formular.fertig.offen', { anzahl }) }}</p>
+              }
+              <p>{{ t('formular.fertig.sichtbar') }}</p>
+              <p class="neben">{{ t('formular.fertig.versand') }}</p>
+              <div class="knoepfe">
+                <button
+                  type="button"
+                  app-knopf
+                  art="haupt"
+                  [disabled]="laeuft()"
+                  (click)="setze(true, true)"
+                >
+                  {{ t('formular.fertig.ablegen') }}
+                </button>
+                <button type="button" app-knopf [disabled]="laeuft()" (click)="setze(true, false)">
+                  {{ t('formular.fertig.nurErledigt') }}
+                </button>
+              </div>
+            </section>
+          }
+          <app-fassungsliste
+            [nummer]="nummer()"
+            [fassungen]="f.fassungen"
+            (geloescht)="geaendert($event)"
+          />
+        </div>
+      </div>
+    }
+  }
+</app-seite>
+
+@if (druckseiten(); as adressen) {
+  <div class="druck" aria-hidden="true">
+    @for (adresse of adressen; track adresse) {
+      <img alt="" [src]="adresse" (load)="seiteGeladen()" (error)="druckGescheitert()" />
+    }
+  </div>
+}

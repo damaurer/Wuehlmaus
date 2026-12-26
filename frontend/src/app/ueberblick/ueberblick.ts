@@ -54,6 +54,15 @@ export class Ueberblick {
     return (this.uebersicht.hasValue() ? this.uebersicht.value().bereiche : []).map(
       ({ art, anzahl }) => {
         switch (art) {
+          case 'FORMULARE':
+            return {
+              name: angabe('formulare.titel'),
+              stand: angabe('ueberblick.formulare', { anzahl }),
+              symbol: 'dokumente',
+              adresse: '/ueberblick/formulare',
+              // Auch diese Liste beginnt mit dem, was die Person selbst betrifft.
+              wer: wer === VERANTWORTLICH ? undefined : wer,
+            };
           case 'RECHNUNGEN':
             return {
               name: angabe('frist.titel.rechnungen'),

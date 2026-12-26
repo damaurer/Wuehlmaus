@@ -875,6 +875,34 @@
           }
         },
         "tags" : [ "formular-controller" ]
+      },
+      "put" : {
+        "operationId" : "setze",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Formularzustand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "formular-controller" ]
       }
     },
     "/api/dokumente/{nummer}/formular/datei" : {
@@ -904,6 +932,158 @@
                 "schema" : {
                   "type" : "string",
                   "format" : "binary"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "formular-controller" ]
+      }
+    },
+    "/api/dokumente/{nummer}/formular/fassungen/{id}" : {
+      "delete" : {
+        "operationId" : "loescheFassung",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "formular-controller" ]
+      },
+      "get" : {
+        "operationId" : "fassung",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/octet-stream" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "formular-controller" ]
+      }
+    },
+    "/api/dokumente/{nummer}/formular/felder/{nr}" : {
+      "put" : {
+        "operationId" : "aendere_7",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "nr",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Feldwert"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "formular-controller" ]
+      }
+    },
+    "/api/dokumente/{nummer}/formular/seiten/{nr}/bild" : {
+      "get" : {
+        "operationId" : "bild_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "nr",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "in" : "query",
+          "name" : "trotzdem",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "in" : "query",
+          "name" : "druck",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "image/jpeg" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
                 }
               }
             },
@@ -1822,6 +2002,52 @@
           }
         },
         "tags" : [ "erwartungen-controller" ]
+      }
+    },
+    "/api/formulare" : {
+      "get" : {
+        "operationId" : "offene",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "alle",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "in" : "query",
+          "name" : "verantwortlich",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "in" : "query",
+          "name" : "besitzer",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/OffenesFormular"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "formular-controller" ]
       }
     },
     "/api/fristen" : {
@@ -5260,7 +5486,7 @@
           },
           "art" : {
             "type" : "string",
-            "enum" : [ "RECHNUNGEN", "VERTRAEGE", "KONTEN", "REGELMAESSIG", "ABHEFTEN" ]
+            "enum" : [ "FORMULARE", "RECHNUNGEN", "VERTRAEGE", "KONTEN", "REGELMAESSIG", "ABHEFTEN" ]
           }
         },
         "required" : [ "anzahl", "art" ]
@@ -5336,6 +5562,9 @@
       "Dateiort" : {
         "type" : "object",
         "properties" : {
+          "ausgefuellt" : {
+            "type" : "boolean"
+          },
           "duplikat" : {
             "type" : "boolean"
           },
@@ -5357,7 +5586,7 @@
             "format" : "date-time"
           }
         },
-        "required" : [ "duplikat", "eigene", "groesse", "pfad" ]
+        "required" : [ "ausgefuellt", "duplikat", "eigene", "groesse", "pfad" ]
       },
       "Dateiweg" : {
         "type" : "object",
@@ -6086,6 +6315,33 @@
         },
         "required" : [ "andererPerson", "angabe", "weiterer" ]
       },
+      "Fassung" : {
+        "type" : "object",
+        "properties" : {
+          "am" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "groesse" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "loeschbar" : {
+            "type" : "boolean"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "person" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "am", "groesse", "id", "loeschbar", "name" ]
+      },
       "Feld" : {
         "type" : "object",
         "properties" : {
@@ -6111,6 +6367,12 @@
       "Feldansicht" : {
         "type" : "object",
         "properties" : {
+          "andere" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Wertwahl"
+            }
+          },
           "art" : {
             "type" : "string",
             "enum" : [ "TEXT", "ANKREUZEN", "AUSWAHL", "UNTERSCHRIFT" ]
@@ -6118,19 +6380,70 @@
           "beschriftung" : {
             "type" : "string"
           },
+          "geaendert" : {
+            "type" : "boolean"
+          },
           "grund" : {
             "type" : "string",
-            "enum" : [ "ENTSCHEIDUNG", "UNTERSCHRIFT", "UNBEKANNT", "FEHLT", "NAME_UNKLAR", "PASST_NICHT" ]
+            "enum" : [ "ENTSCHEIDUNG", "UNTERSCHRIFT", "UNBEKANNT", "FEHLT", "NAME_UNKLAR", "PASST_NICHT", "GELEERT" ]
+          },
+          "laenge" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "lage" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
+          "mehrzeilig" : {
+            "type" : "boolean"
           },
           "nr" : {
             "type" : "integer",
             "format" : "int32"
           },
+          "optionen" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "seite" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "vorschlag" : {
+            "$ref" : "#/components/schemas/Formularwert"
+          },
           "wert" : {
             "$ref" : "#/components/schemas/Formularwert"
           }
         },
-        "required" : [ "art", "beschriftung", "nr" ]
+        "required" : [ "andere", "art", "beschriftung", "geaendert", "mehrzeilig", "nr", "optionen", "seite" ]
+      },
+      "Feldwert" : {
+        "type" : "object",
+        "properties" : {
+          "wert" : {
+            "type" : "string"
+          }
+        }
+      },
+      "Fertigmeldung" : {
+        "type" : "object",
+        "properties" : {
+          "am" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "person" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "am" ]
       },
       "Formularansicht" : {
         "type" : "object",
@@ -6139,6 +6452,15 @@
             "type" : "array",
             "items" : {
               "type" : "string"
+            }
+          },
+          "erledigt" : {
+            "$ref" : "#/components/schemas/Fertigmeldung"
+          },
+          "fassungen" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Fassung"
             }
           },
           "felder" : {
@@ -6154,6 +6476,9 @@
           "fuerMich" : {
             "type" : "boolean"
           },
+          "istErledigt" : {
+            "type" : "boolean"
+          },
           "lage" : {
             "type" : "string",
             "enum" : [ "KEINES", "WARTET", "BEREIT", "GESPERRT" ]
@@ -6161,11 +6486,14 @@
           "llmFehlt" : {
             "type" : "boolean"
           },
+          "stand" : {
+            "type" : "string"
+          },
           "unvollstaendig" : {
             "type" : "boolean"
           }
         },
-        "required" : [ "betroffene", "felder", "fuerMich", "lage", "llmFehlt", "unvollstaendig" ]
+        "required" : [ "betroffene", "fassungen", "felder", "fuerMich", "lage", "llmFehlt", "stand", "unvollstaendig" ]
       },
       "Formularwert" : {
         "type" : "object",
@@ -6181,13 +6509,28 @@
           },
           "quelle" : {
             "type" : "string",
-            "enum" : [ "KONTO", "ANGABE", "DOKUMENT" ]
+            "enum" : [ "KONTO", "ANGABE", "DOKUMENT", "ORIGINAL", "SELBST" ]
           },
           "wert" : {
             "type" : "string"
           }
         },
         "required" : [ "pruefen", "quelle", "wert" ]
+      },
+      "Formularzustand" : {
+        "type" : "object",
+        "properties" : {
+          "erledigt" : {
+            "type" : "boolean"
+          },
+          "fassung" : {
+            "type" : "boolean"
+          },
+          "trotzdem" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "erledigt", "fassung", "trotzdem" ]
       },
       "Fortschritt" : {
         "type" : "object",
@@ -7368,6 +7711,19 @@
           }
         },
         "required" : [ "bisher", "text" ]
+      },
+      "OffenesFormular" : {
+        "type" : "object",
+        "properties" : {
+          "dokument" : {
+            "$ref" : "#/components/schemas/Dokument"
+          },
+          "frist" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        },
+        "required" : [ "dokument" ]
       },
       "Ordnerebene" : {
         "type" : "object",
@@ -9193,6 +9549,26 @@
           }
         },
         "required" : [ "anfang", "ende", "seite" ]
+      },
+      "Wertwahl" : {
+        "type" : "object",
+        "properties" : {
+          "fakt" : {
+            "$ref" : "#/components/schemas/Faktangabe"
+          },
+          "quelle" : {
+            "type" : "string",
+            "enum" : [ "KONTO", "ANGABE", "DOKUMENT", "ORIGINAL", "SELBST" ]
+          },
+          "seit" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "wert" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "quelle", "wert" ]
       },
       "Widerspruch" : {
         "type" : "object",
