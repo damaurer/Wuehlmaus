@@ -609,7 +609,7 @@
     },
     "/api/dokumente/{nummer}/datei" : {
       "get" : {
-        "operationId" : "datei_3",
+        "operationId" : "datei_4",
         "parameters" : [ {
           "in" : "path",
           "name" : "nummer",
@@ -667,7 +667,7 @@
     },
     "/api/dokumente/{nummer}/emails/{id}/datei" : {
       "get" : {
-        "operationId" : "datei_2",
+        "operationId" : "datei_3",
         "parameters" : [ {
           "in" : "path",
           "name" : "nummer",
@@ -907,7 +907,7 @@
     },
     "/api/dokumente/{nummer}/formular/datei" : {
       "get" : {
-        "operationId" : "datei_1",
+        "operationId" : "datei_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "nummer",
@@ -1042,7 +1042,7 @@
     },
     "/api/dokumente/{nummer}/formular/felder/{nr}" : {
       "put" : {
-        "operationId" : "aendere_7",
+        "operationId" : "aendere_8",
         "parameters" : [ {
           "in" : "path",
           "name" : "nummer",
@@ -1144,7 +1144,7 @@
     },
     "/api/dokumente/{nummer}/formular/seiten/{nr}/bild" : {
       "get" : {
-        "operationId" : "bild_2",
+        "operationId" : "bild_3",
         "parameters" : [ {
           "in" : "path",
           "name" : "nummer",
@@ -1196,7 +1196,7 @@
     },
     "/api/dokumente/{nummer}/formular/versand" : {
       "get" : {
-        "operationId" : "vorschlag",
+        "operationId" : "vorschlag_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "nummer",
@@ -1221,7 +1221,7 @@
         "tags" : [ "formularversand-controller" ]
       },
       "post" : {
-        "operationId" : "bereiteVor",
+        "operationId" : "bereiteVor_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "nummer",
@@ -1515,6 +1515,336 @@
           }
         },
         "tags" : [ "dokumente-controller" ]
+      }
+    },
+    "/api/dokumente/{nummer}/schreiben" : {
+      "get" : {
+        "operationId" : "auswahl",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Schreibenauswahl"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "schreiben-controller" ]
+      }
+    },
+    "/api/dokumente/{nummer}/schreiben/{art}" : {
+      "get" : {
+        "operationId" : "schreiben",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "art",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "KUENDIGUNG", "REKLAMATION", "AENDERUNG" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Schreibenansicht"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "schreiben-controller" ]
+      }
+    },
+    "/api/dokumente/{nummer}/schreiben/{art}/ablage" : {
+      "post" : {
+        "operationId" : "legeAb",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "art",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "KUENDIGUNG", "REKLAMATION", "AENDERUNG" ]
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "schreiben-controller" ]
+      }
+    },
+    "/api/dokumente/{nummer}/schreiben/{art}/datei" : {
+      "get" : {
+        "operationId" : "datei_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "art",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "KUENDIGUNG", "REKLAMATION", "AENDERUNG" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/octet-stream" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "schreiben-controller" ]
+      }
+    },
+    "/api/dokumente/{nummer}/schreiben/{art}/felder" : {
+      "delete" : {
+        "operationId" : "beginneNeu",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "art",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "KUENDIGUNG", "REKLAMATION", "AENDERUNG" ]
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "schreiben-controller" ]
+      }
+    },
+    "/api/dokumente/{nummer}/schreiben/{art}/felder/{feld}" : {
+      "put" : {
+        "operationId" : "aendere_7",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "art",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "KUENDIGUNG", "REKLAMATION", "AENDERUNG" ]
+          }
+        }, {
+          "in" : "path",
+          "name" : "feld",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "NAME", "ANSCHRIFT", "EMPFAENGER", "DATUM", "VERTRAGSNUMMER", "KUNDENNUMMER", "RECHNUNGSNUMMER", "TERMIN", "ANLIEGEN", "NEUE_ANSCHRIFT", "NEUE_IBAN", "GUELTIG_AB", "BETREFF", "TEXT", "UNTERSCHRIFT" ]
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Briefeintrag"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "schreiben-controller" ]
+      }
+    },
+    "/api/dokumente/{nummer}/schreiben/{art}/seiten/{nr}/bild" : {
+      "get" : {
+        "operationId" : "bild_2",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "art",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "KUENDIGUNG", "REKLAMATION", "AENDERUNG" ]
+          }
+        }, {
+          "in" : "path",
+          "name" : "nr",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "in" : "query",
+          "name" : "druck",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "image/png" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "schreiben-controller" ]
+      }
+    },
+    "/api/dokumente/{nummer}/schreiben/{art}/versand" : {
+      "get" : {
+        "operationId" : "vorschlag",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "art",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "KUENDIGUNG", "REKLAMATION", "AENDERUNG" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Schreibenversand"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "schreiben-controller" ]
+      },
+      "post" : {
+        "operationId" : "bereiteVor",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "art",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "KUENDIGUNG", "REKLAMATION", "AENDERUNG" ]
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Anschreiben"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Schreibenemail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "schreiben-controller" ]
       }
     },
     "/api/dokumente/{nummer}/seiten/{nr}" : {
@@ -5799,6 +6129,84 @@
         },
         "required" : [ "nummer" ]
       },
+      "Briefangabe" : {
+        "type" : "object",
+        "properties" : {
+          "feld" : {
+            "type" : "string",
+            "enum" : [ "NAME", "ANSCHRIFT", "EMPFAENGER", "DATUM", "VERTRAGSNUMMER", "KUNDENNUMMER", "RECHNUNGSNUMMER", "TERMIN", "ANLIEGEN", "NEUE_ANSCHRIFT", "NEUE_IBAN", "GUELTIG_AB", "BETREFF", "TEXT", "UNTERSCHRIFT" ]
+          },
+          "form" : {
+            "type" : "string",
+            "enum" : [ "ZEILE", "ABSATZ", "TAG", "IBAN", "JA_ODER_NEIN" ]
+          },
+          "geaendert" : {
+            "type" : "boolean"
+          },
+          "herkunft" : {
+            "$ref" : "#/components/schemas/Briefherkunft"
+          },
+          "hinweis" : {
+            "$ref" : "#/components/schemas/Text"
+          },
+          "vorschlag" : {
+            "type" : "string"
+          },
+          "vorschlagsherkunft" : {
+            "$ref" : "#/components/schemas/Briefherkunft"
+          },
+          "wert" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "feld", "form", "geaendert" ]
+      },
+      "Briefeintrag" : {
+        "type" : "object",
+        "properties" : {
+          "wert" : {
+            "type" : "string"
+          }
+        }
+      },
+      "Briefherkunft" : {
+        "type" : "object",
+        "properties" : {
+          "art" : {
+            "type" : "string",
+            "enum" : [ "KONTO", "ANGABEN", "DOKUMENT", "VERTRAG", "VORLAGE", "SELBST", "UNTERSCHRIFT" ]
+          },
+          "stelle" : {
+            "$ref" : "#/components/schemas/Briefstelle"
+          },
+          "text" : {
+            "$ref" : "#/components/schemas/Text"
+          }
+        },
+        "required" : [ "art", "text" ]
+      },
+      "Briefstelle" : {
+        "type" : "object",
+        "properties" : {
+          "anfang" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "dokument" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "ende" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "seite" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "anfang", "dokument", "ende", "seite" ]
+      },
       "Buchungsentscheidung" : {
         "type" : "object",
         "properties" : {
@@ -5841,6 +6249,10 @@
           },
           "quelle" : {
             "type" : "string"
+          },
+          "schreiben" : {
+            "type" : "string",
+            "enum" : [ "KUENDIGUNG", "REKLAMATION", "AENDERUNG" ]
           },
           "vermisstSeit" : {
             "type" : "string",
@@ -6618,6 +7030,10 @@
           "person" : {
             "type" : "string"
           },
+          "schreiben" : {
+            "type" : "string",
+            "enum" : [ "KUENDIGUNG", "REKLAMATION", "AENDERUNG" ]
+          },
           "unterschrieben" : {
             "type" : "boolean"
           }
@@ -6883,6 +7299,28 @@
           }
         },
         "required" : [ "erledigt", "fassung", "trotzdem" ]
+      },
+      "Formvorgabe" : {
+        "type" : "object",
+        "properties" : {
+          "satz" : {
+            "type" : "string"
+          },
+          "stelle" : {
+            "$ref" : "#/components/schemas/Briefstelle"
+          },
+          "text" : {
+            "$ref" : "#/components/schemas/Text"
+          },
+          "titel" : {
+            "type" : "string"
+          },
+          "vorgabe" : {
+            "type" : "string",
+            "enum" : [ "EINSCHREIBEN", "SCHRIFTFORM", "SCHRIFTLICH", "TEXTFORM" ]
+          }
+        },
+        "required" : [ "satz", "stelle", "text", "titel", "vorgabe" ]
       },
       "Fortschritt" : {
         "type" : "object",
@@ -8636,6 +9074,119 @@
         },
         "required" : [ "aktiv" ]
       },
+      "Schreibenansicht" : {
+        "type" : "object",
+        "properties" : {
+          "abgelegte" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Fassung"
+            }
+          },
+          "angaben" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Briefangabe"
+            }
+          },
+          "art" : {
+            "type" : "string",
+            "enum" : [ "KUENDIGUNG", "REKLAMATION", "AENDERUNG" ]
+          },
+          "dokument" : {
+            "$ref" : "#/components/schemas/Dokument"
+          },
+          "email" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "fehlt" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "NAME", "ANSCHRIFT", "EMPFAENGER", "DATUM", "VERTRAGSNUMMER", "KUNDENNUMMER", "RECHNUNGSNUMMER", "TERMIN", "ANLIEGEN", "NEUE_ANSCHRIFT", "NEUE_IBAN", "GUELTIG_AB", "BETREFF", "TEXT", "UNTERSCHRIFT" ]
+            }
+          },
+          "form" : {
+            "$ref" : "#/components/schemas/Formvorgabe"
+          },
+          "hinweise" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Text"
+            }
+          },
+          "seiten" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "stand" : {
+            "type" : "string"
+          },
+          "unterschreiben" : {
+            "type" : "boolean"
+          },
+          "unterschrift" : {
+            "type" : "string",
+            "enum" : [ "KEINE", "UNLESBAR", "BEREIT" ]
+          },
+          "worum" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "abgelegte", "angaben", "art", "dokument", "fehlt", "hinweise", "seiten", "stand", "unterschreiben", "unterschrift", "worum" ]
+      },
+      "Schreibenauswahl" : {
+        "type" : "object",
+        "properties" : {
+          "abgelegte" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Fassung"
+            }
+          },
+          "moeglich" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "KUENDIGUNG", "REKLAMATION", "AENDERUNG" ]
+            }
+          },
+          "vertrag" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "abgelegte", "moeglich" ]
+      },
+      "Schreibenemail" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "id" ]
+      },
+      "Schreibenversand" : {
+        "type" : "object",
+        "properties" : {
+          "betreff" : {
+            "type" : "string"
+          },
+          "empfaenger" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Empfaengervorschlag"
+            }
+          },
+          "text" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "betreff", "empfaenger", "text" ]
+      },
       "Schritt" : {
         "type" : "object",
         "properties" : {
@@ -9575,6 +10126,10 @@
           },
           "name" : {
             "type" : "string"
+          },
+          "schreiben" : {
+            "type" : "string",
+            "enum" : [ "KUENDIGUNG", "REKLAMATION", "AENDERUNG" ]
           },
           "unterschrieben" : {
             "type" : "boolean"

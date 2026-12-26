@@ -511,6 +511,47 @@ class RechteTest {
                             List.of(geheim -> get(
                                     "/api/dokumente/" + geheim.nummer() + "/formular/seiten/1/bild?trotzdem=true"))),
                     Map.entry(
+                            "GET /api/dokumente/{nummer}/schreiben",
+                            List.of(geheim -> get("/api/dokumente/" + geheim.nummer() + "/schreiben"))),
+                    Map.entry(
+                            "GET /api/dokumente/{nummer}/schreiben/{art}",
+                            List.of(geheim -> get("/api/dokumente/" + geheim.nummer() + "/schreiben/KUENDIGUNG"))),
+                    Map.entry(
+                            "PUT /api/dokumente/{nummer}/schreiben/{art}/felder/{feld}",
+                            List.of(geheim -> put("/api/dokumente/" + geheim.nummer()
+                                            + "/schreiben/KUENDIGUNG/felder/BETREFF")
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"wert\": \"x\"}")
+                                    .with(csrf()))),
+                    Map.entry(
+                            "DELETE /api/dokumente/{nummer}/schreiben/{art}/felder",
+                            List.of(geheim -> delete(
+                                            "/api/dokumente/" + geheim.nummer() + "/schreiben/KUENDIGUNG/felder")
+                                    .with(csrf()))),
+                    Map.entry(
+                            "GET /api/dokumente/{nummer}/schreiben/{art}/datei",
+                            List.of(geheim ->
+                                    get("/api/dokumente/" + geheim.nummer() + "/schreiben/KUENDIGUNG/datei"))),
+                    Map.entry(
+                            "GET /api/dokumente/{nummer}/schreiben/{art}/seiten/{nr}/bild",
+                            List.of(geheim ->
+                                    get("/api/dokumente/" + geheim.nummer() + "/schreiben/KUENDIGUNG/seiten/1/bild"))),
+                    Map.entry(
+                            "POST /api/dokumente/{nummer}/schreiben/{art}/ablage",
+                            List.of(geheim -> post("/api/dokumente/" + geheim.nummer() + "/schreiben/KUENDIGUNG/ablage")
+                                    .with(csrf()))),
+                    Map.entry(
+                            "GET /api/dokumente/{nummer}/schreiben/{art}/versand",
+                            List.of(geheim ->
+                                    get("/api/dokumente/" + geheim.nummer() + "/schreiben/KUENDIGUNG/versand"))),
+                    Map.entry(
+                            "POST /api/dokumente/{nummer}/schreiben/{art}/versand",
+                            List.of(geheim -> post("/api/dokumente/" + geheim.nummer()
+                                            + "/schreiben/KUENDIGUNG/versand")
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{}")
+                                    .with(csrf()))),
+                    Map.entry(
                             "GET /api/dokumente/{nummer}/kontoexport",
                             List.of(geheim -> get("/api/dokumente/" + geheim.nummer() + "/kontoexport"))),
                     Map.entry(
@@ -939,6 +980,11 @@ class RechteTest {
                 insert into formularstelle (dokument_id, person_id, sha256, nr, seite, lage)
                 values (?, ?, sha256('x'), 1, 1, '{0,0,1000,1000}')
                 """, dokument, besitzerin);
+        daten.aendere(
+                "insert into schreibeneintrag (dokument_id, person_id, art, feld, wert) values (?, ?, 'kuendigung', 'TEXT', ?)",
+                dokument,
+                besitzerin,
+                INHALT);
         // Zu einer anderen Datei, sonst wäre das Formular nicht mehr offen.
         daten.aendere("""
                 insert into formular_erledigt (dokument_id, sha256, person_id) values (?, sha256('y'), ?)

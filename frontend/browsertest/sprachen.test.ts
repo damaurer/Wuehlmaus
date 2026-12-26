@@ -760,6 +760,89 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
         await istBenutzbar(page, code, richtung);
         await page.unrouteAll();
       }
+      const text = (schluessel: string, werte: object = {}) => ({ schluessel, werte });
+      const ausVertrag = {
+        art: 'DOKUMENT',
+        text: text('schreiben.herkunft.dokument', { titel: 'Mobilfunkvertrag', seite: 2 }),
+        stelle: { dokument: 1, seite: 2, anfang: 0, ende: 5 },
+      };
+      const briefangabe = {
+        feld: 'EMPFAENGER',
+        form: 'ABSATZ',
+        wert: 'Telekommunikationsgesellschaft Musterhausen\nMusterweg 7\n12345 Musterstadt',
+        herkunft: ausVertrag,
+        hinweis: text('schreiben.hinweis.nurName'),
+        geaendert: false,
+      };
+      const schreiben = {
+        art: 'KUENDIGUNG',
+        dokument,
+        worum: 'Mobilfunkvertrag',
+        angaben: [
+          briefangabe,
+          { ...briefangabe, feld: 'TERMIN', form: 'TAG', wert: '31.12.2027' },
+          {
+            ...briefangabe,
+            feld: 'BETREFF',
+            form: 'ZEILE',
+            geaendert: true,
+            vorschlag: 'Kündigung',
+            vorschlagsherkunft: ausVertrag,
+          },
+          { feld: 'NEUE_IBAN', form: 'IBAN', geaendert: false, vorschlag: buchung.iban },
+          { feld: 'UNTERSCHRIFT', form: 'JA_ODER_NEIN', geaendert: false },
+        ],
+        fehlt: [],
+        hinweise: [text('schreiben.hinweis.ankommen', { tag: '30.09.2027', tage: 12 })],
+        form: {
+          vorgabe: 'SCHRIFTFORM',
+          satz: 'Die Kündigung bedarf der Schriftform.',
+          titel: 'Mobilfunkvertrag',
+          stelle: ausVertrag.stelle,
+          text: text('schreiben.form.schriftform'),
+        },
+        unterschrift: 'BEREIT',
+        unterschreiben: true,
+        seiten: 2,
+        stand: 'a',
+        abgelegte: [{ ...fassung, schreiben: 'KUENDIGUNG' }],
+      };
+      await page.route('**/api/dokumente/*/schreiben', (route) =>
+        route.fulfill({
+          json: {
+            moeglich: ['KUENDIGUNG', 'REKLAMATION', 'AENDERUNG'],
+            vertrag: 1,
+            abgelegte: schreiben.abgelegte,
+          },
+        }),
+      );
+      await page.goto(amDokument);
+      await expect(page.locator('app-schreiben-abschnitt li')).toBeVisible();
+      await istBenutzbar(page, code, richtung);
+      for (const json of [
+        schreiben,
+        { ...schreiben, fehlt: ['EMPFAENGER', 'NEUE_ANSCHRIFT'] },
+        { ...schreiben, email: 'k' },
+      ]) {
+        await page.route('**/api/dokumente/*/schreiben/KUENDIGUNG', (route) =>
+          route.fulfill({ json }),
+        );
+        await page.goto(`${amDokument}/schreiben/kuendigung`);
+        await expect(page.locator('.felder button').first()).toBeVisible();
+        if (json === schreiben) {
+          await page.locator('app-brieffeld').first().locator('button').click();
+          await expect(page.locator('app-brieffeld form')).toBeVisible();
+        }
+        await istBenutzbar(page, code, richtung);
+      }
+      await page.route('**/api/dokumente/*/schreiben/KUENDIGUNG/versand', (route) =>
+        route.fulfill({ json: { empfaenger: [], betreff: 'Kündigung', text: 'Anbei' } }),
+      );
+      await page.goto(`/versand/schreiben?dokument=1&art=kuendigung`);
+      await expect(page.locator('main form')).toBeVisible();
+      await istBenutzbar(page, code, richtung);
+      await page.unrouteAll();
+
       await page.goto('/ueberblick/formulare');
       await istBenutzbar(page, code, richtung);
 

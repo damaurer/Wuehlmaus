@@ -37,6 +37,8 @@ class SprachschluesselTest {
             "Antwortentwurf.java",
             "Ersatzantwort.java",
             "Antwortpruefung.java",
+            // Briefe an andere sind immer deutsch.
+            "Brieftexte.java",
             "Grundlagen.java",
             "CamtLeser.java",
             "CiiRechnung.java",

@@ -152,7 +152,7 @@ class Formularbearbeitung {
      */
     Formular offenes(UUID ich, long nummer) {
         Formular formular = unerledigtes(ich, nummer);
-        if (versand.offene(ich, formular.dokument()).isPresent()) {
+        if (versand.offene(ich, formular.dokument(), null).isPresent()) {
             throw new Abgelehnt(HttpStatus.CONFLICT, Text.von("formular.fehler.email"));
         }
         return formular;

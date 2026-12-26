@@ -1,0 +1,66 @@
+package io.github.damaurer.wuehlmaus.schreiben;
+
+import io.github.damaurer.wuehlmaus.api.NichtGefunden;
+import io.github.damaurer.wuehlmaus.dokumente.Dokumente;
+import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Dokument;
+import io.github.damaurer.wuehlmaus.dokumente.Schreibenart;
+import io.github.damaurer.wuehlmaus.vertraege.Vertraege;
+import io.github.damaurer.wuehlmaus.vertraege.Vertraege.Vertrag;
+import io.github.damaurer.wuehlmaus.vertraege.Vertraege.Vertragseinzelheiten;
+import io.github.damaurer.wuehlmaus.vertraege.Vertraege.Zugehoerig;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+import org.springframework.stereotype.Component;
+
+/** Worum es in einem Schreiben geht. Läuft mit {@code Zugriff.alsPerson}. */
+@Component
+class Schreibenanlaesse {
+
+    /**
+     * @param dokument an ihm hängt das Schreiben
+     * @param vertrag fehlt, wenn das Dokument zu keinem gehört
+     * @param worum Name des Vertrags oder Titel des Dokuments
+     * @param dokumente aus denen Nummern und Vorgaben kommen, das wichtigste zuerst
+     */
+    record Anlass(Dokument dokument, @Nullable Vertrag vertrag, String worum, List<Dokument> dokumente) {}
+
+    private final Dokumente dokumente;
+    private final Vertraege vertraege;
+
+    Schreibenanlaesse(Dokumente dokumente, Vertraege vertraege) {
+        this.dokumente = dokumente;
+        this.vertraege = vertraege;
+    }
+
+    /** Wirft {@link NichtGefunden}, wenn eine Kündigung zu keinem Vertrag gehörte. */
+    Anlass zu(UUID ich, long nummer, Schreibenart art) {
+        Dokument dokument = dokumente.finde(ich, nummer);
+        Vertragseinzelheiten einzelheiten = vertraege.finde(ich, nummer).orElse(null);
+        if (einzelheiten == null) {
+            if (art == Schreibenart.KUENDIGUNG) {
+                throw new NichtGefunden();
+            }
+            return new Anlass(dokument, null, dokument.titel(), List.of(dokument));
+        }
+        Vertrag vertrag = einzelheiten.vertrag();
+        Dokument wichtigstes = art == Schreibenart.KUENDIGUNG ? vertrag.dokument() : dokument;
+        List<Dokument> alle = new ArrayList<>(List.of(wichtigstes));
+        einzelheiten.dokumente().stream()
+                .sorted(Comparator.comparing(Zugehoerig::haupt).reversed())
+                .map(Zugehoerig::dokument)
+                .filter(weiteres -> !weiteres.id().equals(wichtigstes.id()))
+                .forEach(alle::add);
+        return new Anlass(
+                wichtigstes, vertrag, art == Schreibenart.KUENDIGUNG ? vertrag.name() : dokument.titel(), alle);
+    }
+
+    /** Worin etwas zu diesem Schreiben stehen kann. Auch dann, wenn es den Vertrag nicht mehr gibt. */
+    List<Dokument> quellen(UUID ich, Dokument dokument, Schreibenart art) {
+        return vertraege.finde(ich, dokument.nummer()).isPresent()
+                ? zu(ich, dokument.nummer(), art).dokumente()
+                : List.of(dokument);
+    }
+}

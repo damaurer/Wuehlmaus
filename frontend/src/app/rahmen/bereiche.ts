@@ -74,6 +74,11 @@ export const BEREICHE: readonly Bereich[] = [
         loadComponent: () =>
           import('../dokumente/formular-pruefung').then((m) => m.FormularPruefung),
       },
+      {
+        path: ':nummer/schreiben/:art',
+        title: 'schreiben.titel' satisfies Schluessel,
+        loadComponent: () => import('../schreiben/schreiben').then((m) => m.Schreiben),
+      },
     ],
   },
   { adresse: 'erfassen', name: 'bereich.erfassen', menue: false, leiste: true },

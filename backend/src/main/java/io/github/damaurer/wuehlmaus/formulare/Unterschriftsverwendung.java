@@ -13,13 +13,13 @@ import org.springframework.transaction.support.TransactionTemplate;
  * Eintrag sieht nur, wer unterschrieben hat, dafür sorgt der Zeilenschutz.
  */
 @Component
-class Unterschriftsverwendung implements Verlaufsart<Unterschriftsverwendung.Verwendungsstand> {
+public class Unterschriftsverwendung implements Verlaufsart<Unterschriftsverwendung.Verwendungsstand> {
 
     /** Steht so auch in V63. */
     static final String ART = "unterschrift_verwendet";
 
     /** Steht als Name in der Datenbank. */
-    enum Zweck {
+    public enum Zweck {
         GESPEICHERT(Text.von("verlauf.unterschrift.gespeichert")),
         GEDRUCKT(Text.von("verlauf.unterschrift.gedruckt")),
         ABGELEGT(Text.von("verlauf.unterschrift.abgelegt")),
@@ -36,7 +36,7 @@ class Unterschriftsverwendung implements Verlaufsart<Unterschriftsverwendung.Ver
         }
     }
 
-    record Verwendungsstand(Zweck zweck) {}
+    public record Verwendungsstand(Zweck zweck) {}
 
     private final Protokoll protokoll;
     private final TransactionTemplate transaktion;
@@ -46,7 +46,7 @@ class Unterschriftsverwendung implements Verlaufsart<Unterschriftsverwendung.Ver
         this.transaktion = transaktion;
     }
 
-    void vermerke(UUID ich, UUID dokument, Zweck zweck) {
+    public void vermerke(UUID ich, UUID dokument, Zweck zweck) {
         Zugriff.alsDienst(() -> transaktion.execute(status -> {
             vermerkeDabei(ich, dokument, zweck);
             return null;
@@ -54,7 +54,7 @@ class Unterschriftsverwendung implements Verlaufsart<Unterschriftsverwendung.Ver
     }
 
     /** In einer Transaktion mit {@code Zugriff.alsDienst}. */
-    void vermerkeDabei(UUID ich, UUID dokument, Zweck zweck) {
+    public void vermerkeDabei(UUID ich, UUID dokument, Zweck zweck) {
         protokoll.schreibe(new Protokoll.Aenderung(ich, ART, dokument, null, null, new Verwendungsstand(zweck), null));
     }
 

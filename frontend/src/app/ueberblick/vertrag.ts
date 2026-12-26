@@ -60,6 +60,12 @@ export class Vertragsseite {
       : this.t('vertrag.vertrag'),
   );
 
+  protected readonly kuendbar = computed(
+    () =>
+      this.einzelheiten.hasValue() &&
+      ['LAEUFT', 'ENDET'].includes(this.einzelheiten.value().vertrag.zustand),
+  );
+
   protected readonly bearbeitet = signal(false);
   protected readonly meldung = signal<Angabe | undefined>(undefined);
   protected readonly fehler = signal<Angabe | undefined>(undefined);

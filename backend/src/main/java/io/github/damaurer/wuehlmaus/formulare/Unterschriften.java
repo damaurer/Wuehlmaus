@@ -24,9 +24,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  * docs/entwicklung.md, Abschnitt "Unterschrift".
  */
 @Component
-class Unterschriften {
+public class Unterschriften {
 
-    enum Unterschriftslage {
+    public enum Unterschriftslage {
         KEINE,
         /** Der Hauptschlüssel fehlt oder ist ein anderer als damals */
         UNLESBAR,
@@ -34,7 +34,7 @@ class Unterschriften {
     }
 
     /** @param seit fehlt, solange es keine gibt */
-    record Unterschriftsstand(
+    public record Unterschriftsstand(
             Unterschriftslage lage, @Nullable Instant seit) {}
 
     /**
@@ -61,7 +61,7 @@ class Unterschriften {
         this.transaktion = transaktion;
     }
 
-    Unterschriftsstand stand(UUID ich) {
+    public Unterschriftsstand stand(UUID ich) {
         return finde(ich)
                 .map(zeile -> new Unterschriftsstand(
                         zugaenge.lesbar(zeile.zugang()) ? Unterschriftslage.BEREIT : Unterschriftslage.UNLESBAR,
@@ -70,7 +70,7 @@ class Unterschriften {
     }
 
     /** Ein PNG mit durchsichtigem Grund. */
-    byte[] bild(UUID ich) {
+    public byte[] bild(UUID ich) {
         UUID zugang = finde(ich).orElseThrow(NichtGefunden::new).zugang();
         try {
             return Base64.getDecoder()

@@ -58,7 +58,21 @@ public class Archivierung implements Auftragsart {
 
     static final String UNTERSCHRIEBEN = " unterschrieben";
 
-    private record Datei(UUID id, String pfad, String sha256, boolean fassung, boolean unterschrieben) {}
+    /** Was hinter dem Titel steht, wenn die Datei nicht das Original ist. */
+    static String zusatz(boolean unterschrieben, @Nullable Schreibenart schreiben) {
+        if (schreiben == null) {
+            return unterschrieben ? UNTERSCHRIEBEN : AUSGEFUELLT;
+        }
+        return schreiben.zusatz() + (unterschrieben ? UNTERSCHRIEBEN : "");
+    }
+
+    private record Datei(
+            UUID id,
+            String pfad,
+            String sha256,
+            boolean fassung,
+            boolean unterschrieben,
+            @Nullable String schreiben) {}
 
     private record Angaben(
             @Nullable LocalDate datum, @Nullable String absender, String titel) {}
@@ -182,7 +196,7 @@ public class Archivierung implements Auftragsart {
         Ablagepfad jetzt = new Ablagepfad(datei.pfad());
         String jetzigerName = Dateibewegungen.name(jetzt);
         String endung = Namen.endung(jetzigerName);
-        String zusatz = datei.unterschrieben() ? UNTERSCHRIEBEN : datei.fassung() ? AUSGEFUELLT : "";
+        String zusatz = datei.fassung() ? zusatz(datei.unterschrieben(), Schreibenart.aus(datei.schreiben())) : "";
         Function<Collection<String>, String> name =
                 belegt -> Namen.datei(angaben.datum(), angaben.absender(), angaben.titel(), zusatz, endung, belegt);
         if (ordner.mit(jetzigerName).equals(jetzt) && passt(jetzigerName, name)) {
@@ -218,7 +232,7 @@ public class Archivierung implements Auftragsart {
     private List<Datei> dateien(UUID dokument) {
         return jdbc.sql("""
                         select f.id, f.pfad, encode(f.sha256, 'hex') as sha256, f.fassung_am is not null as fassung,
-                               f.unterschrieben
+                               f.unterschrieben, f.schreiben
                           from datei f join dokument d on d.id = f.dokument_id
                          where d.id = ? and d.ordner_id is not null
                            and f.ablage_id is not null and f.vermisst_seit is null and f.versandkarte_id is null

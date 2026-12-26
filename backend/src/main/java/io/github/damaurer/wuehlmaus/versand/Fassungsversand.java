@@ -4,6 +4,7 @@ import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.dokumente.Fassungen;
 import io.github.damaurer.wuehlmaus.dokumente.Fassungen.NeueFassung;
 import io.github.damaurer.wuehlmaus.dokumente.Fassungen.Versandentwurf;
+import io.github.damaurer.wuehlmaus.dokumente.Schreibenart;
 import io.github.damaurer.wuehlmaus.versand.Versandkarten.Versandangaben;
 import java.io.IOException;
 import java.util.List;
@@ -41,20 +42,24 @@ public class Fassungsversand {
     /**
      * Die E-Mail, mit der die Person eine Fassung dieses Dokuments gerade verschicken will. Eine unklare zählt nicht: Sie
      * ist vielleicht schon da, und die Person muss es noch einmal versuchen können.
+     *
+     * @param schreiben welches. {@code null} für das ausgefüllte Formular
      */
-    public Optional<UUID> offene(UUID ich, UUID dokument) {
+    public Optional<UUID> offene(UUID ich, UUID dokument, @Nullable Schreibenart schreiben) {
         return jdbc.sql("""
                         select k.id from versandkarte k
                          where k.person_id = :ich
                            and exists (select from versandanhang a join datei f on f.id = a.fassung_id
                                         where a.karte_id = k.id and a.dokument_id = :dokument
-                                          and f.versandkarte_id is not null)
+                                          and f.versandkarte_id is not null
+                                          and f.schreiben is not distinct from cast(:schreiben as text))
                            and not exists (select from sendung s
                                             where s.karte_id = k.id and s.zustand in ('gesendet', 'unklar'))
                          order by k.id desc limit 1
                         """)
                 .param("ich", ich)
                 .param("dokument", dokument)
+                .param("schreiben", schreiben == null ? null : schreiben.gespeichert())
                 .query(UUID.class)
                 .optional();
     }
@@ -63,10 +68,10 @@ public class Fassungsversand {
      * Legt nur eine Karte an. Verschickt wird dabei nichts.
      *
      * @param neue die erste geht hinaus, alle zusammen kommen danach zum Original
-     * @param vorlage Prüfsumme des leeren Formulars
+     * @param vorlage Prüfsumme des leeren Formulars. Fehlt bei einem Schreiben
      * @return die Id der Karte
      */
-    public UUID lege(UUID ich, UUID dokument, List<NeueFassung> neue, String vorlage, Anschreiben anschreiben)
+    public UUID lege(UUID ich, UUID dokument, List<NeueFassung> neue, @Nullable String vorlage, Anschreiben anschreiben)
             throws IOException, InterruptedException {
         karten.pruefe(ich, angaben(anschreiben, List.of()));
         raeumeAuf(ich, dokument);

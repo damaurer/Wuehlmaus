@@ -406,6 +406,7 @@ Jedes Paket direkt unter `io.github.damaurer.wuehlmaus` ist ein Modul. Wofür es
 | `zahlungen`        | [Rechnungen bezahlen](#rechnungen-bezahlen): Angaben zusammentragen, Konto vergleichen, GiroCode                                                                                                                                                                                                                                          |
 | `kontobewegungen`  | [Kontobewegungen](#kontobewegungen): Kontoexporte einlesen, doppelte Buchungen erkennen, Rechnungen als bezahlt abhaken                                                                                                                                                                                                                   |
 | `formulare`        | [Formulare](#formulare): Felder zuordnen, mit den eigenen Angaben füllen, prüfen, als Kopie speichern, fertigstellen und [verschicken](#formular-verschicken)                                                                                                                                                                             |
+| `schreiben`        | [Schreiben](#schreiben): Kündigung, Reklamation und Änderungsmitteilung aus den Dokumenten entwerfen, mit Herkunft jeder Angabe, als PDF und [E-Mail](#e-mails-verschicken)                                                                                                                                                               |
 | `erwartungen`      | [Regelmäßige Dokumente](#regelmäßige-dokumente): Reihen erkennen und melden, was ausbleibt                                                                                                                                                                                                                                                |
 | `stammdaten`       | [Meine Angaben](#meine-angaben): Anschrift, Geburtsdatum und Nummern je Person mit Verlauf, Vorschläge aus Dokumenten                                                                                                                                                                                                                     |
 | `ueberblick`       | Der [Überblick](#überblick): die nächsten Fristen und die Bereiche, in denen etwas offen ist                                                                                                                                                                                                                                              |
@@ -853,7 +854,7 @@ Was schon vor dem Verbinden im Postfach lag, kommt in Schüben, von neu nach alt
 - **Erlauben:** Ab Werk darf kein Postfach senden (`postfach.senden_erlaubt`). Beim Einschalten meldet sich die Wühlmaus erst beim SMTP-Server an. Das hinterlegte Passwort geht nur an den Anbieter und den IMAP-Server. Für jeden anderen Server gibt es die Person noch einmal ein.
 - **Eine Bestätigung gilt eine Stunde.** War die Wühlmaus so lange aus, muss die Person noch einmal bestätigen. Nach dem Zurückspielen einer Sicherung ist unklar, was seitdem hinausging, deshalb wird dann nichts Wartendes verschickt.
 - **Fassungen als Anhang:** Ein Anhang ist das Original oder eine ausgefüllte Fassung (`versandanhang.fassung_id`). Fehlt die Fassung inzwischen, fehlt der Anhang, er wird nie zum leeren Original.
-- **Andere Module** warnen auf der Karte mit einer `Anhangpruefung` und erfahren mit `Versandfolge`, was sicher hinausging. So macht es [Formular verschicken](#formular-verschicken).
+- **Andere Module** warnen auf der Karte mit einer `Anhangpruefung` und erfahren mit `Versandfolge`, was sicher hinausging. So machen es [Formular verschicken](#formular-verschicken) und [Schreiben](#schreiben).
 - **Neue Funktion, die etwas verschickt:** eine Karte anlegen und zu `/versand/{id}` führen. Den Rest macht dieses Modul.
 
 | Adresse unter `/api`                 | Zweck                                                        |
@@ -1397,6 +1398,7 @@ Die Übersicht unter „Überblick“ zeigt alle Verträge und Abos mit ihren Ko
 - **Kosten:** `imMonat` rechnet Beträge je Woche, vier Wochen, Vierteljahr, Halbjahr oder Jahr um. Die Summen gelten immer für alle Verträge, die die Person sehen darf, unabhängig vom Vorfilter. Einnahmen wie das Gehalt zählen nicht, und solche Verträge stehen am Ende der Liste.
 - **Beendet** ist ein Vertrag nach seinem Ende. Kennt die App nur Rechnungen und ist die letzte älter als 18 Monate, gilt er als vermutlich beendet.
 - **Eigene Angaben** hängen am wichtigsten Dokument des Vertrags. Sie werden mit ihm sichtbar, verborgen und gelöscht. Ein Vertrag ohne Dokument bekommt dafür eine [Notiz](#notizen). Ändern darf sie jeder, der das Dokument sieht. Im [Verlauf](#verlauf) steht es als `vertrag_geaendert` und lässt sich zurücknehmen.
+- **Kündigen:** „Kündigung vorbereiten“ öffnet den Entwurf, siehe [Schreiben](#schreiben).
 - **Als Frist:** Wer den Kündigungstag übernimmt, findet ihn unter den [Fristen](#überblick), mit Kalender und Hinweis. Verlängert sich der Vertrag, rückt die Frist mit. `fakten` kennt das Modul `vertraege` nicht und fragt deshalb jede `Fristenquelle`.
 - **Neues Muster:** ein Fall in `VertragsmusterTest`, dazu ein Auftrag `fakten_muster` in einer Migration, damit auch schon gelesene Dokumente davon haben. `V53__vertrag.sql` zeigt, wie.
 
@@ -1542,7 +1544,7 @@ Unter „Meine Unterschrift“ (`/einstellungen/unterschrift`) zeichnet eine Per
 - **Entfernen** geht mit einem Tipp und gilt wie jeder [eigene Eintrag](#formulare), bis die Person sie wieder einsetzt.
 - **Frei setzen:** Hat ein PDF, ein Scan oder ein Foto kein Feld dafür, sucht die Person den Platz selbst aus (`formularstelle.unterschrift`). In Word-Dateien setzt die App keine Unterschrift ein.
 - **Zwei Fassungen:** Beim Ablegen entsteht eine „… unterschrieben“ und eine „… ausgefüllt“ ohne Unterschrift. Die unterschriebene hat `datei.unterschrieben`. Der Zeilenschutz zeigt sie nur der Person, die unterschrieben hat, und sie liegt immer im [beschränkten Bereich](#offen-und-beschränkt), auch wenn das Dokument offen ist.
-- **Protokoll:** Jedes Speichern, Ablegen und jede Seite zum Drucken und jedes Verschicken steht als `unterschrift_verwendet` darin, das Ansehen auf der Seite nicht. Auch diese Einträge sieht nur die Person selbst, im Verlauf des Dokuments und unter „Meine Unterschrift“.
+- **Protokoll:** Jedes Speichern, Ablegen, Drucken und Verschicken steht als `unterschrift_verwendet` darin, das Ansehen auf der Seite nicht. Auch diese Einträge sieht nur die Person selbst, im Verlauf des Dokuments und unter „Meine Unterschrift“.
 - **Original verlangt:** `Unterschriftsregeln.verlangtOriginal` sucht im Text nach Wendungen wie „im Original“ oder „eigenhändig unterschrieben“. Dann warnt die Seite. Neue Wendungen dort ergänzen, mit Beispiel in `UnterschriftsregelnTest`.
 
 | Adresse unter `/api`     | Zweck                                                  |
@@ -1580,6 +1582,36 @@ Unter „Meine Unterschrift“ (`/einstellungen/unterschrift`) zeichnet eine Per
 ```sh
 WUEHLMAUS_TEST_LLM='http://localhost:11434/v1 qwen3:0.6b' ./mvnw test -Dtest=FormulargueteLauf
 ```
+
+## Schreiben
+
+Kündigung, Reklamation und Änderungsmitteilung sind derselbe Baustein (`Schreibenart`). Die Seite `/dokumente/{nummer}/schreiben/{art}` zeigt den Brief, wie er aus dem Drucker kommt, und daneben jede Angabe mit ihrer Herkunft. Dorthin führen „Kündigung vorbereiten“ am Vertrag, der Abschnitt „Schreiben“ am Dokument und der Chat.
+
+1. **Anlass** (`Schreibenanlaesse`): Eine Kündigung braucht einen Vertrag, der noch läuft, und hängt an seinem wichtigsten Dokument. Die anderen beiden brauchen nur ein Dokument mit Absender.
+2. **Angaben** (`Schreibenansichten`): Jede `Briefangabe` trägt eine `Briefherkunft`, die mit einem Tipp zur Stelle im Dokument, zum Vertrag oder zu „Meine Angaben“ führt. Ohne Herkunft gibt es keinen Wert.
+3. **Text** (`Brieftexte`): feste Vorlagen, kein LLM. Ein Brief ist immer deutsch, auch wenn die Oberfläche es nicht ist.
+4. **Brief** (`Briefbogen`): PDF nach DIN 5008 Form B, die Anschrift passt ins Fenster des Umschlags.
+
+- **Nichts Eingesetztes wird gespeichert.** Der Entwurf entsteht bei jedem Aufruf neu und nur mit den Angaben der Person, die ihn ansieht. In `schreibeneintrag` steht, was sie selbst eingetragen hat. Das geht vor, ist nur für sie zu sehen und lässt sich je Feld oder ganz verwerfen. Nach dem Versand ist es gelöscht, nach dem Ablegen nicht.
+- **Lieber leer als falsch:** Die Anschrift der Firma sucht `Firmenanschriften` in Dokumenten dieses Absenders. Findet sich keine, steht nur der Name da, mit Hinweis. Eine neue IBAN bietet die Seite nur an, eingesetzt wird sie mit einem Tipp. Ohne sicheren Kündigungstag heißt es „zum nächstmöglichen Termin“.
+- **Was fehlt,** nennt die Seite. Ohne Name, Empfänger, Betreff und Text, ohne Grund der Reklamation und ohne neue Angabe lässt sich nichts drucken, ablegen oder verschicken.
+- **Verlangte Form:** `Formvorgaben` sucht im Vertrag nach Sätzen zur Form der Kündigung, etwa „per Einschreiben“, „Schriftform“ oder „in Textform“. Die Seite zeigt den Satz mit seiner Fundstelle, denn beurteilen kann die App ihn nicht. Verlangt er Papier, warnt auch die Karte der E-Mail. Neue Wendungen dort ergänzen, mit Beispiel in `FormvorgabenTest`.
+- **[Unterschrift](#unterschrift):** Von selbst nur, wenn das Dokument allein dieser Person gehört und kein Papier verlangt ist. Sonst bleibt Platz zum Unterschreiben.
+- **Ablegen und verschicken** geht wie bei [Formularen](#formular-verschicken): Die Fassungen liegen beim Dokument (`datei.schreiben`), die unterschriebene sieht nur die Person selbst. Die E-Mail ist eine Karte, bis zu ihrer Bestätigung geht nichts hinaus, und so lange lässt sich am Schreiben nichts ändern.
+- **Empfänger der E-Mail:** Bei einer Kündigung zählt auch der Vertrag selbst als Beleg für eine Adresse, sonst gelten die Regeln von `Formularempfaenger`.
+
+| Adresse unter `/api/dokumente/{nummer}/schreiben` | Zweck                                                                           |
+| ------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `GET`                                             | Welche Schreiben hier passen und welche schon abgelegt sind                     |
+| `GET /{art}`                                      | Der Entwurf mit Angaben, Herkunft, Hinweisen und verlangter Form                |
+| `PUT /{art}/felder/{feld}`                        | Eigener Eintrag. Leer lässt die Angabe weg, ohne Wert gilt wieder der Vorschlag |
+| `DELETE /{art}/felder`                            | Alle eigenen Einträge verwerfen                                                 |
+| `GET /{art}/datei`                                | Als PDF                                                                         |
+| `GET /{art}/seiten/{nr}/bild`                     | Eine Seite als Bild, mit `druck` fein genug für Papier                          |
+| `POST /{art}/ablage`                              | Zum Dokument legen                                                              |
+| `GET`, `POST /{art}/versand`                      | Vorschlag für die E-Mail, Karte anlegen                                         |
+
+Abgelegte Schreiben lädt und löscht man wie Fassungen eines Formulars unter `/formular/fassungen/{id}`.
 
 ## Hintergrundarbeit
 
@@ -1663,7 +1695,7 @@ So gut wie alles, was die App kann, soll auch per Nachricht gehen. Der `Funktion
 | ---------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Lesen`    | Text und Dokumente zeigen                                          | `DokumentZeigen`, `EinlesestandZeigen`, `QuellenZeigen`, `NeuesZeigen`, `SichtbarkeitZeigen`, `PapierortZeigen`, `AbzuheftendesZeigen`, `FristenZeigen`, `ZahlungZeigen`, `AusgabenZeigen`, `VertraegeZeigen`, `FehlendesZeigen`, `AngabenZeigen`, `FormularZeigen`, `FormulareZeigen`, `FormularSenden` |
 | `Aendern`  | nur eine [Bestätigungskarte](#änderungen-aus-dem-chat) vorbereiten | `Umbenennen`, `VerschiebenImChat`, `NotizAnlegen`, `NotizBearbeiten`, `ZuruecklegenImChat`, `AngabePruefen`, `NummerUmhaengen`, `BeschraenkenImChat`, `AbheftenImChat`, `BezahltImChat`, `QuelleSchalten`, `AngabeEintragen`, `FormularAendern`                                                          |
-| `Springen` | nur an eine Stelle der App führen (`Sprungziel`)                   | `EinstellungenOeffnen`                                                                                                                                                                                                                                                                                   |
+| `Springen` | nur an eine Stelle der App führen (`Sprungziel`)                   | `EinstellungenOeffnen`, `SchreibenVorbereiten`                                                                                                                                                                                                                                                           |
 
 - **Nur als Sprung** gibt es alles Heikle: Zugangsdaten, Konten und Gruppen, Verantwortliche, Wechsel der Ablage, Sicherung zurückspielen. Endgültiges Löschen gibt es im Chat gar nicht, nur den Weg in den [Papierkorb](#papierkorb).
 - **Neue Funktion:** eine Bean im Modul `assistent`, die `Lesen`, `Aendern` oder `Springen` umsetzt. Mehr ist nicht nötig. Was sie sagt, ist ein `Text`. `FunktionskatalogTest` prüft von selbst, dass ihre `beispiele()` genau sie meinen und dass sie keine Frage des Testsatzes für sich hält. Was sie tut, steht wie sonst im Modul, dem es gehört.

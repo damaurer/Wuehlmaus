@@ -93,6 +93,10 @@ class VerlaufTest {
             "POST /api/dokumente/{nummer}/formular/felder",
             // Erst der Versand ändert etwas am Dokument.
             "POST /api/dokumente/{nummer}/formular/versand",
+            // Auch was jemand in ein Schreiben einträgt, sieht sonst niemand, siehe SchreibenversandTest.
+            "PUT /api/dokumente/{nummer}/schreiben/{art}/felder/{feld}",
+            "DELETE /api/dokumente/{nummer}/schreiben/{art}/felder",
+            "POST /api/dokumente/{nummer}/schreiben/{art}/versand",
             "POST /api/ordner/{id}/beschraenkung/vorschau",
             // Was für einen Ordner gilt, steht am Dokument, siehe BeschraenkungenTest.
             "PUT /api/ordner/{id}/beschraenkung",
@@ -453,6 +457,21 @@ class VerlaufTest {
                     dokument,
                     put("/api/dokumente/" + daten.nummer(dokument) + "/formular"),
                     Map.of("erledigt", true, "fassung", false, "trotzdem", false));
+        });
+        beispiele.put("POST /api/dokumente/{nummer}/schreiben/{art}/ablage", () -> {
+            UUID dokument = dokument();
+            daten.aendere("insert into absender (name) values ('Stadtwerke') on conflict do nothing");
+            daten.aendere(
+                    "update dokument set absender_id = (select id from absender where name = 'Stadtwerke') where id = ?",
+                    dokument);
+            daten.aendere("""
+                    insert into schreibeneintrag (dokument_id, person_id, art, feld, wert)
+                    values (?, ?, 'reklamation', 'ANLIEGEN', 'Zu viel berechnet.')
+                    """, dokument, erika);
+            return new Beispiel(
+                    dokument,
+                    post("/api/dokumente/" + daten.nummer(dokument) + "/schreiben/REKLAMATION/ablage"),
+                    Map.of());
         });
         beispiele.put("PUT /api/dokumente/{nummer}/kontoexport", () -> {
             UUID dokument = kontoexport();

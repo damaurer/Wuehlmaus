@@ -232,6 +232,61 @@ describe('E-Mails verschicken', () => {
     });
   });
 
+  describe('Schreiben', () => {
+    const SCHREIBEN = '/api/dokumente/7/schreiben/KUENDIGUNG';
+    const abgelegt = { id: 'f1', name: 'Strom Kündigung.pdf' };
+
+    async function beginne(angaben = '') {
+      await TestBed.inject(Router).navigateByUrl(
+        `/versand/schreiben?dokument=7&art=kuendigung${angaben}`,
+      );
+      await beantworte(SCHREIBEN, {
+        art: 'KUENDIGUNG',
+        abgelegte: [abgelegt],
+        form: { text: { schluessel: 'schreiben.form.schriftform', werte: {} } },
+      });
+      await beantworte(`${SCHREIBEN}/versand`, {
+        betreff: 'Kündigung Strom',
+        text: 'Guten Tag',
+        empfaenger: [{ adresse: 'service@strom.example', herkunft: [] }],
+      });
+      await beantworte('/api/postfaecher', { moeglich: true, postfaecher: [postfach('p1')] });
+    }
+
+    it('bereitet die E-Mail nur vor und zeigt dann die Vorschau', async () => {
+      await beginne();
+      expect(inhalt()).toContain('Brief mit echter Unterschrift');
+      expect(feld('empfaenger').value).toBe('service@strom.example');
+      await klicke('Weiter zur Vorschau');
+      const anfrage = http.expectOne({ method: 'POST', url: `${SCHREIBEN}/versand` });
+      expect(anfrage.request.body).toMatchObject({
+        empfaenger: 'service@strom.example',
+        betreff: 'Kündigung Strom',
+        dokumente: [],
+      });
+      anfrage.flush({ id: 'k1' });
+      await beantworte(KARTE, {
+        ...karte,
+        anhaenge: [
+          { ...abgelegt, dokument: 7, fassung: 'f1', groesse: 1, schreiben: 'KUENDIGUNG' },
+        ],
+      });
+      expect(
+        seite().querySelector('dl a[href="/dokumente/7/schreiben/kuendigung"]'),
+      ).not.toBeNull();
+    });
+
+    it('verschickt auch eines, das schon abgelegt ist', async () => {
+      await beginne('&fassung=f1');
+      expect(inhalt()).toContain(abgelegt.name);
+      await klicke('Weiter zur Vorschau');
+      const anfrage = http.expectOne({ method: 'POST', url: '/api/versand' });
+      expect(anfrage.request.body).toMatchObject({ dokumente: [], fassungen: ['f1'] });
+      anfrage.flush({ id: 'k1' });
+      await beantworte(KARTE, karte);
+    });
+  });
+
   const antwort = {
     email: 'e1',
     postfach: 'p1',
