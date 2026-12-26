@@ -10,6 +10,7 @@ import io.github.damaurer.wuehlmaus.auftraege.NeuerAuftrag;
 import io.github.damaurer.wuehlmaus.dokumente.Dateibewegungen.Bewegung;
 import io.github.damaurer.wuehlmaus.dokumente.Dateibewegungen.Geplant;
 import java.io.IOException;
+import java.nio.file.NoSuchFileException;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -138,7 +139,15 @@ public class Archivierung implements Auftragsart {
         UUID dokument = UUID.fromString(auftrag.angaben().get(DOKUMENT));
         for (Datei datei : dateien(dokument)) {
             Optional<Bewegung> offen = bewegungen.offeneZu(datei.id());
-            Optional<Bewegung> bewegt = offen.isPresent() ? bewegungen.setzeFort(offen.get()) : legeAb(dokument, datei);
+            Optional<Bewegung> bewegt;
+            try {
+                bewegt = offen.isPresent() ? bewegungen.setzeFort(offen.get()) : legeAb(dokument, datei);
+            } catch (NoSuchFileException e) {
+                if (offen.isPresent() || bewegungen.liegtNoch(datei.id(), null, new Ablagepfad(datei.pfad()))) {
+                    throw e;
+                }
+                return () -> veranlasse(dokument); // Ein anderer Auftrag war schneller.
+            }
             if (offen.isPresent() || bewegt.isPresent()) {
                 // Danach noch einmal nachsehen: Vielleicht gibt es weitere, oder das Ziel ist jetzt ein anderes.
                 Abschluss abschluss = bewegt.map(this::abschluss).orElse(Abschluss.NICHTS);

@@ -345,6 +345,37 @@ class EingangTest {
                         Abgelehnt.class, e -> assertThat(Deutsch.von(e.text())).contains("nicht mehr beschränkt"));
     }
 
+    /** Jede Änderung stellt eigene Aufträge ein. Keiner davon darf von dort losgehen, wo die Datei schon weg ist. */
+    @Test
+    void auchBeiVielenAenderungenHintereinanderBleibtKeinUmzugHaengen() throws Exception {
+        lege("Scan " + marke + ".txt", "hin und her");
+        UUID dokument = warteAufDokument("Intern/Scan " + marke + ".txt");
+        ordneZu(dokument, "Beitrag " + marke, 2025);
+        warteBis(() -> assertThat(pfad(dokument)).startsWith("Archiv/"));
+
+        for (int i = 0; i < 300; i++) {
+            boolean beschraenkt = i % 2 == 0;
+            daten(() -> jdbc.sql("update dokument set beschraenkt_selbst = ? where id = ?")
+                    .params(beschraenkt, dokument)
+                    .update());
+            veranlasse(dokument);
+            veranlasse(dokument);
+            Thread.sleep(10);
+        }
+
+        warteBis(() -> assertThat(anzahl("""
+                        select count(*) from auftrag
+                         where zustand in ('bereit', 'laeuft') and angaben ->> 'dokument' = ?
+                           and art = 'dokument_ablegen' and letzter_fehler is null
+                        """, dokument.toString())).isZero());
+        assertThat(anzahl(
+                        "select count(*) from auftrag where angaben ->> 'dokument' = ? and letzter_fehler is not null",
+                        dokument.toString()))
+                .isZero();
+        assertThat(pfad(dokument)).startsWith("Archiv/");
+        assertThat(ablage.resolve(pfad(dokument))).exists();
+    }
+
     @Test
     void liegtAmAltenOrtEtwasAnderesBleibtAllesWieEsIst() throws Exception {
         String inhalt = lege("Scan " + marke + ".txt", "belegt");

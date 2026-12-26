@@ -687,6 +687,8 @@ In der eigenen Ablage verschiebt nur `Dateibewegungen` im Modul `dokumente`. Jed
 
 Bricht das ab, sagt `geplant`, wo die Datei liegen kann: am alten Ort, am neuen oder an beiden. Der wiederholte Auftrag macht mit `setzeFort` dort weiter. `EingangTest` stellt jeden dieser Zustände her, `EingangAbsturzTest` beendet ein Backend mehrmals mitten in der Arbeit.
 
+Zwei Aufträge können dieselbe Datei gleichzeitig bewegen wollen, etwa wenn ein Dokument beschränkt und gleich wieder geöffnet wird. Planen und Abschließen sperren deshalb zuerst die Zeile in `datei`. Wer zu spät kommt, plant nichts und sieht mit einem neuen Auftrag noch einmal nach.
+
 - **Anlass:** `Archivierung.veranlasse(dokument)` nach allem, was den Ort ändert, in derselben Transaktion. Der Auftrag `dokument_ablegen` bestimmt das Ziel erst beim Ausführen. Ein anderer Titel allein benennt die Datei nicht um.
 - **Nur die eigene Ablage:** Was im Ordner mit vorhandenen Dokumenten liegt, bleibt dort, bis es jemand [umsortiert](#umsortieren).
 - **Zurücknehmen** (`Archivierung.nimmZurueck`) ist selbst eine Bewegung und lässt sich ebenso zurücknehmen. Es geht nur, solange die Datei noch dort liegt, wohin diese Bewegung sie gebracht hat, nicht mit einem beschränkten Dokument in den offenen Bereich oder umgekehrt, und darf jeder, der das Dokument sieht. Danach bleibt die Datei dort, bis das Dokument neu eingeordnet wird. Sein Ordner in der App ändert sich dadurch nicht.
