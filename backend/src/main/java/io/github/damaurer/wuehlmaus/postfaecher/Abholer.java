@@ -1,6 +1,8 @@
 package io.github.damaurer.wuehlmaus.postfaecher;
 
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Auftrag;
+import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Nachsehauftrag;
+import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Versandauftrag;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.DataInputStream;
@@ -80,7 +82,7 @@ final class Abholer implements AutoCloseable {
                 gibWeiter(kennung, backend);
             } else {
                 try (backend) {
-                    rufeAb(kennung, backend);
+                    erledige(art, kennung, backend);
                 }
             }
         } catch (IOException e) {
@@ -99,17 +101,35 @@ final class Abholer implements AutoCloseable {
         });
     }
 
-    private void rufeAb(String kennung, Socket backend) throws IOException {
+    private void erledige(int art, String kennung, Socket backend) throws IOException {
         var ein = new DataInputStream(new BufferedInputStream(backend.getInputStream()));
         var aus = new DataOutputStream(new BufferedOutputStream(backend.getOutputStream()));
-        Auftrag auftrag = Abrufsprache.lies(ein, Auftrag.class);
+        Arbeit arbeit = switch (art) {
+            case Abrufsprache.AUFTRAG -> {
+                Auftrag auftrag = Abrufsprache.lies(ein, Auftrag.class);
+                yield leitung -> new Postfachleser(auftrag, leitung, ein, aus).lies();
+            }
+            case Abrufsprache.VERSAND -> {
+                Versandauftrag auftrag = Abrufsprache.lies(ein, Versandauftrag.class);
+                yield leitung -> new Postversand(auftrag, leitung, ein, aus).verschicke();
+            }
+            case Abrufsprache.NACHSEHEN -> {
+                Nachsehauftrag auftrag = Abrufsprache.lies(ein, Nachsehauftrag.class);
+                yield leitung -> new Gesendetes(auftrag, leitung, ein, aus).siehNach();
+            }
+            default -> throw new IOException("Unverständlicher Auftrag");
+        };
         // Zwischen zwei Nachrichten speichert das Backend, auch auf langsame Freigaben.
         backend.setSoTimeout(10 * 60 * 1000);
         try (Socket leitung = leitung(kennung)) {
             leitung.setSoTimeout(0);
-            new Postfachleser(auftrag, leitung, ein, aus).lies();
+            arbeit.erledige(leitung);
         }
         aus.flush();
+    }
+
+    private interface Arbeit {
+        void erledige(Socket leitung) throws IOException;
     }
 
     private Socket leitung(String kennung) throws IOException {

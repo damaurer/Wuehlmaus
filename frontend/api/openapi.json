@@ -337,7 +337,7 @@
         "tags" : [ "dokumente-controller" ]
       },
       "get" : {
-        "operationId" : "finde",
+        "operationId" : "finde_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "nummer",
@@ -609,7 +609,7 @@
     },
     "/api/dokumente/{nummer}/datei" : {
       "get" : {
-        "operationId" : "datei_1",
+        "operationId" : "datei_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "nummer",
@@ -637,7 +637,7 @@
     },
     "/api/dokumente/{nummer}/emails" : {
       "get" : {
-        "operationId" : "alle_6",
+        "operationId" : "alle_7",
         "parameters" : [ {
           "in" : "path",
           "name" : "nummer",
@@ -667,7 +667,7 @@
     },
     "/api/dokumente/{nummer}/emails/{id}/datei" : {
       "get" : {
-        "operationId" : "datei",
+        "operationId" : "datei_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "nummer",
@@ -1204,6 +1204,36 @@
         "tags" : [ "verlauf-controller" ]
       }
     },
+    "/api/dokumente/{nummer}/versand" : {
+      "get" : {
+        "operationId" : "zuDokument",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Versandeintrag"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "versand-controller" ]
+      }
+    },
     "/api/dokumente/{nummer}/vertrag" : {
       "get" : {
         "operationId" : "zugehoerigkeit",
@@ -1490,7 +1520,7 @@
     },
     "/api/einrichtung/{art}/bestaetigung" : {
       "post" : {
-        "operationId" : "bestaetige_2",
+        "operationId" : "bestaetige_3",
         "parameters" : [ {
           "in" : "path",
           "name" : "art",
@@ -1888,7 +1918,7 @@
     },
     "/api/gruppen" : {
       "get" : {
-        "operationId" : "alle_4",
+        "operationId" : "alle_5",
         "responses" : {
           "200" : {
             "content" : {
@@ -1967,7 +1997,7 @@
         "tags" : [ "gruppen-controller" ]
       },
       "put" : {
-        "operationId" : "aendere_5",
+        "operationId" : "aendere_6",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -2410,7 +2440,7 @@
     },
     "/api/notizen/{nummer}" : {
       "put" : {
-        "operationId" : "aendere_4",
+        "operationId" : "aendere_5",
         "parameters" : [ {
           "in" : "path",
           "name" : "nummer",
@@ -2528,7 +2558,7 @@
     },
     "/api/orte" : {
       "get" : {
-        "operationId" : "alle_3",
+        "operationId" : "alle_4",
         "responses" : {
           "200" : {
             "content" : {
@@ -2599,7 +2629,7 @@
     },
     "/api/orte/{id}" : {
       "put" : {
-        "operationId" : "aendere_3",
+        "operationId" : "aendere_4",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -2832,7 +2862,7 @@
     },
     "/api/personen" : {
       "get" : {
-        "operationId" : "alle_2",
+        "operationId" : "alle_3",
         "responses" : {
           "200" : {
             "content" : {
@@ -2961,7 +2991,7 @@
     },
     "/api/postfaecher" : {
       "get" : {
-        "operationId" : "alle_1",
+        "operationId" : "alle_2",
         "responses" : {
           "200" : {
             "content" : {
@@ -3016,7 +3046,7 @@
         "tags" : [ "postfaecher-controller" ]
       },
       "put" : {
-        "operationId" : "aendere_2",
+        "operationId" : "aendere_3",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -3180,6 +3210,36 @@
         "tags" : [ "postfaecher-controller" ]
       }
     },
+    "/api/postfaecher/{id}/senden" : {
+      "put" : {
+        "operationId" : "senden",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Sendeangaben"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "postfaecher-controller" ]
+      }
+    },
     "/api/postfaecher/{id}/uebersprungen" : {
       "get" : {
         "operationId" : "liste_6",
@@ -3245,7 +3305,7 @@
     },
     "/api/quellen" : {
       "get" : {
-        "operationId" : "alle",
+        "operationId" : "alle_1",
         "responses" : {
           "200" : {
             "content" : {
@@ -3312,7 +3372,7 @@
     },
     "/api/quellen/{id}" : {
       "put" : {
-        "operationId" : "aendere_1",
+        "operationId" : "aendere_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -3372,7 +3432,7 @@
     },
     "/api/regeln" : {
       "get" : {
-        "operationId" : "alle_5",
+        "operationId" : "alle_6",
         "responses" : {
           "200" : {
             "content" : {
@@ -3393,7 +3453,7 @@
     },
     "/api/regeln/{id}" : {
       "put" : {
-        "operationId" : "aendere",
+        "operationId" : "aendere_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -3491,7 +3551,7 @@
     },
     "/api/suche" : {
       "get" : {
-        "operationId" : "suche",
+        "operationId" : "suche_1",
         "parameters" : [ {
           "in" : "query",
           "name" : "frage",
@@ -3637,7 +3697,7 @@
     },
     "/api/umsortierung" : {
       "delete" : {
-        "operationId" : "verwirf",
+        "operationId" : "verwirf_1",
         "responses" : {
           "204" : {
             "description" : "No Content"
@@ -4014,6 +4074,204 @@
           }
         },
         "tags" : [ "verlauf-controller" ]
+      }
+    },
+    "/api/versand" : {
+      "get" : {
+        "operationId" : "alle",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Versandeintrag"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "versand-controller" ]
+      },
+      "post" : {
+        "operationId" : "lege",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Versandangaben"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/NeueKarte"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "versand-controller" ]
+      }
+    },
+    "/api/versand/{id}" : {
+      "delete" : {
+        "operationId" : "verwirf",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "versand-controller" ]
+      },
+      "get" : {
+        "operationId" : "finde",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Versandkarte"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "versand-controller" ]
+      },
+      "put" : {
+        "operationId" : "aendere",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Versandangaben"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "versand-controller" ]
+      }
+    },
+    "/api/versand/{id}/bestaetigung" : {
+      "post" : {
+        "operationId" : "bestaetige_2",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Versandbestaetigung"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "versand-controller" ]
+      }
+    },
+    "/api/versand/{id}/datei" : {
+      "get" : {
+        "operationId" : "datei",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/octet-stream" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "versand-controller" ]
+      }
+    },
+    "/api/versand/{id}/suche" : {
+      "post" : {
+        "operationId" : "suche",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "versand-controller" ]
       }
     },
     "/api/vertraege" : {
@@ -6386,6 +6644,16 @@
         },
         "required" : [ "groesse", "kennung", "name", "stapel" ]
       },
+      "NeueKarte" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "id" ]
+      },
       "NeueNotiz" : {
         "type" : "object",
         "properties" : {
@@ -6877,6 +7145,12 @@
           "rechner" : {
             "type" : "string"
           },
+          "senden" : {
+            "type" : "boolean"
+          },
+          "sendeserver" : {
+            "$ref" : "#/components/schemas/Sendeserver"
+          },
           "uebersprungen" : {
             "type" : "integer",
             "format" : "int64"
@@ -6894,7 +7168,7 @@
             "format" : "int64"
           }
         },
-        "required" : [ "adresse", "aeltere", "benutzer", "id", "laeuft", "nurFuerMich", "port", "rechner", "uebersprungen", "verbundenAm", "verschluesselung", "zuGross" ]
+        "required" : [ "adresse", "aeltere", "benutzer", "id", "laeuft", "nurFuerMich", "port", "rechner", "senden", "uebersprungen", "verbundenAm", "verschluesselung", "zuGross" ]
       },
       "Postfachangaben" : {
         "type" : "object",
@@ -7139,6 +7413,52 @@
           }
         },
         "required" : [ "text", "unsicher", "wartet" ]
+      },
+      "Sendeangaben" : {
+        "type" : "object",
+        "properties" : {
+          "benutzer" : {
+            "type" : "string"
+          },
+          "erlaubt" : {
+            "type" : "boolean"
+          },
+          "passwort" : {
+            "type" : "string"
+          },
+          "port" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "rechner" : {
+            "type" : "string"
+          },
+          "verschluesselung" : {
+            "type" : "string",
+            "enum" : [ "TLS", "STARTTLS" ]
+          }
+        },
+        "required" : [ "erlaubt" ]
+      },
+      "Sendeserver" : {
+        "type" : "object",
+        "properties" : {
+          "benutzer" : {
+            "type" : "string"
+          },
+          "port" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "rechner" : {
+            "type" : "string"
+          },
+          "verschluesselung" : {
+            "type" : "string",
+            "enum" : [ "TLS", "STARTTLS" ]
+          }
+        },
+        "required" : [ "benutzer", "port", "rechner", "verschluesselung" ]
       },
       "Sicherungslage" : {
         "type" : "object",
@@ -7866,6 +8186,159 @@
           }
         },
         "required" : [ "eintraege", "weitere" ]
+      },
+      "Versandangaben" : {
+        "type" : "object",
+        "properties" : {
+          "antwortAuf" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "betreff" : {
+            "type" : "string"
+          },
+          "dokumente" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "empfaenger" : {
+            "type" : "string"
+          },
+          "postfach" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "text" : {
+            "type" : "string"
+          }
+        }
+      },
+      "Versandanhang" : {
+        "type" : "object",
+        "properties" : {
+          "dokument" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "groesse" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "groesse", "name" ]
+      },
+      "Versandbestaetigung" : {
+        "type" : "object",
+        "properties" : {
+          "pruefwert" : {
+            "type" : "string"
+          }
+        }
+      },
+      "Versandeintrag" : {
+        "type" : "object",
+        "properties" : {
+          "absender" : {
+            "type" : "string"
+          },
+          "am" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "anhaenge" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "betreff" : {
+            "type" : "string"
+          },
+          "empfaenger" : {
+            "type" : "string"
+          },
+          "fehler" : {
+            "$ref" : "#/components/schemas/Text"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "zustand" : {
+            "type" : "string",
+            "enum" : [ "OFFEN", "WARTET", "LAEUFT", "GESENDET", "UNKLAR" ]
+          }
+        },
+        "required" : [ "absender", "am", "anhaenge", "betreff", "empfaenger", "id", "zustand" ]
+      },
+      "Versandkarte" : {
+        "type" : "object",
+        "properties" : {
+          "absender" : {
+            "type" : "string"
+          },
+          "am" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "anhaenge" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Versandanhang"
+            }
+          },
+          "antwortAuf" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "betreff" : {
+            "type" : "string"
+          },
+          "empfaenger" : {
+            "type" : "string"
+          },
+          "erlaubt" : {
+            "type" : "boolean"
+          },
+          "fehler" : {
+            "$ref" : "#/components/schemas/Text"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "kopie" : {
+            "type" : "boolean"
+          },
+          "postfach" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "pruefwert" : {
+            "type" : "string"
+          },
+          "text" : {
+            "type" : "string"
+          },
+          "warnungen" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Text"
+            }
+          },
+          "wirdGesucht" : {
+            "type" : "boolean"
+          },
+          "zustand" : {
+            "type" : "string",
+            "enum" : [ "OFFEN", "WARTET", "LAEUFT", "GESENDET", "UNKLAR" ]
+          }
+        },
+        "required" : [ "absender", "am", "anhaenge", "betreff", "empfaenger", "erlaubt", "id", "kopie", "postfach", "pruefwert", "text", "warnungen", "wirdGesucht", "zustand" ]
       },
       "Verschiebung" : {
         "type" : "object",

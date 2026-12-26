@@ -4,6 +4,7 @@ import { Aenderung, fehlertext } from '../api/api';
 import { Knopf } from '../bausteine/knopf';
 import { type Angabe, Texte, angabe } from '../sprache/texte';
 import { type Postfach, PostfachFormular } from './postfach-formular';
+import { PostfachSenden } from './postfach-senden';
 
 type Meldung =
   | 'postfach.geaendert'
@@ -15,7 +16,7 @@ type Meldung =
 /** Was es unter „Quellen“ zu einem eigenen Postfach zu tun gibt. */
 @Component({
   selector: 'app-postfach-abschnitt',
-  imports: [Knopf, PostfachFormular, RouterLink],
+  imports: [Knopf, PostfachFormular, PostfachSenden, RouterLink],
   template: `
     @if (postfach().laeuft) {
       <p class="neben">{{ t('postfach.laeuft') }}</p>
@@ -40,6 +41,7 @@ type Meldung =
         >{{ t('postfach.uebersprungen', { anzahl: postfach().uebersprungen }) }}</a
       >
     }
+    <app-postfach-senden [postfach]="postfach()" (fertig)="fertig.emit($event)" />
     <div role="alert">
       @if (fehler()) {
         <p class="hinweis">{{ t(fehler()) }}</p>

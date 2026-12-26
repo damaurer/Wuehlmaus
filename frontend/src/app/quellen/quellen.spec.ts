@@ -48,6 +48,7 @@ describe('Quellen', () => {
     verschluesselung: 'TLS',
     benutzer: 'erika@example.org',
     nurFuerMich: true,
+    senden: false,
     laeuft: false,
     zuGross: 0,
     uebersprungen: 3,
@@ -244,7 +245,9 @@ describe('Quellen', () => {
     expect(
       [...seite.querySelectorAll('app-postfach-abschnitt a')].map((a) => a.getAttribute('href')),
     ).toEqual(['/eingang', '/quellen/uebersprungen?postfach=q4']);
-    expect(seite.querySelectorAll('[role=switch]')).toHaveLength(1);
+    expect(
+      [...seite.querySelectorAll('[role=switch]')].map((e) => e.getAttribute('aria-label')),
+    ).toEqual(['Quelle erika@example.org einschalten', 'Senden erlauben mit erika@example.org']);
     await klicke('erika@example.org jetzt abrufen');
     http.expectOne({ method: 'POST', url: '/api/postfaecher/q4/abruf' }).flush(null);
 
@@ -256,6 +259,48 @@ describe('Quellen', () => {
     await vi.waitFor(() => {
       ansicht.detectChanges();
       expect(seite.querySelector('[role=status]')?.textContent).toContain('ist getrennt');
+    });
+  });
+
+  it('erlauben das Senden und fragen nach dem Server, wenn ihn die Wühlmaus nicht kennt', async () => {
+    const { ansicht, seite, http, klicke, feld } = await starte('MITGLIED', 'e', {
+      moeglich: true,
+      postfaecher: [angaben],
+    });
+    const adresse = '/api/postfaecher/q4/senden';
+    const schalter = seite.querySelectorAll<HTMLInputElement>('[role=switch]')[1];
+    schalter.click();
+    const erster = http.expectOne({ method: 'PUT', url: adresse });
+    expect(erster.request.body).toEqual({ erlaubt: true });
+    erster.flush(
+      { text: { schluessel: 'postfach.fehler.sendeserverUnbekannt', werte: {} } },
+      { status: 400, statusText: 'Fehler' },
+    );
+    await vi.waitFor(() => {
+      ansicht.detectChanges();
+      expect(seite.textContent).toContain('unter SMTP oder Postausgang');
+      expect(feld('rechner')).not.toBeNull();
+    });
+    expect(schalter.checked).toBe(false);
+
+    feld('rechner').value = 'smtp.example.org';
+    feld('verschluesselung').value = 'STARTTLS';
+    feld('port').value = '587';
+    await klicke('Anmelden und erlauben');
+    const zweiter = http.expectOne({ method: 'PUT', url: adresse });
+    expect(zweiter.request.body).toEqual({
+      erlaubt: true,
+      rechner: 'smtp.example.org',
+      port: 587,
+      verschluesselung: 'STARTTLS',
+      benutzer: '',
+    });
+    zweiter.flush(null);
+    await vi.waitFor(() => {
+      ansicht.detectChanges();
+      expect(seite.querySelector('[role=status]')?.textContent).toContain(
+        'kannst du jetzt E-Mails verschicken',
+      );
     });
   });
 

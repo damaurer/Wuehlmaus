@@ -13,6 +13,7 @@ import jakarta.mail.internet.MimeMessage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.net.Socket;
 import java.net.SocketException;
 import java.nio.charset.StandardCharsets;
@@ -28,15 +29,16 @@ import java.util.Properties;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Collectors;
+import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManagerFactory;
 import org.mockito.Mockito;
 import org.springframework.test.util.ReflectionTestUtils;
 
 /** Ein echter Mailserver im Testprozess. Sein Zertifikat gilt, solange er läuft. */
-final class Testmailserver implements AutoCloseable {
+public final class Testmailserver implements AutoCloseable {
 
-    static final String PASSWORT = "geheim-4711";
+    public static final String PASSWORT = "geheim-4711";
 
     private static final String SPEICHER = "changeit";
 
@@ -58,33 +60,51 @@ final class Testmailserver implements AutoCloseable {
         }
     };
     private final SSLContext bisher;
+    private final SSLContext eigenes;
 
-    Testmailserver(Path ordner) throws IOException, InterruptedException, GeneralSecurityException {
-        Path speicher = ordner.resolve("mailserver.p12");
-        Process keytool = new ProcessBuilder(
-                        Path.of(System.getProperty("java.home"), "bin", "keytool")
-                                .toString(),
-                        "-genkeypair",
-                        "-alias",
-                        "mailserver",
-                        "-keyalg",
-                        "EC",
-                        "-dname",
-                        "CN=localhost",
-                        "-ext",
-                        "san=dns:localhost",
-                        "-storetype",
-                        "PKCS12",
-                        "-keystore",
-                        speicher.toString(),
-                        "-storepass",
-                        SPEICHER)
-                .redirectErrorStream(true)
-                .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-                .start();
-        if (keytool.waitFor() != 0) {
-            throw new IOException("Ohne Zertifikat kein Mailserver");
+    /** Der Testserver liest sein Zertifikat nur einmal je Testlauf, also muss es für alle dasselbe sein. */
+    private static final class Zertifikatspeicher {
+
+        static final Path DATEI = lege();
+
+        private static Path lege() {
+            try {
+                Path speicher = Files.createTempDirectory("mailserver").resolve("mailserver.p12");
+                Process keytool = new ProcessBuilder(
+                                Path.of(System.getProperty("java.home"), "bin", "keytool")
+                                        .toString(),
+                                "-genkeypair",
+                                "-alias",
+                                "mailserver",
+                                "-keyalg",
+                                "EC",
+                                "-dname",
+                                "CN=localhost",
+                                "-ext",
+                                "san=dns:localhost",
+                                "-storetype",
+                                "PKCS12",
+                                "-keystore",
+                                speicher.toString(),
+                                "-storepass",
+                                SPEICHER)
+                        .redirectErrorStream(true)
+                        .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                        .start();
+                if (keytool.waitFor() != 0) {
+                    throw new IOException("Ohne Zertifikat kein Mailserver");
+                }
+                return speicher;
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            } catch (InterruptedException e) {
+                throw new IllegalStateException(e);
+            }
         }
+    }
+
+    public Testmailserver() throws IOException, GeneralSecurityException {
+        Path speicher = Zertifikatspeicher.DATEI;
         System.setProperty("greenmail.tls.keystore.file", speicher.toString());
         System.setProperty("greenmail.tls.keystore.password", SPEICHER);
         KeyStore schluessel = KeyStore.getInstance("PKCS12");
@@ -100,12 +120,21 @@ final class Testmailserver implements AutoCloseable {
         eigener.init(null, vertrauen.getTrustManagers(), null);
         bisher = SSLContext.getDefault();
         SSLContext.setDefault(eigener);
+        var ausweis = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
+        ausweis.init(schluessel, SPEICHER.toCharArray());
+        eigenes = SSLContext.getInstance("TLS");
+        eigenes.init(ausweis.getKeyManagers(), null, null);
         server = new GreenMail(new ServerSetup[] {
             new ServerSetup(0, "localhost", ServerSetup.PROTOCOL_IMAPS),
             new ServerSetup(0, "localhost", ServerSetup.PROTOCOL_IMAP)
         });
         server.start(); // Erst jetzt gibt es die Dienste.
         ReflectionTestUtils.setField(server.getImaps(), "handlers", verbindungen);
+    }
+
+    /** Für einen weiteren Server mit demselben Zertifikat. */
+    public SSLContext zertifikat() {
+        return eigenes;
     }
 
     /** Vertraut dem Zertifikat nicht mehr, bis die Arbeit getan ist. */
@@ -124,7 +153,7 @@ final class Testmailserver implements AutoCloseable {
         verbindungen.forEach(ProtocolHandler::close);
     }
 
-    int port() {
+    public int port() {
         return server.getImaps().getPort();
     }
 
@@ -138,11 +167,11 @@ final class Testmailserver implements AutoCloseable {
         SSLContext.setDefault(bisher);
     }
 
-    GreenMailUser konto(String adresse) {
+    public GreenMailUser konto(String adresse) {
         return server.setUser(adresse, PASSWORT);
     }
 
-    MailFolder ordner(GreenMailUser konto, String name) throws Exception {
+    public MailFolder ordner(GreenMailUser konto, String name) throws Exception {
         var verwaltung = server.getManagers().getImapHostManager();
         MailFolder ordner = name.equals("INBOX") ? verwaltung.getInbox(konto) : verwaltung.getFolder(konto, name);
         return ordner == null ? verwaltung.createMailbox(konto, name) : ordner;
@@ -152,7 +181,7 @@ final class Testmailserver implements AutoCloseable {
         server.getManagers().getImapHostManager().deleteMailbox(konto, ordner);
     }
 
-    static long lege(MailFolder ordner, String nachricht) throws MessagingException {
+    public static long lege(MailFolder ordner, String nachricht) throws MessagingException {
         return lege(ordner, nachricht, Instant.now(), new Flags());
     }
 
@@ -183,7 +212,7 @@ final class Testmailserver implements AutoCloseable {
         ordner.expunge();
     }
 
-    static MimeMessage nachricht(String text) throws MessagingException {
+    public static MimeMessage nachricht(String text) throws MessagingException {
         return new MimeMessage(
                 Session.getInstance(new Properties()),
                 new ByteArrayInputStream(text.replace("\n", "\r\n").getBytes(StandardCharsets.UTF_8)));

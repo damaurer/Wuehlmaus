@@ -157,6 +157,11 @@ final class Rueckspieldatenbank implements AutoCloseable {
                         verzeichnis.dateien().size(),
                         verzeichnis.fehlende().size())
                 .update();
+        // Nach der Sicherung ist sie vielleicht noch hinausgegangen. Ein zweites Mal darf das nicht geschehen.
+        jdbc.sql("""
+                        update sendung set zustand = 'unklar', beendet_am = now(), nachsehen_am = now()
+                         where zustand in ('wartet', 'laeuft')
+                        """).update();
         Tagesaufgabe.lasseAus(jdbc, SicherungErstellen.NAME, SicherungErstellen.UHRZEIT, jetzt);
     }
 

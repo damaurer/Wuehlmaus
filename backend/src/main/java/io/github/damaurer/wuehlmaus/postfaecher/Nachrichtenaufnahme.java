@@ -71,7 +71,7 @@ class Nachrichtenaufnahme {
     /** Ob ihr Inhalt gebraucht wird. Sonst ist die Nachricht damit erledigt. */
     Antwort will(Postfach postfach, Kopf kopf) {
         Lage lage = lage(postfach, kopf);
-        if (lage == Lage.ERLEDIGT) {
+        if (lage == Lage.ERLEDIGT || selbstVerschickt(postfach, kopf)) {
             // Der Stand des Ordners folgt am Ende. Bis dahin genügt es, wenn sie noch einmal vorbeikommt.
             return Antwort.BEKANNT;
         }
@@ -188,6 +188,15 @@ class Nachrichtenaufnahme {
                 throw new NichtMehrGefragt();
             }
         });
+    }
+
+    /** Hat die Person sie mit der Wühlmaus verschickt, ist alles daraus schon da. */
+    private boolean selbstVerschickt(Postfach postfach, Kopf kopf) {
+        return kopf.nachrichtId() != null
+                && jdbc.sql("select exists (select from sendung where nachricht_id = ? and person_id = ?)")
+                        .params(kopf.nachrichtId(), postfach.person())
+                        .query(Boolean.class)
+                        .single();
     }
 
     private Lage lage(Postfach postfach, Kopf kopf) {

@@ -7,11 +7,18 @@ import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Antwort;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Auftrag;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Fehler;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Fehlerart;
+import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Fund;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Gewuenscht;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Inhalt;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Kopf;
+import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Nachsehauftrag;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Ordnername;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Ordnerstand;
+import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Versandauftrag;
+import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Versandproblem;
+import io.github.damaurer.wuehlmaus.postfaecher.Postausgang.Inhaltsquelle;
+import io.github.damaurer.wuehlmaus.postfaecher.Postausgang.NichtVerschickt;
+import io.github.damaurer.wuehlmaus.postfaecher.Postausgang.Uebergabe;
 import io.github.damaurer.wuehlmaus.zugaenge.Ausgang;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
@@ -29,6 +36,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.annotation.Value;
@@ -48,6 +56,9 @@ class Abholung implements DisposableBean {
 
     /** Der Abholer wartet selbst höchstens eine Minute auf den Mailserver. */
     private static final int STILLE_MILLIS = 5 * 60 * 1000;
+
+    /** Etwas länger, als er auf die Annahme einer verschickten Nachricht wartet. */
+    private static final int ANNAHME_MILLIS = 11 * 60 * 1000;
 
     /** Bekommt der Reihe nach, was der Abholer findet. Wirft er etwas, endet der Abruf damit. */
     interface Empfaenger {
@@ -120,29 +131,138 @@ class Abholung implements DisposableBean {
     }
 
     void rufeAb(Auftrag auftrag, Empfaenger empfaenger) throws Gescheitert, InterruptedException {
-        String kennung = UUID.randomUUID().toString();
-        try (Socket mail = verbindeMail(auftrag);
-                Socket leitung = verbindeAbholer(Abrufsprache.LEITUNG, kennung);
-                Socket gespraech = verbindeAbholer(Abrufsprache.AUFTRAG, kennung)) {
-            gibWeiter(mail, leitung);
-            gibWeiter(leitung, mail);
-            var ein = new DataInputStream(new BufferedInputStream(gespraech.getInputStream()));
-            var aus = new DataOutputStream(new BufferedOutputStream(gespraech.getOutputStream()));
-            gespraech.setSoTimeout(STILLE_MILLIS);
-            Abrufsprache.schreibe(aus, auftrag);
-            aus.flush();
-            hoereZu(ein, aus, empfaenger);
+        try {
+            sprich(auftrag.rechner(), auftrag.port(), Abrufsprache.AUFTRAG, STILLE_MILLIS, (ein, aus) -> {
+                Abrufsprache.schreibe(aus, auftrag);
+                aus.flush();
+                hoereZu(ein, aus, empfaenger);
+                return null;
+            });
         } catch (IOException e) {
             throw new Gescheitert(Fehlerart.ABGEBROCHEN, e);
         }
     }
 
-    private Socket verbindeMail(Auftrag auftrag) throws Gescheitert {
+    /**
+     * Verschickt eine Nachricht oder prüft nur, ob der Mailserver die Anmeldung annimmt.
+     *
+     * @return ob der Mailserver sie angenommen hat. Falsch heißt, dass es sich nicht feststellen lässt
+     */
+    boolean verschicke(Versandauftrag auftrag, Inhaltsquelle nachricht, Uebergabe uebergabe)
+            throws NichtVerschickt, InterruptedException {
+        var begonnen = new AtomicBoolean();
+        try {
+            sprich(auftrag.rechner(), auftrag.port(), Abrufsprache.VERSAND, ANNAHME_MILLIS, (ein, aus) -> {
+                Abrufsprache.schreibe(aus, auftrag);
+                if (!auftrag.nurPruefen()) {
+                    schicke(nachricht, aus);
+                }
+                aus.flush();
+                int was = ein.readUnsignedByte();
+                if (was == Abrufsprache.ERLAUBNIS) {
+                    // Scheitert schon das Merken, bekommt der Abholer keine Antwort und verschickt nichts.
+                    boolean erlaubt = uebergabe.beginnt();
+                    begonnen.set(erlaubt);
+                    aus.writeBoolean(erlaubt);
+                    aus.flush();
+                    was = ein.readUnsignedByte();
+                }
+                pruefeEnde(was, ein);
+                return null;
+            });
+            return true;
+        } catch (NichtVerschickt e) {
+            // Ohne ausdrückliche Absage weiß nach der Übergabe niemand, ob sie angekommen ist.
+            if (begonnen.get() && e.art() != Versandfehler.ABGELEHNT && e.art() != Versandfehler.ZU_GROSS) {
+                return false;
+            }
+            throw e;
+        } catch (Gescheitert e) {
+            throw new NichtVerschickt(versandfehler(e.art()), e);
+        } catch (IOException e) {
+            if (begonnen.get()) {
+                return false;
+            }
+            throw new NichtVerschickt(Versandfehler.ABGEBROCHEN, e);
+        }
+    }
+
+    /**
+     * Sucht eine verschickte Nachricht im Postfach.
+     *
+     * @param nachricht kommt unter „Gesendet“, wenn der Auftrag das will und sie dort fehlt
+     * @return ob sie jetzt im Postfach liegt
+     */
+    boolean siehNach(Nachsehauftrag auftrag, Inhaltsquelle nachricht) throws NichtVerschickt, InterruptedException {
+        try {
+            return sprich(auftrag.rechner(), auftrag.port(), Abrufsprache.NACHSEHEN, STILLE_MILLIS, (ein, aus) -> {
+                Abrufsprache.schreibe(aus, auftrag);
+                if (auftrag.ablegen()) {
+                    schicke(nachricht, aus);
+                }
+                aus.flush();
+                pruefeEnde(ein.readUnsignedByte(), ein);
+                return Abrufsprache.lies(ein, Fund.class).da();
+            });
+        } catch (Gescheitert e) {
+            throw new NichtVerschickt(versandfehler(e.art()), e);
+        } catch (IOException e) {
+            throw new NichtVerschickt(Versandfehler.ABGEBROCHEN, e);
+        }
+    }
+
+    private static void schicke(Inhaltsquelle nachricht, DataOutputStream aus) throws IOException {
+        try (InputStream inhalt = nachricht.oeffne()) {
+            Abrufsprache.schreibeStuecke(aus, inhalt);
+        }
+    }
+
+    private static void pruefeEnde(int was, DataInputStream ein) throws IOException, NichtVerschickt {
+        if (was == Abrufsprache.FEHLER) {
+            throw new NichtVerschickt(
+                    Abrufsprache.lies(ein, Versandproblem.class).art(), null);
+        }
+        if (was != Abrufsprache.FERTIG) {
+            throw new IOException("Unverständliche Antwort");
+        }
+    }
+
+    /** Warum es gar nicht erst zu einem Gespräch kam. */
+    private static Versandfehler versandfehler(Fehlerart art) {
+        return switch (art) {
+            case UNBEKANNT -> Versandfehler.UNBEKANNT;
+            case NICHT_ERREICHBAR -> Versandfehler.NICHT_ERREICHBAR;
+            case OHNE_ABHOLER -> Versandfehler.OHNE_ABHOLER;
+            default -> Versandfehler.ABGEBROCHEN;
+        };
+    }
+
+    private interface Gespraech<T, X extends Exception> {
+        T fuehre(DataInputStream ein, DataOutputStream aus) throws IOException, Gescheitert, InterruptedException, X;
+    }
+
+    private <T, X extends Exception> T sprich(
+            String mailserver, int mailport, int art, int stilleMillis, Gespraech<T, X> gespraech)
+            throws IOException, Gescheitert, InterruptedException, X {
+        String kennung = UUID.randomUUID().toString();
+        try (Socket mail = verbindeMail(mailserver, mailport);
+                Socket leitung = verbindeAbholer(Abrufsprache.LEITUNG, kennung);
+                Socket abholer = verbindeAbholer(art, kennung)) {
+            gibWeiter(mail, leitung);
+            gibWeiter(leitung, mail);
+            abholer.setSoTimeout(stilleMillis);
+            return gespraech.fuehre(
+                    new DataInputStream(new BufferedInputStream(abholer.getInputStream())),
+                    new DataOutputStream(new BufferedOutputStream(abholer.getOutputStream())));
+        }
+    }
+
+    private Socket verbindeMail(String mailserver, int mailport) throws Gescheitert {
         var mail = new Socket(ausgang.proxy());
         try {
             // Den Namen löst der Ausgang auf.
             mail.setTcpNoDelay(true);
-            mail.connect(InetSocketAddress.createUnresolved(auftrag.rechner(), auftrag.port()), GEDULD_MILLIS);
+            mail.connect(InetSocketAddress.createUnresolved(mailserver, mailport), GEDULD_MILLIS);
             return mail;
         } catch (IOException e) {
             schliesse(mail);

@@ -257,6 +257,8 @@ class Sicherungslauf {
                                 union all
                                 select id, pfad, null, sha256, groesse from email where pfad is not null
                                 union all
+                                select id, pfad, null, sha256, groesse from sendung where pfad is not null
+                                union all
                                 select null, von_pfad, nach_pfad, sha256, 0
                                   from dateibewegung where datei_id is null and zustand = 'geplant'
                                 """)
@@ -340,6 +342,7 @@ class Sicherungslauf {
         return !jdbc.sql("""
                         select exists (select from datei where id = :id)
                             or exists (select from email where id = :id and pfad is not null)
+                            or exists (select from sendung where id = :id and pfad is not null)
                         """).param("id", datei).query(Boolean.class).single();
     }
 

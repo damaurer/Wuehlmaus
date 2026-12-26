@@ -9,7 +9,6 @@ import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Gewuenscht;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Kopf;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Ordnername;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Ordnerstand;
-import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Verschluesselung;
 import jakarta.mail.AuthenticationFailedException;
 import jakarta.mail.FetchProfile;
 import jakarta.mail.Flags;
@@ -50,11 +49,7 @@ import java.util.Properties;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLException;
-import javax.net.ssl.SSLParameters;
-import javax.net.ssl.SSLSocket;
-import javax.net.ssl.SSLSocketFactory;
 import org.eclipse.angus.mail.imap.IMAPFolder;
 import org.eclipse.angus.mail.imap.IMAPMessage;
 import org.eclipse.angus.mail.imap.IMAPStore;
@@ -68,7 +63,6 @@ import org.jspecify.annotations.Nullable;
  */
 final class Postfachleser {
 
-    private static final int GEDULD_MILLIS = 60_000;
     private static final int NACHRICHT_ID_HOECHSTENS = 1000;
 
     /** So viele Kopfzeilen kommen auf einmal. */
@@ -138,28 +132,12 @@ final class Postfachleser {
     }
 
     private static Fehlerart ohneAnmeldung(MessagingException fehler) {
-        for (Throwable grund = fehler; grund != null; grund = grund.getCause()) {
-            if (grund instanceof SSLException
-                    || String.valueOf(grund.getMessage()).contains("STARTTLS")) {
-                return Fehlerart.VERSCHLUESSELUNG;
-            }
-        }
-        return Fehlerart.KEIN_POSTFACH;
+        return Mailverbindung.unverschluesselt(fehler) ? Fehlerart.VERSCHLUESSELUNG : Fehlerart.KEIN_POSTFACH;
     }
 
     private void liesAlles() throws MessagingException, IOException {
-        leitung.setSoTimeout(GEDULD_MILLIS);
-        SSLSocketFactory tls = tls();
-        var angaben = new Properties();
-        angaben.put("mail.imap.socketFactory", Leitungssocket.fuer(verbindung(tls)));
-        angaben.put("mail.imap.socketFactory.fallback", "false");
-        angaben.put("mail.imap.ssl.socketFactory", tls);
-        angaben.put("mail.imap.ssl.checkserveridentity", "true");
-        if (auftrag.verschluesselung() == Verschluesselung.STARTTLS) {
-            angaben.put("mail.imap.starttls.enable", "true");
-            angaben.put("mail.imap.starttls.required", "true");
-        }
-        angaben.put("mail.imap.timeout", String.valueOf(GEDULD_MILLIS));
+        Properties angaben =
+                Mailverbindung.ueber(leitung, "imap", auftrag.rechner(), auftrag.port(), auftrag.verschluesselung());
         angaben.put("mail.imap.connectionpoolsize", "1");
         angaben.put("mail.imap.peek", "true");
         angaben.put("mail.imap.fetchsize", String.valueOf(1024 * 1024));
@@ -178,31 +156,6 @@ final class Postfachleser {
                 liesAeltere(ordner, auftrag.aeltereBis());
             }
         }
-    }
-
-    private static SSLSocketFactory tls() throws SSLException {
-        try {
-            return SSLContext.getDefault().getSocketFactory();
-        } catch (GeneralSecurityException e) {
-            throw new SSLException(e);
-        }
-    }
-
-    /** Bei TLS von Anfang an ist sie schon verschlüsselt, und das Zertifikat passt zum Namen des Rechners. */
-    private Socket verbindung(SSLSocketFactory tls) throws IOException {
-        if (auftrag.verschluesselung() == Verschluesselung.STARTTLS) {
-            return leitung;
-        }
-        var sicher = (SSLSocket) tls.createSocket(leitung, auftrag.rechner(), auftrag.port(), true);
-        SSLParameters regeln = sicher.getSSLParameters();
-        regeln.setEndpointIdentificationAlgorithm("HTTPS");
-        sicher.setSSLParameters(regeln);
-        try {
-            sicher.startHandshake();
-        } catch (IOException e) {
-            throw e instanceof SSLException tlsFehler ? tlsFehler : new SSLException(e);
-        }
-        return sicher;
     }
 
     /** Der Posteingang zuerst. */

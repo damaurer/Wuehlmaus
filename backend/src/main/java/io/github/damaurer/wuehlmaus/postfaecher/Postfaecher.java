@@ -16,11 +16,14 @@ import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Fehlerart;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Gewuenscht;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Kopf;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Ordnerstand;
+import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Versandauftrag;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Verschluesselung;
 import io.github.damaurer.wuehlmaus.postfaecher.Anbieter.Server;
+import io.github.damaurer.wuehlmaus.postfaecher.Postausgang.NichtVerschickt;
 import io.github.damaurer.wuehlmaus.zugaenge.Ausgang;
 import io.github.damaurer.wuehlmaus.zugaenge.Geheimnis;
 import io.github.damaurer.wuehlmaus.zugaenge.Zugaenge;
+import java.io.InputStream;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -56,6 +59,8 @@ class Postfaecher implements Quellen.Auskunft {
      * @param laeuft wird gerade abgerufen
      * @param zuGross so viele Nachrichten waren zu groß zum Einlesen
      * @param uebersprungen so viele stehen in der Liste der {@link Uebersprungene übersprungenen}
+     * @param senden ob die Person damit auch verschicken will. Jede E-Mail bestätigt sie trotzdem einzeln
+     * @param sendeserver fehlt, solange Senden noch nie erlaubt war
      */
     record Postfach(
             UUID id,
@@ -69,7 +74,35 @@ class Postfaecher implements Quellen.Auskunft {
             boolean laeuft,
             long zuGross,
             long uebersprungen,
-            AeltereEmails aeltere) {}
+            AeltereEmails aeltere,
+            boolean senden,
+            @Nullable Sendeserver sendeserver) {}
+
+    /**
+     * Womit das Postfach verschickt.
+     *
+     * @param benutzer nur, wenn er anders heißt als die Adresse
+     */
+    record Sendeserver(String rechner, int port, Verschluesselung verschluesselung, String benutzer) {}
+
+    /**
+     * @param passwort nur für einen Server, der weder zum Anbieter gehört noch das Postfach selbst führt
+     * @param rechner fehlt, wenn sich der Server aus der Adresse ergeben soll. Dann zählen auch die drei danach nicht
+     */
+    record Sendeangaben(
+            boolean erlaubt,
+            @Nullable String passwort,
+            @Nullable String rechner,
+            @Nullable Integer port,
+            @Nullable Verschluesselung verschluesselung,
+            @Nullable String benutzer) {
+
+        /** Ohne das Passwort. */
+        @Override
+        public String toString() {
+            return "Sendeangaben";
+        }
+    }
 
     /**
      * Wie weit E-Mails nachgeholt sind, die schon vor dem Verbinden im Postfach lagen.
@@ -179,7 +212,16 @@ class Postfaecher implements Quellen.Auskunft {
                                         satz.getBoolean("aeltere_angehalten"),
                                         satz.getLong("aeltere_gesehen"),
                                         satz.getObject("aeltere_gesamt", Long.class),
-                                        satz.getLong("aeltere_dokumente"))))
+                                        satz.getLong("aeltere_dokumente")),
+                                satz.getBoolean("senden_erlaubt"),
+                                satz.getString("senden_rechner") == null
+                                        ? null
+                                        : new Sendeserver(
+                                                satz.getString("senden_rechner"),
+                                                satz.getInt("senden_port"),
+                                                Verschluesselung.valueOf(satz.getString("senden_verschluesselung")
+                                                        .toUpperCase(Locale.ROOT)),
+                                                satz.getString("senden_benutzer"))))
                         .list()));
     }
 
@@ -188,7 +230,7 @@ class Postfaecher implements Quellen.Auskunft {
         String adresse = adresse(angaben.adresse());
         boolean nurFuerMich = sicht(angaben);
         Server server = server(adresse, angaben);
-        String passwort = passwort(angaben);
+        String passwort = passwort(angaben.passwort());
         if (passwort.isEmpty()) {
             throw passtNicht(Text.von("postfach.fehler.passwortFehlt"));
         }
@@ -211,7 +253,7 @@ class Postfaecher implements Quellen.Auskunft {
                                   nur_fuer_mich = excluded.nur_fuer_mich, verbunden_am = now(),
                                   naechster_abruf_am = now(), fehler = null, fehler_seit = null,
                                   aeltere_bis = now(), aeltere_fertig_am = null, aeltere_angehalten = false,
-                                  aeltere_gesehen = 0, aeltere_gesamt = null
+                                  aeltere_gesehen = 0, aeltere_gesamt = null, senden_erlaubt = false
                             """)
                     .param("id", neu)
                     .param("rechner", server.rechner())
@@ -239,7 +281,7 @@ class Postfaecher implements Quellen.Auskunft {
         Server server = angaben.rechner() == null || angaben.rechner().isBlank()
                 ? bisher.server()
                 : server(bisher.adresse(), angaben);
-        String passwort = passwort(angaben);
+        String passwort = passwort(angaben.passwort());
         boolean neueAnmeldung = !passwort.isEmpty() || !server.equals(bisher.server());
         if (neueAnmeldung) {
             if (passwort.isEmpty()) {
@@ -278,7 +320,7 @@ class Postfaecher implements Quellen.Auskunft {
                         .update();
                 jdbc.sql("""
                                 update postfach set aeltere_bis = verbunden_am, aeltere_fertig_am = null,
-                                       aeltere_gesehen = 0, aeltere_gesamt = null
+                                       aeltere_gesehen = 0, aeltere_gesamt = null, senden_erlaubt = false
                                  where id = ?
                                 """).param(id).update();
             }
@@ -293,9 +335,10 @@ class Postfaecher implements Quellen.Auskunft {
     void trenne(UUID ich, UUID id) {
         Zugriff.alsDienst(() -> transaktion.execute(status -> {
             Bisheriges bisher = bisheriges(ich, id);
-            jdbc.sql("update postfach set zugang_id = null, fehler = null, fehler_seit = null where id = ?")
-                    .param(id)
-                    .update();
+            jdbc.sql("""
+                            update postfach set zugang_id = null, fehler = null, fehler_seit = null, senden_erlaubt = false
+                             where id = ?
+                            """).param(id).update();
             jdbc.sql("update quelle set getrennt_am = now(), aktiv = false where id = ?")
                     .param(id)
                     .update();
@@ -306,6 +349,102 @@ class Postfaecher implements Quellen.Auskunft {
             return null;
         }));
         ausgang.aktualisiere();
+    }
+
+    /** Meldet sich vor dem Erlauben beim Server an. Verschickt wird dabei nichts. */
+    void erlaubeSenden(UUID ich, UUID id, Sendeangaben angaben) {
+        Bisheriges bisher = Zugriff.alsDienst(() -> bisheriges(ich, id));
+        Server server = angaben.erlaubt() ? sendeserver(bisher, angaben) : null;
+        if (server != null) {
+            pruefeSenden(server, bisher, angaben.passwort());
+        }
+        Zugriff.alsDienst(() -> transaktion.execute(status -> {
+            Bisheriges jetzt = bisheriges(ich, id);
+            if (server == null) {
+                jdbc.sql("update postfach set senden_erlaubt = false where id = ?")
+                        .param(id)
+                        .update();
+            } else {
+                if (!jetzt.zugang().equals(bisher.zugang())) {
+                    throw new NichtGefunden();
+                }
+                jdbc.sql("""
+                                update postfach
+                                   set senden_erlaubt = true, senden_rechner = :rechner, senden_port = :port,
+                                       senden_verschluesselung = :verschluesselung, senden_benutzer = :benutzer
+                                 where id = :id
+                                """)
+                        .param("rechner", server.rechner())
+                        .param("port", server.port())
+                        .param("verschluesselung", gespeichert(server.verschluesselung()))
+                        .param("benutzer", server.benutzer())
+                        .param("id", id)
+                        .update();
+            }
+            protokolliere(ich, server == null ? "postfach_senden_verboten" : "postfach_senden_erlaubt", id, null);
+            return null;
+        }));
+        ausgang.aktualisiere();
+    }
+
+    private static Server sendeserver(Bisheriges postfach, Sendeangaben angaben) {
+        String rechner =
+                angaben.rechner() == null ? "" : angaben.rechner().strip().toLowerCase(Locale.ROOT);
+        if (rechner.isEmpty()) {
+            return Anbieter.sendeserver(postfach.adresse())
+                    .orElseThrow(() -> passtNicht(Text.von("postfach.fehler.sendeserverUnbekannt")));
+        }
+        return server(
+                rechner,
+                angaben.port() == null ? 465 : angaben.port(),
+                angaben.verschluesselung(),
+                angaben.benutzer(),
+                postfach.server().benutzer(),
+                Text.von("postfach.fehler.sendeserver"));
+    }
+
+    private void pruefeSenden(Server server, Bisheriges postfach, @Nullable String eingabe) {
+        if (!moeglich) {
+            throw new Abgelehnt(HttpStatus.SERVICE_UNAVAILABLE, Text.von("postfach.problem.abholerAus"));
+        }
+        String passwort;
+        try {
+            passwort = Zugriff.alsDienst(() -> zugaenge.lies(postfach.zugang()).klartext());
+        } catch (IllegalStateException e) {
+            throw new Abgelehnt(HttpStatus.SERVICE_UNAVAILABLE, text(Fehlerart.OHNE_SCHLUESSEL));
+        }
+        boolean bekannt = server.rechner().equals(postfach.server().rechner())
+                || Anbieter.sendeserver(postfach.adresse())
+                        .filter(eigener -> eigener.rechner().equals(server.rechner()))
+                        .isPresent();
+        if (!bekannt && !passwort(eingabe).equals(passwort)) {
+            // Wie beim Ändern: An einen anderen Server geht das hinterlegte nur, wenn jemand es auch kennt.
+            throw passtNicht(Text.von("postfach.fehler.passwortZumSenden"));
+        }
+        UUID vorlaeufig = ziele.merke(new Postfachziele.Server(server.rechner(), server.port()));
+        try {
+            ausgang.aktualisiere();
+            abholung.verschicke(
+                    new Versandauftrag(
+                            server.rechner(),
+                            server.port(),
+                            server.verschluesselung(),
+                            server.benutzer(),
+                            passwort,
+                            postfach.adresse(),
+                            "",
+                            true),
+                    InputStream::nullInputStream,
+                    () -> false);
+        } catch (NichtVerschickt e) {
+            throw new Abgelehnt(HttpStatus.UNPROCESSABLE_CONTENT, Postausgang.text(e.art()));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new Abgelehnt(HttpStatus.SERVICE_UNAVAILABLE, Postausgang.text(Versandfehler.ABGEBROCHEN));
+        } finally {
+            ziele.vergiss(vorlaeufig);
+            ausgang.aktualisiere();
+        }
     }
 
     void rufeAb(UUID ich, UUID id) {
@@ -528,8 +667,8 @@ class Postfaecher implements Quellen.Auskunft {
         return angaben.nurFuerMich();
     }
 
-    private static String passwort(Postfachangaben angaben) {
-        String passwort = angaben.passwort() == null ? "" : angaben.passwort().strip();
+    private static String passwort(@Nullable String eingabe) {
+        String passwort = eingabe == null ? "" : eingabe.strip();
         if (passwort.length() > PASSWORT_HOECHSTENS || passwort.chars().anyMatch(Character::isISOControl)) {
             throw passtNicht(Text.von("postfach.fehler.passwortZeichen"));
         }
@@ -545,19 +684,36 @@ class Postfaecher implements Quellen.Auskunft {
         if (rechner.isEmpty()) {
             return Anbieter.server(adresse).orElseThrow(() -> passtNicht(Text.von("postfach.fehler.serverUnbekannt")));
         }
-        int port = angaben.port() == null ? 993 : angaben.port();
-        if (!RECHNER.matcher(rechner).matches() || port < 1 || port > 65535) {
-            throw passtNicht(Text.von("postfach.fehler.server"));
-        }
-        String benutzer = angaben.benutzer() == null ? "" : angaben.benutzer().strip();
-        if (benutzer.length() > ADRESSE_HOECHSTENS || benutzer.chars().anyMatch(Character::isISOControl)) {
-            throw passtNicht(Text.von("postfach.fehler.server"));
+        return server(
+                rechner,
+                angaben.port() == null ? 993 : angaben.port(),
+                angaben.verschluesselung(),
+                angaben.benutzer(),
+                adresse,
+                Text.von("postfach.fehler.server"));
+    }
+
+    /** @param sonst der Benutzer, wenn keiner angegeben ist */
+    private static Server server(
+            String rechner,
+            int port,
+            @Nullable Verschluesselung verschluesselung,
+            @Nullable String benutzer,
+            String sonst,
+            Text fehler) {
+        String name = benutzer == null ? "" : benutzer.strip();
+        if (!RECHNER.matcher(rechner).matches()
+                || port < 1
+                || port > 65535
+                || name.length() > ADRESSE_HOECHSTENS
+                || name.chars().anyMatch(Character::isISOControl)) {
+            throw passtNicht(fehler);
         }
         return new Server(
                 rechner,
                 port,
-                angaben.verschluesselung() == null ? Verschluesselung.TLS : angaben.verschluesselung(),
-                benutzer.isEmpty() ? adresse : benutzer);
+                verschluesselung == null ? Verschluesselung.TLS : verschluesselung,
+                name.isEmpty() ? sonst : name);
     }
 
     private static String gespeichert(Verschluesselung verschluesselung) {

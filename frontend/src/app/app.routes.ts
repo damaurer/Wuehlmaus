@@ -6,6 +6,21 @@ export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'assistent' },
   ...routenAus(BEREICHE),
   {
+    path: 'versand',
+    title: 'versand.titel' satisfies Schluessel,
+    loadComponent: () => import('./versand/postausgang').then((m) => m.Postausgang),
+  },
+  {
+    path: 'versand/neu',
+    title: 'versand.neu' satisfies Schluessel,
+    loadComponent: () => import('./versand/neue-email').then((m) => m.NeueEmail),
+  },
+  {
+    path: 'versand/:id',
+    title: 'versand.pruefen' satisfies Schluessel,
+    loadComponent: () => import('./versand/versandkarte').then((m) => m.Versandkarte),
+  },
+  {
     path: '**',
     title: 'app.seiteNichtGefunden' satisfies Schluessel,
     loadComponent: () => import('./nicht-gefunden/nicht-gefunden').then((m) => m.NichtGefunden),
