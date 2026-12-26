@@ -492,6 +492,11 @@ class PapierkorbTest {
                 """, erika, titel, dokument);
         aendere("insert into erwartung (dokument_id, wunsch, rhythmus) values (?, 'erinnern', 'monat')", dokument);
         aendere("insert into steuerbeleg (dokument_id, wunsch, betrag) values (?, 'aufnehmen', 1)", dokument);
+        aendere("insert into kauf (dokument_id, wunsch, name) values (?, 'aufnehmen', ?)", dokument, titel);
+        aendere(
+                "insert into kaufunterlage (kauf_id, dokument_id, passt) select id, ?, true from dokument where id <> ?",
+                dokument,
+                dokument);
         Zugriff.alsPerson(erika, () -> {
             jdbc.sql("insert into notfallmappe (person_id) values (?) on conflict do nothing")
                     .param(erika)

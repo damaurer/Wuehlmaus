@@ -113,6 +113,14 @@ export class Ueberblick {
               wer,
               jahr,
             };
+          case 'KAEUFE':
+            return {
+              name: angabe('kauf.titel'),
+              stand: angabe('ueberblick.kaeufe', { anzahl }),
+              symbol: 'dokumente',
+              adresse: '/ueberblick/kaeufe',
+              wer,
+            };
           case 'ABHEFTEN':
             return {
               name: angabe('abheften.titel'),

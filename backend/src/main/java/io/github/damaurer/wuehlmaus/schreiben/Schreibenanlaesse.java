@@ -4,6 +4,7 @@ import io.github.damaurer.wuehlmaus.api.NichtGefunden;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Dokument;
 import io.github.damaurer.wuehlmaus.dokumente.Schreibenart;
+import io.github.damaurer.wuehlmaus.kaeufe.Kaeufe;
 import io.github.damaurer.wuehlmaus.vertraege.Vertraege;
 import io.github.damaurer.wuehlmaus.vertraege.Vertraege.Vertrag;
 import io.github.damaurer.wuehlmaus.vertraege.Vertraege.Vertragseinzelheiten;
@@ -22,15 +23,17 @@ class Schreibenanlaesse {
     /**
      * @param dokument an ihm hängt das Schreiben
      * @param vertrag fehlt, wenn das Dokument zu keinem gehört
-     * @param worum Name des Vertrags oder Titel des Dokuments
+     * @param worum Name des Vertrags, was gekauft wurde oder Titel des Dokuments
      * @param dokumente aus denen Nummern und Vorgaben kommen, das wichtigste zuerst
      */
     record Anlass(Dokument dokument, @Nullable Vertrag vertrag, String worum, List<Dokument> dokumente) {}
 
     private final Dokumente dokumente;
     private final Vertraege vertraege;
+    private final Kaeufe kaeufe;
 
-    Schreibenanlaesse(Dokumente dokumente, Vertraege vertraege) {
+    Schreibenanlaesse(Dokumente dokumente, Vertraege vertraege, Kaeufe kaeufe) {
+        this.kaeufe = kaeufe;
         this.dokumente = dokumente;
         this.vertraege = vertraege;
     }
@@ -43,7 +46,7 @@ class Schreibenanlaesse {
             if (art == Schreibenart.KUENDIGUNG) {
                 throw new NichtGefunden();
             }
-            return new Anlass(dokument, null, dokument.titel(), List.of(dokument));
+            return new Anlass(dokument, null, worum(ich, dokument, art), List.of(dokument));
         }
         Vertrag vertrag = einzelheiten.vertrag();
         Dokument wichtigstes = art == Schreibenart.KUENDIGUNG ? vertrag.dokument() : dokument;
@@ -54,7 +57,17 @@ class Schreibenanlaesse {
                 .filter(weiteres -> !weiteres.id().equals(wichtigstes.id()))
                 .forEach(alle::add);
         return new Anlass(
-                wichtigstes, vertrag, art == Schreibenart.KUENDIGUNG ? vertrag.name() : dokument.titel(), alle);
+                wichtigstes,
+                vertrag,
+                art == Schreibenart.KUENDIGUNG ? vertrag.name() : worum(ich, dokument, art),
+                alle);
+    }
+
+    /** „Die Waschmaschine“ versteht der Verkäufer besser als „Rechnung vom 16. Februar“. */
+    private String worum(UUID ich, Dokument dokument, Schreibenart art) {
+        return art == Schreibenart.REKLAMATION
+                ? kaeufe.name(ich, dokument.nummer()).orElse(dokument.titel())
+                : dokument.titel();
     }
 
     /** Worin etwas zu diesem Schreiben stehen kann. Auch dann, wenn es den Vertrag nicht mehr gibt. */

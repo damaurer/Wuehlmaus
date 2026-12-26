@@ -239,7 +239,7 @@
     },
     "/api/dokumente" : {
       "get" : {
-        "operationId" : "liste_12",
+        "operationId" : "liste_13",
         "parameters" : [ {
           "in" : "query",
           "name" : "alle",
@@ -571,7 +571,7 @@
     },
     "/api/dokumente/{nummer}/buchungen/{vorgang}" : {
       "put" : {
-        "operationId" : "entscheide_2",
+        "operationId" : "entscheide_3",
         "parameters" : [ {
           "in" : "path",
           "name" : "nummer",
@@ -703,7 +703,7 @@
     },
     "/api/dokumente/{nummer}/fakten" : {
       "get" : {
-        "operationId" : "liste_13",
+        "operationId" : "liste_14",
         "parameters" : [ {
           "in" : "path",
           "name" : "nummer",
@@ -1363,6 +1363,99 @@
           }
         },
         "tags" : [ "seitenansicht-controller" ]
+      }
+    },
+    "/api/dokumente/{nummer}/kauf" : {
+      "get" : {
+        "operationId" : "zu_2",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Kaufauskunft"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "kaeufe-controller" ]
+      },
+      "put" : {
+        "operationId" : "entscheide_2",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Kaufwunsch"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "kaeufe-controller" ]
+      }
+    },
+    "/api/dokumente/{nummer}/kauf/unterlagen/{unterlage}" : {
+      "put" : {
+        "operationId" : "setzeUnterlage",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "unterlage",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Unterlagenwunsch"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "kaeufe-controller" ]
       }
     },
     "/api/dokumente/{nummer}/kontoexport" : {
@@ -2568,7 +2661,7 @@
     },
     "/api/erwartungen" : {
       "get" : {
-        "operationId" : "liste_11",
+        "operationId" : "liste_12",
         "parameters" : [ {
           "in" : "query",
           "name" : "alle",
@@ -2720,7 +2813,7 @@
     },
     "/api/fristen" : {
       "get" : {
-        "operationId" : "liste_10",
+        "operationId" : "liste_11",
         "parameters" : [ {
           "in" : "query",
           "name" : "art",
@@ -3227,6 +3320,52 @@
           }
         },
         "tags" : [ "anmeldung-controller" ]
+      }
+    },
+    "/api/kaeufe" : {
+      "get" : {
+        "operationId" : "liste_10",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "alle",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "in" : "query",
+          "name" : "verantwortlich",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "in" : "query",
+          "name" : "besitzer",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Kauf"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "kaeufe-controller" ]
       }
     },
     "/api/kategorien" : {
@@ -4716,7 +4855,7 @@
     },
     "/api/stammdaten/vorschlaege" : {
       "post" : {
-        "operationId" : "entscheide_3",
+        "operationId" : "entscheide_4",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -6580,7 +6719,7 @@
           },
           "art" : {
             "type" : "string",
-            "enum" : [ "FORMULARE", "RECHNUNGEN", "VERTRAEGE", "KONTEN", "REGELMAESSIG", "VERGLEICH", "STEUERMAPPE", "ABHEFTEN" ]
+            "enum" : [ "FORMULARE", "RECHNUNGEN", "VERTRAEGE", "KONTEN", "REGELMAESSIG", "VERGLEICH", "STEUERMAPPE", "KAEUFE", "ABHEFTEN" ]
           },
           "jahr" : {
             "type" : "integer",
@@ -8056,6 +8195,67 @@
         },
         "required" : [ "anfang", "ende", "marken", "seite" ]
       },
+      "Garantie" : {
+        "type" : "object",
+        "properties" : {
+          "eingetragenAbgelaufen" : {
+            "type" : "boolean"
+          },
+          "eingetragenBis" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "funde" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Garantiefund"
+            }
+          }
+        },
+        "required" : [ "eingetragenAbgelaufen", "funde" ]
+      },
+      "Garantiefund" : {
+        "type" : "object",
+        "properties" : {
+          "abgelaufen" : {
+            "type" : "boolean"
+          },
+          "art" : {
+            "type" : "string",
+            "enum" : [ "GARANTIE", "GEWAEHRLEISTUNG" ]
+          },
+          "beginn" : {
+            "type" : "string",
+            "enum" : [ "KAUF", "ANDERER", "UNGENANNT" ]
+          },
+          "bis" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "monate" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "nummer" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "seite" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "titel" : {
+            "type" : "string"
+          },
+          "vomBild" : {
+            "type" : "boolean"
+          },
+          "wortlaut" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "abgelaufen", "art", "nummer", "seite", "titel", "vomBild", "wortlaut" ]
+      },
       "GeaenderteGruppe" : {
         "type" : "object",
         "properties" : {
@@ -8525,6 +8725,120 @@
           }
         },
         "required" : [ "dokument", "nr", "quelle", "seite" ]
+      },
+      "Kauf" : {
+        "type" : "object",
+        "properties" : {
+          "angaben" : {
+            "$ref" : "#/components/schemas/Kaufangaben"
+          },
+          "beleg" : {
+            "$ref" : "#/components/schemas/Dokument"
+          },
+          "garantie" : {
+            "$ref" : "#/components/schemas/Garantie"
+          },
+          "gekauftAm" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "reklamierbar" : {
+            "type" : "boolean"
+          },
+          "unterlagen" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Unterlage"
+            }
+          },
+          "vorschlaege" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Unterlage"
+            }
+          },
+          "weitere" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [ "angaben", "beleg", "garantie", "name", "reklamierbar", "unterlagen", "vorschlaege", "weitere" ]
+      },
+      "Kaufangaben" : {
+        "type" : "object",
+        "properties" : {
+          "garantieBis" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "gekauftAm" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        }
+      },
+      "Kaufauskunft" : {
+        "type" : "object",
+        "properties" : {
+          "ausgeschlossen" : {
+            "type" : "boolean"
+          },
+          "gehoertZu" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Kaufverweis"
+            }
+          },
+          "kauf" : {
+            "$ref" : "#/components/schemas/Kauf"
+          }
+        },
+        "required" : [ "ausgeschlossen", "gehoertZu" ]
+      },
+      "Kaufverweis" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "nummer" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "sicher" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "name", "nummer", "sicher" ]
+      },
+      "Kaufwunsch" : {
+        "type" : "object",
+        "properties" : {
+          "garantieBis" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "gekauftAm" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "wunsch" : {
+            "type" : "string",
+            "enum" : [ "OFFEN", "AUFNEHMEN", "AUSSCHLIESSEN" ]
+          }
+        },
+        "required" : [ "wunsch" ]
       },
       "Konto" : {
         "type" : "object",
@@ -10724,6 +11038,28 @@
           }
         },
         "required" : [ "dateien" ]
+      },
+      "Unterlage" : {
+        "type" : "object",
+        "properties" : {
+          "art" : {
+            "type" : "string",
+            "enum" : [ "ANLEITUNG", "GARANTIEKARTE", "SONSTIGES" ]
+          },
+          "dokument" : {
+            "$ref" : "#/components/schemas/Dokument"
+          }
+        },
+        "required" : [ "art", "dokument" ]
+      },
+      "Unterlagenwunsch" : {
+        "type" : "object",
+        "properties" : {
+          "passt" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "passt" ]
       },
       "Unterordner" : {
         "type" : "object",

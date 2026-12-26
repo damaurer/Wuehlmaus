@@ -25,6 +25,7 @@ import { Umzuege } from './umzuege';
 import { FormularAbschnitt } from './formular-abschnitt';
 import { KontoexportAbschnitt } from './kontoexport-abschnitt';
 import { NotfallAbschnitt } from './notfall-abschnitt';
+import { KaufAbschnitt } from './kauf-abschnitt';
 import { SteuerAbschnitt } from './steuer-abschnitt';
 import { VergleichAbschnitt } from './vergleich-abschnitt';
 import { VertragAbschnitt } from './vertrag-abschnitt';
@@ -90,6 +91,7 @@ const FAKTEN_ZUERST = 6;
     KontoexportAbschnitt,
     VersandAbschnitt,
     NotfallAbschnitt,
+    KaufAbschnitt,
     SteuerAbschnitt,
     VergleichAbschnitt,
     VertragAbschnitt,

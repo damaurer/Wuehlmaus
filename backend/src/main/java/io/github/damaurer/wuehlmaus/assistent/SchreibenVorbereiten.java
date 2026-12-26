@@ -7,6 +7,7 @@ import io.github.damaurer.wuehlmaus.dokumente.Dokumente;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Dokument;
 import io.github.damaurer.wuehlmaus.dokumente.Schreibenart;
 import io.github.damaurer.wuehlmaus.dokumente.Vorfilter;
+import io.github.damaurer.wuehlmaus.kaeufe.Kaeufe.Kauf;
 import io.github.damaurer.wuehlmaus.vertraege.Vertraege;
 import io.github.damaurer.wuehlmaus.vertraege.Vertraege.Vertrag;
 import io.github.damaurer.wuehlmaus.vertraege.Vertraege.Vertragseinzelheiten;
@@ -78,8 +79,10 @@ class SchreibenVorbereiten implements Springen {
 
     private final Vertraege vertraege;
     private final Dokumente dokumente;
+    private final Kaufbezug kaeufe;
 
-    SchreibenVorbereiten(Vertraege vertraege, Dokumente dokumente) {
+    SchreibenVorbereiten(Vertraege vertraege, Dokumente dokumente, Kaufbezug kaeufe) {
+        this.kaeufe = kaeufe;
         this.vertraege = vertraege;
         this.dokumente = dokumente;
     }
@@ -125,7 +128,13 @@ class SchreibenVorbereiten implements Springen {
                     ? new Dokumentbezug(bezug.nummer(), null).findeEigeneZuerst(dokumente, auftrag)
                     : List.of();
         } else {
-            gemeint = passendeVertraege(ich, woerter);
+            // „Reklamiere die Waschmaschine“ meint ihren Beleg und nicht die Anleitung.
+            gemeint = art == Schreibenart.REKLAMATION && was != null
+                    ? kaeufe.finde(auftrag, was).stream().map(Kauf::beleg).toList()
+                    : List.of();
+            if (gemeint.isEmpty()) {
+                gemeint = passendeVertraege(ich, woerter);
+            }
             if (gemeint.isEmpty() && art != Schreibenart.KUENDIGUNG) {
                 gemeint = bezug.findeEigeneZuerst(dokumente, auftrag);
             }

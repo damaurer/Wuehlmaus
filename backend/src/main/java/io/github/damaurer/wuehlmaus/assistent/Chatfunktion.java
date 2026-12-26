@@ -34,7 +34,7 @@ sealed interface Chatfunktion {
     /**
      * @param gezeigt erscheinen als Karten
      * @param genannt stehen nur im Text. Sieht die Person eines davon nicht mehr, verschwindet er
-     * @param angaben nur bei {@link Sprungziel#STEUERMAPPE}
+     * @param angaben nur bei {@link Sprungziel#STEUERMAPPE} und {@link Sprungziel#SCHREIBEN}
      */
     record Auskunft(
             Text text,

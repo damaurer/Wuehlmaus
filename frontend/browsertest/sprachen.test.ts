@@ -636,6 +636,54 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
       await page.locator('app-steuermappe button[aria-expanded]').last().click();
       await expect(page.locator('app-steuermappe .beleg')).toHaveCount(3);
       await istBenutzbar(page, code, richtung);
+      // Ein Kauf mit jedem Hinweis und einer ohne alles
+      const fund = {
+        art: 'GARANTIE',
+        bis: '2027-02-16',
+        beginn: 'UNGENANNT',
+        abgelaufen: false,
+        nummer: 1,
+        titel: beleg.dokument.titel,
+        seite: 1,
+        wortlaut: 'Drei Jahre Garantie',
+        vomBild: true,
+      };
+      const unterlage = { dokument: { ...beleg.dokument, nummer: 8 }, art: 'ANLEITUNG' };
+      const kauf = {
+        beleg: beleg.dokument,
+        name: 'Waschmaschine',
+        weitere: ['Trockner'],
+        gekauftAm: '2024-02-16',
+        angaben: {},
+        garantie: {
+          eingetragenAbgelaufen: false,
+          funde: [fund, { ...fund, art: 'GEWAEHRLEISTUNG', bis: undefined, monate: 24 }],
+        },
+        unterlagen: [unterlage],
+        vorschlaege: [{ ...unterlage, dokument: { ...beleg.dokument, nummer: 9 } }],
+        reklamierbar: true,
+      };
+      await page.route('**/api/kaeufe?*', (route) =>
+        route.fulfill({
+          json: [
+            kauf,
+            {
+              ...kauf,
+              beleg: { ...beleg.dokument, nummer: 10 },
+              gekauftAm: undefined,
+              garantie: { eingetragenAbgelaufen: false, funde: [] },
+              unterlagen: [],
+              vorschlaege: [],
+              reklamierbar: false,
+            },
+          ],
+        }),
+      );
+      await page.goto('/ueberblick/kaeufe?wer=alle');
+      await expect(page.locator('app-kaufkarte')).toHaveCount(2);
+      await page.locator('app-kaufkarte button[aria-expanded]').first().click();
+      await expect(page.locator('app-kaufformular')).toHaveCount(1);
+      await istBenutzbar(page, code, richtung);
       const notfall = {
         dokument: {
           ...beleg.dokument,

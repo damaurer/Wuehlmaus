@@ -32,6 +32,7 @@ import io.github.damaurer.wuehlmaus.fakten.Fristen;
 import io.github.damaurer.wuehlmaus.fakten.Umhaengen;
 import io.github.damaurer.wuehlmaus.fakten.Umhaengen.Inhaber;
 import io.github.damaurer.wuehlmaus.fakten.Umhaengen.Wem;
+import io.github.damaurer.wuehlmaus.kaeufe.Kaufaktion;
 import io.github.damaurer.wuehlmaus.personen.Person;
 import io.github.damaurer.wuehlmaus.steuern.Belegaktion;
 import java.nio.charset.StandardCharsets;
@@ -183,6 +184,9 @@ class VerlaufTest {
     private Belegaktion belegaktion;
 
     @Autowired
+    private Kaufaktion kaufaktion;
+
+    @Autowired
     private List<Aktionsart<?>> aktionsarten;
 
     @Autowired
@@ -205,7 +209,7 @@ class VerlaufTest {
 
     @Test
     void jedeAktionStehtImVerlaufUndIhreRuecknahmeAuch() throws Exception {
-        Map<String, Supplier<Plan<?>>> beispiele = Map.of(
+        Map<String, Supplier<Plan<?>>> beispiele = new HashMap<>(Map.of(
                 "rechnung_bezahlt",
                 () -> {
                     UUID rechnung = dokument();
@@ -240,7 +244,8 @@ class VerlaufTest {
                 "steuerbeleg",
                 () -> belegaktion.plane(kopf(dokument()), false),
                 "papier_abheften",
-                () -> abheften.plane(List.of(kopf(dokument())), Originalzustand.VERNICHTET));
+                () -> abheften.plane(List.of(kopf(dokument())), Originalzustand.VERNICHTET)));
+        beispiele.put("kauf", () -> kaufaktion.planeKauf(kopf(dokument()), true));
         assertThat(aktionsarten)
                 .extracting(Aktionsart::name)
                 // Betrifft kein Dokument, oder es gibt davor oder danach keines. Siehe NotizenTest, PapierkorbTest und
@@ -433,6 +438,23 @@ class VerlaufTest {
                                     .toString(),
                             "entfallen",
                             true));
+        });
+        beispiele.put("PUT /api/dokumente/{nummer}/kauf", () -> {
+            UUID dokument = dokument();
+            return new Beispiel(
+                    dokument,
+                    put("/api/dokumente/" + daten.nummer(dokument) + "/kauf"),
+                    Map.of("wunsch", "AUFNEHMEN", "name", "Waschmaschine", "garantieBis", "2027-02-16"));
+        });
+        // Im Verlauf steht es bei der Unterlage.
+        beispiele.put("PUT /api/dokumente/{nummer}/kauf/unterlagen/{unterlage}", () -> {
+            UUID beleg = dokument();
+            daten.aendere("insert into kauf (dokument_id, wunsch) values (?, 'aufnehmen')", beleg);
+            UUID unterlage = dokument();
+            return new Beispiel(
+                    unterlage,
+                    put("/api/dokumente/" + daten.nummer(beleg) + "/kauf/unterlagen/" + daten.nummer(unterlage)),
+                    Map.of("passt", true));
         });
         beispiele.put("PUT /api/dokumente/{nummer}/steuerbeleg", () -> {
             UUID dokument = dokument();
