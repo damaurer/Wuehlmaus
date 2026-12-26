@@ -70,6 +70,14 @@ export class Ueberblick {
               adresse: '/ueberblick/vertraege',
               wer,
             };
+          case 'KONTEN':
+            return {
+              name: angabe('konten.titel'),
+              stand: angabe('ueberblick.konten', { anzahl }),
+              symbol: 'dokumente',
+              adresse: '/ueberblick/konten',
+              wer,
+            };
           case 'ABHEFTEN':
             return {
               name: angabe('abheften.titel'),

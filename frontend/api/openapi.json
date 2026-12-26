@@ -542,6 +542,71 @@
         "tags" : [ "dokumente-controller" ]
       }
     },
+    "/api/dokumente/{nummer}/buchungen" : {
+      "get" : {
+        "operationId" : "buchungen",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Rechnungsbuchungen"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "kontobewegungen-controller" ]
+      }
+    },
+    "/api/dokumente/{nummer}/buchungen/{vorgang}" : {
+      "put" : {
+        "operationId" : "entscheide",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "vorgang",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Buchungsentscheidung"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "kontobewegungen-controller" ]
+      }
+    },
     "/api/dokumente/{nummer}/datei" : {
       "get" : {
         "operationId" : "datei_1",
@@ -878,6 +943,128 @@
         "tags" : [ "seitenansicht-controller" ]
       }
     },
+    "/api/dokumente/{nummer}/kontoexport" : {
+      "get" : {
+        "operationId" : "kontoexport",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Exportansicht"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "kontobewegungen-controller" ]
+      },
+      "put" : {
+        "operationId" : "setzeKontoexport",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Exportart"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "kontobewegungen-controller" ]
+      }
+    },
+    "/api/dokumente/{nummer}/kontoexport/spalten" : {
+      "put" : {
+        "operationId" : "ordneZu_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Spaltenwahl"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "kontobewegungen-controller" ]
+      }
+    },
+    "/api/dokumente/{nummer}/kontoexport/vorschau" : {
+      "post" : {
+        "operationId" : "vorschau",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Spaltenwahl"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Exportvorschau"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "kontobewegungen-controller" ]
+      }
+    },
     "/api/dokumente/{nummer}/original" : {
       "put" : {
         "operationId" : "original",
@@ -1074,7 +1261,7 @@
     },
     "/api/dokumente/{nummer}/vorschau" : {
       "get" : {
-        "operationId" : "vorschau",
+        "operationId" : "vorschau_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "nummer",
@@ -1871,6 +2058,118 @@
           }
         },
         "tags" : [ "kategorien-controller" ]
+      }
+    },
+    "/api/kontobewegungen" : {
+      "get" : {
+        "operationId" : "uebersicht_1",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "alle",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "in" : "query",
+          "name" : "verantwortlich",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "in" : "query",
+          "name" : "besitzer",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "suche",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "von",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "bis",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Kontouebersicht"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "kontobewegungen-controller" ]
+      }
+    },
+    "/api/kontobewegungen/vorschlaege" : {
+      "get" : {
+        "operationId" : "vorschlaege",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "alle",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "in" : "query",
+          "name" : "verantwortlich",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "in" : "query",
+          "name" : "besitzer",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Buchungsvorschlag"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "kontobewegungen-controller" ]
       }
     },
     "/api/llm" : {
@@ -4217,7 +4516,7 @@
           },
           "art" : {
             "type" : "string",
-            "enum" : [ "RECHNUNGEN", "VERTRAEGE", "ABHEFTEN" ]
+            "enum" : [ "RECHNUNGEN", "VERTRAEGE", "KONTEN", "ABHEFTEN" ]
           }
         },
         "required" : [ "anzahl", "art" ]
@@ -4268,6 +4567,27 @@
           }
         },
         "required" : [ "nummer" ]
+      },
+      "Buchungsentscheidung" : {
+        "type" : "object",
+        "properties" : {
+          "passt" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "passt" ]
+      },
+      "Buchungsvorschlag" : {
+        "type" : "object",
+        "properties" : {
+          "buchung" : {
+            "$ref" : "#/components/schemas/Kontobuchung"
+          },
+          "rechnung" : {
+            "$ref" : "#/components/schemas/Dokument"
+          }
+        },
+        "required" : [ "buchung", "rechnung" ]
       },
       "Dateiort" : {
         "type" : "object",
@@ -4761,6 +5081,91 @@
           }
         },
         "required" : [ "anmeldename", "code", "name", "passwort" ]
+      },
+      "Exportansicht" : {
+        "type" : "object",
+        "properties" : {
+          "beispiele" : {
+            "type" : "array",
+            "items" : {
+              "type" : "array",
+              "items" : {
+                "type" : "string"
+              }
+            }
+          },
+          "lage" : {
+            "type" : "string",
+            "enum" : [ "KEINER", "VERWORFEN", "ZUORDNUNG_FEHLT", "GELESEN" ]
+          },
+          "spalten" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "stand" : {
+            "$ref" : "#/components/schemas/Exportstand"
+          },
+          "wahl" : {
+            "$ref" : "#/components/schemas/Spaltenwahl"
+          }
+        },
+        "required" : [ "beispiele", "lage", "spalten" ]
+      },
+      "Exportart" : {
+        "type" : "object",
+        "properties" : {
+          "kontoexport" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "kontoexport" ]
+      },
+      "Exportstand" : {
+        "type" : "object",
+        "properties" : {
+          "anzahl" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "bis" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "dokument" : {
+            "$ref" : "#/components/schemas/Dokument"
+          },
+          "von" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "zustand" : {
+            "type" : "string",
+            "enum" : [ "GELESEN", "ZUORDNUNG_FEHLT" ]
+          }
+        },
+        "required" : [ "anzahl", "dokument", "zustand" ]
+      },
+      "Exportvorschau" : {
+        "type" : "object",
+        "properties" : {
+          "anzahl" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "uebersprungen" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "umsaetze" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Umsatz"
+            }
+          }
+        },
+        "required" : [ "anzahl", "uebersprungen", "umsaetze" ]
       },
       "Faktangabe" : {
         "type" : "object",
@@ -5475,6 +5880,94 @@
           }
         },
         "required" : [ "aktiv", "anmeldename", "id", "name", "rolle" ]
+      },
+      "Kontobuchung" : {
+        "type" : "object",
+        "properties" : {
+          "betrag" : {
+            "type" : "number"
+          },
+          "iban" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "tag" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "vorgang" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "waehrung" : {
+            "type" : "string"
+          },
+          "zweck" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "betrag", "iban", "name", "tag", "vorgang", "waehrung", "zweck" ]
+      },
+      "Kontosumme" : {
+        "type" : "object",
+        "properties" : {
+          "anzahlAusgaben" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "anzahlEinnahmen" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "ausgaben" : {
+            "type" : "number"
+          },
+          "einnahmen" : {
+            "type" : "number"
+          },
+          "waehrung" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "anzahlAusgaben", "anzahlEinnahmen", "ausgaben", "einnahmen", "waehrung" ]
+      },
+      "Kontouebersicht" : {
+        "type" : "object",
+        "properties" : {
+          "anzahl" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "bis" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "buchungen" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Kontobuchung"
+            }
+          },
+          "exporte" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Exportstand"
+            }
+          },
+          "summen" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Kontosumme"
+            }
+          },
+          "von" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        },
+        "required" : [ "anzahl", "buchungen", "exporte", "summen" ]
       },
       "Kontovergleich" : {
         "type" : "object",
@@ -6355,6 +6848,24 @@
         },
         "required" : [ "bekanntgabe", "bescheid", "elektronisch", "kalendertag", "rechtsstand", "zweifel" ]
       },
+      "Rechnungsbuchungen" : {
+        "type" : "object",
+        "properties" : {
+          "vorschlaege" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Kontobuchung"
+            }
+          },
+          "zugeordnet" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Kontobuchung"
+            }
+          }
+        },
+        "required" : [ "vorschlaege", "zugeordnet" ]
+      },
       "Regelaenderung" : {
         "type" : "object",
         "properties" : {
@@ -6602,6 +7113,55 @@
         },
         "required" : [ "alle", "dokumente", "neu", "nichtMehr", "sehen" ]
       },
+      "Spaltenwahl" : {
+        "type" : "object",
+        "properties" : {
+          "betrag" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "haben" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "iban" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "konto" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "name" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "richtung" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "tag" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "waehrung" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "zahler" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "zweck" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          }
+        },
+        "required" : [ "betrag", "tag" ]
+      },
       "Sprachwahl" : {
         "type" : "object",
         "properties" : {
@@ -6836,6 +7396,37 @@
           }
         },
         "required" : [ "emails", "weitere" ]
+      },
+      "Umsatz" : {
+        "type" : "object",
+        "properties" : {
+          "betrag" : {
+            "type" : "number"
+          },
+          "iban" : {
+            "type" : "string"
+          },
+          "konto" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "referenz" : {
+            "type" : "string"
+          },
+          "tag" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "waehrung" : {
+            "type" : "string"
+          },
+          "zweck" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "betrag", "iban", "konto", "name", "referenz", "tag", "waehrung", "zweck" ]
       },
       "Umsortierungslage" : {
         "type" : "object",

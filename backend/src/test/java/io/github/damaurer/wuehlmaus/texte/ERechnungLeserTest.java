@@ -400,7 +400,8 @@ class ERechnungLeserTest {
     void kommtUnveraendertAusDemLeseprozess() throws IOException {
         ERechnung rechnung = lies(beispiel("xrechnung-ubl-discount.xml")).rechnung();
         var bytes = new ByteArrayOutputStream();
-        new Lesung(Ergebnis.GELESEN, null, false, List.of(), rechnung, null).schreibe(new DataOutputStream(bytes));
+        new Lesung(Ergebnis.GELESEN, null, false, List.of(), rechnung, null, null)
+                .schreibe(new DataOutputStream(bytes));
 
         assertThat(Lesung.lies(new DataInputStream(new ByteArrayInputStream(bytes.toByteArray())))
                         .rechnung())

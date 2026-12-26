@@ -77,6 +77,24 @@
       }
     </section>
 
+    @if (zugeordnet().length) {
+      <section>
+        <h2>{{ t('konten.zugeordnet') }}</h2>
+        <app-buchungsvorschlaege
+          [paare]="zugeordnet()"
+          [zugeordnet]="true"
+          (entschieden)="melde($event)"
+        />
+      </section>
+    }
+    @if (vorschlaege().length) {
+      <section>
+        <h2>{{ t('konten.vorschlaege') }}</h2>
+        <p class="neben">{{ t('konten.vorschlaege.hilfe') }}</p>
+        <app-buchungsvorschlaege [paare]="vorschlaege()" (entschieden)="melde($event)" />
+      </section>
+    }
+
     @if (!nichtsZuZahlen()) {
       @if (wert.code; as code) {
         <section>

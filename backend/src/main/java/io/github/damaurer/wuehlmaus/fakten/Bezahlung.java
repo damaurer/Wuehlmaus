@@ -12,6 +12,7 @@ import io.github.damaurer.wuehlmaus.fakten.Fristen.Frist;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
@@ -52,6 +53,31 @@ public class Bezahlung implements Aktionsart<Bezahlung.Angaben> {
                                         frist.angabe().wert()),
                                 Text.von("aktion.bezahlt.danach")))),
                 Set.of(dokument.id()));
+    }
+
+    /**
+     * Was an diesem Dokument noch als offen gilt, wenn jemand die nächste Frist bezahlt.
+     *
+     * @return leer, wenn schon alles bezahlt ist oder das Dokument keinen Tag zum Bezahlen nennt
+     */
+    public List<String> offen(UUID ich, long nummer) {
+        return fristen.zahlungen(ich, nummer).stream()
+                .filter(frist -> frist.erledigt() == null)
+                .findFirst()
+                .map(frist ->
+                        fristen.zuErledigen(ich, nummer, frist.angabe().id()).gelesen())
+                .orElse(List.of());
+    }
+
+    /**
+     * Hakt ab oder nimmt das zurück, ohne Eintrag im Verlauf. Den schreibt, wer weiß, warum. Läuft in einer Transaktion
+     * mit {@code Zugriff.alsDienst}. Ob die Person das darf, prüft der Aufrufer.
+     *
+     * @param ich {@code null}, wenn es von selbst geschieht
+     * @param gelesen siehe {@link #offen}
+     */
+    public void vermerke(@Nullable UUID ich, UUID dokument, List<String> gelesen, boolean bezahlt) {
+        erledigung.vermerkeBezahlt(ich, dokument, gelesen, bezahlt);
     }
 
     @Override

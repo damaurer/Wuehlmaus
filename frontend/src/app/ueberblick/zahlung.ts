@@ -3,6 +3,8 @@ import {
   Component,
   DOCUMENT,
   ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   inject,
   linkedSignal,
@@ -22,6 +24,7 @@ import { Zwischenablage } from '../bausteine/zwischenablage';
 import { Ausschnitt } from '../dokumente/ausschnitt';
 import { besitzerVon } from '../dokumente/besitzer';
 import { type Angabe, Texte, angabe } from '../sprache/texte';
+import { Buchungsvorschlaege, type Paar } from './buchungsvorschlaege';
 import { betragAus } from './vertragstexte';
 
 type Zahlung = components['schemas']['Zahlung'];
@@ -63,7 +66,7 @@ export function gruppiert(iban: string) {
 /** Eine Rechnung bezahlen: die Angaben mit ihrer Fundstelle, der GiroCode und die Warnung vor einem neuen Konto. */
 @Component({
   selector: 'app-zahlung',
-  imports: [Ausschnitt, Eingabe, Formular, Knopf, RouterLink, Seite],
+  imports: [Ausschnitt, Buchungsvorschlaege, Eingabe, Formular, Knopf, RouterLink, Seite],
   templateUrl: './zahlung.html',
   styleUrls: ['./ueberblick.css', './vertraege.css', './zahlung.css'],
 })
@@ -71,6 +74,7 @@ export class Zahlungsseite {
   protected readonly texte = inject(Texte);
   protected readonly t = this.texte.t;
   private readonly aenderung = inject(Aenderung);
+  private readonly injector = inject(Injector);
   private readonly zwischenablage = inject(Zwischenablage);
   private readonly fenster = inject(DOCUMENT);
   private readonly pfad = toSignal(inject(ActivatedRoute).paramMap, { requireSync: true });
@@ -87,6 +91,14 @@ export class Zahlungsseite {
     const nummer = this.nummer();
     return nummer === undefined ? undefined : { pfad: { nummer } };
   });
+  /** Was die Kontoexporte dazu sagen. */
+  private readonly buchungen = lies('/api/dokumente/{nummer}/buchungen', () => {
+    const nummer = this.nummer();
+    return nummer === undefined ? undefined : { pfad: { nummer } };
+  });
+  protected readonly zugeordnet = computed(() => this.paare('zugeordnet'));
+  protected readonly vorschlaege = computed(() => this.paare('vorschlaege'));
+
   protected readonly fehlt = computed(() => {
     const fehler = this.zahlung.error();
     return (
@@ -228,10 +240,19 @@ export class Zahlungsseite {
     link.click();
   }
 
-  private melde(meldung: Angabe) {
+  private paare(art: keyof components['schemas']['Rechnungsbuchungen']): Paar[] {
+    if (!this.zahlung.hasValue() || !this.buchungen.hasValue()) {
+      return [];
+    }
+    const rechnung = this.zahlung.value().dokument;
+    return this.buchungen.value()[art].map((buchung) => ({ rechnung, buchung }));
+  }
+
+  protected melde(meldung: Angabe) {
     this.meldung.set(meldung);
-    // Der Knopf, der gerade den Fokus hatte, verschwindet gleich.
-    this.stand().nativeElement.focus();
+    // Der Knopf, der gerade den Fokus hatte, verschwindet gleich. Solange die Meldung leer ist, nimmt sie keinen an.
+    afterNextRender(() => this.stand().nativeElement.focus(), { injector: this.injector });
     this.zahlung.reload();
+    this.buchungen.reload();
   }
 }

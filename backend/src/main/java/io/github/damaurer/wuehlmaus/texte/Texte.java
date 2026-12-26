@@ -28,6 +28,7 @@ class Texte {
     private final JdbcClient jdbc;
     private final JdbcTemplate schuebe;
     private final ERechnungen rechnungen;
+    private final Kontoexporte kontoexporte;
     private final Dokumentaufnahme aufnahme;
     private final ApplicationEventPublisher ereignisse;
 
@@ -35,11 +36,13 @@ class Texte {
             JdbcClient jdbc,
             JdbcTemplate schuebe,
             ERechnungen rechnungen,
+            Kontoexporte kontoexporte,
             Dokumentaufnahme aufnahme,
             ApplicationEventPublisher ereignisse) {
         this.jdbc = jdbc;
         this.schuebe = schuebe;
         this.rechnungen = rechnungen;
+        this.kontoexporte = kontoexporte;
         this.aufnahme = aufnahme;
         this.ereignisse = ereignisse;
     }
@@ -75,6 +78,11 @@ class Texte {
         ersetzeSeiten(dokument, lesung.seiten());
         if (lesung.rechnung() != null) {
             rechnungen.speichere(dokument, lesung.rechnung());
+        }
+        if (lesung.kontoexport() == null) {
+            kontoexporte.entferne(dokument);
+        } else {
+            kontoexporte.speichere(dokument, lesung.kontoexport());
         }
         jdbc.sql("delete from vorschau where dokument_id = ?").param(dokument).update();
         if (lesung.vorschau() != null) {

@@ -1,5 +1,6 @@
 package io.github.damaurer.wuehlmaus.texte;
 
+import io.github.damaurer.wuehlmaus.dokumente.Namen;
 import io.github.damaurer.wuehlmaus.texte.Lesung.Ergebnis;
 import java.io.IOException;
 import java.io.InputStream;
@@ -27,6 +28,10 @@ final class Dateileser {
 
     private static final MediaType XML = MediaType.APPLICATION_XML;
 
+    private static final MediaType ZIP = MediaType.APPLICATION_ZIP;
+
+    private static final MediaType CSV = MediaType.text("csv");
+
     private static final MediaType TIFF = MediaType.image("tiff");
 
     private final AutoDetectParser parser = new AutoDetectParser();
@@ -49,6 +54,7 @@ final class Dateileser {
             mime = format.toString();
             Textsammler sammler = new Textsammler();
             ERechnung rechnung = null;
+            Kontoexport kontoexport = null;
             byte[] vorschau = null;
             if (formate.isInstanceOf(format, PDF)) {
                 PdfLeser.Ergebnis pdf = PdfLeser.lies(datei, sammler);
@@ -60,12 +66,25 @@ final class Dateileser {
             } else if (lesbar(format)) {
                 rechnung = formate.isInstanceOf(format, XML) ? rechnung(datei, sammler) : null;
                 if (rechnung == null) {
+                    kontoexport = kontoexport(datei, name, format, sammler);
+                }
+                if (rechnung == null && (kontoexport == null || kontoexport.art() == Kontoexport.Art.CSV)) {
                     StrukturLeser.lies(inhalt, angaben, parser, sammler);
                 }
             } else {
-                return Lesung.ohneText(Ergebnis.UNBEKANNT, mime);
+                kontoexport = kontoexport(datei, name, format, sammler);
+                if (kontoexport == null) {
+                    return Lesung.ohneText(Ergebnis.UNBEKANNT, mime);
+                }
             }
-            return new Lesung(Ergebnis.GELESEN, mime, sammler.unvollstaendig(), sammler.seiten(), rechnung, vorschau);
+            return new Lesung(
+                    Ergebnis.GELESEN,
+                    mime,
+                    sammler.unvollstaendig(),
+                    sammler.seiten(),
+                    rechnung,
+                    kontoexport,
+                    vorschau);
         } catch (Exception | StackOverflowError e) {
             return Lesung.ohneText(geschuetzt(e) ? Ergebnis.PASSWORT : Ergebnis.BESCHAEDIGT, mime);
         }
@@ -114,6 +133,29 @@ final class Dateileser {
                     .map(inhalt -> ERechnungLeser.haengeAn(inhalt, sammler))
                     .orElse(null);
         }
+    }
+
+    /**
+     * CAMT ersetzt wie eine XML-Rechnung den rohen Text durch eine lesbare Ansicht. Eine CSV-Tabelle ist schon lesbar.
+     * Manche Banken packen je Tag eine CAMT-Datei in ein ZIP-Archiv.
+     */
+    private @Nullable Kontoexport kontoexport(Path datei, String name, MediaType format, Textsammler sammler)
+            throws IOException {
+        if (format.equals(CSV) || Namen.endung(name).equals("csv")) {
+            return Umsatztabelle.lies(datei, name).orElse(null);
+        }
+        Kontoexport camt = null;
+        if (format.equals(ZIP)) {
+            camt = Auszugsarchiv.lies(datei).orElse(null);
+        } else if (formate.isInstanceOf(format, XML)) {
+            try (InputStream xml = Files.newInputStream(datei)) {
+                camt = CamtLeser.lies(xml).orElse(null);
+            }
+        }
+        if (camt != null) {
+            CamtLeser.haengeAn(camt, sammler);
+        }
+        return camt;
     }
 
     private static byte @Nullable [] vorschau(Path datei) {

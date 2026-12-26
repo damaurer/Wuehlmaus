@@ -115,6 +115,14 @@ public class Zahlungen {
                 code);
     }
 
+    /** Wie {@link #zu}, dazu die Nummern, an denen sich eine Überweisung erkennen lässt. */
+    public Erkennungszeichen erkennungszeichen(UUID ich, long nummer) {
+        Zahlung zahlung = zu(ich, nummer);
+        Zahlungsvorschlag vorschlag = new Zahlungsvorschlag(
+                fakten.zahlungsangaben(ich, zahlung.dokument().id()), List.of(), null, null, false);
+        return new Erkennungszeichen(zahlung, vorschlag.rechnungsnummern(), vorschlag.nummern());
+    }
+
     /**
      * Speichert, was jemand mit dem Dokument verglichen hat. Es gilt für alle, die das Dokument sehen.
      *

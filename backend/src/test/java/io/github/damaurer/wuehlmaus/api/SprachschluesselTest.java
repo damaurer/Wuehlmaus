@@ -37,6 +37,7 @@ class SprachschluesselTest {
             "Ersatzantwort.java",
             "Antwortpruefung.java",
             "Grundlagen.java",
+            "CamtLeser.java",
             "CiiRechnung.java",
             "ERechnungLeser.java",
             "Rechnungsansicht.java",

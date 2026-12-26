@@ -20,6 +20,7 @@ import { OriginalAbschnitt } from './original-abschnitt';
 import { Rechnungsabgleich } from './rechnungsabgleich';
 import { Texte, angabe } from '../sprache/texte';
 import { Umzuege } from './umzuege';
+import { KontoexportAbschnitt } from './kontoexport-abschnitt';
 import { VertragAbschnitt } from './vertrag-abschnitt';
 import { Verlaufsliste, type Verlaufszeile } from './verlaufsliste';
 
@@ -77,6 +78,7 @@ const FAKTEN_ZUERST = 6;
     Seite,
     Umzuege,
     Verlaufsliste,
+    KontoexportAbschnitt,
     VertragAbschnitt,
   ],
   templateUrl: './dokument.html',

@@ -395,6 +395,42 @@ class RechteTest {
                                             + "\", \"iban\": \"DE02120300000000202051\", \"betrag\": 1}")
                                     .with(csrf()))),
                     Map.entry(
+                            "GET /api/kontobewegungen",
+                            List.of(geheim -> get("/api/kontobewegungen?alle=true&suche=" + INHALT))),
+                    Map.entry(
+                            "GET /api/kontobewegungen/vorschlaege",
+                            List.of(geheim -> get("/api/kontobewegungen/vorschlaege?alle=true"))),
+                    Map.entry(
+                            "GET /api/dokumente/{nummer}/buchungen",
+                            List.of(geheim -> get("/api/dokumente/" + geheim.nummer() + "/buchungen"))),
+                    Map.entry(
+                            "PUT /api/dokumente/{nummer}/buchungen/{vorgang}",
+                            List.of(geheim -> put("/api/dokumente/" + geheim.nummer() + "/buchungen/" + geheim.id())
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"passt\": true}")
+                                    .with(csrf()))),
+                    Map.entry(
+                            "GET /api/dokumente/{nummer}/kontoexport",
+                            List.of(geheim -> get("/api/dokumente/" + geheim.nummer() + "/kontoexport"))),
+                    Map.entry(
+                            "PUT /api/dokumente/{nummer}/kontoexport",
+                            List.of(geheim -> put("/api/dokumente/" + geheim.nummer() + "/kontoexport")
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"kontoexport\": true}")
+                                    .with(csrf()))),
+                    Map.entry(
+                            "POST /api/dokumente/{nummer}/kontoexport/vorschau",
+                            List.of(geheim -> post("/api/dokumente/" + geheim.nummer() + "/kontoexport/vorschau")
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"tag\": 0, \"betrag\": 1}")
+                                    .with(csrf()))),
+                    Map.entry(
+                            "PUT /api/dokumente/{nummer}/kontoexport/spalten",
+                            List.of(geheim -> put("/api/dokumente/" + geheim.nummer() + "/kontoexport/spalten")
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"tag\": 0, \"betrag\": 1}")
+                                    .with(csrf()))),
+                    Map.entry(
                             "GET /api/ueberblick",
                             List.of(
                                     geheim -> get("/api/ueberblick?alle=true"),
@@ -513,6 +549,7 @@ class RechteTest {
     void fuerUnbefugteAntwortetJedeAdresseAlsGaebeEsDasDokumentNicht() throws Exception {
         Geheim ohne = new Geheim(
                 besitzerin, UUID.randomUUID(), 999_999_999, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
+        offeneRechnung();
         Map<String, String> unbefugtVorher = antworten(unbefugt, ohne);
         Map<String, String> besitzerinVorher = antworten(besitzerin, ohne);
 
@@ -684,6 +721,22 @@ class RechteTest {
                 .isEqualTo(geprueft);
     }
 
+    /** Die Besitzerin sieht sie immer, die Buchung dazu steht im geheimen Export. */
+    private void offeneRechnung() {
+        UUID dokument = daten.dokument(null, besitzerin);
+        daten.aendere("insert into dokument_besitzer values (?, ?)", dokument, besitzerin);
+        daten.aendere(
+                "insert into seite (dokument_id, nr, text, gewinnung) values (?, 1, 'Zaunk', 'struktur')", dokument);
+        daten.aendere("""
+                insert into fakt (dokument_id, seite, anfang, ende, art, bezeichnung, wert, vergleichswert, pruefung)
+                select ?, 1, 0, 5, 'frist', 'Zahlbar bis', 'Zaunk', (current_date + 2)::text, 'text'
+                """, dokument);
+        daten.aendere("""
+                insert into zahlungsangabe (dokument_id, empfaenger, iban, betrag, zweck)
+                values (?, 'Beispiel', 'DE02120300000000202051', 1, '')
+                """, dokument);
+    }
+
     private Geheim imEingang() {
         return geheim(daten.dokument(null, besitzerin));
     }
@@ -755,6 +808,22 @@ class RechteTest {
                 insert into vertragsdokument (dokument_id, angaben, angaben_am, als_frist)
                 values (?, jsonb_build_object('name', ?::text), current_date, true)
                 """, dokument, INHALT);
+        daten.aendere("""
+                insert into kontoexport (dokument_id, art, konto, kopf, zeilen)
+                values (?, 'csv', '', ?::text, jsonb_build_array(jsonb_build_array(?::text, 'Betrag'),
+                                                                 jsonb_build_array('01.11.2026', '-1,00')))
+                """, dokument, INHALT, INHALT);
+        daten.aendere("""
+                insert into buchung (dokument_id, nr, vorgang, konto, tag, betrag, waehrung, name, iban, zweck, referenz)
+                values (?, 1, ?, '', '2026-11-01', -1, 'EUR', ?, '', ?, '')
+                """, dokument, dokument, INHALT, INHALT);
+        // Passt zu offeneRechnung(), das ergibt einen Vorschlag.
+        daten.aendere("""
+                insert into buchung (dokument_id, nr, vorgang, konto, tag, betrag, waehrung, name, iban, zweck, referenz)
+                values (?, 2, ?, '', current_date, -1, 'EUR', ?, 'DE02120300000000202051', '', '')
+                """, dokument, absender, INHALT);
+        daten.aendere(
+                "insert into zahlungszuordnung (dokument_id, vorgang, passt) values (?, ?, true)", dokument, dokument);
         daten.aendere("""
                 insert into zahlungsangabe (dokument_id, empfaenger, iban, betrag, zweck)
                 values (?, ?, 'DE02120300000000202051', 1, '')

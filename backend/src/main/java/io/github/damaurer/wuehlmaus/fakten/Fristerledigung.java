@@ -79,19 +79,33 @@ class Fristerledigung implements Verlaufsart<Fristerledigung.Erledigungsstand> {
         return true;
     }
 
+    /**
+     * Für {@link Bezahlung}, wie {@link #wechsleBezahlt}, aber ohne Eintrag im Verlauf.
+     *
+     * @param ich {@code null}, wenn es von selbst geschieht
+     */
+    void vermerkeBezahlt(@Nullable UUID ich, UUID dokument, List<String> gelesen, boolean bezahlt) {
+        sperre(dokument);
+        speichere(ich, dokument, new Erledigungsstand(ZAHLUNG, gelesen, bezahlt));
+    }
+
     private void wechsle(UUID ich, UUID dokument, Erledigungsstand neu, @Nullable UUID nimmtZurueck) {
+        speichere(ich, dokument, neu);
+        protokoll.schreibe(new Protokoll.Aenderung(ich, ERLEDIGT, dokument, null, neu.umgekehrt(), neu, nimmtZurueck));
+    }
+
+    private void speichere(@Nullable UUID ich, UUID dokument, Erledigungsstand neu) {
         String[] gelesen = neu.gelesen().toArray(String[]::new);
         if (neu.erledigt()) {
             jdbc.sql("""
                             insert into frist_erledigt (dokument_id, art, gelesen, person_id)
-                            select ?, ?, g, ? from unnest(cast(? as text[])) g on conflict do nothing
+                            select ?, ?, g, cast(? as uuid) from unnest(cast(? as text[])) g on conflict do nothing
                             """).params(dokument, neu.art(), ich, gelesen).update();
         } else {
             jdbc.sql("delete from frist_erledigt where dokument_id = ? and art = ? and gelesen = any (?)")
                     .params(dokument, neu.art(), gelesen)
                     .update();
         }
-        protokoll.schreibe(new Protokoll.Aenderung(ich, ERLEDIGT, dokument, null, neu.umgekehrt(), neu, nimmtZurueck));
     }
 
     private void sperre(UUID dokument) {
