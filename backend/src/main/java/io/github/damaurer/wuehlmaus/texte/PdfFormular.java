@@ -66,10 +66,10 @@ final class PdfFormular {
     /** Steht links etwas so nah, gehört es sicher zum Feld. Sonst geht vor, was dicht darüber steht. */
     private static final int LINKS_NAH = 400;
 
-    /** „Text1“ oder „undefined_3“ sagen nichts. */
+    /** „Text1“ oder „undefined_3“ sagen nichts. Kein Teil lässt sich aus anderen zusammensetzen, sonst rechnet das ewig. */
     private static final Pattern NICHTSSAGEND = Pattern.compile(
-            "(?iu)(topmostsubform|form(ular)?|seite|page|text ?(feld|field|box)?|feld|field|undefined|untitled|fill|eingabe"
-                    + "|kontrollkästchen|check ?box|[\\W_\\d])*");
+            "(?iu)(topmostsubform|form(ular)?|seite|page|text|feld|field|box|undefined|untitled|fill|eingabe"
+                    + "|kontrollkästchen|check ?box|[\\W_\\d])*+");
 
     private PdfFormular() {}
 
