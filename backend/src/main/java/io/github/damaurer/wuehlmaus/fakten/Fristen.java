@@ -54,6 +54,9 @@ public class Fristen {
     /** So lange steht eine abgelaufene Frist noch da, falls sie jemand übersehen hat. */
     static final int TAGE_DANACH = 7;
 
+    /** So lange steht eine Rechnung noch da, die schon vor ihrer Frist in der App war und die niemand abgehakt hat. */
+    static final int RECHNUNG_TAGE_DANACH = 90;
+
     /** Was später endet, steht nicht an. Oft ist es auch nur falsch gelesen. */
     private static final int TAGE_VORAUS = 365;
 
@@ -172,6 +175,7 @@ public class Fristen {
     // Wie das Dokument oder das LLM eine Frist oder einen Betrag nennt.
     private static final Pattern KUENDIGUNG = muster("kündig");
     private static final Pattern ZAHLUNG = muster("(?<!an)zahl|anzahlung|fällig|überweis|begleich|skonto");
+    private static final Pattern SKONTO = muster("skonto");
     private static final Pattern KEINE_ZAHLUNG =
             muster("wider|einspruch|einwend|rückgabe|umtausch|garantie|gewähr|reklam|angebot|gültig");
 
@@ -205,15 +209,18 @@ public class Fristen {
         this.uhr = uhr;
     }
 
-    /** @param art {@code null} für alle. Kündigungstage kommen für sich allein nur, wenn sie nah sind */
+    /**
+     * @param art {@code null} für alle. Kündigungstage kommen für sich allein nur, wenn sie nah sind. Rechnungen bleiben
+     *     für sich allein länger stehen als zwischen den anderen Fristen
+     */
     public Fristenliste liste(UUID ich, Vorfilter vorfilter, @Nullable Fristart art) {
-        return nurArt(alle(ich, vorfilter), art);
+        return nurArt(offene(imBlick(ich, vorfilter, art)), art);
     }
 
     /** Was sonst jetzt dastünde, aber schon erledigt ist. */
     Fristenliste erledigte(UUID ich, Vorfilter vorfilter, @Nullable Fristart art) {
         return nurArt(
-                imBlick(ich, vorfilter)
+                imBlick(ich, vorfilter, art)
                         .filter(frist -> frist.erledigt() != null)
                         .toList(),
                 art);
@@ -263,7 +270,7 @@ public class Fristen {
 
     /** Alle offenen, für mehrere Listen auf einmal, siehe {@link #nurArt}. */
     public List<Frist> alle(UUID ich, Vorfilter vorfilter) {
-        return offene(imBlick(ich, vorfilter));
+        return offene(imBlick(ich, vorfilter, null));
     }
 
     /**
@@ -273,11 +280,8 @@ public class Fristen {
      */
     Fristfund finde(UUID ich, long nummer, UUID angabe) {
         UUID dokument = dokumente.finde(ich, nummer).id();
-        List<Fund> funde = fakten.betraegeUndFristen(ich, Set.of(dokument)).stream()
-                .filter(fund -> fund.kennung().art() == Faktart.FRIST && hatTag(fund))
-                .toList();
         return Stream.concat(
-                        ausFunden(ich, funde).stream(),
+                        gelesene(ich, dokument).stream(),
                         Stream.concat(
                                 ausBescheiden(fakten.bescheiddaten(ich, Set.of(dokument)))
                                         .map(Berechnet::fund),
@@ -287,14 +291,79 @@ public class Fristen {
                 .orElseThrow(NichtGefunden::new);
     }
 
+    /** Alles, was mit dieser Frist zusammen erledigt ist. Wer mit Skonto zahlt, muss später nicht noch einmal zahlen. */
+    Merkmal zuErledigen(UUID ich, long nummer, UUID angabe) {
+        Merkmal merkmal = finde(ich, nummer, angabe).merkmal();
+        if (merkmal.art() != Fristart.ZAHLUNG) {
+            return merkmal;
+        }
+        List<Fristfund> zahlungen = zahlungsfunde(ich, merkmal.dokument());
+        return zahlungen.stream().noneMatch(Fristen::nenntSkonto)
+                ? merkmal
+                : new Merkmal(
+                        merkmal.dokument(),
+                        merkmal.art(),
+                        zahlungen.stream()
+                                .flatMap(fund -> fund.merkmal().gelesen().stream())
+                                .distinct()
+                                .sorted()
+                                .toList());
+    }
+
+    /** Alle Tage zum Bezahlen, die in einem Dokument stehen, auch längst vergangene, der früheste zuerst. */
+    public List<Frist> zahlungen(UUID ich, long nummer) {
+        return zahlungsfunde(ich, dokumente.finde(ich, nummer).id()).stream()
+                .map(Fristfund::frist)
+                .toList();
+    }
+
+    private List<Fristfund> zahlungsfunde(UUID ich, UUID dokument) {
+        return gelesene(ich, dokument).stream()
+                .filter(fund -> fund.frist().art() == Fristart.ZAHLUNG)
+                .sorted(Comparator.comparing(fund -> fund.frist().tag()))
+                .toList();
+    }
+
+    private List<Fristfund> gelesene(UUID ich, UUID dokument) {
+        return ausFunden(
+                ich,
+                fakten.betraegeUndFristen(ich, Set.of(dokument)).stream()
+                        .filter(fund -> fund.kennung().art() == Faktart.FRIST && hatTag(fund))
+                        .toList());
+    }
+
+    private static boolean nenntSkonto(Fristfund fund) {
+        String bezeichnung = fund.frist().angabe().bezeichnung();
+        return bezeichnung != null && SKONTO.matcher(bezeichnung).find();
+    }
+
     private static List<Frist> offene(Stream<Frist> fristen) {
         return fristen.filter(frist -> frist.erledigt() == null).toList();
     }
 
-    private Stream<Frist> imBlick(UUID ich, Vorfilter vorfilter) {
+    private Stream<Frist> imBlick(UUID ich, Vorfilter vorfilter, @Nullable Fristart art) {
         LocalDate heute = LocalDate.now(uhr);
+        if (art == Fristart.ZAHLUNG) {
+            return ausFunden(
+                            ich,
+                            fakten.fristen(
+                                    ich, vorfilter, heute.minusDays(RECHNUNG_TAGE_DANACH), heute.plusDays(TAGE_VORAUS)))
+                    .stream()
+                    .map(Fristfund::frist)
+                    .filter(frist -> frist.tage() >= -TAGE_DANACH || warVorherDa(frist))
+                    .sorted(Comparator.comparing(Frist::tag));
+        }
         // Wer einen Kündigungstag übernommen hat, will ihn auch dann sehen, wenn er noch weit weg ist.
         return zwischen(ich, vorfilter, heute.minusDays(TAGE_DANACH), heute.plusDays(TAGE_VORAUS), LocalDate.MAX);
+    }
+
+    /** Sonst stünde nach dem ersten Einlesen jede alte Rechnung als offen da. */
+    private boolean warVorherDa(Frist frist) {
+        return !frist.dokument()
+                .erstelltAm()
+                .atZone(uhr.getZone())
+                .toLocalDate()
+                .isAfter(frist.tag());
     }
 
     /** @param vertraegeBis so weit reichen die Kündigungstage aus {@link Fristenquelle} */
@@ -600,15 +669,31 @@ public class Fristen {
      * fest. Dann nennt die App lieber keinen.
      */
     private static @Nullable Fund betrag(List<Fund> angaben, boolean rechnung) {
+        Betragswahl wahl = zahlbetrag(angaben, rechnung);
+        return wahl.tage() == 1
+                        && wahl.moegliche().stream()
+                                        .map(Fund::vergleichswert)
+                                        .distinct()
+                                        .count()
+                                == 1
+                ? wahl.moegliche().getFirst()
+                : null;
+    }
+
+    /**
+     * @param tage so viele verschiedene Tage zum Bezahlen nennt das Dokument
+     * @param moegliche Beträge, die am ehesten zu zahlen sind. Leer, wenn keiner danach klingt
+     */
+    public record Betragswahl(int tage, List<Fund> moegliche) {}
+
+    /** @param angaben alle Beträge und Fristen eines Dokuments */
+    public static Betragswahl zahlbetrag(List<Fund> angaben, boolean rechnung) {
         long tage = angaben.stream()
                 .filter(fund ->
                         fund.kennung().art() == Faktart.FRIST && art(fund.angabe(), rechnung) == Fristart.ZAHLUNG)
                 .map(Fund::vergleichswert)
                 .distinct()
                 .count();
-        if (tage != 1) {
-            return null;
-        }
         for (Pattern name : ZU_ZAHLEN) {
             List<Fund> passende = angaben.stream()
                     .filter(fund -> fund.kennung().art() == Faktart.BETRAG
@@ -616,10 +701,10 @@ public class Fristen {
                             && name.matcher(fund.angabe().bezeichnung()).find())
                     .toList();
             if (!passende.isEmpty()) {
-                return passende.stream().map(Fund::vergleichswert).distinct().count() == 1 ? passende.getFirst() : null;
+                return new Betragswahl((int) tage, passende);
             }
         }
-        return null;
+        return new Betragswahl((int) tage, List.of());
     }
 
     private static Pattern muster(String ausdruck) {

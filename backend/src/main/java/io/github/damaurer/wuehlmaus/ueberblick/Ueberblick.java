@@ -49,7 +49,8 @@ class Ueberblick {
                 Stream.of(
                                 new Bereich(
                                         Bereichsart.RECHNUNGEN,
-                                        Fristen.nurArt(alle, Fristart.ZAHLUNG).anzahl()),
+                                        fristen.liste(ich, vorfilter, Fristart.ZAHLUNG)
+                                                .anzahl()),
                                 new Bereich(
                                         Bereichsart.VERTRAEGE,
                                         vertraege.laufende(ich, vorfilter).size()),

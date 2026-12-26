@@ -6,6 +6,11 @@
     [queryParams]="{ frage: frage() || null, wer: wer(), neuSeit: neuSeit() }"
     >{{ t('dokument.zurueckZurListe') }}</a
   >
+  @if (zuBezahlen() && !geloescht()) {
+    <a aktionen app-knopf [routerLink]="['/ueberblick/rechnungen', nummer()]">{{
+      t('frist.bezahlen')
+    }}</a>
+  }
   @if (einzelheiten.hasValue() && einzelheiten.value().dokument.pfad && !geloescht()) {
     <a
       aktionen

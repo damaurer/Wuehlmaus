@@ -25,8 +25,10 @@ import io.github.damaurer.wuehlmaus.dokumente.Verlaufsarten.Dateistand;
 import io.github.damaurer.wuehlmaus.dokumente.Verlaufsarten.Titelstand;
 import io.github.damaurer.wuehlmaus.dokumente.Verschieben.Besitz;
 import io.github.damaurer.wuehlmaus.fakten.Angabenpruefung;
+import io.github.damaurer.wuehlmaus.fakten.Bezahlung;
 import io.github.damaurer.wuehlmaus.fakten.Faktenauskunft;
 import io.github.damaurer.wuehlmaus.fakten.Faktenauskunft.Fund;
+import io.github.damaurer.wuehlmaus.fakten.Fristen;
 import io.github.damaurer.wuehlmaus.fakten.Umhaengen;
 import io.github.damaurer.wuehlmaus.fakten.Umhaengen.Inhaber;
 import io.github.damaurer.wuehlmaus.fakten.Umhaengen.Wem;
@@ -155,6 +157,12 @@ class VerlaufTest {
     private Notizaktionen.Aendern notizaenderung;
 
     @Autowired
+    private Fristen fristen;
+
+    @Autowired
+    private Bezahlung bezahlung;
+
+    @Autowired
     private List<Aktionsart<?>> aktionsarten;
 
     @Autowired
@@ -178,6 +186,17 @@ class VerlaufTest {
     @Test
     void jedeAktionStehtImVerlaufUndIhreRuecknahmeAuch() throws Exception {
         Map<String, Supplier<Plan<?>>> beispiele = Map.of(
+                "rechnung_bezahlt",
+                () -> {
+                    UUID rechnung = dokument();
+                    daten.aendere("""
+                            insert into fakt (dokument_id, seite, anfang, ende, art, bezeichnung, wert, vergleichswert, pruefung)
+                            values (?, 1, 0, 1, 'frist', 'Zahlbar bis', '09.03.2031', '2031-03-09', 'text')
+                            """, rechnung);
+                    return bezahlung.plane(
+                            erika,
+                            fristen.zahlungen(erika, daten.nummer(rechnung)).getFirst());
+                },
                 "titel_aendern",
                 () -> titelaenderung.plane(kopf(dokument()), "Neuer Titel"),
                 "dokument_verschieben",
@@ -372,6 +391,13 @@ class VerlaufTest {
                     dokument,
                     put("/api/dokumente/" + daten.nummer(dokument) + "/vertrag"),
                     Map.of("zuordnung", "EIGENER"));
+        });
+        beispiele.put("PUT /api/dokumente/{nummer}/zahlung", () -> {
+            UUID dokument = dokument();
+            return new Beispiel(
+                    dokument,
+                    put("/api/dokumente/" + daten.nummer(dokument) + "/zahlung"),
+                    Map.of("empfaenger", "Blumenladen", "iban", "DE02120300000000202051", "betrag", 89.5));
         });
         Set<String> bekannt = new TreeSet<>(beispiele.keySet());
         bekannt.addAll(KEIN_DOKUMENT);

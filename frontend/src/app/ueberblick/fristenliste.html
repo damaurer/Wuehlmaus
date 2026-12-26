@@ -46,17 +46,8 @@
         @if (frist.betrag?.pruefung === 'OFFEN') {
           <p class="neben">{{ t('frist.abgelesen') }}</p>
         }
-        @if (frist.erledigt; as erledigt) {
-          <p class="neben">
-            {{
-              erledigt.person
-                ? t('frist.erledigtVon', {
-                    tag: texte.kalendertag(erledigt.am),
-                    person: erledigt.person,
-                  })
-                : t('frist.erledigtAm', { tag: texte.kalendertag(erledigt.am) })
-            }}
-          </p>
+        @if (frist.erledigt) {
+          <p class="neben">{{ erledigtAm(frist) }}</p>
           <button
             type="button"
             app-knopf
@@ -87,6 +78,14 @@
             }
           }
           <div class="knoepfe">
+            @if (frist.art === 'ZAHLUNG') {
+              <a
+                app-knopf
+                [routerLink]="['/ueberblick/rechnungen', frist.dokument.nummer]"
+                [attr.aria-label]="t('frist.bezahlen.von', namen(frist))"
+                >{{ t('frist.bezahlen') }}</a
+              >
+            }
             @if (frist.tage >= 0) {
               <a
                 app-knopf
@@ -107,10 +106,15 @@
             <button
               type="button"
               app-knopf
-              [attr.aria-label]="t('frist.erledigen.von', namen(frist))"
+              [attr.aria-label]="
+                t(
+                  frist.art === 'ZAHLUNG' ? 'frist.bezahlt.von' : 'frist.erledigen.von',
+                  namen(frist)
+                )
+              "
               (click)="setzeErledigt(frist, true)"
             >
-              {{ t('frist.erledigen') }}
+              {{ t(frist.art === 'ZAHLUNG' ? 'frist.bezahlt' : 'frist.erledigen') }}
             </button>
             @if (berichtigbar(frist) && berichtigt() !== frist.angabe.id) {
               <button

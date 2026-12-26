@@ -62,6 +62,19 @@ export class Fristenliste {
       : this.was(frist);
   }
 
+  protected erledigtAm({ art, erledigt }: Frist) {
+    const { person, am } = erledigt!;
+    const tag = this.texte.kalendertag(am);
+    if (art === 'ZAHLUNG') {
+      return person
+        ? this.t('frist.bezahltVon', { tag, person })
+        : this.t('frist.bezahltAm', { tag });
+    }
+    return person
+      ? this.t('frist.erledigtVon', { tag, person })
+      : this.t('frist.erledigtAm', { tag });
+  }
+
   /** Für den Namen eines Knopfs, der sonst in jeder Zeile gleich hieße. */
   protected namen(frist: Frist) {
     return { was: this.was(frist), titel: frist.dokument.titel };
@@ -94,7 +107,14 @@ export class Fristenliste {
       });
       const { titel } = frist.dokument;
       this.meldung.set(
-        angabe(erledigt ? 'frist.erledigt.gemeldet' : 'frist.wiederOffen', { titel }),
+        angabe(
+          !erledigt
+            ? 'frist.wiederOffen'
+            : frist.art === 'ZAHLUNG'
+              ? 'frist.bezahlt.gemeldet'
+              : 'frist.erledigt.gemeldet',
+          { titel },
+        ),
       );
       this.zuletzt.set(erledigt ? frist : undefined);
       // Der Knopf, der gerade den Fokus hatte, verschwindet gleich.

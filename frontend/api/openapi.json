@@ -1130,6 +1130,61 @@
         "tags" : [ "rechnungsvergleich-controller" ]
       }
     },
+    "/api/dokumente/{nummer}/zahlung" : {
+      "get" : {
+        "operationId" : "zahlung",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Zahlung"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "zahlungen-controller" ]
+      },
+      "put" : {
+        "operationId" : "bestaetige",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "nummer",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/VerglicheneZahlung"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "zahlungen-controller" ]
+      }
+    },
     "/api/einlesen/gescheitert" : {
       "get" : {
         "operationId" : "gescheiterte",
@@ -1248,7 +1303,7 @@
     },
     "/api/einrichtung/{art}/bestaetigung" : {
       "post" : {
-        "operationId" : "bestaetige_1",
+        "operationId" : "bestaetige_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "art",
@@ -3784,7 +3839,7 @@
     },
     "/api/vorschlaege/bestaetigung" : {
       "post" : {
-        "operationId" : "bestaetige",
+        "operationId" : "bestaetige_1",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -4788,6 +4843,28 @@
         },
         "required" : [ "andererPerson", "angabe", "weiterer" ]
       },
+      "Feld" : {
+        "type" : "object",
+        "properties" : {
+          "frage" : {
+            "type" : "string",
+            "enum" : [ "FEHLT", "MEHRERE", "RATEN", "ABGELESEN", "PRUEFZIFFER", "UNGEKLAERT", "NEUES_KONTO", "WIDERSPRUCH", "WAEHRUNG", "NICHT_IM_TEXT" ]
+          },
+          "stelle" : {
+            "$ref" : "#/components/schemas/Wertstelle"
+          },
+          "weitere" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "wert" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "weitere", "wert" ]
+      },
       "Fortschritt" : {
         "type" : "object",
         "properties" : {
@@ -5113,6 +5190,19 @@
         },
         "required" : [ "personen", "text", "umfang" ]
       },
+      "GiroCode" : {
+        "type" : "object",
+        "properties" : {
+          "pfad" : {
+            "type" : "string"
+          },
+          "seite" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "pfad", "seite" ]
+      },
       "GleicheNummer" : {
         "type" : "object",
         "properties" : {
@@ -5385,6 +5475,22 @@
           }
         },
         "required" : [ "aktiv", "anmeldename", "id", "name", "rolle" ]
+      },
+      "Kontovergleich" : {
+        "type" : "object",
+        "properties" : {
+          "art" : {
+            "type" : "string",
+            "enum" : [ "BEKANNT", "ERSTES", "ABWEICHEND", "OHNE_ABSENDER" ]
+          },
+          "bisher" : {
+            "type" : "string"
+          },
+          "dokument" : {
+            "$ref" : "#/components/schemas/Dokument"
+          }
+        },
+        "required" : [ "art" ]
       },
       "Kosten" : {
         "type" : "object",
@@ -6906,6 +7012,26 @@
         },
         "required" : [ "nachher", "vorher" ]
       },
+      "VerglicheneZahlung" : {
+        "type" : "object",
+        "properties" : {
+          "betrag" : {
+            "type" : "number"
+          },
+          "empfaenger" : {
+            "type" : "string"
+          },
+          "iban" : {
+            "type" : "string"
+          },
+          "neuesKonto" : {
+            "type" : "boolean"
+          },
+          "zweck" : {
+            "type" : "string"
+          }
+        }
+      },
       "Verlaufseintrag" : {
         "type" : "object",
         "properties" : {
@@ -7205,6 +7331,24 @@
         },
         "required" : [ "id", "offen", "ordner" ]
       },
+      "Wertstelle" : {
+        "type" : "object",
+        "properties" : {
+          "anfang" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "ende" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "seite" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "anfang", "ende", "seite" ]
+      },
       "Widerspruch" : {
         "type" : "object",
         "properties" : {
@@ -7241,6 +7385,59 @@
             "enum" : [ "BADEN_WUERTTEMBERG", "BAYERN", "BERLIN", "BRANDENBURG", "BREMEN", "HAMBURG", "HESSEN", "MECKLENBURG_VORPOMMERN", "NIEDERSACHSEN", "NORDRHEIN_WESTFALEN", "RHEINLAND_PFALZ", "SAARLAND", "SACHSEN", "SACHSEN_ANHALT", "SCHLESWIG_HOLSTEIN", "THUERINGEN" ]
           }
         }
+      },
+      "Zahlung" : {
+        "type" : "object",
+        "properties" : {
+          "abbuchung" : {
+            "type" : "boolean"
+          },
+          "bestaetigt" : {
+            "$ref" : "#/components/schemas/Zahlungspruefung"
+          },
+          "betrag" : {
+            "$ref" : "#/components/schemas/Feld"
+          },
+          "code" : {
+            "$ref" : "#/components/schemas/GiroCode"
+          },
+          "dokument" : {
+            "$ref" : "#/components/schemas/Dokument"
+          },
+          "empfaenger" : {
+            "$ref" : "#/components/schemas/Feld"
+          },
+          "frist" : {
+            "$ref" : "#/components/schemas/Frist"
+          },
+          "hindernis" : {
+            "type" : "string",
+            "enum" : [ "GUTSCHRIFT", "SCHON_BEZAHLT", "LAND" ]
+          },
+          "iban" : {
+            "$ref" : "#/components/schemas/Feld"
+          },
+          "konto" : {
+            "$ref" : "#/components/schemas/Kontovergleich"
+          },
+          "zweck" : {
+            "$ref" : "#/components/schemas/Feld"
+          }
+        },
+        "required" : [ "abbuchung", "betrag", "dokument", "empfaenger", "iban", "zweck" ]
+      },
+      "Zahlungspruefung" : {
+        "type" : "object",
+        "properties" : {
+          "am" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "person" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "am" ]
       },
       "Zugehoerig" : {
         "type" : "object",

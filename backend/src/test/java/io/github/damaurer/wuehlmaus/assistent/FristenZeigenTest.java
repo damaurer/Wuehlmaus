@@ -77,7 +77,8 @@ class FristenZeigenTest {
 
         Ergebnis rechnungen = frage("Welche Rechnungen muss ich noch bezahlen?");
         assertThat(Deutsch.von(rechnungen.text()))
-                .startsWith("Eine Zahlungsfrist steht in deinen Dokumenten. Ob schon bezahlt ist, weiß ich nicht.")
+                .startsWith(
+                        "Eine Zahlungsfrist steht in deinen Dokumenten. Ob schon bezahlt ist, weiß ich nur, wenn es jemand abhakt.")
                 .contains("Reifenwechsel")
                 .doesNotContain("Internetvertrag");
         assertThat(rechnungen.sprung()).isEqualTo(Sprungziel.RECHNUNGEN);

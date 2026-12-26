@@ -126,6 +126,15 @@ export class Dokumentseite {
     return this.alleFakten() ? fakten : fakten.slice(0, FAKTEN_ZUERST);
   });
 
+  /** Es nennt ein fremdes Konto, wie Rechnungen und manche Bescheide. */
+  protected readonly zuBezahlen = computed(
+    () =>
+      this.fakten.hasValue() &&
+      this.fakten
+        .value()
+        .some(({ art, personen, gemeinsam }) => art === 'IBAN' && !personen.length && !gemeinsam),
+  );
+
   /** Gerade in den Papierkorb gelegt. Bis zum Verlassen der Seite lässt es sich hier zurückholen. */
   protected readonly geloescht = linkedSignal({ source: this.nummer, computation: () => false });
 
