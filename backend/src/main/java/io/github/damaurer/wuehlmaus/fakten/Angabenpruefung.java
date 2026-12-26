@@ -196,7 +196,8 @@ public class Angabenpruefung implements Aktionsart<Angabenpruefung.Angaben> {
         return wert;
     }
 
-    private static String vergleichswert(Faktart art, String wert) {
+    /** Unabhängig von der Schreibweise. Wirft {@link Abgelehnt}, wenn es den Wert so nicht geben kann. */
+    public static String vergleichswert(Faktart art, String wert) {
         String zeichen = Werte.zeichen(wert);
         return switch (art) {
             case IBAN, STEUER_ID -> {
@@ -212,15 +213,15 @@ public class Angabenpruefung implements Aktionsart<Angabenpruefung.Angaben> {
                 yield zeichen;
             }
             case BETRAG -> Werte.betrag(wert).orElseThrow(() -> abgelehnt(Text.von("fakt.fehler.betrag")));
-            case FRIST, DATUM, BESCHEIDDATUM ->
+            case FRIST, DATUM, BESCHEIDDATUM, GEBURTSDATUM ->
                 Werte.datum(wert).orElseThrow(() -> abgelehnt(Text.von("fakt.fehler.datum")));
             // Die prüft und ändert jemand in der Vertragsübersicht.
             case VERTRAG -> throw new NichtGefunden();
-            case NUMMER, SONSTIGES -> {
+            case NUMMER, ANSCHRIFT, SONSTIGES -> {
                 if (zeichen.isEmpty()) {
                     throw abgelehnt(Text.von("fakt.fehler.laenge", "hoechstens", WERT_HOECHSTENS));
                 }
-                yield zeichen;
+                yield art == Faktart.ANSCHRIFT ? Werte.anschrift(wert) : zeichen;
             }
         };
     }

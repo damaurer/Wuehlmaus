@@ -74,6 +74,11 @@ class RechteTest {
             "POST /api/gruppen",
             "PUT /api/gruppen/{id}",
             "DELETE /api/gruppen/{id}",
+            // Nur die eigenen. Dass verborgene Dokumente darin fehlen, zeigt StammdatenTest.
+            "GET /api/stammdaten",
+            "POST /api/stammdaten",
+            "POST /api/stammdaten/vorschlaege",
+            "DELETE /api/stammdaten/{id}",
             // Gilt für alle und hängt an keinem Dokument.
             "GET /api/bundesland",
             "PUT /api/bundesland",
@@ -660,6 +665,15 @@ class RechteTest {
                                 insert into aktion (person_id, nachricht_id, art, angaben, vorschau, dokumente, gueltig_bis)
                                 values (?, ?, 'x', '{}', '{}', array[?], now())
                                 """).params(besitzerin, antwort, geheim.id()).update());
+
+        daten.aendere("""
+                insert into stammdatum (person_id, art, wert, vergleichswert, herkunft, dokument_id)
+                values (?, 'iban', 'DE02', 'DE02', 'dokument', ?)
+                """, besitzerin, geheim.id());
+        daten.aendere(
+                "insert into stammdatum_abgelehnt (person_id, art, vergleichswert, dokument_id) values (?, 'iban', 'DE03', ?)",
+                besitzerin,
+                geheim.id());
 
         // Eine Tabelle betrifft Dokumente, wenn sie so heißt oder auf Dokument oder Ordner verweist.
         List<String> tabellen =

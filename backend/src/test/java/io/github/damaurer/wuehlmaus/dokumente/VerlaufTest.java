@@ -224,8 +224,14 @@ class VerlaufTest {
                 () -> abheften.plane(List.of(kopf(dokument())), Originalzustand.VERNICHTET));
         assertThat(aktionsarten)
                 .extracting(Aktionsart::name)
-                // Betrifft kein Dokument, oder es gibt davor oder danach keines. Siehe NotizenTest und PapierkorbTest.
-                .filteredOn(art -> !Set.of("quelle_schalten", "notiz_anlegen", "notiz_loeschen", "dokument_loeschen")
+                // Betrifft kein Dokument, oder es gibt davor oder danach keines. Siehe NotizenTest, PapierkorbTest und
+                // StammdatenTest.
+                .filteredOn(art -> !Set.of(
+                                "stammdatum_eintragen",
+                                "quelle_schalten",
+                                "notiz_anlegen",
+                                "notiz_loeschen",
+                                "dokument_loeschen")
                         .contains(art))
                 .containsExactlyInAnyOrderElementsOf(beispiele.keySet());
 

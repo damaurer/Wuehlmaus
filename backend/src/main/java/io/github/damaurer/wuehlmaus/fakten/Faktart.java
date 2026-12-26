@@ -18,6 +18,10 @@ public enum Faktart {
     BESCHEIDDATUM,
     /** Was ein Dokument über einen Vertrag sagt, siehe {@link Vertragsangabe}. Findet nur {@link Vertragsmuster} */
     VERTRAG,
+    /** Straße und Ort einer Person im Haushalt. Findet nur {@link Personenangaben} */
+    ANSCHRIFT,
+    /** Findet nur {@link Personenangaben} */
+    GEBURTSDATUM,
     SONSTIGES;
 
     /** Solche Nummern finden feste Muster, nicht das LLM. */
@@ -47,6 +51,8 @@ public enum Faktart {
             case DATUM -> Text.von("fakt.art.datum");
             case BESCHEIDDATUM -> Text.von("fakt.art.bescheiddatum");
             case VERTRAG -> Text.von("fakt.art.vertrag");
+            case ANSCHRIFT -> Text.von("fakt.art.anschrift");
+            case GEBURTSDATUM -> Text.von("fakt.art.geburtsdatum");
             case SONSTIGES -> Text.von("fakt.art.sonstiges");
         };
     }

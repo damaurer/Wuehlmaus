@@ -406,6 +406,7 @@ Jedes Paket direkt unter `io.github.damaurer.wuehlmaus` ist ein Modul. Wofür es
 | `zahlungen`        | [Rechnungen bezahlen](#rechnungen-bezahlen): Angaben zusammentragen, Konto vergleichen, GiroCode                                                                                                                                                                                                                                          |
 | `kontobewegungen`  | [Kontobewegungen](#kontobewegungen): Kontoexporte einlesen, doppelte Buchungen erkennen, Rechnungen als bezahlt abhaken                                                                                                                                                                                                                   |
 | `erwartungen`      | [Regelmäßige Dokumente](#regelmäßige-dokumente): Reihen erkennen und melden, was ausbleibt                                                                                                                                                                                                                                                |
+| `stammdaten`       | [Meine Angaben](#meine-angaben): Anschrift, Geburtsdatum und Nummern je Person mit Verlauf, Vorschläge aus Dokumenten                                                                                                                                                                                                                     |
 | `ueberblick`       | Der [Überblick](#überblick): die nächsten Fristen und die Bereiche, in denen etwas offen ist                                                                                                                                                                                                                                              |
 | `assistent`        | Gespräche mit dem Assistenten und die Antworten des LLM                                                                                                                                                                                                                                                                                   |
 | `einrichtung`      | Schritte nach dem ersten Konto und was davon offen ist                                                                                                                                                                                                                                                                                    |
@@ -1243,6 +1244,7 @@ Wer die App öffnet oder zu ihr zurückkehrt, sieht oben je Bereich höchstens e
 | `NeueKontoexporte`       | [Kontoexporte](#kontobewegungen), bei denen noch niemand die Spalten zugeordnet hat                | `/ueberblick/konten?wer=verantwortlich`       |
 | `NeueFristen`            | neue [Fristen](#überblick), die später als in sieben Tagen enden                                   | `/ueberblick/fristen?neuSeit=…`               |
 | `NeueErwartungen`        | Dokumente, die regelmäßig kommen und auf die noch niemand achten lässt, je Reihe einmal            | `/ueberblick/regelmaessig?wer=verantwortlich` |
+| `NeueAngaben`            | Vorschläge aus neuen Dokumenten zu [Meine Angaben](#meine-angaben)                                 | `/einstellungen/angaben`                      |
 | `AbzuheftendesPapier`    | alles, was noch [abzuheften](#abheften) ist, sobald ein Ordner dazu feststeht und dann wöchentlich | `/eingang/abheften`                           |
 | `NachgeholtePostfaecher` | [ältere E-Mails](#ältere-e-mails), sobald ein Postfach damit fertig ist                            | `/quellen`                                    |
 | `ZugriffVonAussen`       | nichts, sagt nur dem Verwalter, dass die App von außen erreichbar sein könnte                      | `/einstellungen`                              |
@@ -1262,7 +1264,7 @@ Wer die App öffnet oder zu ihr zurückkehrt, sieht oben je Bereich höchstens e
 
 Steht der ganze Text eines Dokuments fest, sucht das Modul `fakten` darin nach Angaben, die man später nachschlagen will. Jede liegt mit Seite und Stelle in der Tabelle `fakt`:
 
-1. **`Mustersuche`** (Auftrag `fakten_muster`) findet IBAN, Steuer-Identifikationsnummer und Steuernummer mit festen Mustern (`Muster`) und rechnet die Prüfziffern nach (`Pruefziffern`). Das geht ohne LLM. In Steuerbescheiden findet `Bescheiddatum` ebenso den Tag, an dem die [Einspruchsfrist](#einspruchsfrist) hängt. Bei einer [E-Rechnung](#e-rechnungen) übernimmt sie hier auch deren Daten. Kosten, Laufzeit und Kündigungsfrist von [Verträgen](#verträge) findet `Vertragsmuster`.
+1. **`Mustersuche`** (Auftrag `fakten_muster`) findet IBAN, Steuer-Identifikationsnummer und Steuernummer mit festen Mustern (`Muster`) und rechnet die Prüfziffern nach (`Pruefziffern`). Das geht ohne LLM. In Steuerbescheiden findet `Bescheiddatum` ebenso den Tag, an dem die [Einspruchsfrist](#einspruchsfrist) hängt. Bei einer [E-Rechnung](#e-rechnungen) übernimmt sie hier auch deren Daten. Kosten, Laufzeit und Kündigungsfrist von [Verträgen](#verträge) findet `Vertragsmuster`. Anschrift und Geburtsdatum findet `Personenangaben`, aber nur, wenn direkt darüber oder davor der ganze Name einer Person mit Konto steht.
 2. **`Auslesen`** (Auftrag `fakten_auslesen`) legt den Text dem LLM vor, nie dem Ersatzmodell, bis zu 4.000 Zeichen je Auftrag und höchstens 25 Teile. Es nennt weitere Nummern, Beträge und Fristen und schreibt ab, wem die gefundenen Nummern gehören.
 3. **`Pruefung`** übernimmt davon nur, was wörtlich im Text steht. `Fakten` vergleicht das beim Speichern noch einmal mit der Seite.
 
@@ -1424,6 +1426,27 @@ Fehlt der Kontoauszug vom November, merkt es die Wühlmaus. Wie bei den [Verträ
 | `PUT /erwartungen/{nummer}`           | Darauf achten oder nicht mehr, `nummer` ist eines der Dokumente       |
 | `PUT /erwartungen/{nummer}/entfallen` | An einem Tag fehlt keines, oder doch                                  |
 
+## Meine Angaben
+
+Unter „Einstellungen“, „Meine Angaben“ steht je Person, was Formulare und Schreiben immer wieder brauchen: Anschrift, Geburtsdatum, Bankverbindung, Steuernummern und so weiter (`Stammdatenart`). Das Modul `stammdaten` übernimmt nichts von selbst.
+
+- **Nur die Person selbst** sieht und ändert ihre Angaben, auch der Verwalter kommt nicht heran. Das sichert der Zeilenschutz auf `stammdatum`. Eine Adresse für die Angaben anderer gibt es nicht.
+- **Verlauf:** Ein neuer Wert kommt dazu, der alte bleibt als früherer stehen. Geändert wird ein Eintrag nie, nur entfernt. Welcher heute gilt, folgt aus `gueltig_ab`. Ein Wert mit einem späteren Tag wartet, bis er gilt. Nach „gültig bis“ bleibt ein Wert stehen und heißt abgelaufen, bis es einen neuen gibt.
+- **Herkunft:** selbst eingetragen oder aus welchem Dokument. Eine bestätigte Angabe ist eine eigene Aussage der Person. Sie bleibt deshalb, wenn jemand das Dokument endgültig löscht, nur der Verweis verschwindet. Darf die Person das Dokument nicht mehr sehen, nennt die App es nicht.
+- **Vorschläge** rechnet `Angabenvorschlaege` bei jedem Aufruf aus den [Fakten](#fakten) aus. Ohne eigene Angabe schlägt es den neuesten Wert vor, sonst nur einen anderen aus einem neueren Dokument. Selbst Eingetragenes zählt ab dem Tag des Eintrags. Dokumente ohne bekanntes Datum ändern nie etwas an einer vorhandenen Angabe.
+- **Kein Vorschlag** kommt für frühere Werte, denn manche schreiben noch lange an die alte Anschrift, für Abgelehntes (`stammdatum_abgelehnt`, verschwindet mit dem Dokument), für Nummern mit falscher Prüfziffer und für Anschriften, die sich nur durch höchstens zwei verlesene Buchstaben unterscheiden.
+- **Nicht aus Dokumenten** kommen Geburtsort, Telefonnummer und E-Mail-Adresse. Dort lässt sich ohne LLM nicht sicher sagen, wem sie gehören.
+- **Name des Kontos:** `Personenangaben` vergleicht mit dem Namen, der beim Konto steht. Heißt es nur „Anna“, passt auch eine andere Anna. Deshalb bestätigt immer die Person. Wer später ein Konto bekommt, bekommt Vorschläge nur aus Dokumenten, die danach gelesen werden.
+- **Tempo:** Gehören einer Person 20.000 Dokumente mit je einer Anschrift und einer IBAN, dauert ein Aufruf auf dem Entwicklungsrechner rund eine halbe Sekunde.
+- **Im Chat:** „Meine neue Anschrift ist …“ bereitet eine [Bestätigungskarte](#änderungen-aus-dem-chat) vor (`AngabeEintragen`, `Angabeneintrag`), „Zeig mir meine Angaben“ zeigt sie (`AngabenZeigen`). Fragen nach Nummern beantwortet der Assistent weiter [aus den Fakten](#sofort-aus-den-fakten).
+
+| Adresse unter `/api`           | Zweck                                                          |
+| ------------------------------ | -------------------------------------------------------------- |
+| `GET /stammdaten`              | Eigene Angaben mit Verlauf und Vorschläge                      |
+| `POST /stammdaten`             | Neuen Wert eintragen, der bisherige bleibt als früherer stehen |
+| `POST /stammdaten/vorschlaege` | Vorschlag übernehmen oder ablehnen                             |
+| `DELETE /stammdaten/{id}`      | Einen Eintrag entfernen, auch einen früheren                   |
+
 ## Hintergrundarbeit
 
 Was länger dauert oder einen Neustart überstehen muss, läuft als Auftrag aus der Tabelle `auftrag`. Eine Art von Aufträgen ist eine Bean vom Typ `Auftragsart`, eingestellt wird mit `Auftraege.stelleEin` in `Zugriff.alsDienst`:
@@ -1502,11 +1525,11 @@ Aus dem Chat ändert sich nur etwas über eine Bestätigungskarte. `Aktionen` sp
 
 So gut wie alles, was die App kann, soll auch per Nachricht gehen. Der `Funktionskatalog` prüft jede Nachricht, bevor die App in Dokumenten sucht. Passt eine `Chatfunktion`, antwortet die App selbst, sonst wird daraus eine Frage an die Dokumente:
 
-| Art        | Darf                                                               | Beispiele                                                                                                                                                                                                                        |
-| ---------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Lesen`    | Text und Dokumente zeigen                                          | `DokumentZeigen`, `EinlesestandZeigen`, `QuellenZeigen`, `NeuesZeigen`, `SichtbarkeitZeigen`, `PapierortZeigen`, `AbzuheftendesZeigen`, `FristenZeigen`, `ZahlungZeigen`, `AusgabenZeigen`, `VertraegeZeigen`, `FehlendesZeigen` |
-| `Aendern`  | nur eine [Bestätigungskarte](#änderungen-aus-dem-chat) vorbereiten | `Umbenennen`, `VerschiebenImChat`, `NotizAnlegen`, `NotizBearbeiten`, `ZuruecklegenImChat`, `AngabePruefen`, `NummerUmhaengen`, `BeschraenkenImChat`, `AbheftenImChat`, `BezahltImChat`, `QuelleSchalten`                        |
-| `Springen` | nur an eine Stelle der App führen (`Sprungziel`)                   | `EinstellungenOeffnen`                                                                                                                                                                                                           |
+| Art        | Darf                                                               | Beispiele                                                                                                                                                                                                                                         |
+| ---------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Lesen`    | Text und Dokumente zeigen                                          | `DokumentZeigen`, `EinlesestandZeigen`, `QuellenZeigen`, `NeuesZeigen`, `SichtbarkeitZeigen`, `PapierortZeigen`, `AbzuheftendesZeigen`, `FristenZeigen`, `ZahlungZeigen`, `AusgabenZeigen`, `VertraegeZeigen`, `FehlendesZeigen`, `AngabenZeigen` |
+| `Aendern`  | nur eine [Bestätigungskarte](#änderungen-aus-dem-chat) vorbereiten | `Umbenennen`, `VerschiebenImChat`, `NotizAnlegen`, `NotizBearbeiten`, `ZuruecklegenImChat`, `AngabePruefen`, `NummerUmhaengen`, `BeschraenkenImChat`, `AbheftenImChat`, `BezahltImChat`, `QuelleSchalten`, `AngabeEintragen`                      |
+| `Springen` | nur an eine Stelle der App führen (`Sprungziel`)                   | `EinstellungenOeffnen`                                                                                                                                                                                                                            |
 
 - **Nur als Sprung** gibt es alles Heikle: Zugangsdaten, Konten und Gruppen, Verantwortliche, Wechsel der Ablage, Sicherung zurückspielen. Endgültiges Löschen gibt es im Chat gar nicht, nur den Weg in den [Papierkorb](#papierkorb).
 - **Neue Funktion:** eine Bean im Modul `assistent`, die `Lesen`, `Aendern` oder `Springen` umsetzt. Mehr ist nicht nötig. Was sie sagt, ist ein `Text`. `FunktionskatalogTest` prüft von selbst, dass ihre `beispiele()` genau sie meinen und dass sie keine Frage des Testsatzes für sich hält. Was sie tut, steht wie sonst im Modul, dem es gehört.

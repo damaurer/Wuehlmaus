@@ -166,10 +166,15 @@ public class Faktenauskunft {
         this.zeitzone = zeitzone;
     }
 
-    /** Alle Fakten eines Dokuments, wie sie darin aufeinanderfolgen, ohne {@link #vertragsangaben}. */
+    /**
+     * Alle Fakten eines Dokuments, wie sie darin aufeinanderfolgen, ohne {@link #vertragsangaben}. Die eigene Anschrift steht in
+     * jedem Brief und fehlt deshalb auch.
+     */
     public List<Faktangabe> zuDokument(UUID ich, long nummer) {
         return jdbc
-                .sql(ABFRAGE + " where g.dokument_id = ? and g.art <> 'vertrag' order by g.seite, g.anfang, g.id")
+                .sql(
+                        ABFRAGE
+                                + " where g.dokument_id = ? and g.art not in ('vertrag', 'anschrift') order by g.seite, g.anfang, g.id")
                 .param(dokumente.finde(ich, nummer).id())
                 .query(Faktenauskunft::lies)
                 .list()

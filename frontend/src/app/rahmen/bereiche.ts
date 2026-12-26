@@ -185,6 +185,13 @@ export const BEREICHE: readonly Bereich[] = [
     menue: true,
     leiste: false,
     laden: () => import('../einstellungen/einstellungen').then((m) => m.Einstellungen),
+    unterseiten: [
+      {
+        path: 'angaben',
+        title: 'stammdaten.titel' satisfies Schluessel,
+        loadComponent: () => import('../einstellungen/angaben').then((m) => m.Angaben),
+      },
+    ],
   },
 ];
 

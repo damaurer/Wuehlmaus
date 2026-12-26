@@ -1,4 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { fehlertext } from '../api/api';
 import { Anmeldung } from '../anmeldung/anmeldung';
 
@@ -11,7 +12,7 @@ import { type Angabe, Texte, angabe } from '../sprache/texte';
 /** Abmelden, das eigene Passwort ändern und die Sprache wählen. */
 @Component({
   selector: 'app-mein-konto',
-  imports: [Eingabe, Formular, Knopf, Sprachwahl],
+  imports: [Eingabe, Formular, Knopf, RouterLink, Sprachwahl],
   template: `
     <h2>{{ t('konto.titel') }}</h2>
     @if (anmeldung.person(); as person) {
@@ -19,6 +20,7 @@ import { type Angabe, Texte, angabe } from '../sprache/texte';
         {{ t('konto.angemeldetAls', { name: person.name, anmeldename: person.anmeldename }) }}
       </p>
     }
+    <a routerLink="/einstellungen/angaben">{{ t('stammdaten.titel') }}</a>
     @if (zurueckgesetzt()) {
       <p class="neben">{{ zurueckgesetzt() }}</p>
     }

@@ -51,6 +51,16 @@ public record Haushalt(List<Person> personen) {
                 .toList();
     }
 
+    /** Wessen ganzer Name in der Zeile steht, zum Beispiel beide in „Jonas und Mira Beispiel“. */
+    public List<Person> mitVollemNamen(String zeile) {
+        List<String> woerter =
+                WORTGRENZE.splitAsStream(zeile.toLowerCase(Locale.GERMAN)).toList();
+        return personen.stream()
+                .filter(person -> teile(person).findAny().isPresent()
+                        && teile(person).allMatch(teil -> woerter.stream().anyMatch(meint(teil))))
+                .toList();
+    }
+
     /**
      * Ob sich der Text an mehrere zusammen richtet, etwa „Jonas und Mira Beispiel“ oder zwei Namen
      * untereinander im Anschriftenfeld. In ganzen Sätzen reicht es nicht, dass beide darin vorkommen.

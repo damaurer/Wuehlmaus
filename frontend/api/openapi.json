@@ -1887,7 +1887,7 @@
         "tags" : [ "gespraeche-controller" ]
       },
       "get" : {
-        "operationId" : "lies",
+        "operationId" : "lies_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -2851,7 +2851,7 @@
     },
     "/api/papierkorb/{nummer}" : {
       "delete" : {
-        "operationId" : "entferne_3",
+        "operationId" : "entferne_4",
         "parameters" : [ {
           "in" : "path",
           "name" : "nummer",
@@ -3636,6 +3636,84 @@
           }
         },
         "tags" : [ "sicherung-controller" ]
+      }
+    },
+    "/api/stammdaten" : {
+      "get" : {
+        "operationId" : "lies",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MeineAngaben"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "stammdaten-controller" ]
+      },
+      "post" : {
+        "operationId" : "trageEin",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NeueAngabe"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "stammdaten-controller" ]
+      }
+    },
+    "/api/stammdaten/vorschlaege" : {
+      "post" : {
+        "operationId" : "entscheide_1",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Vorschlagsentscheidung"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "stammdaten-controller" ]
+      }
+    },
+    "/api/stammdaten/{id}" : {
+      "delete" : {
+        "operationId" : "entferne_3",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "stammdaten-controller" ]
       }
     },
     "/api/suche" : {
@@ -4822,6 +4900,80 @@
         },
         "required" : [ "adresse", "ausserhalbBestaetigt", "modell", "schluesselHinterlegt" ]
       },
+      "Angabenstand" : {
+        "type" : "object",
+        "properties" : {
+          "abgelaufen" : {
+            "type" : "boolean"
+          },
+          "aktuell" : {
+            "$ref" : "#/components/schemas/Stammdatum"
+          },
+          "art" : {
+            "type" : "string",
+            "enum" : [ "ANSCHRIFT", "GEBURTSDATUM", "GEBURTSORT", "TELEFON", "EMAIL", "IBAN", "STEUER_ID", "STEUERNUMMER", "SOZIALVERSICHERUNGSNUMMER", "KRANKENVERSICHERTENNUMMER", "AUSWEISNUMMER" ]
+          },
+          "fruehere" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Stammdatum"
+            }
+          },
+          "kuenftige" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Stammdatum"
+            }
+          }
+        },
+        "required" : [ "abgelaufen", "art", "fruehere", "kuenftige" ]
+      },
+      "Angabenvorschlag" : {
+        "type" : "object",
+        "properties" : {
+          "anfang" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "art" : {
+            "type" : "string",
+            "enum" : [ "ANSCHRIFT", "GEBURTSDATUM", "GEBURTSORT", "TELEFON", "EMAIL", "IBAN", "STEUER_ID", "STEUERNUMMER", "SOZIALVERSICHERUNGSNUMMER", "KRANKENVERSICHERTENNUMMER", "AUSWEISNUMMER" ]
+          },
+          "bisher" : {
+            "type" : "string"
+          },
+          "dokument" : {
+            "$ref" : "#/components/schemas/Dokument"
+          },
+          "ende" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "fakt" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "gueltigAb" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "gueltigBis" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "seite" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "ungeprueft" : {
+            "type" : "boolean"
+          },
+          "wert" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "anfang", "art", "dokument", "ende", "fakt", "seite", "ungeprueft", "wert" ]
+      },
       "AngelegteNotiz" : {
         "type" : "object",
         "properties" : {
@@ -5791,7 +5943,7 @@
           },
           "art" : {
             "type" : "string",
-            "enum" : [ "IBAN", "STEUER_ID", "STEUERNUMMER", "NUMMER", "BETRAG", "FRIST", "DATUM", "BESCHEIDDATUM", "VERTRAG", "SONSTIGES" ]
+            "enum" : [ "IBAN", "STEUER_ID", "STEUERNUMMER", "NUMMER", "BETRAG", "FRIST", "DATUM", "BESCHEIDDATUM", "VERTRAG", "ANSCHRIFT", "GEBURTSDATUM", "SONSTIGES" ]
           },
           "bezeichnung" : {
             "type" : "string"
@@ -6695,6 +6847,24 @@
         },
         "required" : [ "anfang", "ende" ]
       },
+      "MeineAngaben" : {
+        "type" : "object",
+        "properties" : {
+          "angaben" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Angabenstand"
+            }
+          },
+          "vorschlaege" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Angabenvorschlag"
+            }
+          }
+        },
+        "required" : [ "angaben", "vorschlaege" ]
+      },
       "Mitglied" : {
         "type" : "object",
         "properties" : {
@@ -6801,6 +6971,27 @@
             "type" : "boolean"
           }
         }
+      },
+      "NeueAngabe" : {
+        "type" : "object",
+        "properties" : {
+          "art" : {
+            "type" : "string",
+            "enum" : [ "ANSCHRIFT", "GEBURTSDATUM", "GEBURTSORT", "TELEFON", "EMAIL", "IBAN", "STEUER_ID", "STEUERNUMMER", "SOZIALVERSICHERUNGSNUMMER", "KRANKENVERSICHERTENNUMMER", "AUSWEISNUMMER" ]
+          },
+          "gueltigAb" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "gueltigBis" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "wert" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "art", "wert" ]
       },
       "NeueGruppe" : {
         "type" : "object",
@@ -7883,6 +8074,38 @@
         },
         "required" : [ "adresse", "text" ]
       },
+      "Stammdatum" : {
+        "type" : "object",
+        "properties" : {
+          "dokument" : {
+            "$ref" : "#/components/schemas/Dokument"
+          },
+          "eingetragenAm" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "gueltigAb" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "gueltigBis" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "herkunft" : {
+            "type" : "string",
+            "enum" : [ "EINGABE", "DOKUMENT" ]
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "wert" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "eingetragenAm", "herkunft", "id", "wert" ]
+      },
       "Stand" : {
         "type" : "object",
         "properties" : {
@@ -8742,6 +8965,23 @@
           }
         },
         "required" : [ "dokumente" ]
+      },
+      "Vorschlagsentscheidung" : {
+        "type" : "object",
+        "properties" : {
+          "art" : {
+            "type" : "string",
+            "enum" : [ "ANSCHRIFT", "GEBURTSDATUM", "GEBURTSORT", "TELEFON", "EMAIL", "IBAN", "STEUER_ID", "STEUERNUMMER", "SOZIALVERSICHERUNGSNUMMER", "KRANKENVERSICHERTENNUMMER", "AUSWEISNUMMER" ]
+          },
+          "fakt" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "uebernehmen" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "art", "fakt", "uebernehmen" ]
       },
       "Vorschlagsliste" : {
         "type" : "object",

@@ -611,6 +611,55 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
       await expect(page.locator('main li form')).toBeVisible();
       await istBenutzbar(page, code, richtung);
 
+      const angabe = {
+        id: 'a',
+        wert: 'Musterstraße 5, 12345 Musterstadt',
+        gueltigAb: '2026-03-01',
+        gueltigBis: '2026-04-01',
+        herkunft: 'EINGABE',
+        eingetragenAm: '2026-03-09',
+      };
+      const liste = { art: 'ANSCHRIFT', abgelaufen: true, kuenftige: [], fruehere: [] };
+      await page.route('**/api/stammdaten', (route) =>
+        route.fulfill({
+          json: {
+            angaben: [
+              {
+                ...liste,
+                aktuell: angabe,
+                kuenftige: [{ ...angabe, id: 'b' }],
+                fruehere: [{ ...angabe, id: 'c', herkunft: 'DOKUMENT', dokument }],
+              },
+              { ...liste, art: 'KRANKENVERSICHERTENNUMMER', abgelaufen: false },
+              { ...liste, art: 'AUSWEISNUMMER', abgelaufen: false },
+            ],
+            vorschlaege: [
+              {
+                art: 'ANSCHRIFT',
+                wert: 'Musterweg 7, 12346 Musterstadt',
+                bisher: angabe.wert,
+                gueltigAb: '2026-05-01',
+                ungeprueft: true,
+                fakt: 'f',
+                dokument,
+                seite: 1,
+                anfang: 0,
+                ende: 5,
+              },
+            ],
+          },
+        }),
+      );
+      await page.goto('/einstellungen/angaben');
+      await page.locator('main summary').click();
+      await page.locator('[id="entfernen-a"]').click();
+      await expect(page.locator('main .frage')).toBeVisible();
+      await istBenutzbar(page, code, richtung);
+      await page.locator('[id="aendern-AUSWEISNUMMER"]').click();
+      await expect(page.locator('main form input')).toHaveCount(3);
+      await istBenutzbar(page, code, richtung);
+      await page.unrouteAll();
+
       await page.goto('/einstellungen');
       await expect(page.locator('app-sprachwahl app-ki-hinweis')).toHaveText(await hinweis(code));
       await istBenutzbar(page, code, richtung);

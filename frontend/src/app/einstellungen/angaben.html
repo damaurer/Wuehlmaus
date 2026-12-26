@@ -1,0 +1,251 @@
+<app-seite [titel]="t('stammdaten.titel')">
+  <p>{{ t('stammdaten.erklaerung') }}</p>
+  <p #gemeldet role="status" tabindex="-1">{{ t(meldung()) }}</p>
+  <div role="alert">
+    @if (fehler(); as grund) {
+      <p class="hinweis">{{ t(grund) }}</p>
+    }
+    @if (daten.error(); as grund) {
+      <p class="hinweis">{{ t(fehlertext(grund)) }}</p>
+    }
+  </div>
+  <p role="status">{{ daten.isLoading() && !daten.hasValue() ? t('suche.wirdGeladen') : '' }}</p>
+
+  @if (vorschlaege().length) {
+    <section class="vorschlaege">
+      <h2>{{ t('stammdaten.vorschlaege') }}</h2>
+      <p class="neben">{{ t('stammdaten.vorschlaege.erklaerung') }}</p>
+      <ul>
+        @for (vorschlag of vorschlaege(); track vorschlag.fakt) {
+          <li>
+            <div class="was">
+              <span class="art">{{ name(vorschlag.art) }}</span>
+              <strong
+                ><bdi>{{ vorschlag.wert }}</bdi></strong
+              >
+              @if (vorschlag.bisher; as bisher) {
+                <span>{{ t('stammdaten.bisher', { wert: bisher }) }}</span>
+              }
+              @if (vorschlag.gueltigAb; as tag) {
+                <span class="neben">
+                  {{ t('stammdaten.stand', { tag: texte.kalendertag(tag) }) }}
+                </span>
+              }
+              @if (vorschlag.gueltigBis; as tag) {
+                <span class="neben">
+                  {{ t('stammdaten.bis', { tag: texte.kalendertag(tag) }) }}
+                </span>
+              }
+              <a
+                [routerLink]="['/dokumente', vorschlag.dokument.nummer]"
+                [queryParams]="{
+                  seite: vorschlag.seite,
+                  stelle: vorschlag.anfang + '-' + vorschlag.ende,
+                }"
+              >
+                {{ t('stammdaten.imDokument', { titel: vorschlag.dokument.titel }) }}
+              </a>
+            </div>
+            @if (vorschlag.ungeprueft) {
+              <p class="hinweis">{{ t('stammdaten.ungeprueft') }}</p>
+            }
+            <div class="knoepfe">
+              <button
+                type="button"
+                app-knopf
+                art="haupt"
+                [disabled]="laeuft()"
+                [attr.aria-label]="t('stammdaten.stimmt.zu', { art: name(vorschlag.art) })"
+                (click)="entscheide(vorschlag, true)"
+              >
+                {{ t('stammdaten.stimmt') }}
+              </button>
+              <button
+                type="button"
+                app-knopf
+                [disabled]="laeuft()"
+                [attr.aria-label]="t('stammdaten.stimmtNicht.zu', { art: name(vorschlag.art) })"
+                (click)="entscheide(vorschlag, false)"
+              >
+                {{ t('stammdaten.stimmtNicht') }}
+              </button>
+            </div>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
+  @if (angaben().length) {
+    <section>
+      <h2>{{ t('stammdaten.angaben') }}</h2>
+      <ul>
+        @for (eine of angaben(); track eine.art) {
+          <li>
+            <h3 class="art">{{ name(eine.art) }}</h3>
+            @if (eine.aktuell; as aktuell) {
+              <ng-container
+                [ngTemplateOutlet]="eintrag"
+                [ngTemplateOutletContext]="{
+                  $implicit: aktuell,
+                  art: eine.art,
+                  aktuell: true,
+                  abgelaufen: eine.abgelaufen,
+                }"
+              />
+            } @else {
+              <p class="neben">{{ t('stammdaten.leer') }}</p>
+            }
+            @if (offen() === eine.art) {
+              <form #formular [app-formular]="trageEin">
+                <app-eingabe
+                  feld="wert"
+                  [titel]="name(eine.art)"
+                  [hilfe]="hilfe(eine.art)"
+                  [datum]="eine.art === 'GEBURTSDATUM'"
+                  [technisch]="eine.art === 'EMAIL'"
+                  [hoechstens]="200"
+                />
+                @if (mitGueltigAb(eine.art)) {
+                  <app-eingabe
+                    feld="gueltigAb"
+                    [titel]="t('stammdaten.gueltigAb')"
+                    [hilfe]="t('stammdaten.gueltigAb.hilfe')"
+                    [datum]="true"
+                    [pflicht]="false"
+                  />
+                }
+                @if (eine.art === 'AUSWEISNUMMER') {
+                  <app-eingabe
+                    feld="gueltigBis"
+                    [titel]="t('stammdaten.gueltigBis')"
+                    [datum]="true"
+                    [pflicht]="false"
+                  />
+                }
+                <button type="submit" app-knopf art="haupt">{{ t('allgemein.speichern') }}</button>
+                <button type="button" app-knopf (click)="brichAb('aendern-' + eine.art)">
+                  {{ t('allgemein.abbrechen') }}
+                </button>
+              </form>
+            } @else if (!eine.aktuell) {
+              <button
+                type="button"
+                app-knopf
+                [id]="'aendern-' + eine.art"
+                [attr.aria-label]="t('stammdaten.eintragen.zu', { art: name(eine.art) })"
+                (click)="oeffne(eine.art)"
+              >
+                {{ t('stammdaten.eintragen') }}
+              </button>
+            }
+            @if (eine.kuenftige.length) {
+              <h4>{{ t('stammdaten.kuenftig') }}</h4>
+              <ng-container
+                [ngTemplateOutlet]="eintraege"
+                [ngTemplateOutletContext]="{ $implicit: eine.kuenftige, art: eine.art }"
+              />
+            }
+            @if (eine.fruehere.length; as anzahl) {
+              <details>
+                <summary>{{ t('stammdaten.fruehere', { anzahl }) }}</summary>
+                <ng-container
+                  [ngTemplateOutlet]="eintraege"
+                  [ngTemplateOutletContext]="{ $implicit: eine.fruehere, art: eine.art }"
+                />
+              </details>
+            }
+          </li>
+        }
+      </ul>
+    </section>
+  }
+</app-seite>
+
+<ng-template #eintraege let-liste let-art="art">
+  <ul class="weitere">
+    @for (einer of $any(liste); track einer.id) {
+      <li>
+        <ng-container
+          [ngTemplateOutlet]="eintrag"
+          [ngTemplateOutletContext]="{ $implicit: einer, art }"
+        />
+      </li>
+    }
+  </ul>
+</ng-template>
+
+<ng-template #eintrag let-einer let-art="art" let-aktuell="aktuell" let-abgelaufen="abgelaufen">
+  <div class="was">
+    <strong
+      ><bdi>{{ einer.wert }}</bdi></strong
+    >
+    @if (einer.gueltigAb) {
+      <span>{{ t('stammdaten.seit', { tag: texte.kalendertag(einer.gueltigAb) }) }}</span>
+    }
+    @if (einer.gueltigBis) {
+      <span [class.hinweis]="abgelaufen">
+        {{
+          abgelaufen
+            ? t('stammdaten.abgelaufen', { tag: texte.kalendertag(einer.gueltigBis) })
+            : t('stammdaten.bis', { tag: texte.kalendertag(einer.gueltigBis) })
+        }}
+      </span>
+    }
+    @if (einer.dokument) {
+      <a [routerLink]="['/dokumente', einer.dokument.nummer]">
+        {{ t('stammdaten.ausDokument', { titel: einer.dokument.titel }) }}
+      </a>
+    } @else {
+      <span class="neben">
+        {{
+          einer.herkunft === 'DOKUMENT'
+            ? t('stammdaten.ausDokumentWeg')
+            : t('stammdaten.selbst', { tag: texte.kalendertag(einer.eingetragenAm) })
+        }}
+      </span>
+    }
+  </div>
+  @if (gefragt() === einer.id) {
+    <div
+      #rueckfrage
+      class="frage"
+      tabindex="-1"
+      role="group"
+      [attr.aria-label]="t('stammdaten.entfernen')"
+    >
+      <p>{{ t('stammdaten.entfernen.frage', { wert: einer.wert }) }}</p>
+      <div class="knoepfe">
+        <button type="button" app-knopf [disabled]="laeuft()" (click)="entferne(art, einer)">
+          {{ t('stammdaten.entfernen.ja') }}
+        </button>
+        <button type="button" app-knopf (click)="brichAb('entfernen-' + einer.id)">
+          {{ t('allgemein.abbrechen') }}
+        </button>
+      </div>
+    </div>
+  } @else if (!aktuell || offen() !== art) {
+    <div class="knoepfe">
+      @if (aktuell) {
+        <button
+          type="button"
+          app-knopf
+          [id]="'aendern-' + art"
+          [attr.aria-label]="t('stammdaten.aendern.zu', { art: name(art) })"
+          (click)="oeffne(art)"
+        >
+          {{ t('stammdaten.aendern') }}
+        </button>
+      }
+      <button
+        type="button"
+        app-knopf
+        [id]="'entfernen-' + einer.id"
+        [attr.aria-label]="t('stammdaten.entfernen.zu', { art: name(art), wert: einer.wert })"
+        (click)="frage(einer.id)"
+      >
+        {{ t('stammdaten.entfernen') }}
+      </button>
+    </div>
+  }
+</ng-template>
