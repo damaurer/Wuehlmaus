@@ -73,8 +73,7 @@ class Formulareintraege {
 
     private static String pruefe(Formularfeld feld, String wert) {
         return switch (feld.art()) {
-            case UNTERSCHRIFT -> throw abgelehnt(Text.von("formular.fehler.unterschrift"));
-            case ANKREUZEN -> wert.isEmpty() ? "" : Formularinhalt.ANGEKREUZT;
+            case UNTERSCHRIFT, ANKREUZEN -> wert.isEmpty() ? "" : Formularinhalt.ANGEKREUZT;
             case AUSWAHL -> {
                 if (!wert.isEmpty() && !feld.optionen().contains(wert)) {
                     throw abgelehnt(Text.von("formular.fehler.auswahl"));

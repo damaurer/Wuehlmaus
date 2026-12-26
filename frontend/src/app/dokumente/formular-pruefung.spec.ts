@@ -64,6 +64,8 @@ const bereit = {
   ],
   stand: 'a1',
   fassungen: [],
+  unterschrift: 'KEINE',
+  originalVerlangt: false,
 };
 
 describe('Formular prüfen', () => {
@@ -268,6 +270,89 @@ describe('Formular prüfen', () => {
     expect(bilder()[0]).toContain('&trotzdem=true&stand=');
   });
 
+  describe('mit hinterlegter Unterschrift', () => {
+    const quelle = wert('x', 'UNTERSCHRIFT');
+    const mit = (...felder: object[]) => ({ ...bereit, unterschrift: 'BEREIT', felder });
+    const unterschrift = (mehr: object) =>
+      feld(9, 'Unterschrift', { art: 'UNTERSCHRIFT', ...mehr });
+
+    it('ist sie mit einem Tipp entfernt und wieder eingesetzt', async () => {
+      await oeffne(mit(unterschrift(quelle)));
+      expect(eines(9).querySelector('.wert')?.textContent).toBe('Eingesetzt');
+      expect(text('.fertig')[0]).toContain('Die mit deiner Unterschrift siehst nur du.');
+      expect(knopf(element(), 'Unterschrift setzen')).toBeUndefined();
+      knopf(eines(9), 'Unterschrift entfernen').click();
+      await speichert({ wert: '' }, 9);
+      const ohne = unterschrift({ geaendert: true, grund: 'GELEERT', vorschlag: quelle.wert });
+      await beantworte(ADRESSE, mit(ohne));
+      expect(eines(9).querySelector('.meldung')?.textContent).toBe(
+        'Deine Unterschrift ist entfernt.',
+      );
+      expect(text('.fertig')[0]).toContain('Wer dieses Dokument sehen darf, sieht dann auch sie.');
+      knopf(eines(9), 'Meine Unterschrift einsetzen').click();
+      await speichert({ wert: undefined }, 9);
+      await beantworte(ADRESSE, mit(unterschrift({ grund: 'UNTERSCHRIFT' })));
+      knopf(eines(9), 'Meine Unterschrift einsetzen').click();
+      await speichert({ wert: 'x' }, 9);
+      await beantworte(ADRESSE, mit(unterschrift(quelle)));
+      knopf(element(), 'Ablegen und als erledigt markieren').click();
+      await speichert({ erledigt: true, fassung: true, trotzdem: false });
+      await beantworte(ADRESSE, mit(unterschrift(quelle)));
+      expect(element().textContent).toContain('die unterschriebene siehst nur du');
+    });
+
+    it('lässt sie sich auf ein PDF ohne Feld dafür setzen und wegnehmen', async () => {
+      await oeffne(mit(feld(1, 'Name', wert('Beispiel', 'KONTO'))));
+      expect(knopf(element(), 'Text ergänzen')).toBeUndefined();
+      knopf(element(), 'Unterschrift setzen').click();
+      geruest.detectChanges();
+      const schieber = element().querySelector('app-formular-schieber')!;
+      expect(schieber.querySelector('input')).toBeNull();
+      knopf(schieber, 'Unterschrift größer').click();
+      geruest.detectChanges();
+      knopf(schieber, 'Hier hinsetzen').click();
+      const anfrage = await vi.waitFor(() =>
+        http.expectOne({ method: 'POST', url: `${ADRESSE}/felder` }),
+      );
+      expect(anfrage.request.body).toEqual({
+        seite: 1,
+        lage: [1000, 967, 4200, 1500],
+        unterschrift: true,
+      });
+      anfrage.flush({ nr: 1001 });
+      const eigenes = feld(1001, '', { art: 'UNTERSCHRIFT', eigenes: true, ...quelle });
+      await beantworte(ADRESSE, mit(eigenes));
+      expect(eines(1001).textContent).toContain('Deine Unterschrift');
+      expect(knopf(eines(1001), 'Verschieben')).toBeDefined();
+      knopf(eines(1001), 'Unterschrift entfernen').click();
+      const weg = await vi.waitFor(() =>
+        http.expectOne({ method: 'DELETE', url: `${ADRESSE}/felder/1001/lage` }),
+      );
+      weg.flush(null);
+      await beantworte(ADRESSE, mit());
+      expect(text('.meldung')[0]).toBe('Deine Unterschrift ist entfernt.');
+    });
+
+    it('warnt, wenn ein Original auf Papier verlangt ist', async () => {
+      await oeffne({ ...mit(unterschrift({ grund: 'UNTERSCHRIFT' })), originalVerlangt: true });
+      expect(text('.felder section')[0]).toContain('mit echter Unterschrift auf Papier zurück');
+    });
+
+    it('lässt sich nicht für andere unterschreiben', async () => {
+      await oeffne({ ...mit(unterschrift({ grund: 'UNTERSCHRIFT' })), fuerMich: false });
+      knopf(element(), 'Mit meinen Angaben ausfüllen')?.click();
+      expect(knopf(element(), 'Meine Unterschrift einsetzen')).toBeUndefined();
+      expect(knopf(element(), 'Unterschrift setzen')).toBeUndefined();
+      http.match(() => true);
+    });
+  });
+
+  it('führt ohne hinterlegte Unterschrift dorthin, wo sie sich hinterlegen lässt', async () => {
+    await oeffne(bereit);
+    const verweis = [...eines(9).querySelectorAll('a')].map((e) => e.getAttribute('href'));
+    expect(verweis).toEqual(['/einstellungen/unterschrift']);
+  });
+
   describe('auf einem Scan', () => {
     const papier = {
       ...bereit,
@@ -353,7 +438,7 @@ describe('Formular prüfen', () => {
       await antwortet(
         'POST',
         '/felder',
-        { seite: 1, lage: [1000, 1000, 5000, 1200] },
+        { seite: 1, lage: [1000, 1000, 5000, 1200], unterschrift: false },
         { nr: 1002 },
       );
       await antwortet('PUT', '/felder/1002', { wert: 'Mitglied' }, null);

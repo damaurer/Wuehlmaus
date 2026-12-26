@@ -90,10 +90,11 @@
                 </button>
               </div>
             </div>
-            @if (bearbeitbar() && aufPapier()) {
+            @if (bearbeitbar()) {
               @if (schiebt(); as jetzt) {
                 <app-formular-schieber
                   [name]="geschoben()"
+                  [unterschrift]="jetzt.unterschrift"
                   [lage]="jetzt.lage"
                   [speichere]="setzeHin"
                   (lageChange)="schiebeNach($event)"
@@ -101,9 +102,16 @@
                 />
               } @else {
                 <div class="gruppe">
-                  <button type="button" app-knopf (click)="beginneSchieben()">
-                    {{ t('formular.ergaenzeText') }}
-                  </button>
+                  @if (aufPapier()) {
+                    <button type="button" app-knopf (click)="beginneSchieben()">
+                      {{ t('formular.ergaenzeText') }}
+                    </button>
+                  }
+                  @if (unterschrift() === 'BEREIT' && !unterschrieben()) {
+                    <button type="button" app-knopf (click)="beginneSchieben(undefined, true)">
+                      {{ t('formular.unterschrift.setzen') }}
+                    </button>
+                  }
                 </div>
               }
             }
@@ -191,6 +199,12 @@
               @if (gelbe(); as anzahl) {
                 <p class="hinweis">{{ t('formular.zuPruefen', { anzahl }) }}</p>
               }
+              @if (f.originalVerlangt) {
+                <p class="hinweis">{{ t('formular.unterschrift.original') }}</p>
+              }
+              @if (unterschrift() === 'BEREIT' && !alsBild()) {
+                <p class="neben">{{ t('formular.unterschrift.word') }}</p>
+              }
               @if (f.unvollstaendig) {
                 <p class="hinweis">{{ t('formular.unvollstaendig') }}</p>
               }
@@ -247,7 +261,8 @@
                           (bearbeitet)="zeige(eintrag.feld, false)"
                           (zeigen)="zeige(eintrag.feld, true)"
                           (geaendert)="formular.reload()"
-                          [schiebbar]="aufPapier() && !schiebt()"
+                          [unterschrift]="unterschrift()"
+                          [schiebbar]="(aufPapier() || eintrag.feld.eigenes) && !schiebt()"
                           (verschieben)="beginneSchieben(eintrag.feld)"
                           (zuruecklegen)="legeZurueck(eintrag.feld)"
                         />
@@ -265,7 +280,13 @@
               @if (ohnePlatz(); as anzahl) {
                 <p>{{ t('formular.fertig.ohnePlatz', { anzahl }) }}</p>
               }
-              <p>{{ t('formular.fertig.sichtbar') }}</p>
+              <p>
+                {{
+                  t(
+                    unterschrieben() ? 'formular.fertig.unterschrieben' : 'formular.fertig.sichtbar'
+                  )
+                }}
+              </p>
               <p class="neben">{{ t('formular.fertig.versand') }}</p>
               <div class="knoepfe">
                 <button

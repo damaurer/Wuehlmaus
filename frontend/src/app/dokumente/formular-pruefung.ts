@@ -45,6 +45,16 @@ const BREIT = '(min-width: 1200px)';
 /** Dort beginnt neuer Text, bis die Person ihn an seinen Platz bringt. */
 const EIGENES: Lage = [1000, 1000, 5000, 1200];
 
+/** Dort beginnt die Unterschrift, so groß wie von Hand geschrieben. */
+const EIGENE_UNTERSCHRIFT: Lage = [1000, 1000, 4000, 1500];
+
+/** Was gerade seinen Platz sucht. Ohne Feld ist es neu: Text oder die Unterschrift. */
+interface Geschobenes {
+  feld?: Feld;
+  unterschrift: boolean;
+  lage: Lage;
+}
+
 /** Ein vorausgefülltes Formular prüfen, ändern und fertigstellen. Links die Seiten, rechts die Felder. */
 @Component({
   selector: 'app-formular-pruefung',
@@ -156,14 +166,22 @@ export class FormularPruefung {
   });
   /** Ein Scan oder Foto: Nur dort haben Felder keinen festen Platz. */
   protected readonly aufPapier = computed(() => !!this.ansicht()?.ohneFelder && this.alsBild());
+  /** Fehlt, wenn sich das Formular an jemand anderen richtet. Dann lässt sich dort nicht unterschreiben. */
+  protected readonly unterschrift = computed(() =>
+    this.ansicht()?.fuerMich ? this.ansicht()!.unterschrift : undefined,
+  );
+  /** Ob sie in der ausgefüllten Fassung zu sehen ist. */
+  protected readonly unterschrieben = computed(
+    () =>
+      !!this.ansicht()?.felder.some(({ wert, lage }) => wert?.quelle === 'UNTERSCHRIFT' && lage),
+  );
   private readonly unsicher = computed(() => !!this.ansicht()?.unsicher);
   protected readonly ohnePlatz = computed(() =>
     this.aufPapier() ? this.ansicht()!.felder.filter(({ wert, lage }) => wert && !lage).length : 0,
   );
   /** Statt der Felder nur, was in welches gehört. */
   protected readonly abschreiben = linkedSignal(() => this.unsicher());
-  /** Was gerade seinen Platz sucht. Ohne Feld ist es neuer Text. */
-  protected readonly schiebt = linkedSignal<number, { feld?: Feld; lage: Lage } | undefined>({
+  protected readonly schiebt = linkedSignal<number, Geschobenes | undefined>({
     source: this.nummer,
     computation: () => undefined,
   });
@@ -224,8 +242,14 @@ export class FormularPruefung {
     }
   }
 
-  /** @param feld fehlt bei neuem Text */
-  protected beginneSchieben(feld?: Feld) {
+  /**
+   * @param feld fehlt bei etwas Neuem
+   * @param unterschrift die eigene Unterschrift an einer frei gewählten Stelle
+   */
+  protected beginneSchieben(
+    feld?: Feld,
+    unterschrift = !!feld?.eigenes && feld.art === 'UNTERSCHRIFT',
+  ) {
     this.meldung.set(undefined);
     this.fehler.set(undefined);
     if (!this.zeigt('AUSGEFUELLT')) {
@@ -234,7 +258,8 @@ export class FormularPruefung {
     if (feld) {
       this.seite.set(feld.seite);
     }
-    this.schiebt.set({ feld, lage: feld?.lage ?? EIGENES });
+    const neu = unterschrift || feld?.art === 'UNTERSCHRIFT' ? EIGENE_UNTERSCHRIFT : EIGENES;
+    this.schiebt.set({ feld, unterschrift, lage: feld?.lage ?? neu });
   }
 
   protected schiebeNach(lage: Lage) {
@@ -243,31 +268,44 @@ export class FormularPruefung {
 
   /** Für `app-formular`, das Fehler selbst zeigt. */
   protected readonly setzeHin = async ({ wert }: Record<string, string>) => {
-    const { feld, lage } = this.schiebt()!;
+    const { feld, lage, unterschrift } = this.schiebt()!;
     const inhalt = { seite: this.seite(), lage: [...lage] };
     if (feld) {
       await this.aenderung.sende('put', '/api/dokumente/{nummer}/formular/felder/{nr}/lage', {
         pfad: { nummer: this.nummer(), nr: feld.nr },
         inhalt,
       });
+      if (feld.art === 'UNTERSCHRIFT' && !feld.wert) {
+        await this.trageEin(feld.nr, 'x');
+      }
     } else {
       const { nr } = await this.aenderung.sende('post', '/api/dokumente/{nummer}/formular/felder', {
         pfad: { nummer: this.nummer() },
-        inhalt,
+        inhalt: { ...inhalt, unterschrift },
       });
-      await this.aenderung.sende('put', '/api/dokumente/{nummer}/formular/felder/{nr}', {
-        pfad: { nummer: this.nummer(), nr },
-        inhalt: { wert },
-      });
+      if (!unterschrift) {
+        await this.trageEin(nr, wert);
+      }
     }
     this.schiebt.set(undefined);
     this.gezeigt.set(undefined);
     this.geaendert(
-      feld
+      feld?.wert || (feld && feld.art !== 'UNTERSCHRIFT')
         ? angabe('formular.gemeldet.verschoben', { feld: feldname(feld, this.t) })
-        : angabe('formular.gemeldet.ergaenzt'),
+        : angabe(
+            feld || unterschrift
+              ? 'formular.gemeldet.unterschrieben'
+              : 'formular.gemeldet.ergaenzt',
+          ),
     );
   };
+
+  private trageEin(nr: number, wert: string) {
+    return this.aenderung.sende('put', '/api/dokumente/{nummer}/formular/felder/{nr}', {
+      pfad: { nummer: this.nummer(), nr },
+      inhalt: { wert },
+    });
+  }
 
   protected legeZurueck(feld: Feld) {
     this.gezeigt.set(undefined);
@@ -276,9 +314,13 @@ export class FormularPruefung {
         this.aenderung.sende('delete', '/api/dokumente/{nummer}/formular/felder/{nr}/lage', {
           pfad: { nummer: this.nummer(), nr: feld.nr },
         }),
-      angabe(feld.eigenes ? 'formular.gemeldet.entfernt' : 'formular.gemeldet.zurueckgelegt', {
-        feld: feldname(feld, this.t),
-      }),
+      feld.eigenes
+        ? angabe(
+            feld.art === 'UNTERSCHRIFT'
+              ? 'formular.gemeldet.unterschriftEntfernt'
+              : 'formular.gemeldet.entfernt',
+          )
+        : angabe('formular.gemeldet.zurueckgelegt', { feld: feldname(feld, this.t) }),
     );
   }
 
@@ -292,6 +334,7 @@ export class FormularPruefung {
   }
 
   protected setze(erledigt: boolean, fassung: boolean) {
+    const unterschrieben = this.unterschrieben();
     return this.sende(
       () =>
         this.aenderung.sende('put', '/api/dokumente/{nummer}/formular', {
@@ -300,7 +343,9 @@ export class FormularPruefung {
         }),
       angabe(
         fassung
-          ? 'formular.gemeldet.abgelegt'
+          ? unterschrieben
+            ? 'formular.gemeldet.unterschriebenAbgelegt'
+            : 'formular.gemeldet.abgelegt'
           : erledigt
             ? 'formular.gemeldet.erledigt'
             : 'formular.gemeldet.offen',

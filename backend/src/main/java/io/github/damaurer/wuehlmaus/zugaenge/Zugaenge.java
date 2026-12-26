@@ -118,7 +118,15 @@ public class Zugaenge implements SmartInitializingSingleton {
         unlesbar.remove(id);
     }
 
-    /** Nur für den Aufruf des fremden Dienstes, nie für die Oberfläche. */
+    /** Ob {@link #lies} gelingen kann. Geht mit jeder Rolle. */
+    public boolean lesbar(UUID id) {
+        return schluessel != null && !unlesbar.contains(id);
+    }
+
+    /**
+     * Zugangsdaten nur für den Aufruf des fremden Dienstes, nie für die Oberfläche. Eine Unterschrift bekommt nur die Person,
+     * der sie gehört.
+     */
     public Geheimnis lies(UUID id) {
         Hauptschluessel aktuell = schluessel();
         Verschluesselt wert = jdbc.sql("select geheimnis, nonce, schluessel_version from zugang where id = ?")

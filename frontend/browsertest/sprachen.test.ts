@@ -639,6 +639,8 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
         unvollstaendig: true,
         stand: 'a',
         fassungen: [],
+        unterschrift: 'BEREIT',
+        originalVerlangt: true,
         felder: [
           {
             ...feld,
@@ -663,6 +665,15 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
           { ...feld, nr: 6, art: 'AUSWAHL', grund: 'GELEERT', optionen: ['verheiratet'] },
           { ...feld, nr: 3, grund: 'FEHLT' },
           { ...feld, nr: 4, grund: 'NAME_UNKLAR' },
+          { ...feld, nr: 7, art: 'UNTERSCHRIFT', grund: 'UNTERSCHRIFT' },
+          {
+            ...feld,
+            nr: 1002,
+            art: 'UNTERSCHRIFT',
+            eigenes: true,
+            beschriftung: '',
+            wert: { wert: 'x', quelle: 'UNTERSCHRIFT', pruefen: false },
+          },
         ],
       };
       const fassung = {
@@ -672,6 +683,7 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
         am: '2026-12-26T10:00:00Z',
         person: 'Prüfung',
         loeschbar: true,
+        unterschrieben: true,
       };
       const erledigt = { person: 'Prüfung', am: '2026-12-26' };
       const papier = {
@@ -701,7 +713,7 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
           await page.locator('app-formular-feld').nth(1).locator('button').first().click();
           await expect(page.locator('app-formular-feld form')).toBeVisible();
         } else if (json === papier) {
-          await page.locator('.ansicht > .gruppe button').click();
+          await page.locator('.ansicht > .gruppe button').first().click();
           await expect(page.locator('app-formular-schieber')).toBeVisible();
         } else {
           await expect(page.locator('.felder button').first()).toBeVisible();
@@ -767,6 +779,27 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
       await expect(page.locator('main form input')).toHaveCount(3);
       await istBenutzbar(page, code, richtung);
       await page.unrouteAll();
+
+      const verwendung = {
+        am: '2026-12-26T10:00:00Z',
+        text: { schluessel: 'verlauf.unterschrift.gedruckt', werte: {} },
+      };
+      const seit = '2026-12-26T10:00:00Z';
+      for (const lage of ['UNLESBAR', 'BEREIT']) {
+        await page.route('**/api/unterschrift', (route) =>
+          route.fulfill({
+            json: {
+              stand: { lage, seit },
+              verwendungen: [{ ...verwendung, nummer: 1, titel: 'Antrag' }, verwendung],
+            },
+          }),
+        );
+        await page.goto('/einstellungen/unterschrift');
+        await page.locator('#unterschrift-loeschen').click();
+        await expect(page.locator('main .frage')).toBeVisible();
+        await istBenutzbar(page, code, richtung);
+        await page.unrouteAll();
+      }
 
       await page.goto('/einstellungen');
       await expect(page.locator('app-sprachwahl app-ki-hinweis')).toHaveText(await hinweis(code));

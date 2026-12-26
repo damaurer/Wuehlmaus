@@ -14,6 +14,7 @@ import io.github.damaurer.wuehlmaus.stammdaten.AktuelleAngaben.AktuelleAngabe;
 import io.github.damaurer.wuehlmaus.stammdaten.AktuelleAngaben.Angabenwert;
 import io.github.damaurer.wuehlmaus.stammdaten.Stammdaten;
 import io.github.damaurer.wuehlmaus.stammdaten.Stammdatenart;
+import io.github.damaurer.wuehlmaus.texte.Formularinhalt;
 import io.github.damaurer.wuehlmaus.texte.Formularinhalt.Formularfeld;
 import java.time.LocalDate;
 import java.util.EnumMap;
@@ -47,7 +48,9 @@ class Formularwerte {
         /** Stand schon im Formular, als es ankam */
         ORIGINAL,
         /** Hat die Person in dieses Formular geschrieben */
-        SELBST
+        SELBST,
+        /** Die hinterlegte Unterschrift. Der Wert ist dann {@link Formularinhalt#ANGEKREUZT} */
+        UNTERSCHRIFT
     }
 
     /** Warum ein Feld leer bleibt. */

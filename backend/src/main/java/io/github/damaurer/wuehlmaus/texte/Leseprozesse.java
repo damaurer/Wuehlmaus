@@ -190,6 +190,12 @@ class Leseprozesse implements DisposableBean {
                     ziel.writeBoolean(stelle.mehrzeilig());
                     ziel.writeInt(stelle.zellen());
                 }
+                byte[] bild = eintrag.bild();
+                ziel.writeBoolean(bild != null);
+                if (bild != null) {
+                    ziel.writeInt(bild.length);
+                    ziel.write(bild);
+                }
             }
         };
     }

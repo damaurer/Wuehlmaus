@@ -70,6 +70,8 @@ class EinstellungenOeffnen implements Springen {
             "(?:(?:eine?|die|das|neue|ein paar) )?(?:qr-?(?:codes?|etiketten|etikett)|etiketten|etikett|aufkleber)"
                     + "(?: (?:für|auf) [\\p{L}\\d ,-]{1,60})?";
 
+    private static final String UNTERSCHRIFT = "(?:meine|die|eine|meine eigene) (?:hinterlegte |neue )?unterschrift";
+
     private static final String QUELLE =
             "(?:(?:eine|die) (?:neue |weitere )?quelle|(?:einen|den|unseren|meinen) (?:neuen |weiteren )?"
                     + "(?:überwachten ordner|(?:netzwerk|dokumenten)?scanner))(?: [\\p{L}\\d -]{1,60})?";
@@ -338,6 +340,17 @@ class EinstellungenOeffnen implements Springen {
                     false),
             new Weg(
                     Auftrag.muster(
+                            ANFANG + "(?:hinterlege?|speichere?|ändere|lösche?|entferne?|zeige?|öffne|lade?)(?: mir)?"
+                                    + "(?: bitte)? " + UNTERSCHRIFT + "(?: (?:an|hoch))?",
+                            ANFANG + UNTERSCHRIFT
+                                    + " (?:hinterlegen|speichern|ändern|löschen|entfernen|zeigen|hochladen|zeichnen)",
+                            "wo (?:ist|finde ich) " + UNTERSCHRIFT,
+                            "wo(?:für|zu) (?:hast du|wurde) " + UNTERSCHRIFT + " (?:verwendet|benutzt|eingesetzt)"),
+                    Text.von("chat.weg.unterschrift"),
+                    Sprungziel.UNTERSCHRIFT,
+                    false),
+            new Weg(
+                    Auftrag.muster(
                             "einstellungen",
                             ANFANG + "(?:öffne|zeige?)(?: mir)?(?: bitte)? (?:die |deine )?einstellungen(?: an)?",
                             ANFANG + "(?:die )?einstellungen (?:öffnen|zeigen|anzeigen|ändern)",
@@ -414,6 +427,9 @@ class EinstellungenOeffnen implements Springen {
                 "Lies auch meine alten E-Mails ein",
                 "Halte das Einlesen der alten E-Mails an",
                 "Wie weit bist du mit meinen alten E-Mails?",
+                "Hinterlege meine Unterschrift",
+                "Wie kann ich meine Unterschrift ändern?",
+                "Wofür hast du meine Unterschrift verwendet?",
                 "Welche E-Mails hast du übersprungen?",
                 "Zeig mir die übersprungenen E-Mails",
                 "Überspringe Newsletter von Stadtwerke",

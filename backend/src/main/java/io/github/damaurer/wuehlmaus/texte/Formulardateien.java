@@ -164,8 +164,10 @@ public class Formulardateien {
                 throw Sofortarbeit.gehtNicht(gehtNicht);
             }
             String endung = ohneFelder ? ".pdf" : "$1";
+            boolean unterschrieben = eintraege.stream().anyMatch(eintrag -> eintrag.bild() != null);
+            String zusatz = unterschrieben ? " unterschrieben" : " ausgefüllt";
             return new Kopie(
-                    ENDUNG.matcher(original.name()).replaceFirst(" ausgefüllt" + endung),
+                    ENDUNG.matcher(original.name()).replaceFirst(zusatz + endung),
                     ohneFelder ? Formularleser.PDF : null,
                     gefuellt);
         });

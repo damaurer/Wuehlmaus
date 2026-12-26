@@ -20,13 +20,14 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * Wohin eine Person auf einem Scan oder Foto Felder geschoben hat, und wo sie selbst Text ergänzt hat, in der Tabelle
- * {@code formularstelle}. Es gelten die Rechte des Aufrufers.
+ * Wohin eine Person auf einem Scan oder Foto Felder geschoben hat, und wo sie selbst Text oder ihre Unterschrift ergänzt hat,
+ * in der Tabelle {@code formularstelle}. Die Unterschrift lässt sich auf jedes PDF setzen, denn oft ist dort nur eine Linie
+ * gedruckt. Es gelten die Rechte des Aufrufers.
  */
 @Component
 class Formularstellen {
 
-    private record Platz(int seite, List<Integer> lage) {}
+    private record Platz(int seite, List<Integer> lage, boolean unterschrift) {}
 
     /** Bis dahin zählen die Felder, die die App gefunden hat, siehe {@link Formularinhalt#FELDER_HOECHSTENS}. */
     private static final int GEFUNDENE = 1_000;
@@ -54,10 +55,10 @@ class Formularstellen {
     /** Dasselbe Formular, wie diese Person es sich zurechtgelegt hat. */
     Formular setzeEin(UUID ich, Formular formular) {
         Formularinhalt inhalt = formular.inhalt();
-        if (!inhalt.ohneFelder()) {
+        Map<Integer, Platz> plaetze = zu(ich, formular);
+        if (plaetze.isEmpty()) {
             return formular;
         }
-        Map<Integer, Platz> plaetze = zu(ich, formular);
         List<Formularfeld> felder = new ArrayList<>();
         for (Formularfeld feld : inhalt.felder()) {
             Platz platz = plaetze.get(feld.nr());
@@ -78,7 +79,15 @@ class Formularstellen {
         plaetze.forEach((nr, platz) -> {
             if (istEigenes(nr)) {
                 felder.add(new Formularfeld(
-                        nr, platz.seite(), Feldart.TEXT, "", null, null, List.of(), false, platz.lage()));
+                        nr,
+                        platz.seite(),
+                        platz.unterschrift() ? Feldart.UNTERSCHRIFT : Feldart.TEXT,
+                        "",
+                        null,
+                        null,
+                        List.of(),
+                        false,
+                        platz.lage()));
             }
         });
         Set<Integer> verschoben =
@@ -90,7 +99,7 @@ class Formularstellen {
                 new Formularinhalt(
                         inhalt.gesperrt(),
                         inhalt.unvollstaendig(),
-                        true,
+                        inhalt.ohneFelder(),
                         inhalt.unsicher(),
                         List.copyOf(felder),
                         inhalt.text()),
@@ -100,21 +109,27 @@ class Formularstellen {
 
     private Map<Integer, Platz> zu(UUID ich, Formular formular) {
         Map<Integer, Platz> plaetze = new TreeMap<>();
-        jdbc.sql("select nr, seite, lage from formularstelle where dokument_id = ? and person_id = ? and sha256 = ?")
-                .params(formular.dokument(), ich, summe(formular))
-                .query(satz -> {
-                    plaetze.put(satz.getInt("nr"), new Platz(satz.getInt("seite"), List.of((Integer[])
-                            satz.getArray("lage").getArray())));
-                });
+        jdbc.sql("""
+                        select nr, seite, lage, unterschrift from formularstelle
+                         where dokument_id = ? and person_id = ? and sha256 = ?
+                        """).params(formular.dokument(), ich, summe(formular)).query(satz -> {
+            plaetze.put(
+                    satz.getInt("nr"),
+                    new Platz(
+                            satz.getInt("seite"),
+                            List.of((Integer[]) satz.getArray("lage").getArray()),
+                            satz.getBoolean("unterschrift")));
+        });
         return plaetze;
     }
 
     /** @param formular aus {@link #setzeEin} */
     void setze(UUID ich, Formular formular, int nr, int seite, List<Integer> lage) {
-        pruefe(formular, seite, lage);
-        if (formular.inhalt().felder().stream().noneMatch(feld -> feld.nr() == nr)) {
-            throw new NichtGefunden();
-        }
+        Formularfeld feld = formular.inhalt().felder().stream()
+                .filter(eines -> eines.nr() == nr)
+                .findFirst()
+                .orElseThrow(NichtGefunden::new);
+        pruefe(formular, seite, lage, istEigenes(nr) && feld.art() == Feldart.UNTERSCHRIFT);
         jdbc.sql("""
                         insert into formularstelle (dokument_id, person_id, sha256, nr, seite, lage)
                         values (?, ?, ?, ?, ?, ?)
@@ -131,9 +146,12 @@ class Formularstellen {
                 .update();
     }
 
-    /** @return die Nummer des neuen Felds */
-    int ergaenze(UUID ich, Formular formular, int seite, List<Integer> lage) {
-        pruefe(formular, seite, lage);
+    /**
+     * @param unterschrift die eigene Unterschrift statt Text
+     * @return die Nummer des neuen Felds
+     */
+    int ergaenze(UUID ich, Formular formular, int seite, List<Integer> lage, boolean unterschrift) {
+        pruefe(formular, seite, lage, unterschrift);
         long eigene = formular.inhalt().felder().stream()
                 .filter(feld -> istEigenes(feld.nr()))
                 .count();
@@ -141,8 +159,9 @@ class Formularstellen {
             throw abgelehnt(Text.von("formular.fehler.zuVieleEigene", "hoechstens", EIGENE_HOECHSTENS));
         }
         return jdbc.sql("""
-                        insert into formularstelle (dokument_id, person_id, sha256, nr, seite, lage)
-                        select :dokument, :ich, :datei, greatest(max(nr), :gefundene) + 1, :seite, :lage
+                        insert into formularstelle (dokument_id, person_id, sha256, nr, seite, lage, unterschrift)
+                        select :dokument, :ich, :datei, greatest(max(nr), :gefundene) + 1, :seite, :lage,
+                               :unterschrift
                           from formularstelle
                          where dokument_id = :dokument and person_id = :ich and sha256 = :datei
                         returning nr
@@ -153,12 +172,13 @@ class Formularstellen {
                 .param("gefundene", GEFUNDENE)
                 .param("seite", seite)
                 .param("lage", lage.toArray(Integer[]::new))
+                .param("unterschrift", unterschrift)
                 .query(Integer.class)
                 .single();
     }
 
-    private void pruefe(Formular formular, int seite, List<Integer> lage) {
-        if (!formular.inhalt().ohneFelder()) {
+    private void pruefe(Formular formular, int seite, List<Integer> lage, boolean eigeneUnterschrift) {
+        if (!formular.inhalt().ohneFelder() && !(eigeneUnterschrift && istPdf(formular))) {
             throw abgelehnt(Text.von("formular.fehler.nichtZuVerschieben"));
         }
         boolean passt = lage.size() == 4
@@ -173,6 +193,17 @@ class Formularstellen {
         if (!aufDerSeite) {
             throw abgelehnt(Text.von("formular.fehler.stelle"));
         }
+    }
+
+    /** Word kennt keine Seiten, auf denen etwas einen festen Platz hätte. */
+    private boolean istPdf(Formular formular) {
+        return jdbc.sql("""
+                        select exists (select from datei where dokument_id = ? and sha256 = ? and fassung_am is null
+                                          and lower(mime) = 'application/pdf')
+                        """)
+                .params(formular.dokument(), summe(formular))
+                .query(Boolean.class)
+                .single();
     }
 
     private static byte[] summe(Formular formular) {

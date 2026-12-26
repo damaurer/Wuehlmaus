@@ -24,6 +24,9 @@ type Fassung = components['schemas']['Fassung'];
               ><bdi>{{ fassung.name }}</bdi></a
             >
             <p class="neben">{{ t(herkunft(fassung)) }}</p>
+            @if (fassung.unterschrieben) {
+              <p class="neben">{{ t('formular.fassung.unterschrieben') }}</p>
+            }
             @if (gefragt() === fassung.id) {
               <p>{{ t('formular.fassung.wirklich') }}</p>
               <div class="knoepfe">

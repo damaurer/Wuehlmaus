@@ -24,6 +24,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.cos.COSArray;
 import org.apache.pdfbox.cos.COSDictionary;
 import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -110,7 +111,8 @@ final class PdfFormular {
     }
 
     /**
-     * Schreibt eine gefüllte Kopie. Die Felder bleiben, wie sie sind, und lassen sich weiter ändern.
+     * Schreibt eine gefüllte Kopie. Die Felder bleiben, wie sie sind, und lassen sich weiter ändern. Nur eine Unterschrift
+     * steht fest auf der Seite, und ihr Feld verschwindet.
      *
      * @return {@code null}, wenn sich die Datei nicht ausfüllen lässt
      */
@@ -122,6 +124,9 @@ final class PdfFormular {
             }
             List<Stelle> stellen = stellen(pdf, formular);
             for (Feldeintrag eintrag : eintraege) {
+                if (eintrag.nr() > stellen.size()) {
+                    continue; // hat die Person selbst ergänzt
+                }
                 switch (stellen.get(eintrag.nr() - 1).feld()) {
                     case PDTextField feld -> trageEin(pdf, formular, feld, eintrag);
                     case PDButton feld -> kreuzeAn(pdf, feld, eintrag);
@@ -129,11 +134,42 @@ final class PdfFormular {
                     default -> {}
                 }
             }
+            unterschreibe(pdf, formular, stellen, eintraege);
             // Sonst zeigt Acrobat statt der Felder deren zweite, jetzt veraltete Fassung.
             formular.setXFA(null);
             // Damit erlaubt der Aussteller Zusatzfunktionen, aber nur für die unveränderte Datei.
             pdf.getDocumentCatalog().getCOSObject().removeItem(COSName.PERMS);
             return speichere(pdf);
+        }
+    }
+
+    private static void unterschreibe(
+            PDDocument pdf, PDAcroForm formular, List<Stelle> stellen, Collection<Feldeintrag> eintraege)
+            throws IOException {
+        for (Feldeintrag eintrag : eintraege) {
+            Formularinhalt.Stelle stelle = eintrag.stelle();
+            if (eintrag.bild() == null || stelle == null) {
+                continue;
+            }
+            PDPage seite = pdf.getPage(stelle.seite() - 1);
+            Papierformular.beschreibe(pdf, seite, 0, null, List.of(eintrag));
+            if (eintrag.nr() <= stellen.size()) {
+                // Sonst läge es darüber, und manche Programme böten es noch zum Unterschreiben an.
+                entferne(formular, stellen.get(eintrag.nr() - 1).feld(), seite);
+            }
+        }
+    }
+
+    private static void entferne(PDAcroForm formular, PDTerminalField feld, PDPage seite) {
+        COSArray anmerkungen = seite.getCOSObject().getCOSArray(COSName.ANNOTS);
+        if (anmerkungen != null) {
+            feld.getWidgets().forEach(kasten -> anmerkungen.removeObject(kasten.getCOSObject()));
+        }
+        COSArray geschwister = feld.getParent() == null
+                ? formular.getCOSObject().getCOSArray(COSName.FIELDS)
+                : feld.getParent().getCOSObject().getCOSArray(COSName.KIDS);
+        if (geschwister != null) {
+            geschwister.removeObject(feld.getCOSObject());
         }
     }
 

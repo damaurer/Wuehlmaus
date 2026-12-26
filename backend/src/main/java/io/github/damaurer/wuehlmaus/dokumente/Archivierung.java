@@ -47,15 +47,17 @@ public class Archivierung implements Auftragsart {
 
     private static final Pattern NUMMER = Pattern.compile(" \\((\\d{1,6})\\)(\\.[A-Za-z0-9]+)?$");
 
-    /** Für {@code datei f} und {@code dokument d}: Beschränktes im offenen Archiv oder umgekehrt. */
+    /** Für {@code datei f} und {@code dokument d}: Beschränktes oder Unterschriebenes im offenen Archiv oder umgekehrt. */
     static final String IM_FALSCHEN_BEREICH =
-            "(f.ablage_id is not null and starts_with(f.pfad, case when d.beschraenkt then '" + Ordnerschema.OFFEN
-                    + "/' else '" + Ordnerschema.BESCHRAENKT + "/' end))";
+            "(f.ablage_id is not null and starts_with(f.pfad, case when d.beschraenkt or f.unterschrieben then '"
+                    + Ordnerschema.OFFEN + "/' else '" + Ordnerschema.BESCHRAENKT + "/' end))";
 
     /** Damit eine ausgefüllte Fassung im selben Ordner neben ihrem Original steht. */
     private static final String AUSGEFUELLT = " ausgefüllt";
 
-    private record Datei(UUID id, String pfad, String sha256, boolean fassung) {}
+    private static final String UNTERSCHRIEBEN = " unterschrieben";
+
+    private record Datei(UUID id, String pfad, String sha256, boolean fassung, boolean unterschrieben) {}
 
     private record Angaben(
             @Nullable LocalDate datum, @Nullable String absender, String titel) {}
@@ -167,11 +169,11 @@ public class Archivierung implements Auftragsart {
                         select d.datum, a.name as absender, d.titel
                           from dokument d left join absender a on a.id = d.absender_id where d.id = ?
                         """).param(dokument).query(Angaben.class).single();
-        Ablagepfad ordner = schema.verzeichnis(dokument);
+        Ablagepfad ordner = schema.verzeichnisFuer(dokument, datei.unterschrieben());
         Ablagepfad jetzt = new Ablagepfad(datei.pfad());
         String jetzigerName = Dateibewegungen.name(jetzt);
         String endung = Namen.endung(jetzigerName);
-        String zusatz = datei.fassung() ? AUSGEFUELLT : "";
+        String zusatz = datei.unterschrieben() ? UNTERSCHRIEBEN : datei.fassung() ? AUSGEFUELLT : "";
         Function<Collection<String>, String> name =
                 belegt -> Namen.datei(angaben.datum(), angaben.absender(), angaben.titel(), zusatz, endung, belegt);
         if (ordner.mit(jetzigerName).equals(jetzt) && passt(jetzigerName, name)) {
@@ -206,7 +208,8 @@ public class Archivierung implements Auftragsart {
      */
     private List<Datei> dateien(UUID dokument) {
         return jdbc.sql("""
-                        select f.id, f.pfad, encode(f.sha256, 'hex') as sha256, f.fassung_am is not null as fassung
+                        select f.id, f.pfad, encode(f.sha256, 'hex') as sha256, f.fassung_am is not null as fassung,
+                               f.unterschrieben
                           from datei f join dokument d on d.id = f.dokument_id
                          where d.id = ? and d.ordner_id is not null
                            and f.ablage_id is not null and f.vermisst_seit is null

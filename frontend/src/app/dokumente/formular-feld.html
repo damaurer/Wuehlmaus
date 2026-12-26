@@ -28,6 +28,11 @@
       }
     </select>
   }
+  @case ('UNTERSCHRIFT') {
+    @if (f.wert) {
+      <p class="wert">{{ t('formular.unterschrift.steht') }}</p>
+    }
+  }
   @default {
     @if (f.wert; as wert) {
       <p class="wert">
@@ -60,15 +65,28 @@
     @case ('SELBST') {
       <p class="neben">{{ t('formular.quelle.selbst') }}</p>
     }
+    @case ('UNTERSCHRIFT') {
+      <a routerLink="/einstellungen/unterschrift">{{ t('formular.quelle.unterschrift') }}</a>
+    }
   }
 }
 @if (grund(); as text) {
   <p class="neben">{{ t(text) }}</p>
 }
+@if (f.art === 'UNTERSCHRIFT' && !f.wert) {
+  @switch (unterschrift()) {
+    @case ('KEINE') {
+      <p class="neben">{{ t('formular.unterschrift.keine') }}</p>
+    }
+    @case ('UNLESBAR') {
+      <p class="hinweis">{{ t('formular.unterschrift.unlesbar') }}</p>
+    }
+  }
+}
 @if (hinweis()) {
   <p class="hinweis">{{ hinweis() }}</p>
 }
-@if (schiebbar() && !f.lage && f.art !== 'UNTERSCHRIFT') {
+@if (schiebbar() && !f.lage && (f.wert || f.art !== 'UNTERSCHRIFT')) {
   <p class="neben">{{ t('formular.ohnePlatz') }}</p>
 }
 @if (f.geaendert && f.vorschlag && f.art === 'TEXT') {
@@ -145,7 +163,32 @@
       {{ t('formular.aendern') }}
     </button>
   }
-  @if (f.geaendert && !f.eigenes) {
+  @if (f.art === 'UNTERSCHRIFT') {
+    @if (f.wert || f.eigenes) {
+      <button
+        type="button"
+        app-knopf
+        [attr.aria-label]="t('formular.unterschrift.entfernenZu', { feld: name() })"
+        (click)="entferneUnterschrift()"
+      >
+        {{ t('formular.unterschrift.entfernen') }}
+      </button>
+    } @else if (unterschrift() === 'BEREIT' && (f.lage || schiebbar())) {
+      <button
+        type="button"
+        app-knopf
+        [attr.aria-label]="t('formular.unterschrift.einsetzenZu', { feld: name() })"
+        (click)="unterschreibe()"
+      >
+        {{ t('formular.unterschrift.einsetzen') }}
+      </button>
+    } @else if (unterschrift() === 'KEINE' || unterschrift() === 'UNLESBAR') {
+      <a app-knopf routerLink="/einstellungen/unterschrift">{{
+        t('formular.unterschrift.hinterlegen')
+      }}</a>
+    }
+  }
+  @if (f.geaendert && !f.eigenes && f.art !== 'UNTERSCHRIFT') {
     <button
       type="button"
       app-knopf
@@ -166,7 +209,7 @@
       {{ t('formular.zeigen') }}
     </button>
   }
-  @if (schiebbar()) {
+  @if (schiebbar() && (f.wert || f.art !== 'UNTERSCHRIFT')) {
     <button
       type="button"
       app-knopf
@@ -177,7 +220,7 @@
     >
       {{ t(f.lage ? 'formular.verschieben' : 'formular.setzen') }}
     </button>
-    @if (f.verschoben || f.eigenes) {
+    @if (f.verschoben || (f.eigenes && f.art !== 'UNTERSCHRIFT')) {
       <button
         type="button"
         app-knopf

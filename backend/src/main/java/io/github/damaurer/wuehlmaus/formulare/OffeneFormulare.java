@@ -102,6 +102,11 @@ public class OffeneFormulare {
                 .toList();
     }
 
+    /** Ob sich ein Formular an die Person richtet. */
+    static boolean betrifft(Dokumente dokumente, UUID ich, UUID dokument) {
+        return !betreffende(dokumente, ich, List.of(dokument)).isEmpty();
+    }
+
     /** Ein Formular geht an die Person, der das Dokument gehört, sonst an alle, die sich darum kümmern. */
     static List<Dokument> betreffende(Dokumente dokumente, UUID ich, List<UUID> ids) {
         return ids.isEmpty()

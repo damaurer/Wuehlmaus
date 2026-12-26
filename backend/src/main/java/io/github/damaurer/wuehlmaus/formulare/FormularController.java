@@ -34,7 +34,10 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 class FormularController {
 
-    /** @param wert leer, damit das Feld leer bleibt. Fehlt, damit wieder der Vorschlag der App gilt */
+    /**
+     * @param wert leer, damit das Feld leer bleibt. Fehlt, damit wieder der Vorschlag der App gilt. Bei Kästchen und der
+     *     Unterschrift setzt jeder andere Wert das Kreuz oder die hinterlegte Unterschrift ein
+     */
     record Feldwert(@Nullable String wert) {}
 
     /**
@@ -42,6 +45,9 @@ class FormularController {
      * @param lage links, oben, rechts, unten in Zehntausendsteln der Seite, wie sie zu sehen ist
      */
     record Feldstelle(int seite, List<Integer> lage) {}
+
+    /** @param unterschrift die hinterlegte Unterschrift statt Text */
+    record Feldergaenzung(int seite, List<Integer> lage, boolean unterschrift) {}
 
     record NeuesFeld(int nr) {}
 
@@ -96,7 +102,7 @@ class FormularController {
         bearbeitung.aendere(ich.id(), nummer, nr, feld.wert());
     }
 
-    /** Nur bei Scans und Fotos. Auf allen anderen liegt ein Feld dort, wo die Datei es sagt. */
+    /** Nur bei Scans und Fotos, sonst nur die selbst ergänzte Unterschrift. Alle anderen Felder liegen, wo die Datei es sagt. */
     @PutMapping("/dokumente/{nummer}/formular/felder/{nr}/lage")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void verschiebeFeld(
@@ -114,11 +120,11 @@ class FormularController {
         bearbeitung.legeZurueck(ich.id(), nummer, nr);
     }
 
-    /** Ergänzt Text an einer Stelle, an der die App kein Feld gefunden hat. Nur bei Scans und Fotos. */
+    /** Ergänzt etwas, wo die App kein Feld gefunden hat. Text geht nur auf Scans und Fotos, die Unterschrift auch auf PDF. */
     @PostMapping("/dokumente/{nummer}/formular/felder")
     NeuesFeld ergaenzeFeld(
-            @AuthenticationPrincipal Angemeldet ich, @PathVariable long nummer, @RequestBody Feldstelle stelle) {
-        return new NeuesFeld(bearbeitung.ergaenze(ich.id(), nummer, stelle.seite(), stelle.lage()));
+            @AuthenticationPrincipal Angemeldet ich, @PathVariable long nummer, @RequestBody Feldergaenzung neu) {
+        return new NeuesFeld(bearbeitung.ergaenze(ich.id(), nummer, neu.seite(), neu.lage(), neu.unterschrift()));
     }
 
     @PutMapping("/dokumente/{nummer}/formular")
@@ -139,14 +145,14 @@ class FormularController {
             @PathVariable long nummer,
             @RequestParam(defaultValue = "false") boolean trotzdem)
             throws IOException, InterruptedException {
-        Kopie kopie = formulare.datei(ich.id(), nummer, trotzdem, true);
+        Kopie kopie = formulare.datei(ich.id(), nummer, trotzdem);
         return anhang(kopie.name(), new ByteArrayResource(kopie.inhalt()), kopie.inhalt().length);
     }
 
     /**
      * Eine Seite der gefüllten Kopie. Zu Word-Dateien gibt es keine Bilder.
      *
-     * @param druck ohne Gelb für ungeprüfte Felder
+     * @param druck ohne Gelb für ungeprüfte Felder. Mit Unterschrift steht es dann im Protokoll
      */
     @GetMapping(path = "/dokumente/{nummer}/formular/seiten/{nr}/bild", produces = MediaType.IMAGE_JPEG_VALUE)
     byte[] bild(
@@ -156,7 +162,7 @@ class FormularController {
             @RequestParam(defaultValue = "false") boolean trotzdem,
             @RequestParam(defaultValue = "false") boolean druck)
             throws IOException, InterruptedException {
-        return formulare.bild(ich.id(), nummer, nr, trotzdem, !druck);
+        return formulare.bild(ich.id(), nummer, nr, trotzdem, druck);
     }
 
     /** Eine Fassung, die beim Original liegt. */

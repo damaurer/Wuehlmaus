@@ -21,6 +21,7 @@ import { type Angabe, Texte, angabe } from '../sprache/texte';
       </p>
     }
     <a routerLink="/einstellungen/angaben">{{ t('stammdaten.titel') }}</a>
+    <a routerLink="/einstellungen/unterschrift">{{ t('unterschrift.titel') }}</a>
     @if (zurueckgesetzt()) {
       <p class="neben">{{ zurueckgesetzt() }}</p>
     }
