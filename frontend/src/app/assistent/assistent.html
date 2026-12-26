@@ -78,6 +78,10 @@
                     />
                   }
                 </section>
+                <!-- Ein Hinweis zum Wert soll auch am Handy ohne Blättern zu sehen sein. -->
+                @if (nachricht.eigenerText; as text) {
+                  <p class="text">{{ t(text) }}</p>
+                }
               }
               @if (auswahl.gezeigt.length) {
                 <section
@@ -115,7 +119,9 @@
                 @if (nachricht.rolle === 'PERSON') {
                   <p class="text" dir="auto">{{ nachricht.text }}</p>
                 } @else if (nachricht.eigenerText) {
-                  <p class="text">{{ t(nachricht.eigenerText) }}</p>
+                  @if (!fakten.antwort.length) {
+                    <p class="text">{{ t(nachricht.eigenerText) }}</p>
+                  }
                 } @else if (fandNichts(nachricht)) {
                   <p class="text">{{ t('chat.nichtsGefunden') }}</p>
                 } @else if (nachricht.text) {

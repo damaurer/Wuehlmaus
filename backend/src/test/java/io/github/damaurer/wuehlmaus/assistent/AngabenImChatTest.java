@@ -8,6 +8,7 @@ import io.github.damaurer.wuehlmaus.api.Deutsch;
 import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.assistent.Funktionskatalog.Ergebnis;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
+import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Dokument;
 import io.github.damaurer.wuehlmaus.dokumente.Testdokumente;
 import java.util.List;
 import java.util.UUID;
@@ -119,6 +120,35 @@ class AngabenImChatTest {
         assertThat(alle.sprung()).isEqualTo(Sprungziel.ANGABEN);
         assertThat(Deutsch.von(frage("Wie lautet meine Adresse?").text()))
                 .isEqualTo("Anschrift: Ahornweg 7, 12345 Musterstadt");
+    }
+
+    @Test
+    void ohneEigeneAngabeNenntSieDieAusDemNeuestenDokument() {
+        var daten = new Testdokumente(jdbc);
+        UUID alt = brief(daten, "Ahornweg 7, 12345 Musterstadt", "2020-01-01");
+        UUID neu = brief(daten, "Birkenallee 12, 12346 Musterstadt", "2024-01-01");
+        Ergebnis ergebnis = frage("Wie lautet meine Anschrift?");
+        assertThat(Deutsch.von(ergebnis.text()))
+                .isEqualTo("Anschrift: Birkenallee 12, 12346 Musterstadt. So steht es im Dokument.");
+        assertThat(ergebnis.gezeigt()).extracting(Dokument::id).containsExactly(neu);
+
+        daten.aendere("update dokument set datum = '2024-01-01' where id = ?", alt);
+        ergebnis = frage("Wie lautet meine Anschrift?");
+        assertThat(Deutsch.von(ergebnis.text())).endsWith("Prüfe, was stimmt.");
+        // Der Text nennt beide. Sieht die Person eines davon nicht mehr, muss er verschwinden.
+        assertThat(ergebnis.genannt()).extracting(Dokument::id).containsExactlyInAnyOrder(alt, neu);
+    }
+
+    private UUID brief(Testdokumente daten, String anschrift, String datum) {
+        UUID dokument = daten.dokument(daten.ordner(null), null);
+        daten.aendere("update dokument set datum = ?::date where id = ?", datum, dokument);
+        daten.aendere("insert into dokument_besitzer (dokument_id, person_id) values (?, ?)", dokument, erika);
+        daten.aendere("insert into seite (dokument_id, nr, text, gewinnung) values (?, 1, 'x', 'textebene')", dokument);
+        daten.aendere("""
+                insert into fakt (dokument_id, seite, anfang, ende, art, wert, vergleichswert, pruefung, fremd, person_id)
+                values (?, 1, 0, 1, 'anschrift', ?, upper(?), 'text', false, ?)
+                """, dokument, anschrift, anschrift, erika);
+        return dokument;
     }
 
     private Ergebnis frage(String nachricht) {

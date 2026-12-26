@@ -8,7 +8,6 @@ import static java.util.stream.Collectors.toSet;
 import io.github.damaurer.wuehlmaus.api.Abgelehnt;
 import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Dokument;
-import io.github.damaurer.wuehlmaus.fakten.Faktart;
 import io.github.damaurer.wuehlmaus.fakten.Faktenauskunft;
 import io.github.damaurer.wuehlmaus.fakten.Faktenauskunft.Auskunft;
 import io.github.damaurer.wuehlmaus.fakten.Faktenauskunft.Faktangabe;
@@ -26,7 +25,6 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -43,9 +41,6 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Component
 class Angabenvorschlaege {
-
-    /** So viele Buchstaben darf die Texterkennung in einer Anschrift verlesen haben. */
-    private static final int VERLESEN_HOECHSTENS = 2;
 
     /**
      * @param bisher was die Person bisher angegeben hat, fehlt beim ersten Mal
@@ -66,7 +61,7 @@ class Angabenvorschlaege {
             int anfang,
             int ende) {}
 
-    private record Abgelehntes(Stammdatenart art, String vergleichswert) {}
+    record Abgelehntes(Stammdatenart art, String vergleichswert) {}
 
     private final Stammdaten stammdaten;
     private final Faktenauskunft fakten;
@@ -83,15 +78,20 @@ class Angabenvorschlaege {
     /** Je Art höchstens einer. */
     List<Angabenvorschlag> liste(UUID ich) {
         Map<Stammdatenart, Reihe> reihen = stammdaten.reihen(ich);
-        Set<Abgelehntes> abgelehnt = Set.copyOf(
-                jdbc.sql("select upper(art) as art, vergleichswert from stammdatum_abgelehnt where person_id = ?")
-                        .param(ich)
-                        .query(Abgelehntes.class)
-                        .list());
+        Set<Abgelehntes> abgelehnt = abgelehnt(ich);
         return Arrays.stream(Stammdatenart.values())
                 .filter(Stammdatenart::ausDokumenten)
                 .flatMap(art -> vorschlag(ich, art, reihen.getOrDefault(art, Reihe.LEER), abgelehnt).stream())
                 .toList();
+    }
+
+    /** Werte, von denen die Person gesagt hat, dass sie nicht stimmen. */
+    Set<Abgelehntes> abgelehnt(UUID ich) {
+        return Set.copyOf(
+                jdbc.sql("select upper(art) as art, vergleichswert from stammdatum_abgelehnt where person_id = ?")
+                        .param(ich)
+                        .query(Abgelehntes.class)
+                        .list());
     }
 
     /**
@@ -148,7 +148,7 @@ class Angabenvorschlaege {
                 continue;
             }
             if (Stream.concat(Stream.ofNullable(aktuell), reihe.kuenftige().stream())
-                    .anyMatch(eintrag -> istDerselbe(eintrag.vergleichswert(), vergleichswert, angabe))) {
+                    .anyMatch(eintrag -> Lesefehler.istDerselbe(eintrag.vergleichswert(), vergleichswert, angabe))) {
                 return Optional.empty();
             }
             if (abgelehnt.contains(new Abgelehntes(art, vergleichswert)) || fruehere.contains(vergleichswert)) {
@@ -195,30 +195,5 @@ class Angabenvorschlaege {
                 })
                 .sorted(comparing(fund -> fund.angabe().giltAb(), nullsLast(reverseOrder())))
                 .toList();
-    }
-
-    /** Auf Scans steht dieselbe Anschrift jedes Mal ein wenig anders. */
-    private static boolean istDerselbe(String bekannt, String gelesen, Faktangabe angabe) {
-        return bekannt.equals(gelesen)
-                || angabe.art() == Faktart.ANSCHRIFT
-                        && angabe.pruefung() == Pruefstand.OFFEN
-                        && Objects.equals(bekannt.replaceAll("\\D+", " "), gelesen.replaceAll("\\D+", " "))
-                        && abstand(bekannt, gelesen) <= VERLESEN_HOECHSTENS;
-    }
-
-    /** Wie viele Buchstaben sich unterscheiden (Levenshtein). */
-    private static int abstand(String a, String b) {
-        int[] vorige = new int[b.length() + 1];
-        Arrays.setAll(vorige, i -> i);
-        for (int i = 1; i <= a.length(); i++) {
-            int[] zeile = new int[b.length() + 1];
-            zeile[0] = i;
-            for (int j = 1; j <= b.length(); j++) {
-                int ersetzt = vorige[j - 1] + (a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1);
-                zeile[j] = Math.min(ersetzt, Math.min(vorige[j], zeile[j - 1]) + 1);
-            }
-            vorige = zeile;
-        }
-        return vorige[b.length()];
     }
 }

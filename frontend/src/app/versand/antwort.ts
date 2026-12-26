@@ -26,6 +26,7 @@ type Fremdsatz = components['schemas']['Fremdsatz'];
 
 const HERKUNFT: Record<Fremdsatz['herkunft'], Schluessel> = {
   DOKUMENT: 'antwort.ergaenzt.dokument',
+  ANGABEN: 'antwort.ergaenzt.angaben',
   E_MAIL: 'antwort.ergaenzt.email',
   FREI: 'antwort.ergaenzt.frei',
 };
