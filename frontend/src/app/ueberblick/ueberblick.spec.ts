@@ -61,6 +61,15 @@ const einspruch = {
     rechtsstand: '2026-12-25',
   },
 };
+const buchung = {
+  vorgang: 'v1',
+  tag: '2026-12-22',
+  betrag: -64,
+  waehrung: 'EUR',
+  name: 'Autohaus Beispiel GmbH',
+  iban: 'DE02120300000000202051',
+  zweck: 'Reifen',
+};
 const leer = { fristen: { anzahl: 0, fristen: [] }, bereiche: [] };
 
 @Component({ imports: [RouterOutlet], template: '<router-outlet />' })
@@ -232,9 +241,32 @@ describe('Überblick', () => {
   it('zeigt in einem Bereich nur dessen Fristen', async () => {
     await oeffne('/ueberblick/rechnungen?wer=m');
     await beantworte('/api/fristen?art=ZAHLUNG&besitzer=m', { anzahl: 1, fristen: [rechnung] });
+    await beantworte('/api/kontobewegungen/vorschlaege?besitzer=m', []);
     expect(text('h1')).toEqual(['Rechnungen']);
-    expect(text('[role=status]')).toEqual(['1 Frist', '']);
+    expect(text('[role=status]')).toEqual(['', '1 Frist', '']);
     expect(text('app-fristenliste .was > a')).toEqual(['Reifenwechsel']);
+    expect(seite().querySelector('app-buchungsvorschlaege')).toBeNull();
+  });
+
+  it('fragt bei einer Buchung vom Konto, ob sie zur Rechnung passt', async () => {
+    await oeffne('/ueberblick/rechnungen');
+    await beantworte('/api/fristen?art=ZAHLUNG', { anzahl: 1, fristen: [rechnung] });
+    await beantworte('/api/kontobewegungen/vorschlaege', [
+      { rechnung: rechnung.dokument, buchung },
+    ]);
+    expect(text('app-buchungsvorschlaege .was')).toEqual([
+      'Reifenwechsel64,00 € am 22. Dezember 2026 · Autohaus Beispiel GmbHReifen',
+    ]);
+
+    seite().querySelector<HTMLElement>('[aria-label="Passt zu Reifenwechsel"]')!.click();
+    const anfrage = http.expectOne({ method: 'PUT', url: '/api/dokumente/7/buchungen/v1' });
+    expect(anfrage.request.body).toEqual({ passt: true });
+    anfrage.flush(null);
+    await beantworte('/api/fristen?art=ZAHLUNG', { anzahl: 0, fristen: [] });
+    await beantworte('/api/kontobewegungen/vorschlaege', []);
+    expect(text('[role=status]')[0]).toBe('Bezahlt: Reifenwechsel');
+    expect(document.activeElement).toBe(seite().querySelector('[role=status]'));
+    expect(seite().querySelector('app-buchungsvorschlaege')).toBeNull();
   });
 
   it('führt bei einem ausgerechneten Kündigungstag zum Vertrag', async () => {

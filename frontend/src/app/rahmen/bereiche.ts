@@ -119,6 +119,11 @@ export const BEREICHE: readonly Bereich[] = [
         loadComponent: () => import('../ueberblick/zahlung').then((m) => m.Zahlungsseite),
       },
       {
+        path: 'konten',
+        title: 'konten.titel' satisfies Schluessel,
+        loadComponent: () => import('../ueberblick/konten').then((m) => m.Konten),
+      },
+      {
         path: 'vertraege',
         title: 'vertrag.titel' satisfies Schluessel,
         loadComponent: () => import('../ueberblick/vertraege').then((m) => m.Vertraege),

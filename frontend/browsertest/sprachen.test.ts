@@ -114,6 +114,48 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
       await zugriff.locator('input[type=radio]').last().check();
       await expect(zugriff.locator('.vorschau p').first()).toBeVisible();
       await istBenutzbar(page, code, richtung);
+      await page.route('**/api/dokumente/*/kontoexport', (route) =>
+        route.fulfill({
+          json: {
+            lage: 'ZUORDNUNG_FEHLT',
+            spalten: [
+              'Buchungstag',
+              'Betrag',
+              'Begünstigter/Zahlungspflichtiger',
+              'Verwendungszweck',
+            ],
+            beispiele: [
+              ['09.03.2026', '-1.234,50', 'Autohaus Beispiel GmbH', 'Rechnung 2026-12345'],
+            ],
+            wahl: { tag: 0, betrag: 1, name: 2, zweck: [3] },
+          },
+        }),
+      );
+      await page.route('**/api/dokumente/*/kontoexport/vorschau', (route) =>
+        route.fulfill({
+          json: {
+            anzahl: 1234,
+            uebersprungen: 12,
+            umsaetze: [
+              {
+                tag: '2026-03-09',
+                betrag: -1234.5,
+                waehrung: 'EUR',
+                name: 'Autohaus Beispiel GmbH',
+                zweck: 'Rechnungsnummer 2026-000123456789-Reifenwechsel',
+              },
+            ],
+          },
+        }),
+      );
+      await page.reload();
+      const kontoexport = page.locator('app-kontoexport-abschnitt');
+      await expect(kontoexport.locator('.umsatz')).toBeVisible();
+      await kontoexport.locator('summary').click();
+      await expect(kontoexport.locator('select')).toHaveCount(11);
+      await istBenutzbar(page, code, richtung);
+      await page.unrouteAll();
+      await page.reload();
       const original = page.locator('app-original-abschnitt');
       await original.locator('button').first().click();
       await expect(original.locator('form input').first()).toBeVisible();
@@ -247,7 +289,7 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
         anzahl: 9,
         fristen: [frist('ZAHLUNG', -2), frist('KUENDIGUNG', 3), einspruch],
       };
-      const bereiche = ['RECHNUNGEN', 'VERTRAEGE', 'ABHEFTEN'].map((art) => ({
+      const bereiche = ['RECHNUNGEN', 'KONTEN', 'VERTRAEGE', 'ABHEFTEN'].map((art) => ({
         art,
         anzahl: 2,
       }));
@@ -255,6 +297,18 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
         route.fulfill({ json: { fristen, bereiche } }),
       );
       await page.route('**/api/fristen?*', (route) => route.fulfill({ json: fristen }));
+      const buchung = {
+        vorgang: 'v',
+        tag: '2026-03-09',
+        betrag: -1234.5,
+        waehrung: 'EUR',
+        name: 'Autohaus Beispiel GmbH',
+        iban: 'DE02120300000000202051',
+        zweck: 'Rechnungsnummer 2026-000123456789-Reifenwechsel',
+      };
+      await page.route('**/api/kontobewegungen/vorschlaege?*', (route) =>
+        route.fulfill({ json: [{ rechnung: { nummer: 1, titel: 'Reifenwechsel' }, buchung }] }),
+      );
       for (const adresse of ['', '/fristen', '/rechnungen']) {
         await page.goto(`/ueberblick${adresse}?wer=alle`);
         await expect(page.locator('app-fristenliste > ul > li')).toHaveCount(3);
@@ -287,10 +341,40 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
         code: { seite: 45, pfad: 'M4 4h7v1h-7z' },
       };
       await page.route('**/api/dokumente/1/zahlung', (route) => route.fulfill({ json: zahlung }));
+      await page.route('**/api/dokumente/1/buchungen', (route) =>
+        route.fulfill({ json: { zugeordnet: [buchung], vorschlaege: [buchung] } }),
+      );
       await page.goto('/ueberblick/rechnungen/1');
       await expect(page.locator('svg.code')).toBeVisible();
       await page.locator('main button[aria-expanded]').click();
       await expect(page.locator('main form input')).toHaveCount(5);
+      await istBenutzbar(page, code, richtung);
+      await page.unrouteAll();
+
+      const exportstand = { dokument, anzahl: 1234, von: '2026-01-02', bis: '2026-12-20' };
+      await page.route('**/api/kontobewegungen?*', (route) =>
+        route.fulfill({
+          json: {
+            von: '2026-01-02',
+            bis: '2026-12-20',
+            anzahl: 1234,
+            buchungen: [buchung, { ...buchung, vorgang: 'w', betrag: 12, waehrung: 'CHF' }],
+            summen: ['EUR', 'CHF'].map((waehrung) => ({
+              waehrung,
+              ausgaben: 123456.78,
+              anzahlAusgaben: 1200,
+              einnahmen: 1234.5,
+              anzahlEinnahmen: 34,
+            })),
+            exporte: [
+              { ...exportstand, zustand: 'ZUORDNUNG_FEHLT' },
+              { ...exportstand, dokument: { ...dokument, nummer: 2 }, zustand: 'GELESEN' },
+            ],
+          },
+        }),
+      );
+      await page.goto('/ueberblick/konten?wer=alle');
+      await expect(page.locator('main .buchung')).toHaveCount(2);
       await istBenutzbar(page, code, richtung);
       await page.unrouteAll();
 

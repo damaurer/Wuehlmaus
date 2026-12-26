@@ -43,10 +43,12 @@ record Zahlungsvorschlag(
             "(?iu)lastschrift|abgebucht|abbuch|buchen wir|einzugsermächtigung|sepa-mandat|mandatsreferenz"
                     + "|(?:ziehen|zieht)\\b[^.]{0,120}\\bein\\b|(?:wird|werden)\\b[^.]{0,120}\\beingezogen");
 
+    private static final Pattern RECHNUNGSNUMMER = Pattern.compile("(?iu)rechnungs?-?\\s?(?:nummer|nr)");
+
     /** Was zuerst passt, gilt. */
     private static final List<Pattern> ZWECK = List.of(
             Pattern.compile("(?iu)verwendungszweck|zahlungsreferenz|kassenzeichen|buchungszeichen"),
-            Pattern.compile("(?iu)rechnungs?-?\\s?(?:nummer|nr)"),
+            RECHNUNGSNUMMER,
             Pattern.compile("(?iu)(?:kunden|vertrags|mitglieds)-?\\s?(?:nummer|nr)|aktenzeichen"));
 
     private static final Pattern EURO = Pattern.compile("(?iu)€|eur");
@@ -107,6 +109,27 @@ record Zahlungsvorschlag(
         }
         Feld feld = feld(inEuro, wahl.tage() > 1 ? Frage.RATEN : null);
         return inEuro.size() < offene.size() ? feld.mitFrage(Frage.WAEHRUNG) : feld;
+    }
+
+    List<String> rechnungsnummern() {
+        return nummern(List.of(RECHNUNGSNUMMER));
+    }
+
+    /** Alle, die als Verwendungszweck infrage kommen. */
+    List<String> nummern() {
+        return nummern(ZWECK);
+    }
+
+    private List<String> nummern(List<Pattern> namen) {
+        return funde.stream()
+                .filter(fund -> fund.kennung().art() == Faktart.NUMMER
+                        && fund.angabe().bezeichnung() != null
+                        && namen.stream()
+                                .anyMatch(name -> name.matcher(fund.angabe().bezeichnung())
+                                        .find()))
+                .map(fund -> einzeilig(fund.angabe().wert()))
+                .distinct()
+                .toList();
     }
 
     /** Ohne Angabe im Dokument schlägt die App keinen vor, dann fehlt sonst dem Empfänger die Zuordnung. */

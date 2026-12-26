@@ -50,6 +50,16 @@ const neuesKonto = {
   konto: { art: 'ABWEICHEND', bisher: IBAN, dokument: dokument(3, 'Ölwechsel') },
 };
 
+const buchung = {
+  vorgang: 'v1',
+  tag: '2026-12-22',
+  betrag: -1234.5,
+  waehrung: 'EUR',
+  name: 'Autohaus Beispiel GmbH',
+  iban: 'DE02120300000000202051',
+  zweck: '47-11',
+};
+
 @Component({ imports: [RouterOutlet], template: '<router-outlet />' })
 class Rahmen {}
 
@@ -61,12 +71,15 @@ describe('Rechnung bezahlen', () => {
     [...seite().querySelectorAll(auswahl)].map((e) => e.textContent?.replace(/\s+/g, ' ').trim());
   const eingabe = (name: string) => seite().querySelector<HTMLInputElement>(`[name=${name}]`)!;
 
-  async function beantworte(antwort: object) {
+  async function beantworte(antwort: object, buchungen: object = {}) {
     const anfrage = await vi.waitFor(() => {
       rahmen.detectChanges();
       return http.expectOne({ method: 'GET', url: ADRESSE });
     });
     anfrage.flush(antwort);
+    http
+      .expectOne('/api/dokumente/7/buchungen')
+      .flush({ zugeordnet: [], vorschlaege: [], ...buchungen });
     await beruhige();
   }
 
@@ -75,9 +88,9 @@ describe('Rechnung bezahlen', () => {
     rahmen.detectChanges();
   }
 
-  async function oeffne(antwort: object) {
+  async function oeffne(antwort: object, buchungen?: object) {
     await TestBed.inject(Router).navigateByUrl('/ueberblick/rechnungen/7');
-    await beantworte(antwort);
+    await beantworte(antwort, buchungen);
   }
 
   beforeEach(() => {
@@ -183,6 +196,30 @@ describe('Rechnung bezahlen', () => {
     expect(text('.hinweis')).toEqual(['Als bezahlt gekennzeichnet am 24. Dezember 2026 von Max']);
     expect(seite().querySelector('svg.code, dl')).toBeNull();
     expect(text('button')).toEqual(['Wieder öffnen']);
+  });
+
+  it('fragt nach einer Buchung, die passen könnte, und zeigt danach, womit bezahlt ist', async () => {
+    await oeffne(sicher, { vorschlaege: [buchung] });
+    expect(text('app-buchungsvorschlaege .was')).toEqual([
+      '1.234,50 € am 22. Dezember 2026 · Autohaus Beispiel GmbH47-11',
+    ]);
+    expect(text('app-buchungsvorschlaege button')).toEqual(['Passt', 'Passt nicht']);
+    seite().querySelector<HTMLElement>('app-buchungsvorschlaege button')!.click();
+    const anfrage = http.expectOne('/api/dokumente/7/buchungen/v1');
+    expect(anfrage.request.body).toEqual({ passt: true });
+    anfrage.flush(null);
+
+    const erledigt = { person: 'Erika', am: '2026-12-25' };
+    await beantworte({ ...sicher, frist: { ...frist, erledigt } }, { zugeordnet: [buchung] });
+    expect(text('h2')).toEqual(['Bezahlt mit dieser Buchung']);
+    expect(text('app-buchungsvorschlaege button')).toEqual(['Passt nicht']);
+    seite().querySelector<HTMLElement>('app-buchungsvorschlaege button')!.click();
+    const doch = http.expectOne('/api/dokumente/7/buchungen/v1');
+    expect(doch.request.body).toEqual({ passt: false });
+    doch.flush(null);
+    await beantworte(sicher);
+    expect(text('[role=status]')).toEqual(['Die Buchung gehört nicht zu Reifenwechsel.']);
+    expect(document.activeElement).toBe(seite().querySelector('[role=status]'));
   });
 
   it('sagt bei einer Gutschrift, dass nichts zu bezahlen ist', async () => {

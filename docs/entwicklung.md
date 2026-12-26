@@ -204,6 +204,7 @@ Alles, was Dateien in einen Ordner schreiben kann, ist damit angebunden: Scanner
 **Vorhandene Ordner anbinden:** `WUEHLMAUS_QUELLEN` in der `.env` nennt einen Ordner, unter dem sie alle liegen, zum Beispiel `/mnt/nas/quellen`. Docker hängt ihn nur lesend ein. Nach `docker compose up --detach --wait` wählst du unter „Quellen“ den Unterordner aus. Unter Linux muss ihn die Kennung 10001 lesen dürfen.
 
 - **Wem etwas gehört:** einer Person, allen gemeinsam, oder der Inhalt entscheidet wie sonst auch. Eine Änderung gilt für alles, was danach ankommt.
+- **Kontoexporte** gehören am besten in einen Ordner im Eingang, je Person einen. Lade die Umsätze bei der Bank als CAMT oder CSV herunter und lege die Datei dort hinein, Überschneidungen schaden nicht. Bei CSV fragt die Wühlmaus einmal je Bank, welche Spalte was bedeutet. Mehr dazu unter [Kontobewegungen](#kontobewegungen).
 - **Halb geschriebene Dateien** liest die Wühlmaus nicht. Sie wartet, bis eine Datei 30 Sekunden unverändert ist. Fehlt ihr dann noch das Ende, etwa weil der Scanner zwischen zwei Seiten steht, wartet sie bis zu einer Stunde. Danach gilt die Datei als beschädigt.
 - **Abschalten** geht unter „Quellen“ und im Chat („Schalte den Scanner von Erika ab“). Neue Dateien bleiben dann liegen, bis die Quelle wieder an ist. Was eingelesen ist, bleibt.
 - **Störungen** stehen bei der Quelle und als Hinweis unter „Einstellungen“. Ist ein vorhandener Ordner plötzlich leer, fehlt meist die Freigabe. Die Wühlmaus hält die Dateien dann nicht für gelöscht.
@@ -401,6 +402,7 @@ Jedes Paket direkt unter `io.github.damaurer.wuehlmaus` ist ein Modul. Wofür es
 | `neuigkeiten`      | Was eine Person beim Öffnen der App erfährt und was davon sie schon kennt                                                                                                                                                                                                                                                                 |
 | `vertraege`        | [Verträge](#verträge) aus den Dokumenten zusammentragen, Kosten und Kündigungstag ausrechnen, eigene Angaben dazu                                                                                                                                                                                                                         |
 | `zahlungen`        | [Rechnungen bezahlen](#rechnungen-bezahlen): Angaben zusammentragen, Konto vergleichen, GiroCode                                                                                                                                                                                                                                          |
+| `kontobewegungen`  | [Kontobewegungen](#kontobewegungen): Kontoexporte einlesen, doppelte Buchungen erkennen, Rechnungen als bezahlt abhaken                                                                                                                                                                                                                   |
 | `ueberblick`       | Der [Überblick](#überblick): die nächsten Fristen und die Bereiche, in denen etwas offen ist                                                                                                                                                                                                                                              |
 | `assistent`        | Gespräche mit dem Assistenten und die Antworten des LLM                                                                                                                                                                                                                                                                                   |
 | `einrichtung`      | Schritte nach dem ersten Konto und was davon offen ist                                                                                                                                                                                                                                                                                    |
@@ -834,12 +836,13 @@ Was schon vor dem Verbinden im Postfach lag, kommt in Schüben, von neu nach alt
 
 Nach jeder Aufnahme stellt das Modul `texte` den Auftrag `text_gewinnen` ein, wenn der Inhalt des Dokuments noch nicht gelesen ist. PDF-Dateien liest es mit PDFBox, alles andere mit Apache Tika. Das Format bestimmt der Inhalt, die Endung hilft nur im Zweifel.
 
-| Tabelle     | Inhalt                                                              |
-| ----------- | ------------------------------------------------------------------- |
-| `textstand` | Ergebnis des letzten Lesens und die Prüfsumme des gelesenen Inhalts |
-| `seite`     | Text je Seite und wie er gewonnen wurde                             |
-| `vorschau`  | Erste Seite als JPEG, bei PDF und Bildern                           |
-| `erechnung` | Was eine [E-Rechnung](#e-rechnungen) in ihren Daten sagt            |
+| Tabelle       | Inhalt                                                              |
+| ------------- | ------------------------------------------------------------------- |
+| `textstand`   | Ergebnis des letzten Lesens und die Prüfsumme des gelesenen Inhalts |
+| `seite`       | Text je Seite und wie er gewonnen wurde                             |
+| `vorschau`    | Erste Seite als JPEG, bei PDF und Bildern                           |
+| `kontoexport` | Die Zeilen eines [Kontoexports](#kontobewegungen)                   |
+| `erechnung`   | Was eine [E-Rechnung](#e-rechnungen) in ihren Daten sagt            |
 
 - **Unlesbar ist ein Ergebnis, kein Fehler:** Dateien mit Passwort, beschädigte, zu große und solche ohne Text stehen mit ihrem Grund in `textstand.ergebnis`. Der Auftrag gilt als fertig. `gescheitert` heißt dagegen, dass sich die Datei nicht holen ließ.
 - **`unvollstaendig`** heißt: Es gibt Text, aber eine Grenze war erreicht, oder ein Anhang ließ sich nicht lesen.
@@ -1186,15 +1189,16 @@ Legt jemand ein Dokument in einen anderen Ordner, entsteht daraus eine Regel, zu
 
 Wer die App öffnet oder zu ihr zurückkehrt, sieht oben je Bereich höchstens eine Zeile, zum Beispiel „5 neue Dokumente seit deinem letzten Besuch, 1 davon unsicher.“ Antippen führt zur Liste. Mitteilungen über das Internet gibt es nicht.
 
-| Quelle                   | Zählt                                                                                              | Führt zu                         |
-| ------------------------ | -------------------------------------------------------------------------------------------------- | -------------------------------- |
-| `NeueDokumente`          | Dokumente, die dazukamen und um die sich die Person [kümmert](#verantwortliche)                    | `/dokumente?neuSeit=…`           |
-| `EndendeVorschlaege`     | offene [Vorschläge](#vorschläge), die in höchstens zwei Tagen als angenommen gelten                | `/eingang`                       |
-| `EndendeFristen`         | [Fristen](#überblick), die in höchstens sieben Tagen enden, jede einmal                            | `/ueberblick?wer=verantwortlich` |
-| `NeueFristen`            | neue [Fristen](#überblick), die später als in sieben Tagen enden                                   | `/ueberblick/fristen?neuSeit=…`  |
-| `AbzuheftendesPapier`    | alles, was noch [abzuheften](#abheften) ist, sobald ein Ordner dazu feststeht und dann wöchentlich | `/eingang/abheften`              |
-| `NachgeholtePostfaecher` | [ältere E-Mails](#ältere-e-mails), sobald ein Postfach damit fertig ist                            | `/quellen`                       |
-| `ZugriffVonAussen`       | nichts, sagt nur dem Verwalter, dass die App von außen erreichbar sein könnte                      | `/einstellungen`                 |
+| Quelle                   | Zählt                                                                                              | Führt zu                                |
+| ------------------------ | -------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| `NeueDokumente`          | Dokumente, die dazukamen und um die sich die Person [kümmert](#verantwortliche)                    | `/dokumente?neuSeit=…`                  |
+| `EndendeVorschlaege`     | offene [Vorschläge](#vorschläge), die in höchstens zwei Tagen als angenommen gelten                | `/eingang`                              |
+| `EndendeFristen`         | [Fristen](#überblick), die in höchstens sieben Tagen enden, jede einmal                            | `/ueberblick?wer=verantwortlich`        |
+| `NeueKontoexporte`       | [Kontoexporte](#kontobewegungen), bei denen noch niemand die Spalten zugeordnet hat                | `/ueberblick/konten?wer=verantwortlich` |
+| `NeueFristen`            | neue [Fristen](#überblick), die später als in sieben Tagen enden                                   | `/ueberblick/fristen?neuSeit=…`         |
+| `AbzuheftendesPapier`    | alles, was noch [abzuheften](#abheften) ist, sobald ein Ordner dazu feststeht und dann wöchentlich | `/eingang/abheften`                     |
+| `NachgeholtePostfaecher` | [ältere E-Mails](#ältere-e-mails), sobald ein Postfach damit fertig ist                            | `/quellen`                              |
+| `ZugriffVonAussen`       | nichts, sagt nur dem Verwalter, dass die App von außen erreichbar sein könnte                      | `/einstellungen`                        |
 
 - **Neuer Bereich:** eine Bean vom Typ `Neuigkeitenquelle` in dem Modul, dem die Daten gehören. Sie liefert Satz, Adresse und Zeitpunkt, mehr ist nicht nötig. Sie zählt nur, was die Person sehen darf, und nennt keine Titel.
 - **Gesehen:** Antippen oder Schließen merkt sich in `neuigkeit_gesehen` je Person und Art, bis wohin sie alles kennt. Den Zeitpunkt nennt die Zeile selbst (`bis`). Was zwischen Anzeige und Antippen dazukam, erscheint deshalb noch. Anzeigen allein ändert nichts, denn wer die App nur kurz öffnet, hat vielleicht nicht hingesehen. Ohne Eintrag gilt `person.angelegt_am`.
@@ -1246,7 +1250,7 @@ Der Bereich zeigt, was als Nächstes ansteht: die nächsten fünf Fristen und da
 - **Fristen** kommen aus `fakt_geltung` ([Fakten](#fakten)) und haben immer einen genauen Tag. `Fristen` nimmt alles von sieben Tagen zurück bis ein Jahr voraus. „Drei Monate zum Quartalsende“ ist kein Tag, daraus rechnen erst die [Verträge](#verträge) einen aus. Er steht hier nur, wenn ihn jemand übernommen hat. Steht ein Tag mehrmals in einem Dokument, erscheint er einmal.
 - **Worum es geht,** sagt die Bezeichnung der Frist: Kündigung, Zahlung oder etwas anderes. In Rechnungen und Mahnungen geht es um eine Zahlung, solange die Bezeichnung nichts anderes sagt. Kündigungstage haben im Überblick keinen eigenen Bereich, sie gehören zu den [Verträgen](#verträge). Einzeln abgefragt kommen nur die der nächsten 90 Tage.
 - **Erledigt** ist eine Frist, sobald es jemand antippt, und zwar für alle, die das Dokument sehen. Sie fehlt dann in Listen, Zahlen und Hinweisen und steht unter „Erledigte zeigen“, von wo sie sich wieder öffnen lässt. `Fristerledigung` speichert das in `frist_erledigt`, am Dokument und am abgelesenen Tag statt am Fakt. Es gilt deshalb auch nach neuem Lesen und nach einer Berichtigung. Im [Verlauf](#verlauf) steht es als `frist_erledigt`.
-- **Offene Rechnungen:** Offen ist eine Zahlungsfrist, bis jemand „Bezahlt“ antippt, das ist dasselbe wie „Erledigt“. Unter „Rechnungen“ steht sie bis zu 90 Tage nach dem Ende. War das Dokument bei seiner Frist noch nicht in der Wühlmaus, sind es nur sieben Tage, sonst stünde nach dem ersten Einlesen jede alte Rechnung da. Zwischen den anderen Fristen gelten immer sieben Tage. Nennt ein Dokument Skonto, hakt „Bezahlt“ alle seine Zahltage zusammen ab, bei Raten nur den einen. Womit zu bezahlen ist, zeigt [Rechnungen bezahlen](#rechnungen-bezahlen).
+- **Offene Rechnungen:** Offen ist eine Zahlungsfrist, bis jemand „Bezahlt“ antippt, das ist dasselbe wie „Erledigt“. Auch ein [Kontoexport](#kontobewegungen) kann sie abhaken. Unter „Rechnungen“ steht sie bis zu 90 Tage nach dem Ende. War das Dokument bei seiner Frist noch nicht in der Wühlmaus, sind es nur sieben Tage, sonst stünde nach dem ersten Einlesen jede alte Rechnung da. Zwischen den anderen Fristen gelten immer sieben Tage. Nennt ein Dokument Skonto, hakt „Bezahlt“ alle seine Zahltage zusammen ab, bei Raten nur den einen. Womit zu bezahlen ist, zeigt [Rechnungen bezahlen](#rechnungen-bezahlen).
 - **Von einem Bild abgelesen:** Solange es niemand geprüft hat, steht bei der Frist der Ausschnitt aus dem Bild (`app-faktkarte`), mit „Bestätigen“ und „Berichtigen“. Geladen wird er erst, wenn er zu sehen ist.
 - **In den Kalender:** `Kalenderdatei` schreibt eine Frist als ganzen Tag nach RFC 5545, mit einer Erinnerung um 9 Uhr, bei Kündigungen 14 Tage vorher, sonst 3. Nur die [Einspruchsfrist](#einspruchsfrist) steht schon vor ihrem Ende im Kalender. Dieselbe Frist hat immer dieselbe `UID`, damit ein Kalender sie beim zweiten Mal ersetzt. Die Datei enthält nur Angaben aus dem Dokument und dessen Adresse in der Wühlmaus, keine eigenen Sätze.
 - **Google Kalender:** Dessen App für Android öffnet Kalenderdateien nach mehreren Berichten nicht. Der zweite Knopf ist deshalb ein Link auf `calendar.google.com`, den die App von Google übernimmt. Er enthält Bezeichnung, Titel und Tag, beim Einspruch auch das Ende der Frist, sonst nichts, und geht erst beim Antippen vom Gerät der Person aus hinaus. Eine Erinnerung lässt sich darin nicht vorgeben. Beides steht über der Liste.
@@ -1282,7 +1286,7 @@ Steht in einem Steuerbescheid sein Datum, rechnet `Einspruchsfrist` aus, bis wan
 
 ## Rechnungen bezahlen
 
-„Bezahlen“ zeigt zu einem Dokument Empfänger, IBAN, Betrag und Verwendungszweck mit ihrer Fundstelle und daraus einen GiroCode für die Banking-App. Überweisen kann die Wühlmaus nicht. `Zahlungsvorschlag` liest die Angaben aus den [Fakten](#fakten) und den Seiten. Das ist fester Code, das LLM ist daran nicht beteiligt.
+„Bezahlen“ zeigt zu einem Dokument Empfänger, IBAN, Betrag und Verwendungszweck mit ihrer Fundstelle und daraus einen GiroCode für die Banking-App. Überweisen kann die Wühlmaus nicht. Ob bezahlt ist, sagen ihr die [Kontobewegungen](#kontobewegungen) oder ein Tippen auf „Bezahlt“. `Zahlungsvorschlag` liest die Angaben aus den [Fakten](#fakten) und den Seiten. Das ist fester Code, das LLM ist daran nicht beteiligt.
 
 - **Erst prüfen, dann der Code:** Er erscheint von selbst nur, wenn jede Angabe feststeht. Sonst steht bei der Angabe eine Frage (`Zahlung.Frage`), etwa weil sie von einem Bild abgelesen ist, fehlt oder mehrmals vorkommt. Dann muss jemand alles mit dem Dokument vergleichen und bestätigen. Das speichert `Zahlungsangaben` in `zahlungsangabe`, es gilt für alle, die das Dokument sehen, und steht im [Verlauf](#verlauf) als `zahlung_bestaetigt`. Eine IBAN mit falscher Prüfziffer lässt sich nicht bestätigen.
 - **Neues Konto:** `Kontenvergleich` sucht die Konten aus anderen Dokumenten desselben Absenders, die Rechtsform im Namen zählt dabei nicht. Als Name gelten der Absender am Dokument, der Aussteller einer E-Rechnung und ein bestätigter Empfänger, denn den Absender liest erst das LLM. Früher ist, was die kleinere Nummer hat, denn das Datum kann ein Fälscher selbst wählen. Kam das Konto erst nach einem anderen dazu, warnt die App, auch bei der zweiten Rechnung damit. Die frühere Rechnung bleibt ohne Warnung, außer das spätere Konto hat jemand bestätigt und ihres steht sonst nirgends. Bekannt ist es, sobald es jemand bestätigt hat, und dafür muss die Person ankreuzen, dass sie nachgefragt hat. Beim ersten Konto eines Absenders steht nur ein Hinweis. Verglichen wird nur mit Dokumenten, die die Person sehen darf.
@@ -1294,6 +1298,34 @@ Steht in einem Steuerbescheid sein Datum, rechnet `Einspruchsfrist` aus, bis wan
 | --------------------------------- | ------------------------------------------------------------------------------------ |
 | `GET /dokumente/{nummer}/zahlung` | Angaben mit Fundstellen und Fragen, Vergleich des Kontos und, wenn erlaubt, der Code |
 | `PUT /dokumente/{nummer}/zahlung` | Die verglichenen Angaben bestätigen. Bei einem neuen Konto nur mit `neuesKonto`      |
+
+## Kontobewegungen
+
+Wer die Umsätze bei seiner Bank herunterlädt und wie jede andere Datei einliefert, etwa über einen [überwachten Ordner](#überwachte-ordner), dessen Rechnungen haken sich selbst ab. „Was habe ich 2026 an die Stadtwerke gezahlt?“ beantwortet dann der Chat. Eine Verbindung zur Bank gibt es nicht. An allem hier ist kein LLM beteiligt, die Summen rechnet die Datenbank (`Kontobewegungen.uebersicht`).
+
+1. **Lesen:** `texte` erkennt CAMT (`camt.052` und `camt.053`, einzeln oder als ZIP) und CSV mit Tag und Betrag in der Überschrift. Es legt die Zeilen in `kontoexport` ab. Nur vorgemerkte Umsätze zählen nicht, denn sie kommen später noch einmal. `camt.054` bleibt ein gewöhnliches Dokument.
+2. **Spalten zuordnen:** Bei CSV fragt die App je Bank einmal, welche Spalte was bedeutet, und zeigt mit einer Vorschau, wie sie die Zeilen versteht. Die Antwort steht in `csvzuordnung` und gilt für jeden Export mit derselben Überschrift, auch für die anderer Personen. `Spaltenwahl.vermute` rät vor, gerechnet wird aber erst nach dem Bestätigen.
+3. **Doppelte erkennen:** Jede Zeile bekommt einen `vorgang`. Steht dieselbe Buchung in zwei Exporten, haben beide Zeilen denselben, und sie zählt einmal. Zwei gleiche Zeilen im selben Export bleiben zwei Zahlungen. Wie `Vorgangszuordnung` vergleicht, zeigt ihr Test.
+4. **Rechnungen abhaken:** `Zahlungspruefer` vergleicht jede Ausgabe mit den Angaben aus [Rechnungen bezahlen](#rechnungen-bezahlen). `Rechnungsabgleich` läuft nach jedem Export, nach jedem neu gelesenen Dokument und einmal am Tag.
+
+- **Sicher** ist eine Zuordnung nur, wenn Betrag und IBAN stimmen, der Verwendungszweck die einzige Rechnungsnummer des Dokuments nennt und nicht vor dem Rechnungsdatum gezahlt wurde. Nur dann hakt die App selbst ab. Zwei gleich hohe Rechnungen an dasselbe Konto trennt also die Nummer. Nennt der Zweck beide, bleibt es bei Vorschlägen. Rechnung und Mahnung mit derselben Nummer gelten beide als bezahlt.
+- **Vorschläge** erscheinen, wenn der Betrag stimmt und dazu die Nummer oder, in zeitlicher Nähe, das Konto. Sie stehen über den offenen Rechnungen und auf der Seite der Rechnung, mit „Passt“ und „Passt nicht“. Die Antwort steht in `zahlungszuordnung` und im [Verlauf](#verlauf) als `buchung_zugeordnet`. Was jemand verneint oder zurückgenommen hat, ordnet die App nicht noch einmal zu.
+- **Wer was sieht:** Buchungen sieht nur, wer den Export sehen darf. Dass eine Rechnung bezahlt ist, sehen wie immer alle, die die Rechnung sehen.
+- **Suchen:** Verglichen wird mit dem Empfänger, bei PayPal oder fehlendem Namen auch mit dem Verwendungszweck. Rückzahlungen stehen für sich und sind nie abgezogen. Immer steht dabei, wie weit die Exporte reichen. Findet der Chat keine passende Buchung, sucht er in den Dokumenten.
+- **Keine Fakten:** Aus Kontoexporten liest die App keine Fristen, Beträge oder Kontonummern, sonst stünde dort jede fremde IBAN. „Kein Kontoexport“ macht aus der Datei wieder ein gewöhnliches Dokument.
+- **Überschriebene Dateien:** Ersetzt die Bank im überwachten Ordner immer dieselbe Datei, verschwinden mit der alten Fassung auch ihre Buchungen. Im Eingangsordner passiert das nicht, dort wird jede Datei ein eigenes Dokument.
+- **Neue Bank:** Kennt `Umsatztabelle` die Überschrift nicht, ein Muster dort und in `Spaltenwahl` ergänzen und eine erfundene Datei in `KontoexportTest` oder `TabellenleserTest`.
+
+| Adresse unter `/api`                            | Zweck                                                                   |
+| ----------------------------------------------- | ----------------------------------------------------------------------- |
+| `GET /kontobewegungen`                          | Exporte, Summen und Buchungen, eingegrenzt mit `suche`, `von` und `bis` |
+| `GET /kontobewegungen/vorschlaege`              | Buchungen, die offene Rechnungen bezahlt haben könnten                  |
+| `GET /dokumente/{nummer}/buchungen`             | Zugeordnete und mögliche Buchungen zu einer Rechnung                    |
+| `PUT /dokumente/{nummer}/buchungen/{vorgang}`   | Entscheiden, ob die Buchung zur Rechnung gehört                         |
+| `GET /dokumente/{nummer}/kontoexport`           | Was aus der Datei gelesen ist, bei CSV mit Spalten und Zuordnung        |
+| `PUT /dokumente/{nummer}/kontoexport`           | Doch kein Kontoexport, oder wieder einer                                |
+| `POST /dokumente/{nummer}/kontoexport/vorschau` | So würden die Zeilen mit dieser Zuordnung verstanden. Ändert nichts     |
+| `PUT /dokumente/{nummer}/kontoexport/spalten`   | Die Zuordnung für alle Exporte dieser Bank speichern                    |
 
 ## Verträge
 
@@ -1401,11 +1433,11 @@ Aus dem Chat ändert sich nur etwas über eine Bestätigungskarte. `Aktionen` sp
 
 So gut wie alles, was die App kann, soll auch per Nachricht gehen. Der `Funktionskatalog` prüft jede Nachricht, bevor die App in Dokumenten sucht. Passt eine `Chatfunktion`, antwortet die App selbst, sonst wird daraus eine Frage an die Dokumente:
 
-| Art        | Darf                                                               | Beispiele                                                                                                                                                                                                 |
-| ---------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Lesen`    | Text und Dokumente zeigen                                          | `DokumentZeigen`, `EinlesestandZeigen`, `QuellenZeigen`, `NeuesZeigen`, `SichtbarkeitZeigen`, `PapierortZeigen`, `AbzuheftendesZeigen`, `FristenZeigen`, `ZahlungZeigen`, `VertraegeZeigen`               |
-| `Aendern`  | nur eine [Bestätigungskarte](#änderungen-aus-dem-chat) vorbereiten | `Umbenennen`, `VerschiebenImChat`, `NotizAnlegen`, `NotizBearbeiten`, `ZuruecklegenImChat`, `AngabePruefen`, `NummerUmhaengen`, `BeschraenkenImChat`, `AbheftenImChat`, `BezahltImChat`, `QuelleSchalten` |
-| `Springen` | nur an eine Stelle der App führen (`Sprungziel`)                   | `EinstellungenOeffnen`                                                                                                                                                                                    |
+| Art        | Darf                                                               | Beispiele                                                                                                                                                                                                     |
+| ---------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Lesen`    | Text und Dokumente zeigen                                          | `DokumentZeigen`, `EinlesestandZeigen`, `QuellenZeigen`, `NeuesZeigen`, `SichtbarkeitZeigen`, `PapierortZeigen`, `AbzuheftendesZeigen`, `FristenZeigen`, `ZahlungZeigen`, `AusgabenZeigen`, `VertraegeZeigen` |
+| `Aendern`  | nur eine [Bestätigungskarte](#änderungen-aus-dem-chat) vorbereiten | `Umbenennen`, `VerschiebenImChat`, `NotizAnlegen`, `NotizBearbeiten`, `ZuruecklegenImChat`, `AngabePruefen`, `NummerUmhaengen`, `BeschraenkenImChat`, `AbheftenImChat`, `BezahltImChat`, `QuelleSchalten`     |
+| `Springen` | nur an eine Stelle der App führen (`Sprungziel`)                   | `EinstellungenOeffnen`                                                                                                                                                                                        |
 
 - **Nur als Sprung** gibt es alles Heikle: Zugangsdaten, Konten und Gruppen, Verantwortliche, Wechsel der Ablage, Sicherung zurückspielen. Endgültiges Löschen gibt es im Chat gar nicht, nur den Weg in den [Papierkorb](#papierkorb).
 - **Neue Funktion:** eine Bean im Modul `assistent`, die `Lesen`, `Aendern` oder `Springen` umsetzt. Mehr ist nicht nötig. Was sie sagt, ist ein `Text`. `FunktionskatalogTest` prüft von selbst, dass ihre `beispiele()` genau sie meinen und dass sie keine Frage des Testsatzes für sich hält. Was sie tut, steht wie sonst im Modul, dem es gehört.

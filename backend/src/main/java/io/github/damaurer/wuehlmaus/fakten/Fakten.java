@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -22,9 +23,11 @@ class Fakten {
     private static final String FASSUNG = "(extract(epoch from gelesen_am) * 1000000)::bigint::text";
 
     private final JdbcClient jdbc;
+    private final ApplicationEventPublisher ereignisse;
 
-    Fakten(JdbcClient jdbc) {
+    Fakten(JdbcClient jdbc, ApplicationEventPublisher ereignisse) {
         this.jdbc = jdbc;
+        this.ereignisse = ereignisse;
     }
 
     /** Leer, solange nicht der ganze Text feststeht oder wenn es keinen gibt. */
@@ -70,6 +73,7 @@ class Fakten {
                         """)
                 .params(wem.fremd(), wem.person(), dokument, nummer.art().gespeichert(), nummer.vergleichswert())
                 .update());
+        ereignisse.publishEvent(new FaktenGelesen(dokument));
         return true;
     }
 

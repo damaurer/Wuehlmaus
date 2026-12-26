@@ -6,6 +6,7 @@ import io.github.damaurer.wuehlmaus.fakten.Fristen;
 import io.github.damaurer.wuehlmaus.fakten.Fristen.Frist;
 import io.github.damaurer.wuehlmaus.fakten.Fristen.Fristart;
 import io.github.damaurer.wuehlmaus.fakten.Fristen.Fristenliste;
+import io.github.damaurer.wuehlmaus.kontobewegungen.Kontobewegungen;
 import io.github.damaurer.wuehlmaus.vertraege.Vertraege;
 import java.util.List;
 import java.util.UUID;
@@ -23,6 +24,8 @@ class Ueberblick {
         RECHNUNGEN,
         /** Laufende Verträge */
         VERTRAEGE,
+        /** Kontoexporte */
+        KONTEN,
         ABHEFTEN
     }
 
@@ -34,11 +37,13 @@ class Ueberblick {
 
     private final Fristen fristen;
     private final Vertraege vertraege;
+    private final Kontobewegungen kontobewegungen;
     private final Abheften abheften;
 
-    Ueberblick(Fristen fristen, Vertraege vertraege, Abheften abheften) {
+    Ueberblick(Fristen fristen, Vertraege vertraege, Kontobewegungen kontobewegungen, Abheften abheften) {
         this.fristen = fristen;
         this.vertraege = vertraege;
+        this.kontobewegungen = kontobewegungen;
         this.abheften = abheften;
     }
 
@@ -54,6 +59,9 @@ class Ueberblick {
                                 new Bereich(
                                         Bereichsart.VERTRAEGE,
                                         vertraege.laufende(ich, vorfilter).size()),
+                                new Bereich(
+                                        Bereichsart.KONTEN,
+                                        kontobewegungen.exporte(ich, vorfilter).size()),
                                 new Bereich(Bereichsart.ABHEFTEN, abheften.anzahl(ich, vorfilter)))
                         .filter(bereich -> bereich.anzahl() > 0)
                         .toList());

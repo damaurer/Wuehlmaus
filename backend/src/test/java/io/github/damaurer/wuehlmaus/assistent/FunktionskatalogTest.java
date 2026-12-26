@@ -46,6 +46,15 @@ class FunktionskatalogTest {
     void legeAn() {
         daten = new Testdokumente(jdbc);
         erika = daten.person("Erika");
+        // Nach Ausgaben gefragt antwortet die App nur, wenn sie eine passende Buchung kennt.
+        UUID auszug = dokument("Kontoauszug " + erika, erika);
+        aendere(
+                "insert into kontoexport (dokument_id, art, konto, kopf, zeilen) values (?, 'camt', '', '', '[]')",
+                auszug);
+        aendere("""
+                insert into buchung (dokument_id, nr, vorgang, konto, tag, betrag, waehrung, name, iban, zweck, referenz)
+                values (?, 1, ?, '', '2026-11-20', -85, 'EUR', 'Stadtwerke Musterstadt', '', 'Abschlag', '')
+                """, auszug, auszug);
     }
 
     @Test
@@ -244,6 +253,10 @@ class FunktionskatalogTest {
 
     private @Nullable Ergebnis nimmAn(Funktionskatalog katalog, String nachricht) {
         return Zugriff.alsPerson(erika, () -> katalog.nimmAn(erika, nachricht, null, List.of()));
+    }
+
+    private void aendere(String befehl, Object... werte) {
+        Zugriff.alsDienst(() -> jdbc.sql(befehl).params(werte).update());
     }
 
     private UUID dokument(String titel, UUID besitzer) {

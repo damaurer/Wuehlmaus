@@ -17,6 +17,7 @@ import org.jspecify.annotations.Nullable;
  * @param mime am Inhalt erkannt, fehlt, wenn niemand hineingesehen hat
  * @param unvollstaendig eine Grenze war erreicht, oder ein Anhang ließ sich nicht lesen
  * @param rechnung fehlt, wenn es keine E-Rechnung ist
+ * @param kontoexport fehlt, wenn darin keine Umsätze eines Kontos stehen
  * @param vorschau erste Seite als JPEG, wenn das Format feste Seiten hat
  */
 record Lesung(
@@ -25,6 +26,7 @@ record Lesung(
         boolean unvollstaendig,
         List<Seite> seiten,
         @Nullable ERechnung rechnung,
+        @Nullable Kontoexport kontoexport,
         byte @Nullable [] vorschau) {
 
     /** Steht kleingeschrieben in der Datenbank. */
@@ -65,7 +67,7 @@ record Lesung(
     }
 
     static Lesung ohneText(Ergebnis ergebnis, @Nullable String mime) {
-        return new Lesung(ergebnis, mime, false, List.of(), null, null);
+        return new Lesung(ergebnis, mime, false, List.of(), null, null, null);
     }
 
     void schreibe(DataOutputStream ziel) throws IOException {
@@ -79,6 +81,7 @@ record Lesung(
             Erkennung.schreibe(ziel, seite.woerter());
         }
         schreibe(ziel, rechnung);
+        schreibe(ziel, kontoexport);
         schreibe(ziel, vorschau);
         ziel.flush();
     }
@@ -101,6 +104,7 @@ record Lesung(
                 unvollstaendig,
                 seiten,
                 liesRechnung(quelle),
+                liesKontoexport(quelle),
                 liesBytes(quelle));
     }
 
@@ -139,6 +143,40 @@ record Lesung(
                     quelle.readInt()));
         }
         return new ERechnung(seite, format, gutschrift, angaben);
+    }
+
+    private static void schreibe(DataOutputStream ziel, @Nullable Kontoexport export) throws IOException {
+        ziel.writeByte(export == null ? -1 : export.art().ordinal());
+        if (export == null) {
+            return;
+        }
+        ziel.writeUTF(export.konto());
+        ziel.writeInt(export.zeilen().size());
+        for (List<String> zeile : export.zeilen()) {
+            ziel.writeInt(zeile.size());
+            for (String zelle : zeile) {
+                schreibe(ziel, zelle.getBytes(StandardCharsets.UTF_8));
+            }
+        }
+    }
+
+    private static @Nullable Kontoexport liesKontoexport(DataInputStream quelle) throws IOException {
+        int art = quelle.readByte();
+        if (art < 0) {
+            return null;
+        }
+        String konto = quelle.readUTF();
+        int anzahl = quelle.readInt();
+        List<List<String>> zeilen = new ArrayList<>();
+        for (int i = 0; i < anzahl; i++) {
+            int spalten = quelle.readInt();
+            List<String> zeile = new ArrayList<>();
+            for (int j = 0; j < spalten; j++) {
+                zeile.add(new String(liesBytes(quelle), StandardCharsets.UTF_8));
+            }
+            zeilen.add(zeile);
+        }
+        return new Kontoexport(Kontoexport.Art.values()[art], konto, zeilen);
     }
 
     private static void schreibe(DataOutputStream ziel, byte @Nullable [] inhalt) throws IOException {

@@ -1,0 +1,119 @@
+@if (lage() !== 'KEINER') {
+  <h2 #ueberschrift tabindex="-1">{{ t('konten.export') }}</h2>
+  <p role="status" class="neben">{{ t(meldung()) }}</p>
+  <div role="alert">
+    @if (fehler()) {
+      <p class="hinweis">{{ t(fehler()) }}</p>
+    }
+  </div>
+  @if (lage() === 'VERWORFEN') {
+    <p>{{ t('konten.export.verworfen') }}</p>
+    <div class="knoepfe">
+      <button type="button" app-knopf (click)="setze(true)">{{ t('konten.export.doch') }}</button>
+    </div>
+  } @else {
+    @if (lage() === 'ZUORDNUNG_FEHLT') {
+      <p class="hinweis">{{ t('konten.zuordnung.frage') }}</p>
+    } @else {
+      @let stand = export.value()?.stand;
+      <p>
+        @if (stand?.von && stand?.bis) {
+          {{
+            t('konten.export.stand', {
+              anzahl: stand!.anzahl,
+              von: texte.kalendertag(stand!.von!),
+              bis: texte.kalendertag(stand!.bis!),
+            })
+          }}
+        } @else {
+          {{ t('konten.export.leer') }}
+        }
+      </p>
+      <a routerLink="/ueberblick/konten">{{ t('konten.titel') }}</a>
+    }
+    <div class="knoepfe">
+      @if (istCsv() && lage() === 'GELESEN') {
+        <button
+          type="button"
+          app-knopf
+          [attr.aria-expanded]="offen()"
+          (click)="offen.set(!offen())"
+        >
+          {{ t('konten.zuordnung.aendern') }}
+        </button>
+      }
+      <button type="button" app-knopf (click)="setze(false)">
+        {{ t('konten.export.keiner') }}
+      </button>
+    </div>
+    @if (offen() && istCsv()) {
+      <form [app-formular]="speichere" (change)="zeige($event)">
+        @for (feld of ueblich; track feld[0]) {
+          <div class="feld">
+            <label [for]="'spalte-' + feld[0]">{{ t(feld[1]) }}</label>
+            <select [id]="'spalte-' + feld[0]" [name]="feld[0]">
+              @if (!pflicht.includes(feld[0])) {
+                <option value="">{{ t('konten.spalte.keine') }}</option>
+              }
+              @for (spalte of spalten(); track $index) {
+                <option [value]="$index" [selected]="gewaehlt(feld[0], $index)">
+                  {{ spalte }}
+                </option>
+              }
+            </select>
+          </div>
+        }
+        <details>
+          <summary>{{ t('konten.spalte.weitere') }}</summary>
+          <div>
+            @for (feld of selten; track feld[0]) {
+              <div class="feld">
+                <label [for]="'spalte-' + feld[0]">{{ t(feld[1]) }}</label>
+                <select [id]="'spalte-' + feld[0]" [name]="feld[0]">
+                  <option value="">{{ t('konten.spalte.keine') }}</option>
+                  @for (spalte of spalten(); track $index) {
+                    <option [value]="$index" [selected]="gewaehlt(feld[0], $index)">
+                      {{ spalte }}
+                    </option>
+                  }
+                </select>
+              </div>
+            }
+          </div>
+        </details>
+        <div aria-live="polite">
+          @if (vorschau.hasValue()) {
+            @let gelesen = vorschau.value();
+            <h3>{{ t('konten.vorschau') }}</h3>
+            @if (gelesen.anzahl) {
+              <p>
+                {{ t('konten.vorschau.anzahl', { anzahl: gelesen.anzahl }) }}
+                @if (gelesen.uebersprungen) {
+                  {{ t('konten.vorschau.uebersprungen', { anzahl: gelesen.uebersprungen }) }}
+                }
+              </p>
+              <ul>
+                @for (umsatz of gelesen.umsaetze; track $index) {
+                  <li class="umsatz">
+                    <span>
+                      <span class="neben">{{ texte.kalendertag(umsatz.tag) }}</span>
+                      <bdi>{{ umsatz.name }}</bdi>
+                      <bdi class="neben">{{ umsatz.zweck }}</bdi>
+                    </span>
+                    <strong>{{ betrag(umsatz.betrag, umsatz.waehrung) }}</strong>
+                  </li>
+                }
+              </ul>
+              <p class="neben">{{ t('konten.vorschau.hilfe') }}</p>
+            } @else {
+              <p class="hinweis">{{ t('konten.fehler.nichtsLesbar') }}</p>
+            }
+          } @else if (vorschau.error(); as grund) {
+            <p class="hinweis">{{ t(fehlertext(grund)) }}</p>
+          }
+        </div>
+        <button type="submit" app-knopf art="haupt">{{ t('konten.zuordnung.speichern') }}</button>
+      </form>
+    }
+  }
+}

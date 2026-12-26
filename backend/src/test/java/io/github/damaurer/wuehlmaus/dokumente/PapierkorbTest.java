@@ -457,6 +457,16 @@ class PapierkorbTest {
                 values (?, 'eigener', jsonb_build_object('name', ?::text), '2026-01-02')
                 """, dokument, titel);
         aendere("""
+                insert into kontoexport (dokument_id, art, konto, kopf, zeilen)
+                values (?, 'csv', '', ?::text, jsonb_build_array(jsonb_build_array(?::text, 'Betrag'),
+                                                                 jsonb_build_array('01.11.2026', '-1,00')))
+                """, dokument, titel, titel);
+        aendere("""
+                insert into buchung (dokument_id, nr, vorgang, konto, tag, betrag, waehrung, name, iban, zweck, referenz)
+                values (?, 1, ?, '', '2026-11-01', -1, 'EUR', ?, '', ?, '')
+                """, dokument, dokument, titel, titel);
+        aendere("insert into zahlungszuordnung (dokument_id, vorgang, passt) values (?, ?, true)", dokument, dokument);
+        aendere("""
                 insert into zahlungsangabe (dokument_id, empfaenger, iban, betrag, zweck)
                 values (?, ?, 'DE02120300000000202051', 1, ?)
                 """, dokument, titel, titel);

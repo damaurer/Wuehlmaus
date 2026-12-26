@@ -6,6 +6,7 @@ import io.github.damaurer.wuehlmaus.auftraege.Auftragsart;
 import io.github.damaurer.wuehlmaus.auftraege.NeuerAuftrag;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumentaufnahme;
 import io.github.damaurer.wuehlmaus.fakten.Pruefung.Ergebnis;
+import io.github.damaurer.wuehlmaus.texte.Kontoexporte;
 import io.github.damaurer.wuehlmaus.texte.TextGelesen;
 import java.util.List;
 import java.util.Map;
@@ -35,12 +36,19 @@ class Mustersuche implements Auftragsart {
 
     private final Fakten fakten;
     private final Rechnungsfakten rechnungsfakten;
+    private final Kontoexporte kontoexporte;
     private final Dokumentaufnahme aufnahme;
     private final Auftraege auftraege;
 
-    Mustersuche(Fakten fakten, Rechnungsfakten rechnungsfakten, Dokumentaufnahme aufnahme, Auftraege auftraege) {
+    Mustersuche(
+            Fakten fakten,
+            Rechnungsfakten rechnungsfakten,
+            Kontoexporte kontoexporte,
+            Dokumentaufnahme aufnahme,
+            Auftraege auftraege) {
         this.fakten = fakten;
         this.rechnungsfakten = rechnungsfakten;
+        this.kontoexporte = kontoexporte;
         this.aufnahme = aufnahme;
         this.auftraege = auftraege;
     }
@@ -48,6 +56,10 @@ class Mustersuche implements Auftragsart {
     @EventListener
     void beiNeuemText(TextGelesen ereignis) {
         UUID dokument = ereignis.dokument();
+        // Kontobewegungen nennen hunderte fremde Konten und Beträge. Was sie bedeuten, weiß das Modul kontobewegungen.
+        if (kontoexporte.istEiner(dokument)) {
+            return;
+        }
         fakten.fassung(dokument)
                 .ifPresent(fassung -> auftraege.stelleEin(NeuerAuftrag.fuer(NAME)
                         .mitAngaben(Map.of(DOKUMENT, dokument.toString()))

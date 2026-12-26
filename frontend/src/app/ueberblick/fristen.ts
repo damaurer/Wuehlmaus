@@ -1,11 +1,21 @@
-import { Component, computed, inject } from '@angular/core';
+import {
+  Component,
+  type ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, type Params, Router } from '@angular/router';
+import { ActivatedRoute, type Params, Router, RouterLink } from '@angular/router';
 import { fehlertext, lies } from '../api/api';
 import { Knopf } from '../bausteine/knopf';
 import { Seite } from '../bausteine/seite';
 import { ALLE, Personenwahl, vorfilterMitFuerMich } from '../dokumente/personenwahl';
 import { type Angabe, Texte, angabe } from '../sprache/texte';
+import { Buchungsvorschlaege } from './buchungsvorschlaege';
 import { type Frist, Fristenliste } from './fristenliste';
 
 const TITEL = {
@@ -20,9 +30,12 @@ const ERKLAERUNG = {
 /** Alle Fristen oder nur die einer Art. Welche, steht als `art` in der Route. */
 @Component({
   selector: 'app-fristen',
-  imports: [Fristenliste, Knopf, Personenwahl, Seite],
+  imports: [Buchungsvorschlaege, Fristenliste, Knopf, Personenwahl, RouterLink, Seite],
   template: `
     <app-seite [titel]="t(titel)">
+      @if (rechnungen) {
+        <a aktionen app-knopf routerLink="/ueberblick/konten">{{ t('konten.titel') }}</a>
+      }
       <p>{{ t(erklaerung) }}</p>
       @if (neuSeit(); as neuSeit) {
         <p>{{ t('frist.neue', { tag: tag(neuSeit) }) }}</p>
@@ -31,6 +44,20 @@ const ERKLAERUNG = {
         </button>
       }
       <app-personenwahl fuerMich="danach" [wer]="wer()" (gewaehlt)="waehlePerson($event)" />
+      @if (rechnungen) {
+        <p #gemeldet role="status" tabindex="-1">{{ t(meldung()) }}</p>
+      }
+      @if (vorschlaege.hasValue() && vorschlaege.value().length) {
+        <section>
+          <h2>{{ t('konten.vorschlaege') }}</h2>
+          <p class="neben">{{ t('konten.vorschlaege.hilfe') }}</p>
+          <app-buchungsvorschlaege
+            [paare]="vorschlaege.value()"
+            [mitRechnung]="true"
+            (entschieden)="entschieden($event)"
+          />
+        </section>
+      }
       <p role="status">{{ t(stand()) }}</p>
       <div role="alert">
         @if (liste.error(); as fehler) {
@@ -64,6 +91,7 @@ export class Fristen {
   protected readonly tag = this.texte.tag;
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly injector = inject(Injector);
   private readonly angaben = toSignal(this.route.queryParamMap, { requireSync: true });
   private readonly art = this.route.snapshot.data['art'] as keyof typeof TITEL | undefined;
 
@@ -88,6 +116,14 @@ export class Fristen {
       neuSeit: this.neuSeit(),
     },
   }));
+  protected readonly rechnungen = this.art === 'ZAHLUNG';
+  /** Buchungen vom Konto, die offene Rechnungen bezahlt haben könnten. */
+  protected readonly vorschlaege = lies('/api/kontobewegungen/vorschlaege', () =>
+    this.rechnungen && !this.erledigt() ? { suche: vorfilterMitFuerMich(this.wer()) } : undefined,
+  );
+  protected readonly meldung = signal<Angabe | undefined>(undefined);
+  private readonly gemeldet = viewChild<ElementRef<HTMLElement>>('gemeldet');
+
   protected readonly stand = computed((): Angabe | undefined => {
     if (!this.liste.hasValue()) {
       return this.liste.isLoading() ? angabe('suche.wirdGeladen') : undefined;
@@ -103,6 +139,14 @@ export class Fristen {
       ? angabe('frist.erste', { anzahl, hoechstens: fristen.length })
       : angabe('frist.anzahl', { anzahl });
   });
+
+  protected entschieden(meldung: Angabe) {
+    this.meldung.set(meldung);
+    // Der Knopf, der gerade den Fokus hatte, verschwindet gleich. Solange die Meldung leer ist, nimmt sie keinen an.
+    afterNextRender(() => this.gemeldet()?.nativeElement.focus(), { injector: this.injector });
+    this.vorschlaege.reload();
+    this.liste.reload();
+  }
 
   protected waehlePerson(wer: string | null) {
     this.waehle({ wer });

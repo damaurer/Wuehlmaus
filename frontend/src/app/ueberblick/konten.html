@@ -1,0 +1,149 @@
+<app-seite [titel]="t('konten.titel')">
+  <p>{{ t('konten.erklaerung') }}</p>
+  <app-personenwahl fuerMich="danach" [wer]="wer()" (gewaehlt)="waehle({ wer: $event })" />
+  <div role="alert">
+    @if (uebersicht.error(); as fehler) {
+      <p class="hinweis">{{ t(fehlertext(fehler)) }}</p>
+    }
+  </div>
+
+  @for (export of ohneZuordnung(); track export.dokument.nummer) {
+    <p class="hinweis">
+      {{ t('konten.zuordnungFehlt') }}
+      <a [routerLink]="['/dokumente', export.dokument.nummer]"
+        ><bdi>{{ export.dokument.titel }}</bdi></a
+      >
+    </p>
+  }
+
+  <form role="search" (submit)="sucheNach($event, feld.value, zeitraum.value)">
+    <div class="feld wer">
+      <label for="konten-suche">{{ t('konten.suche') }}</label>
+      <input
+        #feld
+        id="konten-suche"
+        type="search"
+        maxlength="100"
+        enterkeyhint="search"
+        autocomplete="off"
+        [value]="suche()"
+      />
+    </div>
+    <div class="feld">
+      <label for="konten-jahr">{{ t('konten.jahr') }}</label>
+      <select #zeitraum id="konten-jahr">
+        <option value="" [selected]="!jahr()">{{ t('konten.jahr.alle') }}</option>
+        @for (eines of jahre; track eines) {
+          <option [value]="eines" [selected]="eines === jahr()">{{ eines }}</option>
+        }
+      </select>
+    </div>
+    <button type="submit" app-knopf art="haupt">{{ t('suche.suchen') }}</button>
+  </form>
+
+  <p role="status">
+    @if (uebersicht.hasValue()) {
+      @let anzahl = uebersicht.value().anzahl;
+      @let gezeigt = uebersicht.value().buchungen.length;
+      {{
+        !anzahl
+          ? t(uebersicht.value().exporte.length ? 'konten.leer' : 'konten.keineExporte')
+          : anzahl > gezeigt
+            ? t('konten.erste', { anzahl, hoechstens: gezeigt })
+            : t('konten.anzahl', { anzahl })
+      }}
+    } @else if (uebersicht.isLoading()) {
+      {{ t('suche.wirdGeladen') }}
+    }
+  </p>
+
+  @if (uebersicht.hasValue()) {
+    @let wert = uebersicht.value();
+    @for (eine of wert.summen; track eine.waehrung) {
+      <dl class="summen">
+        @if (eine.anzahlAusgaben) {
+          <div class="haushalt">
+            <dt>{{ t('konten.ausgaben', { anzahl: eine.anzahlAusgaben }) }}</dt>
+            <dd>{{ summe(eine.ausgaben, eine.waehrung) }}</dd>
+          </div>
+        }
+        @if (eine.anzahlEinnahmen) {
+          <div class="haushalt">
+            <dt>{{ t('konten.einnahmen', { anzahl: eine.anzahlEinnahmen }) }}</dt>
+            <dd>{{ summe(eine.einnahmen, eine.waehrung) }}</dd>
+          </div>
+        }
+      </dl>
+    }
+    @if (wert.von && wert.bis) {
+      <p class="neben">
+        {{
+          t('konten.reichweite', {
+            von: texte.kalendertag(wert.von),
+            bis: texte.kalendertag(wert.bis),
+          })
+        }}
+      </p>
+    }
+
+    @if (wert.buchungen.length) {
+      <ul>
+        @for (buchung of wert.buchungen; track buchung.vorgang) {
+          <li class="buchung">
+            <span class="text">
+              <span class="neben">{{ texte.kalendertag(buchung.tag) }}</span>
+              @if (buchung.name) {
+                <bdi class="name">{{ buchung.name }}</bdi>
+              }
+              @if (buchung.zweck) {
+                <bdi class="neben">{{ buchung.zweck }}</bdi>
+              }
+            </span>
+            <strong class="kosten">{{ betrag(buchung) }}</strong>
+          </li>
+        }
+      </ul>
+    }
+
+    <section>
+      <h2>{{ t('konten.exporte') }}</h2>
+      @if (wert.exporte.length) {
+        <ul>
+          @for (export of wert.exporte; track export.dokument.nummer) {
+            <li>
+              <a [routerLink]="['/dokumente', export.dokument.nummer]">
+                <span class="text">
+                  <bdi class="name">{{ export.dokument.titel }}</bdi>
+                  <span class="neben">
+                    @if (export.zustand === 'ZUORDNUNG_FEHLT') {
+                      {{ t('konten.export.wartet') }}
+                    } @else if (export.von && export.bis) {
+                      {{
+                        t('konten.export.stand', {
+                          anzahl: export.anzahl,
+                          von: texte.kalendertag(export.von),
+                          bis: texte.kalendertag(export.bis),
+                        })
+                      }}
+                    } @else {
+                      {{ t('konten.export.leer') }}
+                    }
+                  </span>
+                </span>
+              </a>
+            </li>
+          }
+        </ul>
+      } @else if (wer() !== alle) {
+        <button type="button" app-knopf (click)="waehle({ wer: alle })">
+          {{ t('konten.alleZeigen') }}
+        </button>
+      }
+      <p>{{ t('konten.woher') }}</p>
+      <p class="wege">
+        <a routerLink="/eingang">{{ t('bereich.eingang') }}</a>
+        <a routerLink="/quellen">{{ t('bereich.quellen') }}</a>
+      </p>
+    </section>
+  }
+</app-seite>

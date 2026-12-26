@@ -83,6 +83,9 @@ class VerlaufTest {
             "PUT /api/regeln/{id}/aktiv",
             "POST /api/papierregeln/{id}/entfernung",
             "POST /api/dokumente/{nummer}/beschraenkung/vorschau",
+            "POST /api/dokumente/{nummer}/kontoexport/vorschau",
+            // Gilt für alle Exporte einer Bank.
+            "PUT /api/dokumente/{nummer}/kontoexport/spalten",
             "POST /api/ordner/{id}/beschraenkung/vorschau",
             // Was für einen Ordner gilt, steht am Dokument, siehe BeschraenkungenTest.
             "PUT /api/ordner/{id}/beschraenkung",
@@ -399,6 +402,20 @@ class VerlaufTest {
                     put("/api/dokumente/" + daten.nummer(dokument) + "/zahlung"),
                     Map.of("empfaenger", "Blumenladen", "iban", "DE02120300000000202051", "betrag", 89.5));
         });
+        beispiele.put("PUT /api/dokumente/{nummer}/buchungen/{vorgang}", () -> {
+            UUID dokument = dokument();
+            return new Beispiel(
+                    dokument,
+                    put("/api/dokumente/" + daten.nummer(dokument) + "/buchungen/" + kontoexport()),
+                    Map.of("passt", true));
+        });
+        beispiele.put("PUT /api/dokumente/{nummer}/kontoexport", () -> {
+            UUID dokument = kontoexport();
+            return new Beispiel(
+                    dokument,
+                    put("/api/dokumente/" + daten.nummer(dokument) + "/kontoexport"),
+                    Map.of("kontoexport", false));
+        });
         Set<String> bekannt = new TreeSet<>(beispiele.keySet());
         bekannt.addAll(KEIN_DOKUMENT);
         bekannt.addAll(RechteTest.OHNE_DOKUMENTE);
@@ -685,6 +702,19 @@ class VerlaufTest {
     private Fund fakt(UUID dokument) {
         return fakten.fund(
                 erika, fakten.zuDokument(erika, daten.nummer(dokument)).getFirst());
+    }
+
+    /** @return zugleich der Vorgang der einzigen Buchung darin */
+    private UUID kontoexport() {
+        UUID dokument = dokument();
+        daten.aendere("""
+                insert into kontoexport (dokument_id, art, konto, kopf, zeilen) values (?, 'camt', '', '', '[]')
+                """, dokument);
+        daten.aendere("""
+                insert into buchung (dokument_id, nr, vorgang, konto, tag, betrag, waehrung, name, iban, zweck, referenz)
+                values (?, 1, ?, '', '2026-11-01', -1, 'EUR', '', '', '', '')
+                """, dokument, dokument);
+        return dokument;
     }
 
     /** Mit einem Kündigungstag. */
