@@ -1,0 +1,36 @@
+# Was ist Wühlmaus?
+
+Wühlmaus liest deine Briefe, Rechnungen, Verträge und Bescheide ein, sortiert sie in Ordner und beantwortet Fragen dazu im Chat. Es läuft in Docker im eigenen Heimnetz, zum Beispiel auf einer NAS, und du bedienst es im Browser.
+
+Eine Frage und die Antwort könnten so aussehen (erfundenes Beispiel):
+
+> **Du:** Wie lautet meine Steuernummer?
+>
+> **Wühlmaus:** 12/345/67890
+>
+> Einkommensteuerbescheid 2025, Finanzamt Musterstadt\
+> Datei: Archiv / Alex / Steuern / 2026\
+> Original: Arbeitszimmer, Schrank links, Fach 2, Ordner „Steuern 2026“
+
+Du bekommst also dreierlei: die Information selbst, das Dokument zum Öffnen und den Platz, an dem das Papier liegt.
+
+::: warning Nur für das Heimnetz
+Wühlmaus wird für den Betrieb im eigenen Heimnetz entwickelt, nicht für das öffentliche Internet. Mach es nicht von außen erreichbar, weder über eine Portfreigabe noch auf einem öffentlichen Server.
+:::
+
+## Was Wühlmaus übernimmt
+
+- **Einlesen:** Dokumente kommen vom Handy, vom PC, aus überwachten Ordnern, E-Mail-Postfächern und Cloud-Speichern. [Dokumente hinzufügen](/benutzung/hinzufuegen)
+- **Einordnen:** Der Inhalt bestimmt den Ordner. Du kannst jede Einordnung sieben Tage lang prüfen, musst es aber nicht. [Eingang und Einordnung](/benutzung/eingang)
+- **Antworten:** Fragen, Aufträge und fast alle Funktionen laufen über den Chat. [Assistent](/benutzung/assistent)
+- **Mitdenken:** Wühlmaus erkennt Fristen, Verträge und Rechnungen, füllt Formulare vor und stellt eine Notfallmappe zusammen. [Überblick im Alltag](/benutzung/alltag)
+
+## Was Wühlmaus nicht tut
+
+- Es verschickt nichts ohne deine Bestätigung und überweist kein Geld.
+- Es bringt kein großes Sprachmodell mit. Du verbindest ein vorhandenes; ohne dieses arbeitet ein kleines eingebautes Modell mit einfacheren Antworten.
+- Es ruft keine Kundenportale von Banken oder Versicherungen ab. Von dort lädst du Dokumente selbst herunter.
+
+## So liest du dieses Wiki
+
+Oben auf jeder Seite steht, ob sie etwas Geplantes oder schon Gebautes beschreibt. Den Gesamtstand zeigt [Stand des Projekts](/hintergrund/stand).
