@@ -13,17 +13,18 @@ const WEITERE = [
   { beschriftung: 'Ich beziehe Leistungen:', art: '/FT /Btn' },
   { beschriftung: 'Familienstand:', art: '/FT /Ch /Ff 131072 /Opt [(ledig) (verheiratet)]' },
 ];
+const UNTERSCHRIFT = { beschriftung: 'Unterschrift:', art: '/FT /Sig' };
 const ALLE = [...FELDER.map((beschriftung) => ({ beschriftung, art: TEXTFELD })), ...WEITERE];
 
 /** Ein erfundenes Formular mit Feldern, je Zeile eines. Die Kennung macht es zu einer neuen Datei. */
-function formular(kennung: string) {
-  const zeilen = [`Antrag ${kennung}`, ...ALLE.map(({ beschriftung }) => beschriftung)];
+function formular(kennung: string, felder = ALLE) {
+  const zeilen = [`Antrag ${kennung}`, ...felder.map(({ beschriftung }) => beschriftung)];
   const inhalt = zeilen
     .map((zeile, i) => `BT /F1 11 Tf 50 ${780 - 40 * i} Td (${zeile}) Tj ET`)
     .join('\n');
   return pdf(
     inhalt,
-    ALLE.map(({ art }, i) => {
+    felder.map(({ art }, i) => {
       const unten = 735 - 40 * i;
       const rechts = art.includes('Btn') ? 200 : 500;
       return `<< /Type /Annot /Subtype /Widget ${art} /F 4 /T (Text${i}) /P 3 0 R /Rect [${rechts - (rechts > 200 ? 330 : 16)} ${unten} ${rechts} ${unten + 16}] >>`;
@@ -376,4 +377,98 @@ test('ohne erkennbare Linien steht gleich die Liste zum Abschreiben da', async (
   await page.getByRole('button', { name: 'Anschrift auf das Blatt setzen' }).click();
   await page.getByRole('button', { name: 'Hier hinsetzen' }).click();
   await expect(page.getByText('Anschrift ist verschoben.')).toBeVisible();
+});
+
+test('eine hinterlegte Unterschrift lässt sich einsetzen, entfernen und ablegen', async ({ page }, {
+  project,
+}) => {
+  test.setTimeout(120_000);
+  await page.goto('/einstellungen/unterschrift');
+  const speichern = page.getByRole('button', { name: 'Speichern' });
+  const hinterlegte = page.getByRole('img', { name: 'Deine hinterlegte Unterschrift' });
+  const breite = () =>
+    hinterlegte.evaluate((bild: HTMLImageElement) => (bild.complete ? bild.naturalWidth : 0));
+
+  await expect(speichern).toBeDisabled();
+  const flaeche = page.getByRole('img', { name: 'Feld zum Unterschreiben' });
+  await flaeche.scrollIntoViewIfNeeded();
+  const { x, y, width, height } = (await flaeche.boundingBox())!;
+  await page.mouse.move(x + width * 0.2, y + height * 0.6);
+  await page.mouse.down();
+  for (let i = 1; i <= 24; i++) {
+    const hoehe = 0.6 + 0.2 * Math.sin(i * 1.3);
+    await page.mouse.move(x + width * (0.2 + i * 0.025), y + height * hoehe);
+  }
+  await page.mouse.up();
+  await passtInDieBreite(page);
+  await speichern.click();
+  await expect(page.getByText('Deine Unterschrift ist hinterlegt.')).toBeFocused();
+  await expect.poll(breite).toBeGreaterThan(200);
+  await passtInDieBreite(page);
+
+  // Statt gezeichnet auch als Foto: dunkle Schrift auf grauem Papier
+  const foto = await page.evaluate(() => {
+    const blatt = document.createElement('canvas');
+    [blatt.width, blatt.height] = [600, 300];
+    const stift = blatt.getContext('2d')!;
+    stift.fillStyle = '#d8d4cc';
+    stift.fillRect(0, 0, 600, 300);
+    stift.lineWidth = 5;
+    stift.strokeStyle = '#1b2a6b';
+    stift.beginPath();
+    stift.moveTo(150, 180);
+    stift.bezierCurveTo(230, 40, 260, 280, 450, 120);
+    stift.stroke();
+    return blatt.toDataURL('image/jpeg', 0.9).split(',')[1]!;
+  });
+  await page.getByRole('button', { name: 'Bild hochladen' }).click();
+  await page
+    .locator('main input[type=file]')
+    .setInputFiles([
+      { name: 'foto.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(foto, 'base64') },
+    ]);
+  await expect(page.getByRole('img', { name: 'So sieht deine Unterschrift' })).toBeVisible();
+  await passtInDieBreite(page);
+  await speichern.click();
+  await expect(page.getByText('Deine Unterschrift ist hinterlegt.')).toBeFocused();
+  await expect.poll(breite).toBeGreaterThan(250);
+  expect(await breite()).toBeLessThan(350);
+
+  const kennung = `Unterschrift${project.name}${Date.now()}`;
+  await page.goto('/eingang');
+  await ladeHoch(page, kennung, formular(kennung, [...ALLE, UNTERSCHRIFT]));
+  await oeffneDokument(page, kennung);
+  await page.getByRole('link', { name: 'Prüfen und fertigstellen' }).click();
+  const feld = page
+    .locator('app-formular-feld')
+    .filter({ has: page.getByText('Unterschrift', { exact: true }) });
+  const entwurf = page.getByRole('img', { name: 'Ausgefüllt, Seite 1' });
+  const einsetzen = feld.getByRole('button', { name: 'Meine Unterschrift einsetzen' });
+  await expect(entwurf).toBeVisible();
+  const leer = await entwurf.getAttribute('src');
+  await einsetzen.click();
+  await expect(feld).toContainText('Deine Unterschrift ist eingesetzt.');
+  await expect(entwurf).not.toHaveAttribute('src', leer!);
+  await passtInDieBreite(page);
+  await feld.getByRole('button', { name: 'Unterschrift entfernen' }).click();
+  await expect(feld).toContainText('Deine Unterschrift ist entfernt.');
+
+  // Statt im Feld an einer selbst gewählten Stelle
+  await page.getByRole('button', { name: 'Unterschrift setzen' }).click();
+  await entwurf.click({ position: { x: 60, y: 200 } });
+  await page.getByRole('button', { name: 'Unterschrift größer' }).click();
+  await passtInDieBreite(page);
+  await page.getByRole('button', { name: 'Hier hinsetzen' }).click();
+  await expect(page.getByText('Deine Unterschrift ist eingesetzt.').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Ablegen und als erledigt markieren' }).click();
+  await expect(page.locator('app-fassungsliste li')).toHaveCount(2);
+  await expect(page.locator('app-fassungsliste')).toContainText('nur für dich zu sehen');
+  await passtInDieBreite(page);
+
+  await page.goto('/einstellungen/unterschrift');
+  await expect(page.locator('main li').first()).toContainText('abgelegt');
+  await passtInDieBreite(page);
+  await page.getByRole('button', { name: 'Unterschrift löschen' }).click();
+  await page.getByRole('button', { name: 'Unterschrift löschen' }).click();
+  await expect(hinterlegte).toHaveCount(0);
 });

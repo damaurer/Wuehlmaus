@@ -15,7 +15,7 @@ import { Formular } from '../bausteine/formular';
 import { Knopf } from '../bausteine/knopf';
 import { type SymbolName, Symbolbild } from '../bausteine/symbol';
 import { Texte } from '../sprache/texte';
-import { type Lage, breiter, verschiebe } from './formular-lage';
+import { type Lage, breiter, groesser, verschiebe } from './formular-lage';
 
 /** So weit rückt der Rahmen je Druck auf einen Pfeil, in Zehntausendsteln der Seite. */
 const SCHRITT = 50;
@@ -33,7 +33,13 @@ const RICHTUNGEN: readonly { symbol: SymbolName; name: Schluessel; x: number; y:
   imports: [Eingabe, Formular, Knopf, Symbolbild],
   template: `
     <p #anleitung tabindex="-1">
-      {{ name() ? t('formular.schieben', { feld: name()! }) : t('formular.schieben.eigenes') }}
+      {{
+        unterschrift()
+          ? t('formular.schieben.unterschrift')
+          : name()
+            ? t('formular.schieben', { feld: name()! })
+            : t('formular.schieben.eigenes')
+      }}
     </p>
     <div class="knoepfe" role="group" [attr.aria-label]="t('formular.schieben.genau')">
       @for (eine of richtungen; track eine.symbol) {
@@ -47,15 +53,15 @@ const RICHTUNGEN: readonly { symbol: SymbolName; name: Schluessel; x: number; y:
           <app-symbol [name]="eine.symbol" />
         </button>
       }
-      <button type="button" app-knopf (click)="lage.set(breiter(lage(), -weite))">
-        {{ t('formular.schieben.schmaler') }}
+      <button type="button" app-knopf (click)="aendereGroesse(-weite)">
+        {{ t(unterschrift() ? 'formular.schieben.kleiner' : 'formular.schieben.schmaler') }}
       </button>
-      <button type="button" app-knopf (click)="lage.set(breiter(lage(), weite))">
-        {{ t('formular.schieben.breiter') }}
+      <button type="button" app-knopf (click)="aendereGroesse(weite)">
+        {{ t(unterschrift() ? 'formular.schieben.groesser' : 'formular.schieben.breiter') }}
       </button>
     </div>
     <form [app-formular]="speichere()">
-      @if (!name()) {
+      @if (!name() && !unterschrift()) {
         <app-eingabe feld="wert" [titel]="t('formular.eigenes')" [hoechstens]="2000" />
       }
       <button app-knopf art="haupt">{{ t('formular.schieben.fertig') }}</button>
@@ -87,6 +93,8 @@ export class FormularSchieber {
 
   /** Fehlt bei neuem Text. */
   readonly name = input<string>();
+  /** Die eigene Unterschrift dort, wo die Datei kein Feld dafür hat. */
+  readonly unterschrift = input(false);
   readonly lage = model.required<Lage>();
   /** Für `app-formular`, das Fehler selbst zeigt. */
   readonly speichere = input.required<(werte: Record<string, string>) => Promise<void>>();
@@ -95,8 +103,11 @@ export class FormularSchieber {
   protected readonly richtungen = RICHTUNGEN;
   protected readonly weite = 4 * SCHRITT;
   protected readonly verschiebe = verschiebe;
-  protected readonly breiter = breiter;
   private readonly anleitung = viewChild.required<ElementRef<HTMLElement>>('anleitung');
+
+  protected aendereGroesse(um: number) {
+    this.lage.update((lage) => (this.unterschrift() ? groesser(lage, um) : breiter(lage, um)));
+  }
 
   constructor() {
     // Der Knopf, mit dem es anfing, ist am Handy weit weg vom Blatt.

@@ -319,7 +319,7 @@
     },
     "/api/dokumente/{nummer}" : {
       "delete" : {
-        "operationId" : "loesche_2",
+        "operationId" : "loesche_3",
         "parameters" : [ {
           "in" : "path",
           "name" : "nummer",
@@ -1019,7 +1019,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/Feldstelle"
+                "$ref" : "#/components/schemas/Feldergaenzung"
               }
             }
           },
@@ -1144,7 +1144,7 @@
     },
     "/api/dokumente/{nummer}/formular/seiten/{nr}/bild" : {
       "get" : {
-        "operationId" : "bild_1",
+        "operationId" : "bild_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "nummer",
@@ -1484,7 +1484,7 @@
     },
     "/api/dokumente/{nummer}/seiten/{nr}/bild" : {
       "get" : {
-        "operationId" : "bild",
+        "operationId" : "bild_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "nummer",
@@ -2267,7 +2267,7 @@
     },
     "/api/gespraeche/{id}" : {
       "delete" : {
-        "operationId" : "loesche_1",
+        "operationId" : "loesche_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -2285,7 +2285,7 @@
         "tags" : [ "gespraeche-controller" ]
       },
       "get" : {
-        "operationId" : "lies_1",
+        "operationId" : "lies_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -2466,7 +2466,7 @@
     },
     "/api/gruppen/{id}" : {
       "delete" : {
-        "operationId" : "loesche",
+        "operationId" : "loesche_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -4038,7 +4038,7 @@
     },
     "/api/stammdaten" : {
       "get" : {
-        "operationId" : "lies",
+        "operationId" : "lies_1",
         "responses" : {
           "200" : {
             "content" : {
@@ -4502,6 +4502,71 @@
           }
         },
         "tags" : [ "umsortierung-controller" ]
+      }
+    },
+    "/api/unterschrift" : {
+      "delete" : {
+        "operationId" : "loesche",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "unterschrift-controller" ]
+      },
+      "get" : {
+        "operationId" : "lies",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MeineUnterschrift"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "unterschrift-controller" ]
+      },
+      "put" : {
+        "operationId" : "hinterlege",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NeueUnterschrift"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "unterschrift-controller" ]
+      }
+    },
+    "/api/unterschrift/bild" : {
+      "get" : {
+        "operationId" : "bild",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "image/png" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "unterschrift-controller" ]
       }
     },
     "/api/verantwortliche" : {
@@ -6439,9 +6504,12 @@
           },
           "person" : {
             "type" : "string"
+          },
+          "unterschrieben" : {
+            "type" : "boolean"
           }
         },
-        "required" : [ "am", "groesse", "id", "loeschbar", "name" ]
+        "required" : [ "am", "groesse", "id", "loeschbar", "name", "unterschrieben" ]
       },
       "Feld" : {
         "type" : "object",
@@ -6531,6 +6599,26 @@
         },
         "required" : [ "andere", "art", "beschriftung", "eigenes", "geaendert", "mehrzeilig", "nr", "optionen", "seite", "verschoben" ]
       },
+      "Feldergaenzung" : {
+        "type" : "object",
+        "properties" : {
+          "lage" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
+          "seite" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "unterschrift" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "lage", "seite", "unterschrift" ]
+      },
       "Feldstelle" : {
         "type" : "object",
         "properties" : {
@@ -6613,17 +6701,24 @@
           "ohneFelder" : {
             "type" : "boolean"
           },
+          "originalVerlangt" : {
+            "type" : "boolean"
+          },
           "stand" : {
             "type" : "string"
           },
           "unsicher" : {
             "type" : "boolean"
           },
+          "unterschrift" : {
+            "type" : "string",
+            "enum" : [ "KEINE", "UNLESBAR", "BEREIT" ]
+          },
           "unvollstaendig" : {
             "type" : "boolean"
           }
         },
-        "required" : [ "betroffene", "fassungen", "felder", "fuerMich", "lage", "llmFehlt", "ohneFelder", "stand", "unsicher", "unvollstaendig" ]
+        "required" : [ "betroffene", "fassungen", "felder", "fuerMich", "lage", "llmFehlt", "ohneFelder", "originalVerlangt", "stand", "unsicher", "unterschrift", "unvollstaendig" ]
       },
       "Formularwert" : {
         "type" : "object",
@@ -6639,7 +6734,7 @@
           },
           "quelle" : {
             "type" : "string",
-            "enum" : [ "KONTO", "ANGABE", "DOKUMENT", "ORIGINAL", "SELBST" ]
+            "enum" : [ "KONTO", "ANGABE", "DOKUMENT", "ORIGINAL", "SELBST", "UNTERSCHRIFT" ]
           },
           "wert" : {
             "type" : "string"
@@ -7490,6 +7585,21 @@
         },
         "required" : [ "angaben", "vorschlaege" ]
       },
+      "MeineUnterschrift" : {
+        "type" : "object",
+        "properties" : {
+          "stand" : {
+            "$ref" : "#/components/schemas/Unterschriftsstand"
+          },
+          "verwendungen" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Verwendung"
+            }
+          }
+        },
+        "required" : [ "stand", "verwendungen" ]
+      },
       "Mitglied" : {
         "type" : "object",
         "properties" : {
@@ -7731,6 +7841,16 @@
           }
         },
         "required" : [ "art", "besitz", "name" ]
+      },
+      "NeueUnterschrift" : {
+        "type" : "object",
+        "properties" : {
+          "bild" : {
+            "type" : "string",
+            "format" : "byte"
+          }
+        },
+        "required" : [ "bild" ]
       },
       "NeuerOrt" : {
         "type" : "object",
@@ -9118,6 +9238,20 @@
         },
         "required" : [ "name", "pfad" ]
       },
+      "Unterschriftsstand" : {
+        "type" : "object",
+        "properties" : {
+          "lage" : {
+            "type" : "string",
+            "enum" : [ "KEINE", "UNLESBAR", "BEREIT" ]
+          },
+          "seit" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "lage" ]
+      },
       "Verantwortungsliste" : {
         "type" : "object",
         "properties" : {
@@ -9566,6 +9700,26 @@
         },
         "required" : [ "zuordnung" ]
       },
+      "Verwendung" : {
+        "type" : "object",
+        "properties" : {
+          "am" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "nummer" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "text" : {
+            "$ref" : "#/components/schemas/Text"
+          },
+          "titel" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "am", "text" ]
+      },
       "Vorschau" : {
         "type" : "object",
         "properties" : {
@@ -9698,7 +9852,7 @@
           },
           "quelle" : {
             "type" : "string",
-            "enum" : [ "KONTO", "ANGABE", "DOKUMENT", "ORIGINAL", "SELBST" ]
+            "enum" : [ "KONTO", "ANGABE", "DOKUMENT", "ORIGINAL", "SELBST", "UNTERSCHRIFT" ]
           },
           "seit" : {
             "type" : "string",

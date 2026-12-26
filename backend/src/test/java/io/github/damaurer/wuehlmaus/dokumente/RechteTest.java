@@ -82,6 +82,11 @@ class RechteTest {
             "POST /api/stammdaten",
             "POST /api/stammdaten/vorschlaege",
             "DELETE /api/stammdaten/{id}",
+            // Nur die eigene. Dass auch der Verwalter keine andere bekommt, zeigt FormulareTest.
+            "GET /api/unterschrift",
+            "GET /api/unterschrift/bild",
+            "PUT /api/unterschrift",
+            "DELETE /api/unterschrift",
             // Gilt für alle und hängt an keinem Dokument.
             "GET /api/bundesland",
             "PUT /api/bundesland",
@@ -490,7 +495,7 @@ class RechteTest {
                             "POST /api/dokumente/{nummer}/formular/felder",
                             List.of(geheim -> post("/api/dokumente/" + geheim.nummer() + "/formular/felder")
                                     .contentType(MediaType.APPLICATION_JSON)
-                                    .content("{\"seite\": 1, \"lage\": [0, 0, 1000, 1000]}")
+                                    .content("{\"seite\": 1, \"lage\": [0, 0, 1000, 1000], \"unterschrift\": false}")
                                     .with(csrf()))),
                     Map.entry(
                             "GET /api/dokumente/{nummer}/formular/seiten/{nr}/bild",

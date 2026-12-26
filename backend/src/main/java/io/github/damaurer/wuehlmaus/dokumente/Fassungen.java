@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -21,7 +22,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Ausgefüllte Fassungen von Formularen. Sie liegen in der eigenen Ablage im selben Ordner wie das Original, ziehen mit ihm
- * um, und wer das Dokument sieht, sieht auch sie. Gelesen und durchsucht werden sie nicht.
+ * um, und wer das Dokument sieht, sieht auch sie. Nur eine mit Unterschrift sieht allein, wer unterschrieben hat, und sie
+ * liegt nie im offenen Archiv. Gelesen und durchsucht werden sie nicht.
  */
 @Component
 public class Fassungen {
@@ -30,6 +32,7 @@ public class Fassungen {
      * @param name der Datei, ohne die Ordner davor
      * @param person von der sie stammt. Fehlt, wenn es das Konto nicht mehr gibt
      * @param loeschbar nur, wer sie abgelegt hat, kann sie löschen
+     * @param unterschrieben sieht nur, von wem sie stammt
      */
     public record Fassung(
             UUID id,
@@ -37,7 +40,17 @@ public class Fassungen {
             long groesse,
             Instant am,
             @Nullable String person,
-            boolean loeschbar) {}
+            boolean loeschbar,
+            boolean unterschrieben) {}
+
+    /**
+     * @param name den hat sie, bis das Dokument einen Ordner hat
+     * @param mime fehlt, wenn es das Format des Originals ist
+     * @param unterschrieben mit der Unterschrift der Person, die sie ablegt
+     */
+    public record NeueFassung(String name, @Nullable String mime, byte[] inhalt, boolean unterschrieben) {}
+
+    private record Abgelegte(Ablagepfad pfad, Pruefsumme summe, NeueFassung fassung) {}
 
     /** Der Aufrufer schließt den Inhalt. */
     public record Fassungsinhalt(String name, long groesse, InputStream inhalt) {}
@@ -67,7 +80,8 @@ public class Fassungen {
     /** Die neueste zuerst. Ob die Person das Dokument sehen darf, prüft der Zeilenschutz. */
     public List<Fassung> zu(UUID ich, UUID dokument) {
         return jdbc.sql("""
-                        select f.id, f.pfad, f.groesse, f.fassung_am, p.name, f.fassung_von = :ich as eigene
+                        select f.id, f.pfad, f.groesse, f.fassung_am, p.name, f.fassung_von = :ich as eigene,
+                               f.unterschrieben
                           from datei f left join person p on p.id = f.fassung_von
                          where f.dokument_id = :dokument and f.fassung_am is not null
                          order by f.fassung_am desc, f.id
@@ -80,53 +94,74 @@ public class Fassungen {
                         satz.getLong("groesse"),
                         satz.getObject("fassung_am", OffsetDateTime.class).toInstant(),
                         satz.getString("name"),
-                        satz.getBoolean("eigene")))
+                        satz.getBoolean("eigene"),
+                        satz.getBoolean("unterschrieben")))
                 .list();
     }
 
     /**
-     * Legt eine Fassung zum Original.
+     * Legt Fassungen zum Original.
      *
-     * @param name den hat sie, bis das Dokument einen Ordner hat
-     * @param mime fehlt, wenn es das Format des Originals ist
      * @param dazu läuft in derselben Transaktion mit {@code Zugriff.alsDienst}. Wirft es, bleibt nichts zurück
      */
-    public void lege(UUID ich, UUID dokument, String name, @Nullable String mime, byte[] inhalt, Runnable dazu)
+    public void lege(UUID ich, UUID dokument, List<NeueFassung> neue, Runnable dazu)
             throws IOException, InterruptedException {
+        List<Abgelegte> abgelegte = new ArrayList<>();
+        try {
+            for (NeueFassung neu : neue) {
+                abgelegte.add(schreibe(neu));
+            }
+            Zugriff.alsDienst(() -> transaktion.execute(status -> {
+                dazu.run();
+                abgelegte.forEach(eine -> trageEin(ich, dokument, eine));
+                archivierung.veranlasse(dokument);
+                return null;
+            }));
+        } catch (IOException | InterruptedException | RuntimeException e) {
+            Zugriff.alsDienst(() -> {
+                for (Abgelegte eine : abgelegte) {
+                    bewegungen.loesche(eine.pfad());
+                }
+                return null;
+            });
+            throw e;
+        }
+    }
+
+    private Abgelegte schreibe(NeueFassung neu) throws IOException, InterruptedException {
         Path datei = Files.createTempFile("wuehlmaus-fassung", null);
         try {
-            Files.write(datei, inhalt);
+            Files.write(datei, neu.inhalt());
             Pruefsumme summe;
             try (InputStream daten = Files.newInputStream(datei)) {
                 summe = Pruefsumme.uebertrage(daten, OutputStream.nullOutputStream());
             }
-            Ablagepfad pfad = lege(name, datei, summe);
-            try {
-                Zugriff.alsDienst(() -> transaktion.execute(status -> {
-                    dazu.run();
-                    jdbc.sql("""
-                                    insert into datei (dokument_id, ablage_id, pfad, sha256, groesse, geaendert_am, mime,
-                                                       fassung_am, fassung_von)
-                                    select ?, a.id, ?, decode(?, 'hex'), ?, now(), coalesce(?::text, (
-                                             select f.mime from datei f where f.dokument_id = ? and f.fassung_am is null
-                                              order by f.id limit 1), 'application/octet-stream'), now(), ?
-                                      from ablage a
-                                    """)
-                            .params(dokument, pfad.wert(), summe.sha256(), inhalt.length, mime, dokument, ich)
-                            .update();
-                    archivierung.veranlasse(dokument);
-                    return null;
-                }));
-            } catch (RuntimeException e) {
-                Zugriff.alsDienst(() -> {
-                    bewegungen.loesche(pfad);
-                    return null;
-                });
-                throw e;
-            }
+            return new Abgelegte(lege(neu.name(), datei, summe), summe, neu);
         } finally {
             Files.deleteIfExists(datei);
         }
+    }
+
+    private void trageEin(UUID ich, UUID dokument, Abgelegte eine) {
+        NeueFassung neu = eine.fassung();
+        jdbc.sql("""
+                        insert into datei (dokument_id, ablage_id, pfad, sha256, groesse, geaendert_am, mime,
+                                           fassung_am, fassung_von, unterschrieben)
+                        select ?, a.id, ?, decode(?, 'hex'), ?, now(), coalesce(?::text, (
+                                 select f.mime from datei f where f.dokument_id = ? and f.fassung_am is null
+                                  order by f.id limit 1), 'application/octet-stream'), now(), ?, ?
+                          from ablage a
+                        """)
+                .params(
+                        dokument,
+                        eine.pfad().wert(),
+                        eine.summe().sha256(),
+                        neu.inhalt().length,
+                        neu.mime(),
+                        dokument,
+                        ich,
+                        neu.unterschrieben())
+                .update();
     }
 
     private Ablagepfad lege(String name, Path datei, Pruefsumme summe) throws IOException, InterruptedException {

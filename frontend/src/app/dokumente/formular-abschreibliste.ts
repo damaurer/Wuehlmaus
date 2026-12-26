@@ -89,13 +89,15 @@ export class FormularAbschreibliste {
   readonly felder = input.required<readonly Feld[]>();
 
   protected readonly name = (feld: Feld) => feldname(feld, this.t);
-  /** Was schon auf dem Papier steht, muss niemand abschreiben. */
+  /** Was schon auf dem Papier steht, muss niemand abschreiben. Unterschreiben bleibt mit dem Stift immer zu tun. */
   protected readonly volle = computed(() =>
-    this.felder().filter(({ wert }) => wert && wert.quelle !== 'ORIGINAL'),
+    this.felder().filter(
+      ({ art, wert }) => wert && wert.quelle !== 'ORIGINAL' && art !== 'UNTERSCHRIFT',
+    ),
   );
   protected readonly offene = computed(() =>
     this.felder()
-      .filter(({ wert }) => !wert)
+      .filter(({ art, wert }) => !wert || art === 'UNTERSCHRIFT')
       .map(this.name),
   );
 }

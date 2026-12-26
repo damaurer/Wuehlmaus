@@ -1480,12 +1480,13 @@ Hat ein Dokument Felder zum Ausfüllen, trägt die Wühlmaus darin ein, was sie 
 5. **Speichern:** `Formulardateien.fuelle` schreibt die Werte in eine Kopie. Sie bleibt bearbeitbar. `Formulardateien.zeige` macht daraus Bilder der Seiten, auch zum Drucken. Zu Word-Dateien gibt es keine.
 6. **Fertigstellen:** `Formularerledigung` merkt sich in `formular_erledigt`, dass jemand fertig ist. Auf Wunsch legt `Fassungen` in `dokumente` die Kopie zum Original.
 
-- **Lieber leer als falsch:** Kästchen, Auswahllisten, Unterschrift, „Ort, Datum“, Kontoinhaber, alte und neue Anschrift und alles Unbekannte lässt die App leer. Die Ansicht nennt zu jedem Feld den Grund (`Leergrund`). Was im Original schon eingetragen ist, bleibt stehen.
+- **Lieber leer als falsch:** Kästchen, Auswahllisten, „Ort, Datum“, Kontoinhaber, alte und neue Anschrift und alles Unbekannte lässt die App leer. Die Ansicht nennt zu jedem Feld den Grund (`Leergrund`). Was im Original schon eingetragen ist, bleibt stehen.
 - **Kein Wert ohne Herkunft:** Werte kommen nie vom LLM, sondern wörtlich aus dem Namen des Kontos, aus [Meine Angaben](#meine-angaben) oder aus einem Dokument. Welcher gilt, entscheidet [`AktuelleAngaben`](#welcher-wert-gilt). Kunden- und Vertragsnummern gelten nur, wenn sie aus einem Dokument desselben Absenders stammen und es dort genau eine gibt.
 - **Eigene Einträge gehen immer vor.** Die App ändert `formulareintrag` nie von sich aus, auch nicht nach erneutem Lesen oder mit einer neueren Angabe. Ein leerer Eintrag heißt, dass das Feld leer bleiben soll. Erst wenn die Person ihren Eintrag verwirft, gilt wieder der Vorschlag. Andere sehen ihn nicht, auch nicht im Verlauf.
 - **Nummern der Felder** dürfen sich für dieselbe Datei nicht ändern, sonst stünden eigene Einträge im falschen Feld. Wer das Lesen ändert, darf also weder die Reihenfolge ändern noch andere Felder auslassen als bisher.
 - **Erledigt** gilt für alle, die das Dokument sehen, und lässt sich im Verlauf zurücknehmen. Danach ändert sich an den Feldern nichts, bis jemand das Formular wieder öffnet. Mit einer neuen Datei ist es wieder offen. Die Frist bleibt davon unberührt.
 - **Fassungen** liegen als „… ausgefüllt“ im selben Ordner wie das Original und ziehen mit ihm um. In `datei` haben sie `fassung_am`. Wer das Original sieht, sieht auch sie, das sagt die Seite vor dem Ablegen. Löschen kann sie nur, wer sie abgelegt hat. Die App liest und durchsucht sie nicht. Abfragen, die das Original suchen, müssen sie mit `fassung_am is null` ausschließen.
+- **Unterschreiben** kann die App nur mit der eigenen hinterlegten Unterschrift, siehe [Unterschrift](#unterschrift).
 - **Offene Formulare** (`OffeneFormulare`) stehen in den [Neuigkeiten](#neuigkeiten) und im [Überblick](#überblick). Vordrucke aus dem Altbestand zählen nur mit einer Frist.
 - **Im Chat** trägt „Trag die neue IBAN ein“ (`FormularAendern`) etwas in ein Formular ein, nach einer Bestätigungskarte. „Meine Angaben“ ändern sich dabei nicht.
 - **Gelb in der Kopie** sind Werte, die von einem Bild abgelesen und noch ungeprüft sind oder zu denen es einen Hinweis gibt. Nach dem Bestätigen ist nur noch gelb, wozu es einen Hinweis gibt.
@@ -1495,18 +1496,18 @@ Hat ein Dokument Felder zum Ausfüllen, trägt die Wühlmaus darin ein, was sie 
 - **Ohne LLM** wartet die Zuordnung. Das Ersatzmodell springt nicht ein.
 - **Neue Beschriftung:** ein Muster in `Feldpruefung` ergänzen und ein Beispiel in `FeldpruefungTest`. Danach [messen](#formulare-messen).
 
-| Adresse unter `/api`                                        | Zweck                                                                       |
-| ----------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `GET /formulare`                                            | Offene Formulare, das dringendste zuerst                                    |
-| `GET /dokumente/{nummer}/formular`                          | Lage, Frist, alle Felder mit Wert, Herkunft oder Grund, abgelegte Fassungen |
-| `PUT /dokumente/{nummer}/formular`                          | Erledigt oder wieder offen, auf Wunsch mit abgelegter Fassung               |
-| `PUT /dokumente/{nummer}/formular/felder/{nr}`              | Ein Feld ändern. Ohne `wert` gilt wieder der Vorschlag                      |
-| `PUT /dokumente/{nummer}/formular/felder/{nr}/lage`         | Ein Feld verschieben, nur ohne Felder in der Datei                          |
-| `DELETE /dokumente/{nummer}/formular/felder/{nr}/lage`      | Zurück an den alten Platz. Eigener Text verschwindet                        |
-| `POST /dokumente/{nummer}/formular/felder`                  | Platz für eigenen Text, nur ohne Felder in der Datei                        |
-| `GET /dokumente/{nummer}/formular/datei`                    | Die gefüllte Kopie zum Speichern                                            |
-| `GET /dokumente/{nummer}/formular/seiten/{nr}/bild`         | Eine Seite davon als Bild, mit `druck` ohne Gelb                            |
-| `GET`, `DELETE /dokumente/{nummer}/formular/fassungen/{id}` | Eine abgelegte Fassung holen oder löschen                                   |
+| Adresse unter `/api`                                        | Zweck                                                                                  |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `GET /formulare`                                            | Offene Formulare, das dringendste zuerst                                               |
+| `GET /dokumente/{nummer}/formular`                          | Lage, Frist, alle Felder mit Wert, Herkunft oder Grund, abgelegte Fassungen            |
+| `PUT /dokumente/{nummer}/formular`                          | Erledigt oder wieder offen, auf Wunsch mit abgelegter Fassung                          |
+| `PUT /dokumente/{nummer}/formular/felder/{nr}`              | Ein Feld ändern. Ohne `wert` gilt wieder der Vorschlag                                 |
+| `PUT /dokumente/{nummer}/formular/felder/{nr}/lage`         | Ein Feld verschieben, nur ohne Felder in der Datei oder die frei gesetzte Unterschrift |
+| `DELETE /dokumente/{nummer}/formular/felder/{nr}/lage`      | Zurück an den alten Platz. Eigener Text verschwindet                                   |
+| `POST /dokumente/{nummer}/formular/felder`                  | Platz für eigenen Text, nur ohne Felder in der Datei, oder für die Unterschrift        |
+| `GET /dokumente/{nummer}/formular/datei`                    | Die gefüllte Kopie zum Speichern                                                       |
+| `GET /dokumente/{nummer}/formular/seiten/{nr}/bild`         | Eine Seite davon als Bild, mit `druck` ohne Gelb                                       |
+| `GET`, `DELETE /dokumente/{nummer}/formular/fassungen/{id}` | Eine abgelegte Fassung holen oder löschen                                              |
 
 ### Formulare ohne Felder
 
@@ -1525,6 +1526,27 @@ Auf Scans, Fotos und PDF, deren Datei keine Felder kennt, erkennt `Papierformula
 - **Grenzen:** Reihen für einzelne Zeichen, die nur kleine Striche statt Kästchen haben, gelten als eine Linie. Blasse gepunktete Linien gehen auf schlechten Scans verloren.
 
 `PapierformularTest` prüft das mit drei erfundenen Vordrucken aus `Testpapier`, je als PDF, guter Scan, schlechter Scan und Foto. Dieselben Vordrucke dienten beim Bauen, mit echten Formularen ist noch nichts gemessen. Von den 100 Testdokumenten hält die App keines für ein Formular.
+
+### Unterschrift
+
+Unter „Meine Unterschrift“ (`/einstellungen/unterschrift`) zeichnet eine Person ihre Unterschrift oder lädt ein Foto davon hoch. Die App setzt sie in Formulare ein, die sich an diese Person richten.
+
+- **Gespeichert** ist sie als PNG, verschlüsselt wie [Zugangsdaten](#zugangsdaten). `unterschrift` sagt nur, zu wem welcher Eintrag gehört. Ohne Hauptschlüssel ist sie nicht lesbar, das sagt die Seite dann.
+- **Das Bild** stellt der Browser frei (`unterschrift-bild.ts`). Das ganze Foto bleibt auf dem Gerät. `Unterschriftsbild` prüft es im Backend, schneidet es zu und schreibt es neu, damit nichts anderes mitkommt.
+- **Nur für die Person selbst:** `/api/unterschrift` kennt nur die eigene. Für die anderer Personen gibt es keine Adresse, auch nicht für den Verwalter. Wer Datenbank und Hauptschlüssel selbst verwaltet, kommt an beides.
+- **Von selbst eingesetzt** wird sie nur, wenn klar ist, wer wo unterschreibt (`Unterschriftsregeln.vonSelbst`): Das Dokument gehört nur dieser Person, es gibt genau ein Unterschriftsfeld, dort ist niemand anderes genannt, und es ist kein Original auf Papier verlangt. Sonst genügt ein Tipp. Wen das Formular nicht betrifft, der kann dort auch nicht unterschreiben.
+- **Entfernen** geht mit einem Tipp und gilt wie jeder [eigene Eintrag](#formulare), bis die Person sie wieder einsetzt.
+- **Frei setzen:** Hat ein PDF, ein Scan oder ein Foto kein Feld dafür, sucht die Person den Platz selbst aus (`formularstelle.unterschrift`). In Word-Dateien setzt die App keine Unterschrift ein.
+- **Zwei Fassungen:** Beim Ablegen entsteht eine „… unterschrieben“ und eine „… ausgefüllt“ ohne Unterschrift. Die unterschriebene hat `datei.unterschrieben`. Der Zeilenschutz zeigt sie nur der Person, die unterschrieben hat, und sie liegt immer im [beschränkten Bereich](#offen-und-beschränkt), auch wenn das Dokument offen ist.
+- **Protokoll:** Jedes Speichern, Ablegen und jede Seite zum Drucken steht als `unterschrift_verwendet` darin, das Ansehen auf der Seite nicht. Auch diese Einträge sieht nur die Person selbst, im Verlauf des Dokuments und unter „Meine Unterschrift“.
+- **Original verlangt:** `Unterschriftsregeln.verlangtOriginal` sucht im Text nach Wendungen wie „im Original“ oder „eigenhändig unterschrieben“. Dann warnt die Seite. Neue Wendungen dort ergänzen, mit Beispiel in `UnterschriftsregelnTest`.
+
+| Adresse unter `/api`     | Zweck                                                  |
+| ------------------------ | ------------------------------------------------------ |
+| `GET /unterschrift`      | Ob es eine gibt, seit wann und wofür sie benutzt wurde |
+| `GET /unterschrift/bild` | Das eigene Bild                                        |
+| `PUT /unterschrift`      | Hinterlegen oder ersetzen, als PNG in Base64           |
+| `DELETE /unterschrift`   | Löschen. Abgelegte Fassungen bleiben                   |
 
 ### Formulare messen
 

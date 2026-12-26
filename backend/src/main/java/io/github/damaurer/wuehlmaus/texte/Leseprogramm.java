@@ -115,7 +115,8 @@ final class Leseprogramm {
                                     Feldart.values()[ein.readByte()],
                                     ein.readBoolean(),
                                     ein.readInt())
-                            : null));
+                            : null,
+                    ein.readBoolean() ? ein.readNBytes(ein.readInt()) : null));
         }
         return eintraege;
     }

@@ -117,6 +117,11 @@ public class Ordnerschema {
 
     /** Wo die Datei eines zugeordneten Dokuments in der Ablage hingehört, ohne ihren Namen. */
     public Ablagepfad verzeichnis(UUID dokument) {
+        return verzeichnisFuer(dokument, false);
+    }
+
+    /** @param nieOffen auch wenn alle das Dokument sehen, liegt diese Datei nicht im offenen Archiv */
+    Ablagepfad verzeichnisFuer(UUID dokument, boolean nieOffen) {
         record Lage(@Nullable UUID ordner, boolean beschraenkt) {}
         Lage lage = jdbc.sql("select ordner_id as ordner, beschraenkt from dokument where id = ?")
                 .param(dokument)
@@ -125,7 +130,7 @@ public class Ordnerschema {
         if (lage.ordner() == null) {
             throw new IllegalStateException("Das Dokument ist noch keinem Ordner zugeordnet");
         }
-        return verzeichnis(lage.ordner(), lage.beschraenkt());
+        return verzeichnis(lage.ordner(), nieOffen || lage.beschraenkt());
     }
 
     Ablagepfad verzeichnis(UUID ordner, boolean beschraenkt) {

@@ -203,6 +203,7 @@ final class Papierformular {
                         .filter(eintrag ->
                                 eintrag.stelle() != null && eintrag.stelle().seite() == seite)
                         .filter(eintrag -> !eintrag.wert().isEmpty())
+                        .filter(eintrag -> eintrag.stelle().art() != Feldart.UNTERSCHRIFT || eintrag.bild() != null)
                         .toList();
                 if (!darauf.isEmpty()) {
                     int drehung = pdf && nr <= drehungen.size() ? drehungen.get(nr - 1) : 0;
@@ -228,8 +229,10 @@ final class Papierformular {
         }
     }
 
-    private static void beschreibe(
-            PDDocument pdf, PDPage seite, int drehung, PDFont schrift, List<Feldeintrag> eintraege) throws IOException {
+    /** @param schrift fehlt nur, wenn die Einträge allesamt Unterschriften sind */
+    static void beschreibe(
+            PDDocument pdf, PDPage seite, int drehung, @Nullable PDFont schrift, List<Feldeintrag> eintraege)
+            throws IOException {
         PDRectangle blatt = seite.getCropBox();
         int viertel = Math.floorMod((seite.getRotation() + drehung) / 90, 4);
         float breite = viertel % 2 == 0 ? blatt.getWidth() : blatt.getHeight();
@@ -250,10 +253,13 @@ final class Papierformular {
                 }
                 stift.setNonStrokingColor(STIFT[0], STIFT[1], STIFT[2]);
                 stift.setStrokingColor(STIFT[0], STIFT[1], STIFT[2]);
-                if (stelle.art() == Feldart.ANKREUZEN) {
+                byte[] bild = eintrag.bild();
+                if (bild != null) {
+                    Unterschriftsbild.zeichne(pdf, stift, feld, bild);
+                } else if (stelle.art() == Feldart.ANKREUZEN) {
                     kreuzeAn(stift, feld);
                 } else {
-                    schreibe(stift, schrift, feld, eintrag.wert(), stelle);
+                    schreibe(stift, Objects.requireNonNull(schrift), feld, eintrag.wert(), stelle);
                 }
             }
         }

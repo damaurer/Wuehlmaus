@@ -68,14 +68,20 @@ public record Formularinhalt(
      * @param wert leer, um das Feld zu leeren. Bei einem Kästchen {@link #ANGEKREUZT}
      * @param option nur bei einer Auswahl: Stelle in {@link Formularfeld#optionen}, sonst -1
      * @param ungeprueft von einem Bild abgelesen. Das Feld bekommt dann eine Farbe
-     * @param stelle wohin der Wert kommt, nur bei {@link Formularinhalt#ohneFelder}
+     * @param stelle wohin der Wert kommt, nur bei {@link Formularinhalt#ohneFelder} und bei einer Unterschrift
+     * @param bild nur bei einer Unterschrift, die auf das Blatt kommt: ein PNG mit durchsichtigem Grund
      */
     public record Feldeintrag(
             int nr,
             String wert,
             int option,
             boolean ungeprueft,
-            @Nullable Stelle stelle) {
+            @Nullable Stelle stelle,
+            byte @Nullable [] bild) {
+
+        public Feldeintrag(int nr, String wert, int option, boolean ungeprueft, @Nullable Stelle stelle) {
+            this(nr, wert, option, ungeprueft, stelle, null);
+        }
 
         public Feldeintrag(int nr, String wert, boolean ungeprueft) {
             this(nr, wert, -1, ungeprueft, null);

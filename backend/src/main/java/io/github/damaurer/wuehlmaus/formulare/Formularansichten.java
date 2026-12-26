@@ -5,6 +5,7 @@ import io.github.damaurer.wuehlmaus.dokumente.Dokumente;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Dokument;
 import io.github.damaurer.wuehlmaus.dokumente.Fassungen;
 import io.github.damaurer.wuehlmaus.dokumente.Fassungen.Fassung;
+import io.github.damaurer.wuehlmaus.dokumente.Fassungen.NeueFassung;
 import io.github.damaurer.wuehlmaus.dokumente.Verantwortliche;
 import io.github.damaurer.wuehlmaus.fakten.Fristen;
 import io.github.damaurer.wuehlmaus.formulare.Formulare.Formular;
@@ -14,6 +15,9 @@ import io.github.damaurer.wuehlmaus.formulare.Formularwerte.Formularwert;
 import io.github.damaurer.wuehlmaus.formulare.Formularwerte.Leergrund;
 import io.github.damaurer.wuehlmaus.formulare.Formularwerte.Wertquelle;
 import io.github.damaurer.wuehlmaus.formulare.Formularwerte.Wertwahl;
+import io.github.damaurer.wuehlmaus.formulare.Unterschriften.Unterschriftslage;
+import io.github.damaurer.wuehlmaus.formulare.Unterschriften.Unterschriftsstand;
+import io.github.damaurer.wuehlmaus.formulare.Unterschriftsverwendung.Zweck;
 import io.github.damaurer.wuehlmaus.modelle.Llm;
 import io.github.damaurer.wuehlmaus.texte.Formulardateien;
 import io.github.damaurer.wuehlmaus.texte.Formulardateien.Kopie;
@@ -24,8 +28,10 @@ import io.github.damaurer.wuehlmaus.texte.Formularinhalt.Formularfeld;
 import io.github.damaurer.wuehlmaus.texte.Formularinhalt.Stelle;
 import java.io.IOException;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
@@ -77,7 +83,13 @@ public class Formularansichten {
             @Nullable Integer laenge,
             @Nullable List<Integer> lage,
             boolean verschoben,
-            boolean eigenes) {}
+            boolean eigenes) {
+
+        /** Ob dort die hinterlegte Unterschrift auf dem Blatt steht. */
+        boolean unterschrieben() {
+            return wert != null && wert.quelle() == Wertquelle.UNTERSCHRIFT && lage != null;
+        }
+    }
 
     /**
      * @param llmFehlt nur solange es wartet: Ohne LLM geht es nicht weiter
@@ -90,6 +102,8 @@ public class Formularansichten {
      * @param stand ändert sich mit jedem Wert. Damit lädt die Oberfläche die Bilder der gefüllten Seiten neu
      * @param erledigt fehlt, solange es offen ist
      * @param fassungen ausgefüllte Dateien, die schon beim Original liegen, die neueste zuerst
+     * @param unterschrift ob die Person eine hinterlegt hat. Einsetzen lässt sie sich nur mit {@code fuerMich}
+     * @param originalVerlangt das Formular muss wohl auf Papier mit echter Unterschrift zurück
      */
     public record Formularansicht(
             Formularlage lage,
@@ -103,7 +117,9 @@ public class Formularansichten {
             List<Feldansicht> felder,
             String stand,
             @Nullable Fertigmeldung erledigt,
-            List<Fassung> fassungen) {
+            List<Fassung> fassungen,
+            Unterschriftslage unterschrift,
+            boolean originalVerlangt) {
 
         /** So viele Felder waren leer und sind es nicht mehr. */
         public long gefuellt() {
@@ -132,6 +148,9 @@ public class Formularansichten {
     private final Formularstellen stellen;
     private final Formularerledigung erledigung;
     private final Fassungen fassungen;
+    private final Unterschriften unterschriften;
+    private final Unterschriftsregeln regeln;
+    private final Unterschriftsverwendung verwendung;
 
     Formularansichten(
             Dokumente dokumente,
@@ -144,7 +163,13 @@ public class Formularansichten {
             Formulareintraege eintraege,
             Formularstellen stellen,
             Formularerledigung erledigung,
-            Fassungen fassungen) {
+            Fassungen fassungen,
+            Unterschriften unterschriften,
+            Unterschriftsregeln regeln,
+            Unterschriftsverwendung verwendung) {
+        this.unterschriften = unterschriften;
+        this.regeln = regeln;
+        this.verwendung = verwendung;
         this.eintraege = eintraege;
         this.stellen = stellen;
         this.erledigung = erledigung;
@@ -182,12 +207,15 @@ public class Formularansichten {
                     List.of(),
                     "",
                     null,
-                    List.of());
+                    List.of(),
+                    Unterschriftslage.KEINE,
+                    false);
         }
         Formularlage lage = formular.inhalt().gesperrt()
                 ? Formularlage.GESPERRT
                 : formular.zugeordnet() ? Formularlage.BEREIT : Formularlage.WARTET;
-        boolean fuerMich = betrifft(ich, dokument);
+        boolean fuerMich = OffeneFormulare.betrifft(dokumente, ich, dokument.id());
+        Unterschriftsstand unterschrift = unterschriften.stand(ich);
         List<Feldansicht> felder =
                 lage == Formularlage.BEREIT && (fuerMich || trotzdem) ? felder(ich, dokument, formular) : List.of();
         return new Formularansicht(
@@ -200,56 +228,105 @@ public class Formularansichten {
                 formular.inhalt().ohneFelder(),
                 formular.inhalt().unsicher(),
                 felder,
-                Integer.toHexString(eintraege(formular, felder, true).hashCode()),
+                Integer.toHexString(Objects.hash(
+                        eintraege(formular, felder, true, null), unterschrieben(felder) ? unterschrift.seit() : null)),
                 erledigung.zu(dokument.id(), formular.datei().sha256()).orElse(null),
-                fassungen.zu(ich, dokument.id()));
+                fassungen.zu(ich, dokument.id()),
+                unterschrift.lage(),
+                regeln.verlangtOriginal(formular));
     }
 
     /**
-     * Das Original bleibt, wie es ist.
-     *
-     * @param markiert ob Felder, die noch jemand prüfen soll, gelb sind
+     * Zum Speichern. Das Original bleibt, wie es ist. Mit Unterschrift steht es danach im Protokoll. Felder, die noch jemand
+     * prüfen soll, sind gelb.
      */
-    Kopie datei(UUID ich, long nummer, boolean trotzdem, boolean markiert) throws IOException, InterruptedException {
+    Kopie datei(UUID ich, long nummer, boolean trotzdem) throws IOException, InterruptedException {
         Dokument dokument = dokumente.finde(ich, nummer);
         Formular formular = fuellbares(ich, dokument, trotzdem);
-        return dateien.fuelle(
-                dokument.id(),
-                formular.datei(),
-                formular.inhalt().ohneFelder(),
-                eintraege(formular, felder(ich, dokument, formular), markiert));
+        List<Feldansicht> felder = felder(ich, dokument, formular);
+        Kopie kopie = fuelle(formular, eintraege(formular, felder, true, bildDazu(ich, felder)));
+        if (unterschrieben(felder)) {
+            verwendung.vermerke(ich, dokument.id(), Zweck.GESPEICHERT);
+        }
+        return kopie;
     }
 
-    /** Eine Seite davon als JPEG. */
-    byte[] bild(UUID ich, long nummer, int nr, boolean trotzdem, boolean markiert)
+    /** Was zum Original kommt. Eine Fassung mit Unterschrift gibt es noch einmal ohne, für alle anderen. */
+    List<NeueFassung> zumAblegen(UUID ich, long nummer, boolean trotzdem) throws IOException, InterruptedException {
+        Dokument dokument = dokumente.finde(ich, nummer);
+        Formular formular = fuellbares(ich, dokument, trotzdem);
+        List<Feldansicht> felder = felder(ich, dokument, formular);
+        List<NeueFassung> neue = new ArrayList<>();
+        if (unterschrieben(felder)) {
+            Kopie mit = fuelle(formular, eintraege(formular, felder, false, bildDazu(ich, felder)));
+            neue.add(new NeueFassung(mit.name(), mit.mime(), mit.inhalt(), true));
+        }
+        Kopie ohne = fuelle(formular, eintraege(formular, felder, false, null));
+        neue.add(new NeueFassung(ohne.name(), ohne.mime(), ohne.inhalt(), false));
+        return neue;
+    }
+
+    private Kopie fuelle(Formular formular, List<Feldeintrag> eintraege) throws IOException, InterruptedException {
+        return dateien.fuelle(
+                formular.dokument(), formular.datei(), formular.inhalt().ohneFelder(), eintraege);
+    }
+
+    /**
+     * Eine Seite davon als JPEG.
+     *
+     * @param druck ohne Gelb. Steht darauf die Unterschrift, kommt es ins Protokoll
+     */
+    byte[] bild(UUID ich, long nummer, int nr, boolean trotzdem, boolean druck)
             throws IOException, InterruptedException {
         Dokument dokument = dokumente.finde(ich, nummer);
         Formular formular = fuellbares(ich, dokument, trotzdem);
-        return dateien.zeige(
+        List<Feldansicht> felder = felder(ich, dokument, formular);
+        List<Feldansicht> hier =
+                felder.stream().filter(feld -> feld.seite() == nr).toList();
+        byte[] bild = dateien.zeige(
                 dokument.id(),
                 formular.datei(),
                 formular.inhalt().ohneFelder(),
-                eintraege(formular, felder(ich, dokument, formular), markiert),
+                eintraege(formular, felder, !druck, bildDazu(ich, hier)),
                 nr);
+        if (druck && unterschrieben(hier)) {
+            verwendung.vermerke(ich, dokument.id(), Zweck.GEDRUCKT);
+        }
+        return bild;
+    }
+
+    /** Ob in der Kopie die Unterschrift steht. */
+    private static boolean unterschrieben(List<Feldansicht> felder) {
+        return felder.stream().anyMatch(Feldansicht::unterschrieben);
+    }
+
+    private byte @Nullable [] bildDazu(UUID ich, List<Feldansicht> felder) {
+        return unterschrieben(felder) ? unterschriften.bild(ich) : null;
     }
 
     private Formular fuellbares(UUID ich, Dokument dokument, boolean trotzdem) {
         return formulare
                 .zu(dokument.id())
-                .filter(eines -> eines.zugeordnet() && (trotzdem || betrifft(ich, dokument)))
+                .filter(eines ->
+                        eines.zugeordnet() && (trotzdem || OffeneFormulare.betrifft(dokumente, ich, dokument.id())))
                 .map(eines -> stellen.setzeEin(ich, eines))
                 .orElseThrow(NichtGefunden::new);
     }
 
-    /** Was in der Kopie anders ist als im Original. */
-    private static List<Feldeintrag> eintraege(Formular formular, List<Feldansicht> felder, boolean markiert) {
+    /**
+     * Was in der Kopie anders ist als im Original.
+     *
+     * @param unterschrift ohne sie bleibt frei, wo die Person unterschrieben hat
+     */
+    private static List<Feldeintrag> eintraege(
+            Formular formular, List<Feldansicht> felder, boolean markiert, byte @Nullable [] unterschrift) {
         return felder.stream()
                 .filter(feld ->
                         feld.geaendert() || feld.wert() != null && feld.wert().quelle() != Wertquelle.ORIGINAL)
                 .map(feld -> {
                     Formularwert wert = feld.wert();
                     List<Integer> lage = feld.lage();
-                    Stelle stelle = lage == null || !formular.inhalt().ohneFelder()
+                    Stelle stelle = lage == null || !formular.inhalt().ohneFelder() && !feld.unterschrieben()
                             ? null
                             : new Stelle(
                                     feld.seite(),
@@ -264,14 +341,10 @@ public class Formularansichten {
                                     wert.wert(),
                                     feld.optionen().indexOf(wert.wert()),
                                     markiert && wert.pruefen(),
-                                    stelle);
+                                    stelle,
+                                    feld.unterschrieben() ? unterschrift : null);
                 })
                 .toList();
-    }
-
-    private boolean betrifft(UUID ich, Dokument dokument) {
-        return !OffeneFormulare.betreffende(dokumente, ich, List.of(dokument.id()))
-                .isEmpty();
     }
 
     private List<Feldansicht> felder(UUID ich, Dokument dokument, Formular formular) {
@@ -283,14 +356,29 @@ public class Formularansichten {
                 formular.angaben());
         Map<Integer, List<Wertwahl>> andere = werte.andere(ich, dokument.absender(), alle, formular.angaben());
         Map<Integer, String> eigene = eintraege.zu(ich, formular);
+        boolean darfUnterschreiben = unterschriften.stand(ich).lage() == Unterschriftslage.BEREIT
+                && OffeneFormulare.betrifft(dokumente, ich, dokument.id());
+        int vonSelbst = darfUnterschreiben
+                ? Unterschriftsregeln.vonSelbst(dokument, formular, regeln.verlangtOriginal(formular))
+                        .orElse(0)
+                : 0;
         return alle.stream()
                 .map(feld -> ansicht(
                         feld,
                         formular.verschoben().contains(feld.nr()),
-                        ergebnisse.get(feld.nr()),
-                        eigene.get(feld.nr()),
+                        feld.art() == Feldart.UNTERSCHRIFT
+                                ? unterschrift(darfUnterschreiben
+                                        && (feld.nr() == vonSelbst || Formularstellen.istEigenes(feld.nr())))
+                                : ergebnisse.get(feld.nr()),
+                        feld.art() == Feldart.UNTERSCHRIFT && !darfUnterschreiben ? null : eigene.get(feld.nr()),
                         andere.getOrDefault(feld.nr(), List.of())))
                 .toList();
+    }
+
+    private static Ergebnis unterschrift(boolean eingesetzt) {
+        return eingesetzt
+                ? new Ergebnis(Formularwert.ohneZweifel(Formularinhalt.ANGEKREUZT, Wertquelle.UNTERSCHRIFT), null)
+                : new Ergebnis(null, Leergrund.UNTERSCHRIFT);
     }
 
     private static Feldansicht ansicht(
@@ -306,7 +394,10 @@ public class Formularansichten {
         Formularwert wert = vorschlag;
         boolean geaendert = eigener != null && Formulareintraege.gilt(feld, eigener);
         if (geaendert) {
-            wert = eigener.isEmpty() ? null : Formularwert.ohneZweifel(eigener, Wertquelle.SELBST);
+            wert = eigener.isEmpty()
+                    ? null
+                    : Formularwert.ohneZweifel(
+                            eigener, feld.art() == Feldart.UNTERSCHRIFT ? Wertquelle.UNTERSCHRIFT : Wertquelle.SELBST);
             grund = eigener.isEmpty() ? Leergrund.GELEERT : null;
         }
         Formularwert steht = wert;

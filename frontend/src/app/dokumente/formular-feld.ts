@@ -22,6 +22,7 @@ import { type Angabe, Texte, angabe } from '../sprache/texte';
 import { feldname } from './formular-feldname';
 
 export type Feld = components['schemas']['Feldansicht'];
+export type Unterschriftslage = components['schemas']['Formularansicht']['unterschrift'];
 
 const GRUENDE: Record<NonNullable<Feld['grund']>, Schluessel> = {
   ENTSCHEIDUNG: 'formular.grund.entscheidung',
@@ -62,6 +63,9 @@ export class FormularFeld {
   /** Es ist gespeichert. */
   readonly geaendert = output();
 
+  /** Ob die Person eine hinterlegt hat. Fehlt, wenn sich das Formular nicht an sie richtet. */
+  readonly unterschrift = input<Unterschriftslage>();
+
   /** Nur bei Scans und Fotos liegt ein Feld dort, wo die Person es haben will. */
   readonly schiebbar = input(false);
   readonly verschieben = output();
@@ -88,11 +92,31 @@ export class FormularFeld {
     this.bearbeitet.emit();
   }
 
+  /** Hat das Feld noch keinen Platz auf dem Blatt, sucht die Person ihn erst aus. */
+  protected unterschreibe() {
+    if (this.feld().lage) {
+      void this.setze(
+        this.feld().vorschlag ? undefined : 'x',
+        angabe('formular.gemeldet.unterschrieben'),
+      );
+    } else {
+      this.verschieben.emit();
+    }
+  }
+
+  protected entferneUnterschrift() {
+    if (this.feld().eigenes) {
+      this.zuruecklegen.emit();
+    } else {
+      void this.setze('', angabe('formular.gemeldet.unterschriftEntfernt'));
+    }
+  }
+
   /** @param wert `undefined`, damit wieder der Vorschlag gilt */
-  protected async setze(wert: string | undefined) {
+  protected async setze(wert: string | undefined, meldung?: Angabe) {
     this.fehler.set(undefined);
     try {
-      await this.sende(wert);
+      await this.sende(wert, meldung);
     } catch (fehler) {
       this.fehler.set(fehlertext(fehler));
     }
@@ -113,7 +137,7 @@ export class FormularFeld {
     }
   }
 
-  private async sende(wert: string | undefined) {
+  private async sende(wert: string | undefined, meldung?: Angabe) {
     const stimmt = wert !== undefined && wert === this.feld().wert?.wert;
     await this.aenderung.sende('put', '/api/dokumente/{nummer}/formular/felder/{nr}', {
       pfad: { nummer: this.nummer(), nr: this.feld().nr },
@@ -121,14 +145,15 @@ export class FormularFeld {
     });
     this.offen.set(false);
     this.meldung.set(
-      angabe(
-        stimmt
-          ? 'formular.gemeldet.stimmt'
-          : wert === undefined
-            ? 'formular.gemeldet.zurueck'
-            : 'formular.gemeldet.geaendert',
-        { feld: this.name() },
-      ),
+      meldung ??
+        angabe(
+          stimmt
+            ? 'formular.gemeldet.stimmt'
+            : wert === undefined
+              ? 'formular.gemeldet.zurueck'
+              : 'formular.gemeldet.geaendert',
+          { feld: this.name() },
+        ),
     );
     // Der Knopf, der gerade den Fokus hatte, verschwindet meistens.
     afterNextRender(() => this.gemeldet().nativeElement.focus(), { injector: this.injector });

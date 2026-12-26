@@ -21,6 +21,8 @@ import io.github.damaurer.wuehlmaus.testsatz.Testsatz;
 import io.github.damaurer.wuehlmaus.texte.MitProgrammen;
 import io.github.damaurer.wuehlmaus.texte.Testformulare;
 import io.github.damaurer.wuehlmaus.texte.Testpapier;
+import io.github.damaurer.wuehlmaus.texte.Testunterschrift;
+import java.io.IOException;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -29,6 +31,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -80,10 +83,15 @@ class FormulareTest {
     private static Path ablage;
 
     @TempDir
+    private static Path schluessel;
+
+    @TempDir
     private Path ordner;
 
     @DynamicPropertySource
-    static void ordner(DynamicPropertyRegistry angaben) {
+    static void ordner(DynamicPropertyRegistry angaben) throws IOException {
+        Path datei = Files.writeString(schluessel.resolve("hauptschluessel"), "1:" + "A".repeat(43) + "=");
+        angaben.add("wuehlmaus.hauptschluessel", datei::toString);
         angaben.add("wuehlmaus.bestand.ordner", bestand::toString);
         angaben.add("wuehlmaus.ablage", ablage::toString);
     }
@@ -231,7 +239,7 @@ class FormulareTest {
         aendere(nummer, 12, "ja", 204);
         aendere(nummer, 13, "verheiratet", 204);
         aendere(nummer, 7, "BZ 4712", 204);
-        aendere(nummer, 15, "Jonas", 400);
+        aendere(nummer, 15, "x", 409); // Es ist keine Unterschrift hinterlegt.
         aendere(nummer, 13, "verwitwet", 400);
         aendere(nummer, 4, "123456", 400);
         aendere(nummer, 99, "x", 404);
@@ -336,8 +344,10 @@ class FormulareTest {
         assertThat(loesche(jonas, nummer, adresse)).isEqualTo(204);
         assertThat(ansicht(jonas, nummer, "").path("fassungen")).isEmpty();
         assertThat(hole(jonas, nummer, adresse).getStatus()).isEqualTo(404);
+        String kennung = datei(nummer).substring(0, 36);
         try (var dateien = Files.walk(ablage)) {
-            assertThat(dateien.filter(eine -> eine.toString().contains("ausgefüllt")))
+            assertThat(dateien.map(Path::toString)
+                            .filter(eine -> eine.contains("ausgefüllt") && eine.contains(kennung)))
                     .isEmpty();
         }
 
@@ -492,7 +502,7 @@ class FormulareTest {
         return mockMvc.method(HttpMethod.valueOf(methode))
                 .uri("/api/dokumente/" + nummer + "/formular" + rest)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(json.writeValueAsString(Map.of("seite", seite, "lage", lage)))
+                .content(json.writeValueAsString(Map.of("seite", seite, "lage", lage, "unterschrift", false)))
                 .with(angemeldet(jonas, Rolle.NUTZER))
                 .with(csrf())
                 .exchange()
@@ -512,6 +522,272 @@ class FormulareTest {
         try (PDDocument pdf = Loader.loadPDF(kopie.getContentAsByteArray())) {
             return new PDFTextStripper().getText(pdf);
         }
+    }
+
+    /**
+     * Pflichttest: „Keine andere Person, auch nicht der Verwalter, erhält Bild oder unterschriebene Fassung über die App“
+     */
+    @Test
+    void dieUnterschriftBekommtNurWemSieGehoert() throws Exception {
+        long nummer = lies(Testformulare.pdf(ordner));
+        gehoert(nummer, jonas);
+        hinterlege(jonas, 204);
+        byte[] bild = bild(jonas, Rolle.NUTZER).getContentAsByteArray();
+        assertThat(bild).isNotEmpty();
+
+        JsonNode ansicht = ansicht(jonas, nummer, "");
+        assertThat(ansicht.path("unterschrift").asString()).isEqualTo("BEREIT");
+        assertThat(felder(ansicht).get(14)).isEqualTo(new Feld("Unterschrift", "x", "UNTERSCHRIFT", null));
+        assertThat(Testunterschrift.in(hole(jonas, nummer, "/datei").getContentAsByteArray()))
+                .hasSize(1);
+        stelleFertig(jonas, nummer, true, true, 204);
+
+        List<JsonNode> fassungen =
+                ansicht(jonas, nummer, "").path("fassungen").valueStream().toList();
+        assertThat(fassungen)
+                .extracting(eine -> eine.path("unterschrieben").asBoolean())
+                .containsExactlyInAnyOrder(true, false);
+        String unterschrieben = fassungen.stream()
+                .filter(eine -> eine.path("unterschrieben").asBoolean())
+                .map(eine -> "/fassungen/" + eine.path("id").asString())
+                .findFirst()
+                .orElseThrow();
+        assertThat(Testunterschrift.in(hole(jonas, nummer, unterschrieben).getContentAsByteArray()))
+                .hasSize(1);
+
+        for (Rolle rolle : Rolle.values()) {
+            assertThat(bild(mira, rolle).getStatus()).isEqualTo(404);
+            assertThat(als(mira, rolle, "/api/unterschrift").getContentAsString())
+                    .contains("KEINE")
+                    .doesNotContain("verlauf.unterschrift");
+
+            // Ohne Unterschrift sieht sie dieselbe Fassung, die andere gibt es für sie nicht.
+            String adresse = "/api/dokumente/" + nummer + "/formular";
+            JsonNode ihre = json.readTree(als(mira, rolle, adresse).getContentAsByteArray())
+                    .path("fassungen");
+            assertThat(ihre).hasSize(1);
+            assertThat(ihre.get(0).path("unterschrieben").asBoolean()).isFalse();
+            MockHttpServletResponse ohne = als(
+                    mira,
+                    rolle,
+                    adresse + "/fassungen/" + ihre.get(0).path("id").asString());
+            assertThat(Testunterschrift.in(ohne.getContentAsByteArray())).isEmpty();
+            assertThat(text(hole(jonas, nummer, unterschrieben))).isEqualTo(text(ohne));
+            assertThat(als(mira, rolle, adresse + unterschrieben).getStatus()).isEqualTo(404);
+            assertThat(json.readTree(
+                                    als(mira, rolle, "/api/dokumente/" + nummer).getContentAsByteArray())
+                            .path("dateien")
+                            .valueStream()
+                            .filter(eine -> eine.path("ausgefuellt").asBoolean()))
+                    .hasSize(1);
+            assertThat(als(mira, rolle, "/api/verlauf?dokument=" + nummer).getContentAsString())
+                    .contains("verlauf.formularErledigt")
+                    .doesNotContain("verlauf.unterschrift");
+
+            // Auch wer es mit den eigenen Angaben ausfüllt, bekommt keine fremde Unterschrift.
+            JsonNode trotzdem =
+                    json.readTree(als(mira, rolle, adresse + "?trotzdem=true").getContentAsByteArray());
+            assertThat(felder(trotzdem).get(14).wert()).isNull();
+            assertThat(Testunterschrift.in(
+                            als(mira, rolle, adresse + "/datei?trotzdem=true").getContentAsByteArray()))
+                    .isEmpty();
+        }
+        assertThat(loesche(mira, nummer, unterschrieben)).isEqualTo(404);
+
+        // Im offenen Archiv liegt nur die Fassung ohne.
+        warteBis(() ->
+                ort(nummer, false).startsWith("Archiv/") && ort(nummer, true).startsWith("Beschränkt/"));
+        assertThat(Testunterschrift.in(Files.readAllBytes(ablage.resolve(ort(nummer, false)))))
+                .isEmpty();
+        assertThat(ort(nummer, true)).contains("unterschrieben");
+        assertThat(Testunterschrift.in(hole(jonas, nummer, unterschrieben).getContentAsByteArray()))
+                .hasSize(1);
+
+        // In der Datenbank steht das Bild nur verschlüsselt.
+        String gespeichert = Zugriff.alsDienst(
+                () -> jdbc.sql("""
+                        select encode(z.geheimnis, 'escape') from unterschrift u join zugang z on z.id = u.zugang_id
+                         where u.person_id = ?
+                        """).param(jonas).query(String.class).single());
+        assertThat(gespeichert)
+                .doesNotContain(Base64.getEncoder().encodeToString(bild).substring(0, 40));
+    }
+
+    /** „Mit einem Tipp entfernbar“ und „Jede Verwendung steht im Protokoll“ */
+    @Test
+    void jedeVerwendungStehtImProtokoll() throws Exception {
+        long nummer = lies(Testformulare.pdf(ordner));
+        gehoert(nummer, jonas);
+        aendere(nummer, 15, "x", 409);
+        hinterlege(jonas, 204);
+        String mit = ansicht(jonas, nummer, "").path("stand").asString();
+        byte[] seite = hole(jonas, nummer, "/seiten/1/bild").getContentAsByteArray();
+        assertThat(verwendungen(jonas)).as("Ansehen zählt nicht").isEmpty();
+        hole(jonas, nummer, "/datei");
+        hole(jonas, nummer, "/seiten/1/bild?druck=true");
+        assertThat(verwendungen(jonas))
+                .containsExactly("verlauf.unterschrift.gedruckt", "verlauf.unterschrift.gespeichert");
+        assertThat(als(jonas, Rolle.NUTZER, "/api/verlauf?dokument=" + nummer).getContentAsString())
+                .contains("verlauf.unterschrift.gedruckt");
+
+        aendere(nummer, 15, "", 204);
+        JsonNode ohne = ansicht(jonas, nummer, "");
+        assertThat(felder(ohne).get(14)).isEqualTo(new Feld("Unterschrift", null, null, "GELEERT"));
+        assertThat(ohne.path("stand").asString()).isNotEqualTo(mit);
+        assertThat(hole(jonas, nummer, "/seiten/1/bild").getContentAsByteArray())
+                .isNotEqualTo(seite);
+        hole(jonas, nummer, "/datei");
+        assertThat(verwendungen(jonas)).hasSize(2);
+        aendere(nummer, 15, null, 204);
+        stelleFertig(jonas, nummer, true, true, 204);
+        assertThat(verwendungen(jonas)).hasSize(3).first().isEqualTo("verlauf.unterschrift.abgelegt");
+        stelleFertig(jonas, nummer, false, false, 204);
+
+        // Eine neue ersetzt die alte, danach ist es ein anderes Bild.
+        hinterlege(jonas, 204);
+        assertThat(ansicht(jonas, nummer, "").path("stand").asString()).isNotEqualTo(mit);
+        assertThat(mockMvc.delete()
+                        .uri("/api/unterschrift")
+                        .with(angemeldet(jonas, Rolle.NUTZER))
+                        .with(csrf()))
+                .hasStatus(204);
+        assertThat(bild(jonas, Rolle.NUTZER).getStatus()).isEqualTo(404);
+        assertThat(felder(ansicht(jonas, nummer, "")).get(14).grund()).isEqualTo("UNTERSCHRIFT");
+        assertThat((int) Zugriff.alsDienst(
+                        () -> jdbc.sql("select count(*) from zugang z where not exists (select from unterschrift u"
+                                        + " where u.zugang_id = z.id) and z.id not in (select zugang_id from postfach"
+                                        + " where zugang_id is not null)")
+                                .query(Integer.class)
+                                .single()))
+                .as("Das Bild ist weg")
+                .isZero();
+    }
+
+    /** „Einsetzen nur in Formulare, die sich an diese Person richten“ */
+    @Test
+    void unterschreibenKannNurAnWenSichDasFormularRichtet() throws Exception {
+        long nummer = lies(Testformulare.pdf(ordner));
+        gehoert(nummer, mira);
+        hinterlege(jonas, 204);
+        assertThat(felder(ansicht(jonas, nummer, "?trotzdem=true")).get(14))
+                .isEqualTo(new Feld("Unterschrift", null, null, "UNTERSCHRIFT"));
+        aendere(nummer, 15, "x", 403);
+        List<Integer> lage = List.of(1000, 1000, 4000, 1500);
+        assertThat(unterschreibe(nummer, lage).getStatus()).isEqualTo(403);
+
+        // Gehört es beiden, ist offen, wer unterschreibt. Von selbst geschieht es dann nicht.
+        gehoert(nummer, jonas);
+        daten.aendere(
+                "insert into dokument_besitzer (dokument_id, person_id) select id, ? from dokument where nummer = ?",
+                mira,
+                nummer);
+        assertThat(felder(ansicht(jonas, nummer, "")).get(14).wert()).isNull();
+        aendere(nummer, 15, "x", 204);
+        assertThat(felder(ansicht(jonas, nummer, "")).get(14).quelle()).isEqualTo("UNTERSCHRIFT");
+
+        // Gehört es danach nur noch jemand anderem, steht sie nirgends mehr.
+        gehoert(nummer, mira);
+        assertThat(Testunterschrift.in(
+                        hole(jonas, nummer, "/datei?trotzdem=true").getContentAsByteArray()))
+                .isEmpty();
+
+        assertThat(hinterlege(jonas, "kein Bild".getBytes(StandardCharsets.UTF_8)))
+                .isEqualTo(400);
+    }
+
+    /** „Hinweis, wenn ein Original auf Papier verlangt wird“, und wo nur eine Linie gedruckt ist */
+    @Test
+    void setztSieAuchFreiAufEinPdf() throws Exception {
+        long nummer = lies(Testformulare.zeilenAls(
+                ordner, "vollmacht.pdf", "Name", "Vorname", "Bitte im Original zurück, Anmerkung"));
+        gehoert(nummer, jonas);
+        hinterlege(jonas, 204);
+        JsonNode ansicht = ansicht(jonas, nummer, "");
+        assertThat(ansicht.path("originalVerlangt").asBoolean()).isTrue();
+        assertThat(ansicht.path("felder")).hasSize(3);
+
+        MockHttpServletResponse neues = unterschreibe(nummer, List.of(1000, 5000, 4000, 5500));
+        assertThat(neues.getStatus()).isEqualTo(200);
+        int nr = json.readTree(neues.getContentAsByteArray()).path("nr").asInt();
+        JsonNode feld = feld(ansicht(jonas, nummer, ""), nr);
+        assertThat(feld.path("eigenes").asBoolean()).isTrue();
+        assertThat(feld.path("wert").path("quelle").asString()).isEqualTo("UNTERSCHRIFT");
+        var vorher = Testunterschrift.in(hole(jonas, nummer, "/datei").getContentAsByteArray());
+        assertThat(vorher).hasSize(1);
+        assertThat(vorher.getFirst().getLowerLeftX()).isBetween(59f, 60f);
+        assertThat(vorher.getFirst().getLowerLeftY()).isBetween(378f, 380f);
+
+        // Verschieben und entfernen geht, andere Felder liegen weiter fest.
+        assertThat(lege(nummer, "PUT", "/felder/" + nr + "/lage", 1, List.of(5000, 5000, 8000, 5500))
+                        .getStatus())
+                .isEqualTo(204);
+        assertThat(Testunterschrift.in(hole(jonas, nummer, "/datei").getContentAsByteArray())
+                        .getFirst()
+                        .getLowerLeftX())
+                .isBetween(297f, 298f);
+        assertThat(loesche(jonas, nummer, "/felder/" + nr + "/lage")).isEqualTo(204);
+        assertThat(ansicht(jonas, nummer, "").path("felder")).hasSize(3);
+
+        long word = lies(Testformulare.word(ordner));
+        gehoert(word, jonas);
+        assertThat(unterschreibe(word, List.of(1000, 5000, 4000, 5500)).getStatus())
+                .isEqualTo(400);
+    }
+
+    private MockHttpServletResponse unterschreibe(long nummer, List<Integer> lage) {
+        return mockMvc.post()
+                .uri("/api/dokumente/" + nummer + "/formular/felder")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("seite", 1, "lage", lage, "unterschrift", true)))
+                .with(angemeldet(jonas, Rolle.NUTZER))
+                .with(csrf())
+                .exchange()
+                .getResponse();
+    }
+
+    private void hinterlege(UUID ich, int status) throws IOException {
+        assertThat(hinterlege(ich, Testunterschrift.png(600, 240))).isEqualTo(status);
+    }
+
+    private int hinterlege(UUID ich, byte[] bild) {
+        return mockMvc.put()
+                .uri("/api/unterschrift")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("bild", bild)))
+                .with(angemeldet(ich, Rolle.NUTZER))
+                .with(csrf())
+                .exchange()
+                .getResponse()
+                .getStatus();
+    }
+
+    private MockHttpServletResponse bild(UUID ich, Rolle rolle) {
+        return als(ich, rolle, "/api/unterschrift/bild");
+    }
+
+    private MockHttpServletResponse als(UUID ich, Rolle rolle, String adresse) {
+        return mockMvc.get()
+                .uri(adresse)
+                .with(angemeldet(ich, rolle))
+                .exchange()
+                .getResponse();
+    }
+
+    private List<String> verwendungen(UUID ich) throws Exception {
+        return json.readTree(als(ich, Rolle.NUTZER, "/api/unterschrift").getContentAsByteArray())
+                .path("verwendungen")
+                .valueStream()
+                .map(eine -> eine.path("text").path("schluessel").asString())
+                .toList();
+    }
+
+    /** Wo die Fassung liegt. */
+    private String ort(long nummer, boolean unterschrieben) {
+        return Zugriff.alsDienst(() ->
+                jdbc.sql("""
+                        select f.pfad from datei f join dokument d on d.id = f.dokument_id
+                         where d.nummer = ? and f.fassung_am is not null and f.unterschrieben = ?
+                        """).params(nummer, unterschrieben).query(String.class).single());
     }
 
     /** „Hinweis in der Zusammenfassung, nahe Fristen oben“ */
