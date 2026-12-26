@@ -553,6 +553,59 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
       await page.locator('main summary').first().click();
       await istBenutzbar(page, code, richtung);
       await page.unrouteAll();
+      // Alles, was auffallen kann, samt langen Bezeichnungen
+      const fundstelle = { dokument: 1, seite: 1, anfang: 0, ende: 5, wert: 1301.39 };
+      const wert = {
+        name: 'Heizung und Warmwasserbereitung',
+        einheit: 'EUR',
+        jetzt: fundstelle,
+        vorher: { ...fundstelle, dokument: 2, wert: 1001.15 },
+        prozent: 30,
+        hauptwert: false,
+        auffaellig: true,
+      };
+      const abrechnung = {
+        dokument: vertrag.dokument,
+        vorgaenger: { ...vertrag.dokument, nummer: 2 },
+        zeitraum: { von: '2025-01-01', bis: '2025-12-31', tage: 365 },
+        zeitraumVorher: { von: '2024-01-01', bis: '2024-12-31', tage: 366 },
+        verschiedenLang: false,
+        werte: [wert, { ...wert, name: 'Summe', prozent: -12, hauptwert: true }],
+        abgelesen: true,
+        auffaellig: true,
+      };
+      const preis = {
+        dokument: vertrag.dokument,
+        name: 'Internet',
+        quelle: 'SCHREIBEN',
+        seit: '2026-10-05',
+        vorher: { ...fundstelle, wert: 39.95 },
+        jetzt: { ...fundstelle, wert: 44.95 },
+        takt: 'MONAT',
+        prozent: 13,
+        kuendbarBis: '2027-01-31',
+        abgelesen: true,
+      };
+      const vergleiche = {
+        abrechnungen: [
+          abrechnung,
+          {
+            ...abrechnung,
+            dokument: { ...vertrag.dokument, nummer: 3 },
+            zeitraumVorher: { von: '2024-07-01', bis: '2024-12-31', tage: 184 },
+            verschiedenLang: true,
+          },
+        ],
+        preise: [
+          preis,
+          { ...preis, dokument: { ...vertrag.dokument, nummer: 4 }, quelle: 'BUCHUNGEN' },
+        ],
+      };
+      await page.route('**/api/vergleiche?*', (route) => route.fulfill({ json: vergleiche }));
+      await page.goto('/ueberblick/vergleich?wer=alle');
+      await expect(page.locator('app-abrechnungsvergleich')).toHaveCount(2);
+      await istBenutzbar(page, code, richtung);
+      await page.unrouteAll();
       // Ein Beleg in jedem Zustand und mit jedem Hinweis
       const beleg = {
         dokument: erwartung.dokument,

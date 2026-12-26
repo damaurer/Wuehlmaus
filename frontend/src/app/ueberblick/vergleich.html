@@ -1,0 +1,56 @@
+<app-seite [titel]="t('vergleich.titel')">
+  <p>{{ t('vergleich.erklaerung') }}</p>
+  <app-personenwahl fuerMich="danach" [wer]="wer()" (gewaehlt)="waehlePerson($event)" />
+  <div role="alert">
+    @if (liste.error(); as grund) {
+      <p class="hinweis">{{ t(fehlertext(grund)) }}</p>
+    }
+  </div>
+  <p role="status">{{ t(stand()) }}</p>
+
+  @if (liste.hasValue()) {
+    @let gefunden = liste.value();
+    @if (gefunden.preise.length) {
+      <section>
+        <h2>{{ t('vergleich.preise') }}</h2>
+        <ul>
+          @for (preis of gefunden.preise; track preis.dokument.nummer) {
+            <li>
+              <h3>
+                <bdi>{{ preis.name }}</bdi>
+              </h3>
+              <span class="neben">{{ besitzerVon(preis.dokument, texte) }}</span>
+              <app-preiserhoehung [preis]="preis" />
+            </li>
+          }
+        </ul>
+      </section>
+    }
+    @if (gefunden.abrechnungen.length) {
+      <section>
+        <h2>{{ t('vergleich.abrechnungen') }}</h2>
+        <ul>
+          @for (vergleich of gefunden.abrechnungen; track vergleich.dokument.nummer) {
+            <li>
+              <h3>
+                <a [routerLink]="['/dokumente', vergleich.dokument.nummer]"
+                  ><bdi>{{ vergleich.dokument.titel }}</bdi></a
+                >
+              </h3>
+              <span class="neben">{{ besitzerVon(vergleich.dokument, texte) }}</span>
+              <app-abrechnungsvergleich [vergleich]="vergleich" />
+            </li>
+          }
+        </ul>
+      </section>
+    }
+    @if (!gefunden.preise.length && !gefunden.abrechnungen.length) {
+      <p class="neben">{{ t('vergleich.woher') }}</p>
+      @if (wer() !== alle) {
+        <button type="button" app-knopf (click)="waehlePerson(alle)">
+          {{ t('vergleich.alleZeigen') }}
+        </button>
+      }
+    }
+  }
+</app-seite>

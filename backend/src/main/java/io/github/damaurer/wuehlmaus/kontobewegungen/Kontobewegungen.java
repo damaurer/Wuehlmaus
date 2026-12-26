@@ -15,7 +15,9 @@ import io.github.damaurer.wuehlmaus.fakten.Fristen.Fristart;
 import io.github.damaurer.wuehlmaus.kontobewegungen.Exportstand.Zustand;
 import io.github.damaurer.wuehlmaus.kontobewegungen.Zahlungsabgleich.Buchungsvorschlag;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -189,6 +191,43 @@ public class Kontobewegungen {
                                 .thenComparing(Exportstand::bis, Comparator.nullsLast(Comparator.reverseOrder()))
                                 .thenComparing(stand -> -stand.dokument().nummer()))
                         .toList();
+    }
+
+    /**
+     * Geld, das vom Konto abging.
+     *
+     * @param betrag ohne Vorzeichen, in Euro
+     * @param name wer es bekommen hat, leer, wenn der Export es nicht sagt
+     * @param export Nummer des Dokuments, in dem die Buchung steht
+     * @param bekanntSeit seit wann die App sie kennt
+     */
+    public record Zahlungsausgang(
+            LocalDate tag, BigDecimal betrag, String name, String zweck, long export, Instant bekanntSeit) {}
+
+    /** Alle seit diesem Tag aus Exporten, die die Person sehen darf, die älteste zuerst. */
+    public List<Zahlungsausgang> zahlungen(UUID ich, LocalDate seit) {
+        List<UUID> exporte = jdbc.sql("select dokument_id from kontoexport where not verworfen")
+                .query(UUID.class)
+                .list();
+        if (exporte.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.sql("""
+                        select distinct on (b.tag, b.vorgang) b.tag, -b.betrag as betrag, b.name, b.zweck,
+                               d.nummer as export, min(d.erstellt_am) over (partition by b.vorgang) as bekannt_seit
+                          from buchung b join dokument d on d.id = b.dokument_id
+                         where b.dokument_id = any (?) and b.betrag < 0 and b.waehrung = 'EUR' and b.tag >= ?
+                         order by b.tag, b.vorgang, b.name = '', b.dokument_id, b.nr
+                        """)
+                .params(dokumente.sichtbare(ich, exporte).toArray(UUID[]::new), seit)
+                .query((satz, nr) -> new Zahlungsausgang(
+                        satz.getObject("tag", LocalDate.class),
+                        satz.getBigDecimal("betrag"),
+                        satz.getString("name"),
+                        satz.getString("zweck"),
+                        satz.getLong("export"),
+                        satz.getObject("bekannt_seit", OffsetDateTime.class).toInstant()))
+                .list();
     }
 
     Optional<Exportstand> exportstand(UUID ich, UUID dokument) {
