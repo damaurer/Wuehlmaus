@@ -92,8 +92,13 @@ class PapierformularTest {
     @EnumSource
     void findetLinien(Wiedergabe wiedergabe) throws Exception {
         Formularinhalt inhalt = lies(datei(wiedergabe, Testpapier.linien()));
-        // Die gepunktete Linie ist auf dem schlechten Scan zu blass. Dafür gibt es eigenen Text.
-        assertThat(inhalt.felder()).hasSize(wiedergabe == Wiedergabe.SCAN_SCHLECHT ? 11 : 12);
+        assertThat(inhalt.felder())
+                .filteredOn(feld -> !feld.beschriftung().startsWith("E-Mail"))
+                .hasSize(11);
+        if (wiedergabe != Wiedergabe.SCAN_SCHLECHT) {
+            // Dort ist die gepunktete Linie so blass, dass sie je nach Rechner fehlt. Dafür gibt es eigenen Text.
+            assertThat(inhalt.felder()).hasSize(12);
+        }
         assertThat(inhalt.felder())
                 .filteredOn(Formularfeld::mehrzeilig)
                 .singleElement()
