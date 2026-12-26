@@ -584,7 +584,10 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
       await expect(page.locator('app-steuermappe .beleg')).toHaveCount(3);
       await istBenutzbar(page, code, richtung);
       const notfall = {
-        dokument: beleg.dokument,
+        dokument: {
+          ...beleg.dokument,
+          original: { zustand: 'VORGESCHLAGEN', fragen: false, ort: ['Büro'], ortEntfernt: false },
+        },
         name: beleg.dokument.titel,
         thema: 'VOLLMACHTEN',
         zustand: 'GESAMMELT',
