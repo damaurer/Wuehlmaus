@@ -1,13 +1,14 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { Einstellungen } from './einstellungen';
 import { wortlaut } from '../sprache/wortlaut.testhilfe';
 
 describe('Einstellungen', () => {
   function starte() {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     });
     const ansicht = TestBed.createComponent(Einstellungen);
     const seite = ansicht.nativeElement as HTMLElement;

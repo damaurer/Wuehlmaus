@@ -486,6 +486,10 @@ class PapierkorbTest {
                 insert into zahlungsangabe (dokument_id, empfaenger, iban, betrag, zweck)
                 values (?, ?, 'DE02120300000000202051', 1, ?)
                 """, dokument, titel, titel);
+        aendere("""
+                insert into stammdatum_abgelehnt (person_id, art, vergleichswert, dokument_id)
+                values (?, 'anschrift', ?, ?)
+                """, erika, titel, dokument);
         aendere("insert into erwartung (dokument_id, wunsch, rhythmus) values (?, 'erinnern', 'monat')", dokument);
         aendere("insert into frist_erledigt (dokument_id, art, gelesen) values (?, 'sonstige', ?)", dokument, titel);
         aendere("""

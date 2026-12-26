@@ -30,6 +30,8 @@ class AngabePruefen implements Aendern {
             Auftrag.BITTE + "(?:berichtige|korrigiere|ändere) (?:bitte )?" + ANGABE + " (?:in|auf|zu) (?<neu>.*\\d.*)",
             "(?:nein,? )?" + ANGABE + " (?:lautet|ist) (?:richtig|eigentlich) (?<neu>.*\\d.*)");
 
+    private static final Pattern EIGENE = Pattern.compile("(?iu)(?<!\\p{L})mein");
+
     private final Faktenauskunft fakten;
     private final Angabenpruefung pruefung;
 
@@ -58,11 +60,13 @@ class AngabePruefen implements Aendern {
                 return null;
             }
         }
-        List<Faktantwort> genannte = auftrag.vorige() == null
-                ? List.of()
-                : auftrag.vorige().fakten().stream()
-                        .filter(fakt -> !fakt.weiterer())
-                        .toList();
+        List<Faktantwort> genannte = genannte(auftrag);
+        if (neu != null
+                && genannte.size() != 1
+                && EIGENE.matcher(auftrag.text()).find()) {
+            // Ohne eine Antwort davor ist die eigene Angabe gemeint, siehe AngabeEintragen.
+            return null;
+        }
         if (genannte.size() != 1) {
             return new Vorbereitung(Text.von("chat.angabe.welche"), null, List.of());
         }
@@ -78,5 +82,20 @@ class AngabePruefen implements Aendern {
         } catch (Abgelehnt e) {
             return new Vorbereitung(e.text(), null, List.of(fund.dokument()));
         }
+    }
+
+    /** Ob sich „ändere meine IBAN“ auf den Wert in der Antwort davor bezieht und damit auf ein Dokument. */
+    static boolean meintGenannte(Auftrag auftrag) {
+        return genannte(auftrag).size() == 1
+                && BERICHTIGEN.stream()
+                        .anyMatch(muster -> muster.matcher(auftrag.text()).matches());
+    }
+
+    private static List<Faktantwort> genannte(Auftrag auftrag) {
+        return auftrag.vorige() == null
+                ? List.of()
+                : auftrag.vorige().fakten().stream()
+                        .filter(fakt -> !fakt.weiterer())
+                        .toList();
     }
 }

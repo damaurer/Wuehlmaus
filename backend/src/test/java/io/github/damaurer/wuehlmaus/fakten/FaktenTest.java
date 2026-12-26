@@ -183,6 +183,24 @@ class FaktenTest {
                 .containsExactly(tuple(false, erika, List.of(erika)));
     }
 
+    @Test
+    void anschriftUndGeburtsdatumGehoerenDerGenanntenPerson() throws Exception {
+        String name = Zugriff.alsDienst(() -> jdbc.sql("select name from person where id = ?")
+                .param(max)
+                .query(String.class)
+                .single());
+        UUID dokument = lies(
+                "struktur",
+                "Amt\nMarkt 1\n12345 Musterstadt\n\n" + name + "\nAhornweg 7\n12345 Musterstadt\n\n" + name
+                        + ", geboren am 14.03.1986");
+
+        assertThat(fakten(dokument))
+                .extracting(Zeile::art, Zeile::wert, Zeile::pruefung, Zeile::personen)
+                .containsExactly(
+                        tuple("anschrift", "Ahornweg 7\n12345 Musterstadt", "text", List.of(max)),
+                        tuple("geburtsdatum", "14.03.1986", "text", List.of(max)));
+    }
+
     /** Der Aussteller ist fremd, und das LLM könnte höchstens etwas verfälschen. */
     @Test
     void eineXmlRechnungBrauchtKeinLlm() throws Exception {

@@ -38,6 +38,12 @@ final class Werte {
         return wert.replaceAll("[^\\p{L}\\d]", "").toUpperCase(Locale.ROOT);
     }
 
+    /** „Musterstr. 5, 12345 Musterstadt“ und „Musterstraße 5 / D-12345 Musterstadt“ sind dieselbe. */
+    static String anschrift(String wert) {
+        return zeichen(wert.replaceAll("(?iu)(?<!\\p{L})D ?- ?(?=\\d{5})", "")
+                .replaceAll("(?iu)stra(?:ß|ss)e|str\\b\\.?", "str"));
+    }
+
     /** Zum Beispiel {@code 1234.50} oder {@code -691.00} */
     static Optional<String> betrag(String wert) {
         Matcher treffer = BETRAG.matcher(wert.strip());

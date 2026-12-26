@@ -30,6 +30,7 @@ enum Sprungziel {
     ANTWORT(Text.von("sprung.antwort"), "/versand/antwort", null),
     EINSTELLUNGEN(Text.von("sprung.einstellungen"), "/einstellungen", null),
     KONTO(Text.von("sprung.konto"), "/einstellungen", "konto"),
+    ANGABEN(Text.von("sprung.angaben"), "/einstellungen/angaben", null),
     PERSONEN(Text.von("sprung.personen"), "/einstellungen", "personen"),
     GRUPPEN(Text.von("sprung.gruppen"), "/einstellungen", "gruppen"),
     LLM(Text.von("sprung.llm"), "/einstellungen", "llm"),
