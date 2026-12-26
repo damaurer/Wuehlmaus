@@ -452,9 +452,9 @@ class AenderungImChatTest {
         assertThat(frage(gespraech.id(), "Nenne es in Miete um").aktion()).isNotNull();
 
         assertThat(schreibe("Wie weit ist das Einlesen?").sprung())
-                .isEqualTo(new Sprung(Text.von("sprung.einlesestand"), "/dokumente/einlesen", null));
+                .isEqualTo(new Sprung(Text.von("sprung.einlesestand"), "/dokumente/einlesen", null, null));
         Nachricht passwort = schreibe("Ändere mein Passwort auf Zaun7König!");
-        assertThat(passwort.sprung()).isEqualTo(new Sprung(Text.von("sprung.konto"), "/einstellungen", "konto"));
+        assertThat(passwort.sprung()).isEqualTo(new Sprung(Text.von("sprung.konto"), "/einstellungen", "konto", null));
         assertThat(Zugriff.alsPerson(
                         erika,
                         () -> jdbc.sql("select count(*) from nachricht where nachrichtentext(id) like '%Zaun7%'")
@@ -478,7 +478,7 @@ class AenderungImChatTest {
                         " / Bank / 2025");
         assertThat(antwort.karten())
                 .anySatisfy(k -> assertThat(k.dokument().id()).isEqualTo(dokument));
-        assertThat(antwort.sprung()).isEqualTo(new Sprung(Text.von("sprung.eingang"), "/eingang", null));
+        assertThat(antwort.sprung()).isEqualTo(new Sprung(Text.von("sprung.eingang"), "/eingang", null, null));
     }
 
     @Test

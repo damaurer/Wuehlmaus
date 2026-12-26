@@ -172,7 +172,23 @@ final class Abrufsprache {
      * @param ausgelassen so viele weitere, deren Format die Wühlmaus nicht liest
      * @param newsletter trägt Kennzeichen, die Newsletter und Verteiler setzen. Rechnungen tragen sie manchmal auch
      */
-    record Inhalt(String text, List<Anhang> anhaenge, int ausgelassen, boolean newsletter) {}
+    record Inhalt(
+            String text, List<Anhang> anhaenge, int ausgelassen, boolean newsletter, Antwortangaben antwortangaben) {}
+
+    /**
+     * Was eine Antwort auf die Nachricht braucht.
+     *
+     * @param nachrichtId die Message-ID samt spitzer Klammern. Fehlt, wenn dort keine richtige steht
+     * @param verweise die Nachrichten davor im Verlauf, die älteste zuerst
+     * @param adresse wohin der Absender die Antwort haben möchte, wenn er das eigens sagt
+     */
+    record Antwortangaben(
+            @Nullable String nachrichtId,
+            List<String> verweise,
+            @Nullable String adresse) {
+
+        static final Antwortangaben KEINE = new Antwortangaben(null, List.of(), null);
+    }
 
     record Anhang(String name) {}
 

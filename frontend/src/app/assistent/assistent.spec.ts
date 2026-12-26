@@ -474,6 +474,30 @@ describe('Assistent', () => {
     expect(weg.getAttribute('href')).toBe('/einstellungen#konto');
   });
 
+  it('schreibt den Auftrag für eine Antwort nicht in die Adresse', async () => {
+    const antwort = {
+      ...offen,
+      zustand: 'FERTIG',
+      text: '',
+      eigenerText: wortlaut('Gern.'),
+      auftrag: true,
+      sprung: {
+        text: wortlaut('Antwort schreiben'),
+        adresse: '/versand/antwort',
+        antwort: { email: 'e1', auftrag: 'dass ich krank bin' },
+      },
+    };
+    await oeffne('/assistent?gespraech=g1');
+    await beantworte('GET', '/api/gespraeche/g1', { ...gespraech, nachrichten: [frage, antwort] });
+    const weg = [...seite().querySelectorAll<HTMLAnchorElement>('li a')].find(
+      (link) => link.textContent?.trim() === 'Antwort schreiben',
+    )!;
+    expect(weg.getAttribute('href')).toBe(`/versand/antwort?email=e1&nachricht=${offen.id}`);
+    const gehe = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    weg.click();
+    expect(gehe.mock.calls[0][1]?.state).toEqual({ auftrag: 'dass ich krank bin' });
+  });
+
   it('stellt den Wert aus den Fakten voran, ältere gibt es auf Wunsch', async () => {
     const angabe = {
       id: 'k1',

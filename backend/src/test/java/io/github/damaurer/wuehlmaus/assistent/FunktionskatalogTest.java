@@ -111,7 +111,13 @@ class FunktionskatalogTest {
                 "Welche Dokumente brauche ich für die Steuer?",
                 "Schalte das Licht aus",
                 "Zeig mir die Quellen",
-                "Woher kommen die Kosten?"
+                "Woher kommen die Kosten?",
+                "Antworte auf Englisch: Wann endet der Vertrag?",
+                "Antworte kurz: Wie hoch ist die Miete?",
+                "Antworte mir, ob der Vertrag noch läuft",
+                "Antworte in einem Satz, was die Versicherung kostet",
+                "Was hat die Versicherung geantwortet?",
+                "Kannst du mir antworten?"
             })
     void imZweifelIstEsEineFrage(String nachricht) {
         assertThat(nimmAn(katalog, nachricht)).isNull();

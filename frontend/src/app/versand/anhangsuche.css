@@ -1,0 +1,50 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  font-weight: 500;
+}
+
+.zeile {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+input {
+  flex: 1 1 12rem;
+  min-width: 0;
+  min-height: var(--bedienhoehe);
+  padding: 0 12px;
+  color: inherit;
+  background: var(--farbe-grund);
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--rundung);
+  font: inherit;
+  font-weight: 400;
+}
+
+p {
+  margin: 0;
+  font-weight: 400;
+}
+
+.neben {
+  color: var(--farbe-nebentext);
+}
+
+ul {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}

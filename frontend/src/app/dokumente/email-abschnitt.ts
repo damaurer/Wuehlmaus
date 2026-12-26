@@ -43,6 +43,11 @@ import { type Angabe, Texte } from '../sprache/texte';
               {{ t('email.ausgelassen', { anzahl: email.ausgelassen }) }}
             </p>
           }
+          @if (email.beantwortbar) {
+            <a app-knopf routerLink="/versand/antwort" [queryParams]="{ email: email.id }">{{
+              t('antwort.knopf')
+            }}</a>
+          }
           @if (email.original) {
             <a
               app-knopf

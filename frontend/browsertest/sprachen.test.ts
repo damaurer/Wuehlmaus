@@ -294,6 +294,36 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
       await page.locator('main .knoepfe button').nth(1).click();
       await expect(page.locator('main select option')).toHaveCount(2);
       await istBenutzbar(page, code, richtung);
+
+      await page.route('**/api/emails/k/antwort', (route) =>
+        route.fulfill({
+          json: {
+            email: 'k',
+            postfach: 'q1',
+            postfachAdresse: 'q1@example.org',
+            senden: true,
+            empfaenger: email.empfaenger,
+            betreff: 'Re: Mietvertrag',
+            absender: 'Hausverwaltung',
+            text: 'Wann passt es?',
+          },
+        }),
+      );
+      await page.route('**/api/emails/k/entwurf', (route) =>
+        route.fulfill({
+          json: {
+            zustand: 'FERTIG',
+            text: 'Der Termin passt.',
+            ergaenzungen: [{ satz: 'Der Termin passt.', herkunft: 'E_MAIL' }],
+          },
+        }),
+      );
+      await page.goto('/versand/antwort?email=k');
+      await page.locator('#auftrag').fill('Es passt');
+      await page.locator('main section > button').click();
+      await expect(page.locator('main section ul li')).toBeVisible();
+      await page.locator('main summary').click();
+      await istBenutzbar(page, code, richtung);
       await page.unrouteAll();
 
       const frist = (art: string, tage: number) => ({

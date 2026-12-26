@@ -47,6 +47,9 @@ class Nachrichtenaufnahme {
     /** @param zugang ändert sich, wenn das Postfach getrennt und wieder verbunden wird */
     record Postfach(UUID id, UUID person, UUID zugang) {}
 
+    /** Der Anfang genügt, um zu wissen, worum es geht. Das Ganze steht im Original. */
+    private static final int TEXT_HOECHSTENS = 20_000;
+
     private final JdbcClient jdbc;
     private final TransactionTemplate transaktion;
     private final Anlagenaufnahme anlagen;
@@ -124,6 +127,7 @@ class Nachrichtenaufnahme {
         transaktion.executeWithoutResult(status -> {
             boolean nurFuerSie = sperre(postfach);
             UUID email = vermerke(postfach, kopf, nurFuerSie, pfad, original, nachricht.ausgelassen());
+            merkeInhalt(email, nachricht);
             abgelegte.forEach((inhalt, datei) -> {
                 UUID dokument = anlagen.nimmAuf(new Anlage(
                                 postfach.id(),
@@ -277,6 +281,26 @@ class Nachrichtenaufnahme {
                 .param("groesse", original.groesse())
                 .query(UUID.class)
                 .single();
+    }
+
+    /** Für eine Antwort darauf. */
+    private void merkeInhalt(UUID email, Nachricht nachricht) {
+        String text = nachricht.text();
+        jdbc.sql("""
+                        insert into email_inhalt (email_id, nachricht_id, verweise, antwort_an, text)
+                        values (?, ?, ?, ?, ?)
+                        on conflict (email_id) do update
+                          set nachricht_id = excluded.nachricht_id, verweise = excluded.verweise,
+                              antwort_an = excluded.antwort_an, text = excluded.text
+                        """)
+                .params(
+                        email,
+                        nachricht.antwortangaben().nachrichtId(),
+                        nachricht.antwortangaben().verweise().toArray(String[]::new),
+                        nachricht.antwortangaben().adresse(),
+                        // PostgreSQL speichert keine Nullzeichen.
+                        Nachrichtenteile.gekuerzt(text.replace("\0", ""), TEXT_HOECHSTENS))
+                .update();
     }
 
     private static Map<String, @Nullable Object> angaben(Postfach postfach, Kopf kopf, boolean nurFuerSie) {

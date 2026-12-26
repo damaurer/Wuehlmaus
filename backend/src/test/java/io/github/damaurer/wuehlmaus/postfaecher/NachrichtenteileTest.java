@@ -1,5 +1,6 @@
 package io.github.damaurer.wuehlmaus.postfaecher;
 
+import static java.util.stream.Collectors.joining;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Anhang;
@@ -8,6 +9,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Base64;
+import java.util.stream.IntStream;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -132,6 +135,45 @@ class NachrichtenteileTest {
     void newsletterVerratenSichAmKopf(String zeile, boolean newsletter) throws IOException {
         try (var teile = teile(zeile + "\n\nHallo")) {
             assertThat(teile.inhalt().newsletter()).isEqualTo(newsletter);
+        }
+    }
+
+    /** Was hier steht, kommt später in die Kopfzeilen der Antwort. Unpassendes darf dort nicht landen. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', nullValues = "-", textBlock = """
+            Message-ID: <a@b>                                | <a@b> |             | -
+            Message-ID: a@b                                  | -     |             | -
+            Message-ID: <a b@c>                              | -     |             | -
+            Message-ID: <ä@c>                                | -     |             | -
+            References: <1@a>%n <2@a>%nIn-Reply-To: <3@a>    | -     | <1@a> <2@a> | -
+            References: <1@a> Bcc: x@example.com <2@a>       | -     | <1@a> <2@a> | -
+            In-Reply-To: <3@a>                               | -     | <3@a>       | -
+            In-Reply-To: <3@a> <4@a>                         | -     |             | -
+            Reply-To: Amt <Antwort@Example.com>              | -     |             | antwort@example.com
+            Reply-To: a@example.com, b@example.com           | -     |             | a@example.com
+            Reply-To: unfug                                  | -     |             | -
+            From: amt@example.com                            | -     |             | -
+            """)
+    void merktSichWasEineAntwortBraucht(
+            String kopf, @Nullable String nachrichtId, @Nullable String verweise, @Nullable String adresse)
+            throws IOException {
+        try (var teile = teile(kopf.replace("%n", "\n") + "\n\nHallo")) {
+            var angaben = teile.inhalt().antwortangaben();
+            assertThat(angaben.nachrichtId()).isEqualTo(nachrichtId);
+            assertThat(String.join(" ", angaben.verweise())).isEqualTo(verweise == null ? "" : verweise);
+            assertThat(angaben.adresse()).isEqualTo(adresse);
+        }
+    }
+
+    @Test
+    void vonEinemLangenVerlaufBleibenDerAnfangUndDasEnde() throws IOException {
+        String verlauf =
+                IntStream.rangeClosed(1, 50).mapToObj(nr -> "<" + nr + "@a>").collect(joining("\n "));
+        try (var teile = teile("References: " + verlauf + "\n\nHallo")) {
+            assertThat(teile.inhalt().antwortangaben().verweise())
+                    .hasSize(20)
+                    .startsWith("<1@a>", "<32@a>")
+                    .endsWith("<50@a>");
         }
     }
 

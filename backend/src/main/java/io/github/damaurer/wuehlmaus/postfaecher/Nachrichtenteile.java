@@ -1,6 +1,7 @@
 package io.github.damaurer.wuehlmaus.postfaecher;
 
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Anhang;
+import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Antwortangaben;
 import io.github.damaurer.wuehlmaus.postfaecher.Abrufsprache.Inhalt;
 import jakarta.mail.Address;
 import jakarta.mail.MessagingException;
@@ -26,6 +27,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
+import java.util.regex.MatchResult;
+import java.util.regex.Pattern;
 import org.jsoup.Jsoup;
 import org.jspecify.annotations.Nullable;
 
@@ -87,6 +90,12 @@ final class Nachrichtenteile implements AutoCloseable {
     private static final int ANGABE_HOECHSTENS = 500;
     private static final int NAME_HOECHSTENS = 200;
 
+    /** Nur, was sich unverändert in eine Kopfzeile schreiben lässt. */
+    private static final Pattern NACHRICHT_ID = Pattern.compile("<[!-;=?-~]{1,250}>");
+
+    /** Mehr braucht kein Programm, um den Verlauf zu erkennen. */
+    private static final int VERWEISE_HOECHSTENS = 20;
+
     static {
         // Nachrichten halten sich oft nicht genau an die Regeln. Die Bibliothek liest das nur beim Laden.
         Map.of(
@@ -123,9 +132,11 @@ final class Nachrichtenteile implements AutoCloseable {
         String text = "";
         int ausgelassen = 0;
         boolean newsletter = false;
+        var antwortangaben = Antwortangaben.KEINE;
         try {
             var nachricht = new MimeMessage(Session.getInstance(new Properties()), datei);
             newsletter = newsletter(nachricht);
+            antwortangaben = antwortangaben(nachricht);
             text = zerlege(nachricht, false, 0);
         } catch (MessagingException | IOException | RuntimeException e) {
             // Was sich nicht zerlegen lässt, bleibt als Ganzes erhalten.
@@ -149,7 +160,7 @@ final class Nachrichtenteile implements AutoCloseable {
             anhaenge.add(fund.teil());
             namen.add(new Anhang(fund.name()));
         }
-        inhalt = new Inhalt(gekuerzt(heil(text), TEXT_HOECHSTENS), namen, ausgelassen, newsletter);
+        inhalt = new Inhalt(gekuerzt(heil(text), TEXT_HOECHSTENS), namen, ausgelassen, newsletter, antwortangaben);
     }
 
     static Nachrichtenteile aus(Path original) throws IOException {
@@ -195,17 +206,51 @@ final class Nachrichtenteile implements AutoCloseable {
     /** Nur die Adresse, klein geschrieben. Fehlt, wenn dort keine richtige steht. */
     static @Nullable String adresse(MimeMessage nachricht) throws MessagingException {
         try {
-            Address[] von = nachricht.getFrom();
-            if (von == null || von.length == 0 || !(von[0] instanceof InternetAddress adresse)) {
-                return null;
-            }
-            String lesbar = adresse.getAddress() == null
-                    ? ""
-                    : sauber(adresse.getAddress(), ANGABE_HOECHSTENS).toLowerCase(Locale.ROOT);
-            return Postfaecher.istAdresse(lesbar) ? lesbar : null;
+            return adresse(nachricht.getFrom());
         } catch (jakarta.mail.internet.AddressException e) {
             return null;
         }
+    }
+
+    private static @Nullable String adresse(Address @Nullable [] von) {
+        if (von == null || von.length == 0 || !(von[0] instanceof InternetAddress adresse)) {
+            return null;
+        }
+        String lesbar = adresse.getAddress() == null
+                ? ""
+                : sauber(adresse.getAddress(), ANGABE_HOECHSTENS).toLowerCase(Locale.ROOT);
+        return Postfaecher.istAdresse(lesbar) ? lesbar : null;
+    }
+
+    private static Antwortangaben antwortangaben(MimeMessage nachricht) throws MessagingException {
+        List<String> eigene = nachrichtIds(nachricht, "Message-ID");
+        List<String> verweise = nachrichtIds(nachricht, "References");
+        if (verweise.isEmpty()) {
+            // Nennt sie mehrere, ist nicht klar, welche davor kam (RFC 5322, 3.6.4).
+            List<String> vorige = nachrichtIds(nachricht, "In-Reply-To");
+            verweise = vorige.size() == 1 ? vorige : List.of();
+        }
+        if (verweise.size() > VERWEISE_HOECHSTENS) {
+            // Die erste hält den Verlauf zusammen, die letzten sagen, wo darin die Nachricht steht.
+            List<String> gekuerzt = new ArrayList<>(List.of(verweise.getFirst()));
+            gekuerzt.addAll(verweise.subList(verweise.size() - VERWEISE_HOECHSTENS + 1, verweise.size()));
+            verweise = List.copyOf(gekuerzt);
+        }
+        String adresse = null;
+        try {
+            // Ohne eigene Angabe nennt die Bibliothek hier den Absender.
+            adresse = nachricht.getHeader("Reply-To") == null ? null : adresse(nachricht.getReplyTo());
+        } catch (jakarta.mail.internet.AddressException e) {
+            // Dann geht die Antwort an den Absender.
+        }
+        return new Antwortangaben(eigene.isEmpty() ? null : eigene.getFirst(), verweise, adresse);
+    }
+
+    private static List<String> nachrichtIds(MimeMessage nachricht, String kopfzeile) throws MessagingException {
+        String inhalt = nachricht.getHeader(kopfzeile, " ");
+        return inhalt == null
+                ? List.of()
+                : NACHRICHT_ID.matcher(inhalt).results().map(MatchResult::group).toList();
     }
 
     /** Ein Abmeldelink (RFC 2369), der Name eines Verteilers (RFC 2919) oder der Hinweis auf eine Massensendung. */
@@ -349,7 +394,7 @@ final class Nachrichtenteile implements AutoCloseable {
         return new String(text.getBytes(StandardCharsets.UTF_8), StandardCharsets.UTF_8);
     }
 
-    private static String gekuerzt(String text, int hoechstens) {
+    static String gekuerzt(String text, int hoechstens) {
         if (text.length() <= hoechstens) {
             return text;
         }

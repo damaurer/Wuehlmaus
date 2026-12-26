@@ -234,7 +234,7 @@ class VersandTest {
                 angaben("Andere", "Text", dokument),
                 angaben("Andere", "Anderer Text", dokument),
                 angaben("Andere", "Anderer Text"),
-                new Versandangaben(postfach, null, "neu@example.com", "Andere", "Anderer Text", List.of()));
+                new Versandangaben(postfach, null, "neu@example.com", "Andere", "Anderer Text", List.of(), null));
         for (Versandangaben aenderung : aenderungen) {
             String alt = karte(id).pruefwert();
             sende(put("/api/versand/{id}", id), aenderung, 204);
@@ -268,14 +268,18 @@ class VersandTest {
     @Test
     void warntVorAndererAdresseUndVorGespeichertenAngaben() throws Exception {
         aendere("""
-                insert into email (postfach_id, schluessel, ergebnis, person_id, nur_fuer_mich, adresse)
-                values (?, ?, 'kein_beleg', ?, true, 'service@example.com')
+                insert into email (postfach_id, schluessel, ergebnis, person_id, nur_fuer_mich, adresse, betreff, pfad, sha256,
+                                   groesse)
+                values (?, ?, 'aufgenommen', ?, true, 'service@example.com', 'AW: Antwort', 'x.eml', sha256('x'), 1)
                 """, postfach, marke, erika);
+        aendere(
+                "insert into email_inhalt (email_id, nachricht_id) select id, '<x@y>' from email where schluessel = ?",
+                marke);
         UUID email = alsDienst(() -> jdbc.sql("select id from email where schluessel = ?")
                 .param(marke)
                 .query(UUID.class)
                 .single());
-        UUID bekannt = lege(new Versandangaben(postfach, email, "Service@example.com", "Antwort", "Danke", null));
+        UUID bekannt = lege(new Versandangaben(postfach, email, "Service@example.com", "Antwort", "Danke", null, null));
         assertThat(warnungen(bekannt)).isEmpty();
 
         UUID fremd = lege(new Versandangaben(
@@ -284,6 +288,7 @@ class VersandTest {
                 "service@example.net",
                 "Antwort",
                 "Meine IBAN: DE02 1203 0000 0000 2020 51, Kunde KD-" + marke,
+                null,
                 null));
         assertThat(warnungen(fremd)).hasSize(3).first().asString().contains("kam von service@example.com");
         assertThat(warnungen(fremd).getLast()).contains("IBAN DE02 1203 0000 0000 2020 51");
@@ -296,7 +301,7 @@ class VersandTest {
                 """, dokument, "KD-" + marke, "KD" + marke.toUpperCase());
         sende(
                 put("/api/versand/{id}", fremd),
-                new Versandangaben(postfach, null, "service@example.com", "Antwort", "Kunde kd " + marke, null),
+                new Versandangaben(postfach, null, "service@example.com", "Antwort", "Kunde kd " + marke, null, null),
                 204);
         assertThat(warnungen(fremd)).singleElement().asString().contains("Kundennummer KD-" + marke);
 
@@ -466,7 +471,7 @@ class VersandTest {
         String andere = "zweites-" + adresse();
         mailserver.konto(andere);
         UUID zweites = verbinde(erika, andere);
-        var angaben = new Versandangaben(zweites, null, EMPFAENGER, "Probe", "Text", null);
+        var angaben = new Versandangaben(zweites, null, EMPFAENGER, "Probe", "Text", null, null);
         assertThat(Deutsch.ausFehler(sende(post("/api/versand"), angaben, 409)))
                 .startsWith("Dieses Postfach darf nicht senden");
         erlaube(max, postfach, sendeserver.port(), 404);
@@ -535,14 +540,97 @@ class VersandTest {
     void ungueltigeAngabenGehenNicht() throws Exception {
         for (String empfaenger :
                 List.of("", "amt", "a@example.com, b@example.com", "Amt <a@example.com>", "a@b.c\nBcc: x@y.de")) {
-            sende(post("/api/versand"), new Versandangaben(postfach, null, empfaenger, "Probe", "Text", null), 400);
+            sende(
+                    post("/api/versand"),
+                    new Versandangaben(postfach, null, empfaenger, "Probe", "Text", null, null),
+                    400);
         }
         sende(post("/api/versand"), angaben(" ", "Text"), 400);
         sende(post("/api/versand"), angaben("Probe", " "), 400);
-        UUID umlaut = lege(
-                new Versandangaben(postfach, null, "amt@müller.example", "Zeile\r\nBcc: x@example.com", "Text", null));
+        UUID umlaut = lege(new Versandangaben(
+                postfach, null, "amt@müller.example", "Zeile\r\nBcc: x@example.com", "Text", null, null));
         assertThat(karte(umlaut).empfaenger()).isEqualTo("amt@xn--mller-kva.example");
         assertThat(karte(umlaut).betreff()).isEqualTo("Zeile Bcc: x@example.com");
+    }
+
+    /** Beim Empfänger entscheiden In-Reply-To, References und Betreff, zu welchem Verlauf sie gehört. */
+    @Test
+    void eineAntwortGehoertZumVerlaufUndGehtNurAusDemPostfachDerEmailHinaus() throws Exception {
+        MailFolder posteingang = mailserver.ordner(mailserver.konto(adresse()), "INBOX");
+        Testmailserver.lege(posteingang, """
+                From: Amt <amt@example.com>
+                Reply-To: Antworten <antwort@example.com>
+                To: erika@example.org
+                Subject: Re: Bescheid
+                Date: Fri, 25 Dec 2026 10:00:00 +0100
+                Message-ID: <drei-%1$s@example.com>
+                References: <eins-%1$s@example.com>
+                 <zwei-%1$s@example.org>
+                Content-Type: multipart/mixed; boundary=a
+
+                --a
+                Content-Type: text/plain; charset=utf-8
+
+                Bitte schicken Sie uns die Unterlagen.
+                --a
+                Content-Type: text/plain; name=Bescheid.txt
+                Content-Disposition: attachment; filename=Bescheid.txt
+
+                Bescheid %1$s
+                --a--
+                """.formatted(marke));
+        sende(post("/api/postfaecher/{id}/abruf", postfach), null, 204);
+        warteBis(() -> assertThat(anzahl("select count(*) from email where postfach_id = ?", postfach))
+                .isOne());
+        UUID email = alsDienst(() -> jdbc.sql("select id from email where postfach_id = ?")
+                .param(postfach)
+                .query(UUID.class)
+                .single());
+        var vorlage = json.readTree(sende(get("/api/emails/{id}/antwort", email), null, 200));
+        assertThat(vorlage.get("empfaenger").asString()).isEqualTo("antwort@example.com");
+        assertThat(vorlage.get("betreff").asString()).isEqualTo("Re: Bescheid");
+        assertThat(vorlage.get("senden").asBoolean()).isTrue();
+        assertThat(vorlage.get("text").asString()).contains("Bitte schicken Sie uns die Unterlagen.");
+
+        String zweite = "zweites-" + adresse();
+        mailserver.konto(zweite);
+        UUID zweites = verbinde(erika, zweite);
+        erlaube(erika, zweites, sendeserver.port(), 204);
+        var ausAnderem = new Versandangaben(zweites, email, EMPFAENGER, "Re: Bescheid", "Text", null, null);
+        assertThat(Deutsch.ausFehler(sende(post("/api/versand"), ausAnderem, 400)))
+                .startsWith("Eine Antwort geht nur aus dem Postfach");
+
+        UUID id = lege(new Versandangaben(
+                postfach,
+                email,
+                "antwort@example.com",
+                "Re: Bescheid",
+                "Sie kommen bald. Ich zahle 500 Euro.",
+                null,
+                List.of("Ich zahle 500 Euro.", "Das steht nicht mehr da.")));
+        assertThat(karte(id).ergaenzt()).containsExactly("Ich zahle 500 Euro.");
+        assertThat(warnungen(id))
+                .hasSize(3)
+                .anySatisfy(warnung -> assertThat(warnung).contains("kam von amt@example.com"))
+                .last()
+                .asString()
+                .contains("nicht in deinem Auftrag", "Ich zahle 500 Euro.");
+        bestaetige(id, karte(id).pruefwert(), 204);
+        warteBis(() -> assertThat(karte(id).zustand()).isEqualTo(Zustand.GESENDET));
+        var hinaus = Testmailserver.nachricht(sendeserver.angenommen.getFirst());
+        assertThat(hinaus.getHeader("In-Reply-To")).containsExactly("<drei-" + marke + "@example.com>");
+        assertThat(hinaus.getHeader("References", null).split("\\s+"))
+                .containsExactly(
+                        "<eins-" + marke + "@example.com>",
+                        "<zwei-" + marke + "@example.org>",
+                        "<drei-" + marke + "@example.com>");
+        assertThat(hinaus.getSubject()).isEqualTo("Re: Bescheid");
+
+        UUID anders =
+                lege(new Versandangaben(postfach, email, "antwort@example.com", "Etwas anderes", "Text", null, null));
+        assertThat(warnungen(anders)).anySatisfy(warnung -> assertThat(warnung).startsWith("Der Betreff ist ein"));
+        sende(delete("/api/postfaecher/{id}", postfach), null, 204);
+        sende(get("/api/emails/{id}/antwort", email), null, 404);
     }
 
     /** Eine bestätigte Sendung, deren Anwendung mittendrin endete. Die Zustellung steht danach still. */
@@ -589,7 +677,8 @@ class VersandTest {
                 EMPFAENGER,
                 betreff,
                 text,
-                Arrays.stream(dokumente).map(daten::nummer).toList());
+                Arrays.stream(dokumente).map(daten::nummer).toList(),
+                null);
     }
 
     private UUID dokument(String name, String inhalt) throws Exception {

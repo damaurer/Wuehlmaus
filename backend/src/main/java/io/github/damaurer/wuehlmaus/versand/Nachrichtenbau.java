@@ -18,15 +18,25 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import org.jspecify.annotations.Nullable;
 
 /** Macht aus einer Karte die Nachricht, die Byte für Byte so hinausgeht. */
 final class Nachrichtenbau {
 
     record Datei(String name, Path inhalt) {}
+
+    /**
+     * Woran E-Mail-Programme den Verlauf erkennen, in den die Nachricht gehört.
+     *
+     * @param nachrichtId die Message-ID der beantworteten
+     * @param verweise was schon in deren Verlauf stand
+     */
+    record Verlauf(String nachrichtId, List<String> verweise) {}
 
     /** Der Rest geht ohne Angabe, was es ist. Die Endung sagt es dem Empfänger auch. */
     private static final Map<String, String> ARTEN = Map.of(
@@ -40,10 +50,14 @@ final class Nachrichtenbau {
 
     private Nachrichtenbau() {}
 
-    /** @param nachrichtId die Message-ID, daran findet die Wühlmaus sie im Postfach wieder */
+    /**
+     * @param nachrichtId die Message-ID, daran findet die Wühlmaus sie im Postfach wieder
+     * @param verlauf fehlt, wenn sie keine Antwort ist
+     */
     static void schreibe(
             Path ziel,
             String nachrichtId,
+            @Nullable Verlauf verlauf,
             Instant zeitpunkt,
             String absender,
             String empfaenger,
@@ -62,6 +76,12 @@ final class Nachrichtenbau {
             nachricht.setRecipient(Message.RecipientType.TO, new InternetAddress(empfaenger, true));
             nachricht.setSubject(betreff, StandardCharsets.UTF_8.name());
             nachricht.setSentDate(Date.from(zeitpunkt));
+            if (verlauf != null) {
+                List<String> verweise = new ArrayList<>(verlauf.verweise());
+                verweise.add(verlauf.nachrichtId());
+                nachricht.setHeader("In-Reply-To", verlauf.nachrichtId());
+                nachricht.setHeader("References", String.join("\r\n ", verweise));
+            }
             String zeilen = text.replace("\n", "\r\n") + "\r\n";
             if (anhaenge.isEmpty()) {
                 nachricht.setText(zeilen, StandardCharsets.UTF_8.name());

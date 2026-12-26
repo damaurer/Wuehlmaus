@@ -130,7 +130,15 @@ class PapierkorbTest {
         verteileUeberall(bleibt);
         warteBis(() -> findet(erika, marke, nummer));
         assertThat(tabellenMit(marke))
-                .contains("dokument", "seite", "abschnitt", "email", "nachricht", "protokoll", "versandkarte");
+                .contains(
+                        "dokument",
+                        "seite",
+                        "abschnitt",
+                        "email",
+                        "email_inhalt",
+                        "nachricht",
+                        "protokoll",
+                        "versandkarte");
         assertThat(dateienMit(marke)).hasSize(3);
         List<String> vorher = tabellenMit(bleibt.toString());
 
@@ -224,6 +232,7 @@ class PapierkorbTest {
                 "insert into email_dokument (email_id, dokument_id) select email_id, ? from email_dokument where dokument_id = ?",
                 bleibt,
                 geloescht);
+        aendere("update email_inhalt set text = ? where nachricht_id = ?", "Im Text " + marke, "Anhang eins " + marke);
         String adresse = "/api/dokumente/" + daten.nummer(bleibt) + "/emails";
         assertThat(json.readTree(rufe(erika, get(adresse), null, 200))
                         .get(0)
@@ -237,6 +246,12 @@ class PapierkorbTest {
         var email = json.readTree(rufe(erika, get(adresse), null, 200)).get(0);
         assertThat(email.get("absender").asString()).contains(marke);
         assertThat(email.get("original").asBoolean()).isFalse();
+        assertThat(Zugriff.<String, RuntimeException>alsDienst(() -> jdbc.sql(
+                                "select count(text) || '/' || count(nachricht_id) from email_inhalt where email_id = ?::uuid")
+                        .param(email.get("id").asString())
+                        .query(String.class)
+                        .single()))
+                .isEqualTo("0/1");
         rufe(erika, get(adresse + "/" + email.get("id").asString() + "/datei"), null, 404);
     }
 
@@ -495,6 +510,13 @@ class PapierkorbTest {
                 returning id
                 """, postfach, erika, titel, titel, titel, titel, nachricht, titel);
         aendere("insert into email_dokument (email_id, dokument_id) values (?, ?)", email, dokument);
+        aendere(
+                "insert into email_inhalt (email_id, nachricht_id, verweise, antwort_an, text) values (?, ?, array[?], ?, ?)",
+                email,
+                titel,
+                titel,
+                titel,
+                titel);
         String verschickt = "Intern/Verschickt/" + dokument + ".eml";
         Files.createDirectories(ablage.resolve("Intern/Verschickt"));
         Files.writeString(ablage.resolve(verschickt), "Anhang: " + titel);

@@ -64,6 +64,11 @@ public final class LlmAttrappe implements AutoCloseable {
     /** Womit sie danach gefragt wurde. */
     public final List<JsonNode> faktenAnfragen = new CopyOnWriteArrayList<>();
 
+    /** Was sie antwortet, wenn sie eine E-Mail beantworten soll. */
+    public volatile String entwurf = "{\"saetze\": []}";
+    /** Womit sie zuletzt danach gefragt wurde. */
+    public volatile JsonNode letzterEntwurf;
+
     /** Die Teile einer fortlaufenden Antwort. */
     public volatile List<String> teile = List.of("Bereit.");
     /** So viele Teile darf eine fortlaufende Antwort noch schicken, vor weiteren wartet sie. */
@@ -261,6 +266,10 @@ public final class LlmAttrappe implements AutoCloseable {
         if (anfrage.path("response_format").toString().contains("bezeichnung")) {
             faktenAnfragen.add(anfrage);
             return fakten;
+        }
+        if (anfrage.path("response_format").toString().contains("saetze")) {
+            letzterEntwurf = anfrage;
+            return entwurf;
         }
         if (anfrage.has("response_format") && kenntFormat) {
             return "{\"brief_datum\": \"2025-11-03\", \"brief_betrag\": 487.36}";

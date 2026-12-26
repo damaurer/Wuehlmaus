@@ -1,0 +1,150 @@
+<app-seite [titel]="t('antwort.titel')">
+  <a aktionen app-knopf routerLink="/versand">{{ t('versand.zuPostausgang') }}</a>
+  <div role="alert">
+    @if (fehlt()) {
+      <p>{{ t('antwort.nichtGeladen') }}</p>
+    } @else if (vorlage.error(); as grund) {
+      <p>{{ t(fehlertext(grund)) }}</p>
+    }
+  </div>
+
+  @if (vorlage.hasValue()) {
+    @let wert = vorlage.value();
+    <details>
+      <summary>
+        {{ t('antwort.original', { absender: wert.absender ?? wert.empfaenger }) }}
+      </summary>
+      @if (wert.gesendetAm; as am) {
+        <p class="neben">
+          {{ t('antwort.original.zeit', { zeitpunkt: texte.zeitpunkt(am) }) }}
+        </p>
+      }
+      <p>
+        {{
+          t('antwort.original.betreff', {
+            betreff: wert.originalBetreff ?? t('email.ohneBetreff'),
+          })
+        }}
+      </p>
+      @if (wert.text) {
+        <p class="original" dir="auto">{{ wert.text }}</p>
+      } @else {
+        <p class="neben">{{ t('antwort.original.keinText') }}</p>
+      }
+    </details>
+
+    <section>
+      @if (wert.entwurfHinweis) {
+        <p class="hinweis">{{ t(wert.entwurfHinweis) }}</p>
+      } @else {
+        <label for="auftrag">{{ t('antwort.auftrag') }}</label>
+        <textarea
+          id="auftrag"
+          rows="3"
+          maxlength="1000"
+          dir="auto"
+          aria-describedby="auftrag-hilfe"
+          [value]="auftrag()"
+          (input)="auftrag.set($any($event.target).value)"
+        ></textarea>
+        <p id="auftrag-hilfe" class="neben">
+          {{ t(text() ? 'antwort.entwurf.neu.folge' : 'antwort.auftrag.hilfe') }}
+        </p>
+        <button
+          type="button"
+          app-knopf
+          [art]="text() ? 'neben' : 'haupt'"
+          [attr.aria-busy]="laeuft()"
+          (click)="entwirf()"
+        >
+          {{ t(text() ? 'antwort.entwurf.neu' : 'antwort.entwurf.schreiben') }}
+        </button>
+      }
+      <p role="status">
+        @if (meldung()) {
+          {{ t(meldung()) }}
+        }
+      </p>
+      <div role="alert">
+        @if (fehler()) {
+          <p class="hinweis">{{ t(fehler()) }}</p>
+        }
+      </div>
+    </section>
+
+    @if (nochDrin().length) {
+      <section class="hinweis" aria-labelledby="ergaenzt">
+        <h2 id="ergaenzt">{{ t('antwort.ergaenzt.titel') }}</h2>
+        <p>{{ t('antwort.ergaenzt.erklaerung') }}</p>
+        <ul>
+          @for (eine of nochDrin(); track $index) {
+            <li>
+              <span dir="auto">{{ eine.satz }}</span>
+              @if (eine.dokument) {
+                <a [routerLink]="['/dokumente', eine.dokument]" target="_blank">{{
+                  herkunft(eine)
+                }}</a>
+              } @else {
+                <small>{{ herkunft(eine) }}</small>
+              }
+            </li>
+          }
+        </ul>
+      </section>
+    }
+
+    @if (wert.senden) {
+      <form [app-formular]="speichere">
+        <app-versandfelder
+          [postfach]="wert.postfach"
+          [festeAdresse]="wert.postfachAdresse"
+          [empfaenger]="wert.empfaenger"
+          [betreff]="wert.betreff"
+          [(text)]="text"
+          [(anhaenge)]="anhaenge"
+        />
+        <button type="submit" app-knopf [art]="text() ? 'haupt' : 'neben'">
+          {{ t('versand.weiter') }}
+        </button>
+      </form>
+    } @else {
+      <section>
+        <p class="hinweis">{{ t('antwort.nurKopieren') }}</p>
+        <a routerLink="/quellen">{{ t('versand.zuQuellen') }}</a>
+        <dl>
+          <div>
+            <dt>{{ t('versand.empfaenger') }}</dt>
+            <dd>
+              <bdi>{{ wert.empfaenger }}</bdi>
+            </dd>
+          </div>
+          <div>
+            <dt>{{ t('versand.betreff') }}</dt>
+            <dd>
+              <bdi>{{ wert.betreff }}</bdi>
+            </dd>
+          </div>
+        </dl>
+        <label for="antworttext">{{ t('versand.text') }}</label>
+        <textarea
+          id="antworttext"
+          rows="8"
+          maxlength="50000"
+          dir="auto"
+          [value]="text()"
+          (input)="text.set($any($event.target).value)"
+        ></textarea>
+        @if (text()) {
+          <button type="button" app-knopf art="haupt" (click)="kopiere()">
+            {{ t('antwort.kopieren') }}
+          </button>
+        }
+        <p role="status">
+          @if (kopiert()) {
+            {{ t(kopiert()) }}
+          }
+        </p>
+      </section>
+    }
+  }
+</app-seite>
