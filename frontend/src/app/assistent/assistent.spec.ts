@@ -132,6 +132,25 @@ describe('Assistent', () => {
     expect(Strom.alle.length).toBe(1);
   });
 
+  it('behält die fertige Antwort, wenn gleichzeitig ein älterer Stand eintrifft', async () => {
+    await oeffne('/assistent');
+    schreibe('Hallo');
+    await beantworte('POST', '/api/gespraeche', gespraech);
+    const geladen = await vi.waitFor(() => {
+      rahmen.detectChanges();
+      return http.expectOne('/api/gespraeche/g1');
+    });
+    await vi.waitFor(() => expect(Strom.alle.length).toBe(1));
+
+    // Beides vor dem nächsten Zeichnen: Der Server hat das Gespräch gelesen, bevor die Antwort fertig war.
+    Strom.alle[0].schicke('ende', { ...offen, zustand: 'FERTIG', text: 'Guten Tag, Erika.' });
+    geladen.flush(gespraech);
+    await zeichne();
+    await zeichne();
+    expect(text('li > p:not(.wer, .hinweis, .neben)')).toEqual(['Hallo', 'Guten Tag, Erika.']);
+    expect(knopf('Senden')).toBeDefined();
+  });
+
   it('zeigt gefundene Dokumente, noch bevor das LLM schreibt', async () => {
     await oeffne('/assistent?gespraech=g1');
     await beantworte('GET', '/api/gespraeche/g1', gespraech);

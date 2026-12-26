@@ -50,6 +50,24 @@ const BEISPIELE = [
 /** Diesen Satz schreibt das LLM laut seiner Anweisung im Backend, wenn es keine Antwort findet. */
 const NICHTS_GEFUNDEN = 'Dazu habe ich nichts gefunden.';
 
+/**
+ * Wer das Gespräch lädt, während eine Antwort endet, bekommt sie vielleicht noch als unfertig. Was der Strom schon
+ * fertig geliefert hat, bleibt dann stehen, sonst würde niemand mehr auf ihr Ende warten.
+ */
+function mitFertigen(geladen: Gespraech, bisher: Gespraech | undefined): Gespraech {
+  const fertige = new Map(
+    bisher?.nachrichten
+      .filter(({ zustand }) => zustand !== 'LAEUFT')
+      .map((nachricht) => [nachricht.id, nachricht]),
+  );
+  return {
+    ...geladen,
+    nachrichten: geladen.nachrichten.map((nachricht) =>
+      nachricht.zustand === 'LAEUFT' ? (fertige.get(nachricht.id) ?? nachricht) : nachricht,
+    ),
+  };
+}
+
 /** Gespräche mit dem Assistenten. Welches offen ist, steht als `gespraech` in der Adresse. */
 @Component({
   selector: 'app-assistent',
@@ -109,7 +127,9 @@ export class Assistent {
       geladen: this.quelle.hasValue() ? this.quelle.value() : undefined,
     }),
     computation: ({ id, geladen }, vorher) =>
-      [geladen, vorher?.value].find((gespraech) => gespraech && gespraech.id === id),
+      [geladen && mitFertigen(geladen, vorher?.value), vorher?.value].find(
+        (gespraech) => gespraech && gespraech.id === id,
+      ),
   });
 
   /** Die Antwort, die gerade entsteht. */
