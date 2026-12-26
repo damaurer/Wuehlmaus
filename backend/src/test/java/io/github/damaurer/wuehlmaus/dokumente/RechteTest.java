@@ -11,6 +11,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import io.github.damaurer.wuehlmaus.Datenbankcontainer;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.personen.Person;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.Comparator;
@@ -23,6 +25,11 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.text.PDFTextStripper;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -426,6 +433,31 @@ class RechteTest {
                             List.of(geheim -> put("/api/erwartungen/" + geheim.nummer() + "/entfallen")
                                     .contentType(MediaType.APPLICATION_JSON)
                                     .content("{\"tag\": \"" + ERWARTET + "\", \"entfallen\": false}")
+                                    .with(csrf()))),
+                    Map.entry(
+                            "GET /api/steuermappe",
+                            List.of(
+                                    geheim -> get("/api/steuermappe?alle=true"),
+                                    geheim -> get("/api/steuermappe?jahr=2025&alle=true"),
+                                    geheim -> get("/api/steuermappe?verantwortlich=true"),
+                                    geheim -> get("/api/steuermappe?besitzer=" + geheim.besitzerin()))),
+                    Map.entry(
+                            "GET /api/steuermappe/{jahr}/paket",
+                            List.of(geheim -> get("/api/steuermappe/2025/paket?alle=true"))),
+                    Map.entry(
+                            "GET /api/dokumente/{nummer}/steuerbeleg",
+                            List.of(geheim -> get("/api/dokumente/" + geheim.nummer() + "/steuerbeleg"))),
+                    Map.entry(
+                            "PUT /api/dokumente/{nummer}/steuerbeleg",
+                            List.of(geheim -> put("/api/dokumente/" + geheim.nummer() + "/steuerbeleg")
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"wunsch\": \"AUFNEHMEN\", \"jahr\": 2025}")
+                                    .with(csrf()))),
+                    Map.entry(
+                            "PUT /api/dokumente/{nummer}/steuerbeleg/nachfolger",
+                            List.of(geheim -> put("/api/dokumente/" + geheim.nummer() + "/steuerbeleg/nachfolger")
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"erwartet\": false}")
                                     .with(csrf()))),
                     Map.entry(
                             "GET /api/dokumente/{nummer}/vertrag",
@@ -964,6 +996,7 @@ class RechteTest {
         daten.aendere("update dokument set datum = ? where id = ?", ERWARTET.minusMonths(1), dokument);
         daten.aendere(
                 "insert into erwartung (dokument_id, wunsch, rhythmus) values (?, 'erinnern', 'monat')", dokument);
+        daten.aendere("insert into steuerbeleg (dokument_id, wunsch, jahr) values (?, 'aufnehmen', 2025)", dokument);
         daten.aendere("""
                 insert into formular (dokument_id, sha256, gesperrt, unvollstaendig, ohne_felder, text, zugeordnet,
                                       zugeordnet_am)
@@ -1098,6 +1131,22 @@ class RechteTest {
         return new Geheim(besitzerin, dokument, daten.nummer(dokument), art, absender, ordner);
     }
 
+    /** Im ZIP und in jedem neuen PDF steht auch, wann es entstanden ist. */
+    private static String inhalt(byte[] paket) throws IOException {
+        StringBuilder inhalt = new StringBuilder();
+        try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(paket))) {
+            for (ZipEntry eintrag; (eintrag = zip.getNextEntry()) != null; ) {
+                inhalt.append(eintrag.getName()).append('\n');
+                if (eintrag.getName().endsWith(".pdf")) {
+                    try (PDDocument pdf = Loader.loadPDF(zip.readAllBytes())) {
+                        inhalt.append(new PDFTextStripper().getText(pdf));
+                    }
+                }
+            }
+        }
+        return inhalt.toString();
+    }
+
     private Map<String, String> antworten(UUID person, Geheim geheim) throws Exception {
         Map<String, String> ergebnis = new LinkedHashMap<>();
         // Zuletzt das Löschen, danach gäbe es für die anderen Adressen kein Dokument mehr.
@@ -1111,7 +1160,9 @@ class RechteTest {
                         .andReturn()
                         .getResponse();
                 // Was die Person selbst in die Adresse geschrieben hat, darf in der Antwort stehen.
-                String inhalt = antwort.getContentAsString(StandardCharsets.UTF_8)
+                String inhalt = (antwort.getStatus() == 200 && "application/zip".equals(antwort.getContentType())
+                                ? inhalt(antwort.getContentAsByteArray())
+                                : antwort.getContentAsString(StandardCharsets.UTF_8))
                         .replace("/api/dokumente/" + geheim.nummer(), "/api/dokumente/…")
                         .replace("/api/notizen/" + geheim.nummer(), "/api/notizen/…")
                         .replace("/api/vertraege/" + geheim.nummer(), "/api/vertraege/…")

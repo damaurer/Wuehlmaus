@@ -1,5 +1,5 @@
-import { Type } from '@angular/core';
-import { Routes } from '@angular/router';
+import { Type, inject } from '@angular/core';
+import { Router, Routes } from '@angular/router';
 import type { Schluessel } from '../../sprachen/sprachen';
 import type { SymbolName } from '../bausteine/symbol';
 
@@ -143,6 +143,19 @@ export const BEREICHE: readonly Bereich[] = [
         path: 'regelmaessig',
         title: 'erwartung.titel' satisfies Schluessel,
         loadComponent: () => import('../ueberblick/regelmaessig').then((m) => m.Regelmaessig),
+      },
+      {
+        path: 'steuermappe',
+        title: 'steuer.titel' satisfies Schluessel,
+        loadComponent: () => import('../ueberblick/steuermappe').then((m) => m.Steuermappe),
+      },
+      {
+        // So verlinkt der Chat. Auf der Seite wechselt das Jahr, ohne dass sie neu entsteht.
+        path: 'steuermappe/:jahr',
+        redirectTo: ({ params, queryParams }) =>
+          inject(Router).createUrlTree(['/ueberblick/steuermappe'], {
+            queryParams: { ...queryParams, jahr: params['jahr'] },
+          }),
       },
       {
         path: 'vertraege',

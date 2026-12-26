@@ -1,0 +1,204 @@
+<app-seite [titel]="t('steuer.titel')">
+  @if (anzahl()) {
+    <a aktionen app-knopf art="haupt" download [href]="paket()">{{ t('steuer.paket') }}</a>
+  }
+  <p>{{ t('steuer.erklaerung') }}</p>
+  <app-personenwahl fuerMich="danach" [wer]="wer()" (gewaehlt)="waehle({ wer: $event })" />
+  <p #gemeldet role="status" tabindex="-1">{{ t(meldung()) }}</p>
+  <div role="alert">
+    @if (fehler(); as grund) {
+      <p class="hinweis">{{ t(grund) }}</p>
+    }
+    @if (mappe.error(); as grund) {
+      <p class="hinweis">{{ t(fehlertext(grund)) }}</p>
+    }
+  </div>
+
+  @if (mappe.hasValue()) {
+    @let wert = mappe.value();
+    <div class="jahr">
+      <label for="steuer-jahr">{{ t('steuer.jahr') }}</label>
+      <select #jahr id="steuer-jahr" (change)="waehle({ jahr: jahr.value })">
+        @for (eines of wert.jahre; track eines) {
+          <option [value]="eines" [selected]="eines === wert.jahr">{{ eines }}</option>
+        }
+      </select>
+    </div>
+  }
+  <p role="status">{{ t(stand()) }}</p>
+
+  @if (mappe.hasValue()) {
+    @let wert = mappe.value();
+    @if (wert.themen.length) {
+      <section>
+        <h2>{{ t('steuer.belege') }}</h2>
+        @for (gruppe of wert.themen; track gruppe.thema) {
+          <details>
+            <summary>
+              <span class="thema">{{ t(themen[gruppe.thema]) }}</span>
+              <span class="neben">{{
+                t('steuer.anzahl', { anzahl: gruppe.belege.length, ohne: gruppe.ohneBetrag })
+              }}</span>
+              <span class="summe">{{
+                gruppe.ohneBetrag === gruppe.belege.length
+                  ? t('steuer.ohneBetrag')
+                  : texte.euro(gruppe.summe)
+              }}</span>
+            </summary>
+            <ng-container
+              [ngTemplateOutlet]="liste"
+              [ngTemplateOutletContext]="{ $implicit: gruppe.belege }"
+            />
+          </details>
+        }
+      </section>
+    }
+
+    @if (wert.fehlende.length) {
+      <section>
+        <h2>{{ t('steuer.fehlt') }}</h2>
+        <p class="neben">{{ t('steuer.fehlt.hilfe') }}</p>
+        <ul>
+          @for (fehlt of wert.fehlende; track fehlt.dokument.nummer) {
+            <li>
+              <p class="hinweis">
+                {{ t('steuer.fehlt.von', { absender: fehlt.absender }) }}
+              </p>
+              <span>
+                {{ t('steuer.fehlt.vorjahr') }}
+                <a [routerLink]="['/dokumente', fehlt.dokument.nummer]"
+                  ><bdi>{{ fehlt.dokument.titel }}</bdi></a
+                >
+              </span>
+              <button
+                type="button"
+                app-knopf
+                [attr.aria-label]="t('steuer.fehltNicht.zu', { absender: fehlt.absender })"
+                (click)="fehltNicht(fehlt)"
+              >
+                {{ t('steuer.fehltNicht') }}
+              </button>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+
+    @if (wert.vorschlaege.length) {
+      <section>
+        <h2>{{ t('steuer.vorschlaege') }}</h2>
+        <p class="neben">{{ t('steuer.vorschlaege.hilfe') }}</p>
+        <ng-container
+          [ngTemplateOutlet]="liste"
+          [ngTemplateOutletContext]="{ $implicit: wert.vorschlaege }"
+        />
+      </section>
+    }
+
+    @if (!anzahl() && !wert.vorschlaege.length && wer() !== alle) {
+      <button type="button" app-knopf (click)="waehle({ wer: alle })">
+        {{ t('steuer.alleZeigen') }}
+      </button>
+    }
+
+    @if (wert.ausgeschlossene.length; as ausgeschlossen) {
+      <button
+        type="button"
+        app-knopf
+        [attr.aria-expanded]="ausgeschlosseneOffen()"
+        (click)="ausgeschlosseneOffen.set(!ausgeschlosseneOffen())"
+      >
+        {{
+          ausgeschlosseneOffen()
+            ? t('steuer.ausgeschlosseneVerbergen')
+            : t('steuer.ausgeschlosseneZeigen', { anzahl: ausgeschlossen })
+        }}
+      </button>
+      @if (ausgeschlosseneOffen()) {
+        <ng-container
+          [ngTemplateOutlet]="liste"
+          [ngTemplateOutletContext]="{ $implicit: wert.ausgeschlossene }"
+        />
+      }
+    }
+    <p class="neben">{{ t('steuer.ergaenzen') }}</p>
+  }
+</app-seite>
+
+<ng-template #liste let-belege>
+  <ul>
+    @for (beleg of $any(belege); track beleg.dokument.nummer) {
+      <li>
+        <div class="beleg">
+          <div class="was">
+            <a [routerLink]="['/dokumente', beleg.dokument.nummer]"
+              ><bdi>{{ beleg.dokument.titel }}</bdi></a
+            >
+            <span class="neben">{{ beschreibung(beleg) }}</span>
+            @if (beleg.zustand === 'VORGESCHLAGEN') {
+              <span class="neben">{{ t($any(themen)[beleg.thema]) }}</span>
+            }
+          </div>
+          <span class="summe">{{
+            beleg.betrag === undefined ? t('steuer.ohneBetrag') : texte.euro(beleg.betrag)
+          }}</span>
+        </div>
+        @if (beleg.abgelesen) {
+          <p class="hinweis">{{ t('steuer.abgelesen') }}</p>
+        }
+        @if (beleg.doppelt; as nummer) {
+          <p class="hinweis">
+            {{ t('steuer.doppelt') }}
+            <a [routerLink]="['/dokumente', nummer]">{{
+              t('steuer.doppelt.nummer', { nummer: '' + nummer })
+            }}</a>
+          </p>
+        }
+        <div class="knoepfe">
+          @if (beleg.zustand === 'VORGESCHLAGEN' || beleg.zustand === 'AUSGESCHLOSSEN') {
+            <button
+              type="button"
+              app-knopf
+              [attr.aria-label]="t('steuer.aufnehmen.zu', { titel: beleg.dokument.titel })"
+              (click)="nimmAuf(beleg)"
+            >
+              {{ t('steuer.aufnehmen') }}
+            </button>
+          }
+          @if (beleg.zustand !== 'AUSGESCHLOSSEN') {
+            <button
+              type="button"
+              app-knopf
+              [attr.aria-label]="t('steuer.ausschliessen.zu', { titel: beleg.dokument.titel })"
+              (click)="schliesseAus(beleg)"
+            >
+              {{ t('steuer.ausschliessen') }}
+            </button>
+            <button
+              type="button"
+              app-knopf
+              [attr.aria-label]="t('steuer.aendern.zu', { titel: beleg.dokument.titel })"
+              [attr.aria-expanded]="bearbeitet() === beleg.dokument.nummer"
+              (click)="
+                bearbeitet.set(
+                  bearbeitet() === beleg.dokument.nummer ? undefined : beleg.dokument.nummer
+                )
+              "
+            >
+              {{ t('steuer.aendern') }}
+            </button>
+          }
+        </div>
+        @if (bearbeitet() === beleg.dokument.nummer) {
+          <app-belegformular
+            [nummer]="beleg.dokument.nummer"
+            [thema]="beleg.thema"
+            [jahr]="mappe.value()?.jahr"
+            [betrag]="beleg.betrag"
+            (gespeichert)="geaendert(beleg)"
+          />
+        }
+      </li>
+    }
+  </ul>
+</ng-template>

@@ -33,6 +33,7 @@ import io.github.damaurer.wuehlmaus.fakten.Umhaengen;
 import io.github.damaurer.wuehlmaus.fakten.Umhaengen.Inhaber;
 import io.github.damaurer.wuehlmaus.fakten.Umhaengen.Wem;
 import io.github.damaurer.wuehlmaus.personen.Person;
+import io.github.damaurer.wuehlmaus.steuern.Belegaktion;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -177,6 +178,9 @@ class VerlaufTest {
     private Bezahlung bezahlung;
 
     @Autowired
+    private Belegaktion belegaktion;
+
+    @Autowired
     private List<Aktionsart<?>> aktionsarten;
 
     @Autowired
@@ -231,6 +235,8 @@ class VerlaufTest {
                         List.of(Sichtziel.dokument(dokument())),
                         new Sichtregel(true, List.of(erika), List.of()),
                         null),
+                "steuerbeleg",
+                () -> belegaktion.plane(kopf(dokument()), false),
                 "papier_abheften",
                 () -> abheften.plane(List.of(kopf(dokument())), Originalzustand.VERNICHTET));
         assertThat(aktionsarten)
@@ -425,6 +431,20 @@ class VerlaufTest {
                                     .toString(),
                             "entfallen",
                             true));
+        });
+        beispiele.put("PUT /api/dokumente/{nummer}/steuerbeleg", () -> {
+            UUID dokument = dokument();
+            return new Beispiel(
+                    dokument,
+                    put("/api/dokumente/" + daten.nummer(dokument) + "/steuerbeleg"),
+                    Map.of("wunsch", "AUFNEHMEN", "thema", "SPENDEN", "jahr", 2025, "betrag", 10));
+        });
+        beispiele.put("PUT /api/dokumente/{nummer}/steuerbeleg/nachfolger", () -> {
+            UUID dokument = dokument();
+            return new Beispiel(
+                    dokument,
+                    put("/api/dokumente/" + daten.nummer(dokument) + "/steuerbeleg/nachfolger"),
+                    Map.of("erwartet", false));
         });
         beispiele.put("PUT /api/dokumente/{nummer}/vertrag", () -> {
             UUID dokument = dokument();

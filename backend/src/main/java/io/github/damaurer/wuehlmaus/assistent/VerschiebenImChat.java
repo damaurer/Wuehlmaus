@@ -38,7 +38,7 @@ class VerschiebenImChat implements Chatfunktion.Aendern {
     private static final List<Pattern> VIELLEICHT = Auftrag.muster(
             Auftrag.KEINE_FRAGE + Auftrag.BITTE
                     + "(?:lege?|packe?|schiebe?) (?:bitte )?(?<rest>.+?)(?: ab)?(?: bitte)?",
-            Auftrag.KEINE_FRAGE + "(?<rest>.+ gehört .+)");
+            Auftrag.KEINE_FRAGE + "(?<rest>.+ gehört (?!.{0,40}steuermappe$).+)");
 
     /** Trennt das Dokument vom Ort. */
     private static final Pattern FUGE = Pattern.compile(

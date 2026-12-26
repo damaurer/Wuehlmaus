@@ -37,8 +37,10 @@ class SprachschluesselTest {
             "Antwortentwurf.java",
             "Ersatzantwort.java",
             "Antwortpruefung.java",
-            // Briefe an andere sind immer deutsch.
+            // Briefe an andere sind immer deutsch, ebenso die Steuermappe zum Weitergeben.
             "Brieftexte.java",
+            "Inhaltsverzeichnis.java",
+            "Steuerpaket.java",
             "Grundlagen.java",
             "CamtLeser.java",
             "CiiRechnung.java",

@@ -43,7 +43,10 @@
     <ul>
       @for (bereich of bereiche(); track bereich.adresse) {
         <li>
-          <a [routerLink]="bereich.adresse" [queryParams]="{ wer: bereich.wer }">
+          <a
+            [routerLink]="bereich.adresse"
+            [queryParams]="{ wer: bereich.wer, jahr: bereich.jahr }"
+          >
             <app-symbol [name]="bereich.symbol" />
             <span class="text">
               <strong>{{ t(bereich.name) }}</strong>

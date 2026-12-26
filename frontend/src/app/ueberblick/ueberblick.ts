@@ -21,6 +21,7 @@ interface Bereichslink {
   readonly symbol: SymbolName;
   readonly adresse: string;
   readonly wer?: string;
+  readonly jahr?: number;
 }
 
 /** Was als Nächstes ansteht, und darunter die Bereiche, in denen etwas steht. Leere erscheinen nicht. */
@@ -52,7 +53,7 @@ export class Ueberblick {
   protected readonly bereiche = computed((): Bereichslink[] => {
     const wer = this.wer();
     return (this.uebersicht.hasValue() ? this.uebersicht.value().bereiche : []).map(
-      ({ art, anzahl }) => {
+      ({ art, anzahl, jahr }) => {
         switch (art) {
           case 'FORMULARE':
             return {
@@ -94,6 +95,15 @@ export class Ueberblick {
               symbol: 'ueberblick',
               adresse: '/ueberblick/regelmaessig',
               wer,
+            };
+          case 'STEUERMAPPE':
+            return {
+              name: angabe('steuer.titel'),
+              stand: angabe('ueberblick.steuermappe', { anzahl, jahr: String(jahr) }),
+              symbol: 'dokumente',
+              adresse: '/ueberblick/steuermappe',
+              wer,
+              jahr,
             };
           case 'ABHEFTEN':
             return {

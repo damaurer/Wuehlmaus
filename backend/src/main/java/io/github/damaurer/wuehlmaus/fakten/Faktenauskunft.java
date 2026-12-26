@@ -298,7 +298,7 @@ public class Faktenauskunft {
     }
 
     /** Alle Beträge und Fristen dieser Dokumente, wie sie darin aufeinanderfolgen. */
-    List<Fund> betraegeUndFristen(UUID ich, Collection<UUID> ids) {
+    public List<Fund> betraegeUndFristen(UUID ich, Collection<UUID> ids) {
         List<Zeile> zeilen = jdbc.sql(ABFRAGE + """
                          where g.dokument_id = any (:dokumente) and g.art in ('betrag', 'frist')
                          order by g.dokument_id, g.seite, g.anfang, g.id

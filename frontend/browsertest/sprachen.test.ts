@@ -553,6 +553,37 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
       await page.locator('main summary').first().click();
       await istBenutzbar(page, code, richtung);
       await page.unrouteAll();
+      // Ein Beleg in jedem Zustand und mit jedem Hinweis
+      const beleg = {
+        dokument: erwartung.dokument,
+        thema: 'HANDWERKER',
+        betrag: 480,
+        abgelesen: true,
+        doppelt: 2,
+      };
+      const steuerbelege = (['GESAMMELT', 'VORGESCHLAGEN', 'AUSGESCHLOSSEN'] as const).map(
+        (zustand, i) => ({ ...beleg, zustand, dokument: { ...beleg.dokument, nummer: i + 1 } }),
+      );
+      await page.route('**/api/steuermappe?*', (route) =>
+        route.fulfill({
+          json: {
+            jahr: 2025,
+            jahre: [2025, 2024],
+            themen: [{ thema: 'HANDWERKER', summe: 480, ohneBetrag: 1, belege: [steuerbelege[0]] }],
+            vorschlaege: [steuerbelege[1]],
+            ausgeschlossene: [steuerbelege[2]],
+            fehlende: [{ dokument: beleg.dokument, absender: 'Beispielversicherung' }],
+          },
+        }),
+      );
+      await page.goto('/ueberblick/steuermappe?wer=alle');
+      await page.locator('app-steuermappe summary').click();
+      await page.locator('app-steuermappe details button[aria-expanded]').click();
+      await expect(page.locator('app-belegformular select')).toHaveCount(1);
+      await page.locator('app-steuermappe button[aria-expanded]').last().click();
+      await expect(page.locator('app-steuermappe .beleg')).toHaveCount(3);
+      await istBenutzbar(page, code, richtung);
+      await page.unrouteAll();
       await page.goto('/ueberblick/vertraege/neu');
       await expect(page.locator('app-vertragsfelder select')).toHaveCount(3);
       await istBenutzbar(page, code, richtung);
