@@ -561,7 +561,7 @@ docker run --rm --network none --entrypoint bash --volume "$zertifikat:/zertifik
     chmod 644 server.p12 vertrauen.p12' 2>/dev/null || fehler 'Das Zertifikat für den Mailserver entsteht nicht.'
 docker run --detach --name "$mailserver" --network wuehlmaus-pruefung_aussen --network-alias mail.example.org \
   --volume "$zertifikat:/zertifikat:ro" \
-  --env GREENMAIL_OPTS='-Dgreenmail.setup.test.smtp -Dgreenmail.setup.test.imap -Dgreenmail.setup.test.imaps
+  --env GREENMAIL_OPTS='-Dgreenmail.setup.test.smtp -Dgreenmail.setup.test.smtps -Dgreenmail.setup.test.imap -Dgreenmail.setup.test.imaps
     -Dgreenmail.hostname=0.0.0.0 -Dgreenmail.users=erika:nur-erfunden@example.org -Dgreenmail.users.login=email
     -Dgreenmail.tls.keystore.file=/zertifikat/server.p12 -Dgreenmail.tls.keystore.password=pruefung' \
   greenmail/standalone:2.1.8 >/dev/null || fehler 'Der erfundene Mailserver startet nicht.'
@@ -637,7 +637,39 @@ done
 [ "$(aus_quelle postfach)" = 2 ] || fehler 'Eine übersprungene E-Mail wird auch auf Wunsch nicht eingelesen.'
 grep -q 'MESSAGES 2 UNSEEN 2' <<<"$postfach_vorher" || fehler "Die Gegenprobe scheitert, im Postfach steht: $postfach_vorher"
 [ "$(postfach_stand)" = "$postfach_vorher" ] || fehler 'Der Abruf hat das Postfach verändert.'
-if compose logs | grep -E 'nur-erfunden|Deine Rechnung|Neues im Herbst|erika@|neues@'; then fehler 'Im Protokoll steht etwas aus dem Postfach.'; fi
+
+# Verschicken: erst erlauben, dann bestätigen. Das Postfach des Empfängers legt der erfundene Mailserver selbst an.
+curl -sS --max-time 10 --user "$anmeldung" --request 'CREATE Sent' "imap://$post:3143" >/dev/null ||
+  fehler 'Der erfundene Mailserver legt keinen Ordner an.'
+eigenes=$(sql 'SELECT id FROM postfach')
+rechnung=$(sql "SELECT min(nummer) FROM dokument d JOIN herkunft h ON h.dokument_id = d.id WHERE h.quelle_id = '$eigenes'")
+neue_email() {
+  sende POST /api/versand "{\"postfach\": \"$eigenes\", \"empfaenger\": \"max@example.org\", \"betreff\": \"Für die Steuer\",
+    \"text\": \"Hallo Max\", \"dokumente\": [$rechnung]}"
+}
+[ "$(neue_email)" = 409 ] || fehler 'Ein Postfach verschickt, ohne dass es jemand erlaubt hat.'
+[ "$(sende PUT "/api/postfaecher/$eigenes/senden" '{"erlaubt": true, "rechner": "mail.example.org", "port": 3465,
+  "verschluesselung": "TLS", "benutzer": ""}')" = 204 ] || fehler 'Das Senden lässt sich nicht erlauben.'
+[ "$(neue_email)" = 200 ] || fehler 'Eine E-Mail lässt sich nicht vorbereiten.'
+karte=$(sql 'SELECT id FROM versandkarte')
+[ "$(sende POST "/api/versand/$karte/bestaetigung" '{"pruefwert": "falsch"}')" = 409 ] ||
+  fehler 'Eine E-Mail lässt sich bestätigen, ohne dass ihre letzte Fassung zu sehen war.'
+[ "$(sql 'SELECT count(*) FROM sendung')" = 0 ] || fehler 'Ohne gültige Bestätigung ist eine Sendung gespeichert.'
+bestaetigung="{\"pruefwert\": \"$(sql 'SELECT versand_pruefwert(id) FROM versandkarte')\"}"
+[ "$(sende POST "/api/versand/$karte/bestaetigung" "$bestaetigung")" = 204 ] ||
+  fehler 'Eine E-Mail lässt sich nicht bestätigen.'
+[ "$(sende POST "/api/versand/$karte/bestaetigung" "$bestaetigung")" = 409 ] ||
+  fehler 'Dieselbe E-Mail lässt sich zweimal bestätigen.'
+for _ in {1..60}; do
+  [ "$(sql 'SELECT count(*) FROM sendung WHERE kopie_am IS NOT NULL')" = 1 ] && break
+  sleep 1
+done
+anzahl_in() { # Anmeldung, Ordner
+  curl -sS --max-time 10 --user "$1" --request "STATUS $2 (MESSAGES)" "imap://$post:3143" | tr -dc '0-9'
+}
+[ "$(anzahl_in max@example.org:max@example.org INBOX)" = 1 ] || fehler 'Eine bestätigte E-Mail kommt nicht genau einmal an.'
+[ "$(anzahl_in "$anmeldung" Sent)" = 1 ] || fehler 'Unter „Gesendet“ liegt nicht genau eine Kopie.'
+if compose logs | grep -E 'nur-erfunden|Deine Rechnung|Neues im Herbst|Für die Steuer|erika@|neues@|max@'; then fehler 'Im Protokoll steht etwas aus dem Postfach.'; fi
 export WUEHLMAUS_ABHOLER=0
 compose up --no-build --wait || fehler 'Ohne Abholer wird die Anwendung nicht bereit.'
 [ -z "$(compose ps --quiet abholer)" ] || fehler 'Der Abholer läuft, obwohl er abgeschaltet ist.'
@@ -645,7 +677,7 @@ angemeldet -f "$adresse/api/postfaecher" | enthaelt '"moeglich":false' || fehler
 export WUEHLMAUS_ABHOLER=1
 compose up --no-build --wait || fehler 'Mit Abholer wird die Anwendung nicht wieder bereit.'
 docker rm --force --volumes "$mailserver" >/dev/null
-echo 'Eine Rechnung aus einem Postfach wird genau einmal zum Dokument, Werbung steht in der Liste und lässt sich doch einlesen, das Postfach bleibt unverändert, und ohne geprüftes Zertifikat bekommt der Mailserver keine Anmeldung. Der Abholer lässt sich abschalten.'
+echo 'Eine Rechnung aus einem Postfach wird genau einmal zum Dokument, Werbung steht in der Liste und lässt sich doch einlesen, das Postfach bleibt unverändert, und ohne geprüftes Zertifikat bekommt der Mailserver keine Anmeldung. Eine E-Mail geht erst nach der Bestätigung hinaus, genau einmal, und ihre Kopie liegt unter „Gesendet“. Der Abholer lässt sich abschalten.'
 
 # Die Prüfung hat das erste Konto angelegt, es steht deshalb in der Liste oben.
 sql "UPDATE person SET aktiv = false WHERE anmeldename = 'pruefung'"

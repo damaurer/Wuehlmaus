@@ -249,6 +249,10 @@
           @if (perEmail()) {
             <app-email-abschnitt [nummer]="nummer()!" />
           }
+          <app-versand-abschnitt
+            [nummer]="nummer()!"
+            [sendbar]="!!einzelheiten.value().dokument.pfad"
+          />
           <section>
             <app-einordnung-abschnitt
               [nummer]="nummer()!"

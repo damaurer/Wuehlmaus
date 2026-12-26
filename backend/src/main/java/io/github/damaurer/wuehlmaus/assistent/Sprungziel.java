@@ -24,6 +24,7 @@ enum Sprungziel {
     ETIKETTEN(Text.von("sprung.etiketten"), "/ablageorte/etiketten", null),
     QUELLEN(Text.von("sprung.quellen"), "/quellen", null),
     UEBERSPRUNGEN(Text.von("sprung.uebersprungen"), "/quellen/uebersprungen", null),
+    POSTAUSGANG(Text.von("sprung.postausgang"), "/versand", null),
     EINSTELLUNGEN(Text.von("sprung.einstellungen"), "/einstellungen", null),
     KONTO(Text.von("sprung.konto"), "/einstellungen", "konto"),
     PERSONEN(Text.von("sprung.personen"), "/einstellungen", "personen"),

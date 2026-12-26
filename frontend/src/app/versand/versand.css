@@ -1,0 +1,17 @@
+:host {
+  display: block;
+  width: 100%;
+}
+
+.zustand {
+  padding: 4px 8px;
+  color: var(--farbe-text);
+  background: var(--farbe-flaeche);
+  border-radius: var(--rundung);
+  font-size: 0.875rem;
+}
+
+.zustand.auffaellig {
+  color: var(--farbe-warnung);
+  background: var(--farbe-warnung-flaeche);
+}

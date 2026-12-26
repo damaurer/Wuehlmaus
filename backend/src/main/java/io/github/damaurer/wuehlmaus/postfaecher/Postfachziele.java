@@ -32,7 +32,9 @@ class Postfachziele implements Zielquelle {
     @Override
     public List<Ziel> ziele() {
         List<Server> gespeichert = jdbc.sql("""
-                        select distinct rechner, port from postfach where zugang_id is not null order by rechner, port
+                        select rechner, port from postfach where zugang_id is not null
+                         union select senden_rechner, senden_port from postfach where senden_erlaubt
+                         order by rechner, port
                         """).query(Server.class).list();
         return Stream.concat(gespeichert.stream(), geprueft.values().stream())
                 .distinct()

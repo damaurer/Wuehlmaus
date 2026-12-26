@@ -120,6 +120,9 @@
     } @else {
       <p class="neben">{{ t('postfach.problem.abholerAus') }}</p>
     }
+    @if (postfaecher.value().postfaecher.length) {
+      <a app-knopf routerLink="/versand">{{ t('versand.titel') }}</a>
+    }
   }
   @if (istVerwalter()) {
     <button

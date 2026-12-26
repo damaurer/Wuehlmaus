@@ -32,6 +32,9 @@ public class Ordnerschema {
     /** Hier liegen E-Mails, aus denen Dokumente entstanden sind, so wie sie ankamen. */
     public static final Ablagepfad NACHRICHTEN = INTERN.mit("Nachrichten");
 
+    /** Hier liegen E-Mails, die jemand mit der Wühlmaus verschickt hat, samt Anhängen. */
+    public static final Ablagepfad VERSCHICKT = INTERN.mit("Verschickt");
+
     /** Hier liegen Dateien, deren Inhalt es schon gibt. */
     static final Ablagepfad DUPLIKATE = new Ablagepfad("Duplikate");
 

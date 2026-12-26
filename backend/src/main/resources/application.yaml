@@ -101,6 +101,9 @@ wuehlmaus:
     abstand: 5m
     # So viel laden ältere E-Mails je Postfach und Tag. Gmail sperrt das Konto bei 2500 MB für bis zu einen Tag.
     aeltere-je-tag: 1500MB
+  versand:
+    # So oft wird nachgesehen, ob eine bestätigte E-Mail wartet. Nach dem Bestätigen geschieht das sofort.
+    takt: 10s
   # Wen nginx nicht zur App lässt, schreibt das Frontend in diese Datei. Leer: Es läuft keines davor.
   zugriff:
     stand: ''

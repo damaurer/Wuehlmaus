@@ -48,8 +48,8 @@ public interface Ablage extends Dateiquelle {
     void vollende(Ablagepfad von, Ablagepfad nach, Pruefsumme inhalt) throws IOException;
 
     /**
-     * Löscht eine Datei für immer. Nur dafür, dass jemand ihr Dokument gelöscht hat. Fehlt sie schon, ist alles gut, denn
-     * vielleicht ist nur ein früherer Versuch abgebrochen.
+     * Löscht eine Datei für immer. Nur für gelöschte Dokumente und für E-Mails, die nicht hinausgingen. Fehlt sie schon,
+     * ist alles gut, denn vielleicht ist nur ein früherer Versuch abgebrochen.
      */
     void loesche(Ablagepfad datei) throws IOException;
 

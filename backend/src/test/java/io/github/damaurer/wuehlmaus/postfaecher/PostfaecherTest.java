@@ -97,7 +97,7 @@ class PostfaecherTest {
 
     @BeforeAll
     static void starte() throws Exception {
-        server = new Testmailserver(ordner);
+        server = new Testmailserver();
     }
 
     @AfterAll

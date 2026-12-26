@@ -175,6 +175,22 @@ class FunktionskatalogTest {
         assertThat(nimmAn(katalog, nachricht).sprung()).isEqualTo(ziel);
     }
 
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "Öffne den Postausgang",
+                "Wo finde ich die gesendeten E-Mails?",
+                "Schreibe eine E-Mail an Max",
+                "Schicke den Mietvertrag per E-Mail an Max",
+                "Kannst du die Rechnung per E-Mail an die Versicherung schicken?",
+                "Welche E-Mails habe ich verschickt?"
+            })
+    void werEineEmailVerschickenWillKommtZumPostausgang(String nachricht) {
+        Ergebnis ergebnis = nimmAn(katalog, nachricht);
+        assertThat(ergebnis.sprung()).isEqualTo(Sprungziel.POSTAUSGANG);
+        assertThat(Deutsch.von(ergebnis.text())).contains("Ohne deine Bestätigung verschicke ich nichts.");
+    }
+
     @Test
     void einDokumentErscheintNachNummerUndTitelMitDenRechtenDerPerson() {
         UUID eigenes = dokument("Mietvertrag", erika);

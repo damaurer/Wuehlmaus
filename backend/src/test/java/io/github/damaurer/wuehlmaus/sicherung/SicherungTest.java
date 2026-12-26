@@ -113,6 +113,7 @@ class SicherungTest {
         await().untilAsserted(() -> assertThat(ablage(".wuehlmaus-ablage")).exists());
         Zugriff.alsDienst(() -> {
             jdbc.sql("delete from auftrag where art = 'sicherung_erstellen'").update();
+            jdbc.sql("delete from versandkarte").update();
             jdbc.sql("delete from email").update();
             jdbc.sql("delete from sicherung").update();
             jdbc.sql("delete from einstellung where schluessel = 'sicherung'").update();
@@ -229,10 +230,20 @@ class SicherungTest {
                 select p.id, 'x', 'aufgenommen', q.person_id, true, ?, sha256(convert_to(?, 'UTF8')), 1
                   from postfach p join quelle q on q.id = p.id
                 """, pfad, GEHEIM);
+        String verschickt = "Intern/Verschickt/x.eml";
+        Files.createDirectories(ablage(verschickt).getParent());
+        Files.writeString(ablage(verschickt), "Verschickt");
+        aendere("""
+                with k as (insert into versandkarte (person_id, postfach_id, empfaenger, betreff, text)
+                             select ?, id, 'x@example.org', 'x', 'x' from postfach order by id desc limit 1 returning id, person_id)
+                insert into sendung (id, karte_id, person_id, pruefwert, nachricht_id, zustand, pfad, sha256, groesse)
+                select gen_random_uuid(), id, person_id, 'x', 'x', 'gesendet', ?, sha256(convert_to(?, 'UTF8')), 1 from k
+                """, verwalterin, verschickt, "Verschickt");
         richteEin();
         assertThat(warteAufVersuch().gelungen()).isTrue();
         assertThat(speicher().liesVerzeichnis(speicher().zeiten().getFirst()).dateien())
-                .containsExactly(new Datei(pfad, sha256(GEHEIM)));
+                .containsExactlyInAnyOrder(
+                        new Datei(pfad, sha256(GEHEIM)), new Datei(verschickt, sha256("Verschickt")));
     }
 
     @Test

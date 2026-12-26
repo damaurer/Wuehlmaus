@@ -89,6 +89,18 @@ export class Texte {
   readonly zahl = (wert: number, angaben?: Intl.NumberFormatOptions) =>
     new Intl.NumberFormat(regeln(this.sprache()), angaben).format(wert);
 
+  /** Wie groß eine Datei ist, in der größten passenden Einheit. */
+  readonly groesse = (bytes: number) => {
+    if (bytes < 1000) {
+      return this.t('dokument.groesse.byte', { wert: bytes });
+    }
+    const [wert, text] =
+      bytes < 1e6
+        ? ([bytes / 1e3, 'dokument.groesse.kb'] as const)
+        : ([bytes / 1e6, 'dokument.groesse.mb'] as const);
+    return this.t(text, { wert: this.zahl(wert, { maximumFractionDigits: wert < 10 ? 1 : 0 }) });
+  };
+
   readonly aufzaehlung = (
     namen: readonly string[],
     type: 'conjunction' | 'disjunction' = 'conjunction',

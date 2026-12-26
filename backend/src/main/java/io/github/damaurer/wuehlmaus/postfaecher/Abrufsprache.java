@@ -27,11 +27,19 @@ import tools.jackson.databind.json.JsonMapper;
  *   <li>{@link #AELTERE}: So weit zurück sind ältere Nachrichten gelesen
  *   <li>zuletzt {@link #FERTIG} oder {@link #FEHLER}
  * </ul>
+ *
+ * <p>Zum Verschicken heißt die zweite Verbindung {@link #VERSAND} und beginnt mit einem {@link Versandauftrag}, auf den die
+ * Nachricht in Stücken folgt. Bevor der Abholer sie dem Mailserver überlässt, fragt er mit {@link #ERLAUBNIS} und wartet
+ * auf ein Ja. Danach folgt {@link #FERTIG} oder {@link #FEHLER} mit einem {@link Versandproblem}. Beginnt sie mit {@link
+ * #NACHSEHEN} und einem {@link Nachsehauftrag}, sucht er eine verschickte Nachricht im Postfach und antwortet mit einem
+ * {@link Fund} oder {@link #FEHLER}.
  */
 final class Abrufsprache {
 
     static final int AUFTRAG = 1;
     static final int LEITUNG = 2;
+    static final int VERSAND = 3;
+    static final int NACHSEHEN = 4;
 
     static final int NACHRICHT = 'N';
     static final int NICHT_GEFUNDEN = 'G';
@@ -40,6 +48,7 @@ final class Abrufsprache {
     static final int AELTERE = 'A';
     static final int FERTIG = 'F';
     static final int FEHLER = 'X';
+    static final int ERLAUBNIS = 'E';
 
     /** So groß darf eine Nachricht samt Anhängen sein. Kein üblicher Anbieter nimmt so große an. */
     static final long NACHRICHT_HOECHSTENS = 150L * 1024 * 1024;
@@ -168,6 +177,49 @@ final class Abrufsprache {
     record Anhang(String name) {}
 
     record Fehler(Fehlerart art) {}
+
+    /** @param nurPruefen nur anmelden und nichts verschicken. Dann folgt keine Nachricht */
+    record Versandauftrag(
+            String rechner,
+            int port,
+            Verschluesselung verschluesselung,
+            String benutzer,
+            String passwort,
+            String absender,
+            String empfaenger,
+            boolean nurPruefen) {
+
+        /** Ohne die Anmeldung. */
+        @Override
+        public String toString() {
+            return "Versandauftrag";
+        }
+    }
+
+    record Versandproblem(Versandfehler art) {}
+
+    /**
+     * @param nachrichtId die Message-ID
+     * @param ablegen fehlt sie, kommt sie unter „Gesendet“. Dann folgt die Nachricht in Stücken
+     */
+    record Nachsehauftrag(
+            String rechner,
+            int port,
+            Verschluesselung verschluesselung,
+            String benutzer,
+            String passwort,
+            String nachrichtId,
+            boolean ablegen) {
+
+        /** Ohne die Anmeldung. */
+        @Override
+        public String toString() {
+            return "Nachsehauftrag";
+        }
+    }
+
+    /** Ob die Nachricht im Postfach liegt, vielleicht erst seit eben. */
+    record Fund(boolean da) {}
 
     private Abrufsprache() {}
 

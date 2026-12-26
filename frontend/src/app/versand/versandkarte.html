@@ -1,0 +1,183 @@
+<app-seite [titel]="t('versand.pruefen')">
+  <a aktionen app-knopf routerLink="/versand">{{ t('versand.zuPostausgang') }}</a>
+  <p #stand class="stand" role="status" tabindex="-1">
+    @if (karte.hasValue()) {
+      <span class="zustand" [class.auffaellig]="istAuffaellig(karte.value())">{{
+        t(zustandstext(karte.value()))
+      }}</span>
+    }
+    @if (meldung()) {
+      <span>{{ t(meldung()) }}</span>
+    }
+  </p>
+  <div role="alert">
+    @if (fehler()) {
+      <p class="hinweis">{{ t(fehler()) }}</p>
+    }
+    @if (fehlt()) {
+      <p>{{ t('fehler.nichtGefunden') }}</p>
+    } @else if (karte.error()) {
+      <p class="hinweis">{{ t('versand.karteNichtGeladen') }}</p>
+    }
+  </div>
+
+  @if (karte.hasValue()) {
+    @let wert = karte.value();
+    <section>
+      @switch (wert.zustand) {
+        @case ('OFFEN') {
+          @if (wert.fehler) {
+            <p class="hinweis">{{ t(wert.fehler) }}</p>
+          }
+          @if (!bearbeitet()) {
+            <p>{{ t('versand.vorschau.erklaerung') }}</p>
+          }
+        }
+        @case ('GESENDET') {
+          <p>{{ t('versand.gesendetAm', { zeitpunkt: texte.zeitpunkt(wert.am) }) }}</p>
+          <p class="neben">
+            {{
+              t(
+                wert.kopie
+                  ? 'versand.kopie.da'
+                  : wert.wirdGesucht
+                    ? 'versand.kopie.kommt'
+                    : 'versand.kopie.fehlt'
+              )
+            }}
+          </p>
+        }
+        @case ('UNKLAR') {
+          <p class="hinweis">{{ t('versand.unklar.erklaerung') }}</p>
+          <p>
+            {{ t(wert.wirdGesucht ? 'versand.unklar.sucht' : 'versand.unklar.nichtGefunden') }}
+          </p>
+        }
+        @default {
+          <p class="neben">{{ t('versand.laeuft.erklaerung') }}</p>
+        }
+      }
+    </section>
+
+    @if (bearbeitet()) {
+      <form [app-formular]="speichere">
+        <app-versandfelder
+          [postfach]="wert.postfach"
+          [empfaenger]="wert.empfaenger"
+          [betreff]="wert.betreff"
+          [text]="wert.text"
+          [(anhaenge)]="anhaenge"
+        />
+        <button type="submit" app-knopf art="haupt">{{ t('versand.speichern') }}</button>
+        <button type="button" app-knopf (click)="bearbeitet.set(false)">
+          {{ t('allgemein.abbrechen') }}
+        </button>
+      </form>
+    } @else {
+      <section class="email">
+        <dl>
+          <div>
+            <dt>{{ t('versand.von') }}</dt>
+            <dd>
+              <bdi>{{ wert.absender }}</bdi>
+            </dd>
+          </div>
+          <div>
+            <dt>{{ t('versand.empfaenger') }}</dt>
+            <dd>
+              <bdi class="wichtig">{{ wert.empfaenger }}</bdi>
+            </dd>
+          </div>
+          <div>
+            <dt>{{ t('versand.betreff') }}</dt>
+            <dd>
+              <bdi>{{ wert.betreff }}</bdi>
+            </dd>
+          </div>
+          <div>
+            <dt>{{ t('versand.anhang') }}</dt>
+            <dd>
+              @for (anhang of wert.anhaenge; track $index) {
+                @if (anhang.dokument) {
+                  <a [routerLink]="['/dokumente', anhang.dokument]"
+                    ><bdi>{{
+                      t('versand.anhangMitGroesse', {
+                        name: anhang.name,
+                        groesse: texte.groesse(anhang.groesse),
+                      })
+                    }}</bdi></a
+                  >
+                } @else {
+                  <span>{{ t('versand.anhangWeg', { name: anhang.name }) }}</span>
+                }
+              } @empty {
+                {{ t('versand.ohneAnhang') }}
+              }
+            </dd>
+          </div>
+        </dl>
+        <p class="inhalt" dir="auto">{{ wert.text }}</p>
+      </section>
+
+      @if (wert.zustand === 'OFFEN') {
+        @if (wert.warnungen.length) {
+          <section class="hinweis" aria-labelledby="warnungen">
+            <h2 id="warnungen">{{ t('versand.warnungen') }}</h2>
+            <ul>
+              @for (warnung of wert.warnungen; track $index) {
+                <li>{{ t(warnung) }}</li>
+              }
+            </ul>
+          </section>
+        }
+        @if (!wert.erlaubt) {
+          <p class="hinweis">{{ t('versand.nichtErlaubt') }}</p>
+          <a routerLink="/quellen">{{ t('versand.zuQuellen') }}</a>
+        }
+        @if (verwirft()) {
+          <p id="verwerfen">{{ t('versand.verwerfen.folge') }}</p>
+          <div class="knoepfe" role="group" aria-labelledby="verwerfen">
+            <button type="button" app-knopf (click)="verwirf()">
+              {{ t('versand.verwerfen.bestaetigen') }}
+            </button>
+            <button type="button" app-knopf (click)="verwirft.set(false)">
+              {{ t('allgemein.abbrechen') }}
+            </button>
+          </div>
+        } @else {
+          <div class="knoepfe">
+            @if (wert.erlaubt) {
+              <button type="button" app-knopf art="haupt" (click)="bestaetige(wert)">
+                {{ t(wert.fehler ? 'versand.nochmalSenden' : 'versand.senden') }}
+              </button>
+            }
+            <button type="button" app-knopf (click)="bearbeite(wert)">
+              {{ t('versand.aendern') }}
+            </button>
+            <button type="button" app-knopf (click)="verwirft.set(true)">
+              {{ t('versand.verwerfen') }}
+            </button>
+          </div>
+        }
+      } @else {
+        <div class="knoepfe">
+          @if (wert.zustand === 'UNKLAR' || (wert.zustand === 'GESENDET' && !wert.kopie)) {
+            <button type="button" app-knopf (click)="suche()">
+              {{
+                t(wert.zustand === 'UNKLAR' ? 'versand.unklar.nachsehen' : 'versand.kopie.nochmal')
+              }}
+            </button>
+          }
+          @if (wert.zustand === 'UNKLAR') {
+            <button type="button" app-knopf (click)="schreibeNeu(wert)">
+              {{ t('versand.unklar.neu') }}
+            </button>
+          }
+          <a app-knopf download [href]="'/api/versand/' + wert.id + '/datei?ngsw-bypass'">{{
+            t('versand.herunterladen')
+          }}</a>
+        </div>
+      }
+    }
+  }
+</app-seite>

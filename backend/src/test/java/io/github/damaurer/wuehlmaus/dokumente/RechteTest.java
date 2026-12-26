@@ -107,12 +107,22 @@ class RechteTest {
             "PUT /api/postfaecher/{id}",
             "DELETE /api/postfaecher/{id}",
             "PUT /api/postfaecher/{id}/aeltere",
+            "PUT /api/postfaecher/{id}/senden",
             "POST /api/postfaecher/{id}/abruf",
             "GET /api/postfaecher/{id}/uebersprungen",
             "POST /api/postfaecher/{id}/uebersprungen/{email}/einlesen",
             "GET /api/postfaecher/{id}/absender",
             "PUT /api/postfaecher/{id}/absender",
             "DELETE /api/postfaecher/{id}/absender/{regel}",
+            // Jede Person erreicht nur ihre eigenen, und anhängen kann sie nur, was sie sieht, siehe VersandTest.
+            "GET /api/versand",
+            "POST /api/versand",
+            "GET /api/versand/{id}",
+            "PUT /api/versand/{id}",
+            "DELETE /api/versand/{id}",
+            "POST /api/versand/{id}/bestaetigung",
+            "POST /api/versand/{id}/suche",
+            "GET /api/versand/{id}/datei",
             // Jede Person erreicht nur, was sie selbst hochlädt, siehe HochladenTest.
             "POST /api/hochladungen",
             "PUT /api/hochladungen/{id}/inhalt",
@@ -242,6 +252,9 @@ class RechteTest {
                     Map.entry(
                             "GET /api/dokumente/{nummer}/fakten",
                             List.of(geheim -> get("/api/dokumente/" + geheim.nummer() + "/fakten"))),
+                    Map.entry(
+                            "GET /api/dokumente/{nummer}/versand",
+                            List.of(geheim -> get("/api/dokumente/" + geheim.nummer() + "/versand"))),
                     Map.entry(
                             "GET /api/dokumente/{nummer}/emails",
                             List.of(geheim -> get("/api/dokumente/" + geheim.nummer() + "/emails"))),
@@ -731,6 +744,7 @@ class RechteTest {
                 "selbst_geloescht",
                 "gestoerte_postfaecher",
                 "nachgeholte_postfaecher",
+                "bestaetige_versand",
                 "ordner_verantwortliche",
                 "typ_verantwortliche",
                 "beschraenkte_mit_verantwortlichen",
@@ -876,6 +890,14 @@ class RechteTest {
                 values (?, ?, 'x', 'aufgenommen', ?, false, ?, 'x.eml', sha256('x'), 1)
                 """, dokument, postfach, besitzerin, INHALT);
         daten.aendere("insert into email_dokument (email_id, dokument_id) values (?, ?)", dokument, dokument);
+        daten.aendere("""
+                insert into versandkarte (id, person_id, postfach_id, empfaenger, betreff, text)
+                values (?, ?, ?, 'x@example.org', ?, ?)
+                """, dokument, besitzerin, postfach, INHALT, INHALT);
+        daten.aendere("""
+                insert into versandanhang (karte_id, dokument_id, nr, name, sha256, groesse)
+                values (?, ?, 1, ?, sha256('x'), 1)
+                """, dokument, dokument, INHALT);
         UUID quelle = daten.neu(
                 "insert into quelle (art, name, pfad) select 'ordner', id, id from gen_random_uuid() id returning id");
         daten.aendere("""

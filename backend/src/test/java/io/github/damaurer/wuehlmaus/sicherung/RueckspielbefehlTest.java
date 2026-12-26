@@ -45,7 +45,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Die Anwendung ist das alte Gerät. Das neue hat einen eigenen Datenbankserver, auf dem es noch nichts gibt. */
-@SpringBootTest(properties = {"wuehlmaus.auftraege.nachfrage=50ms", "wuehlmaus.eingang.takt=1h"})
+@SpringBootTest(
+        properties = {"wuehlmaus.auftraege.nachfrage=50ms", "wuehlmaus.eingang.takt=1h", "wuehlmaus.versand.takt=1h"})
 @Import(Datenbankcontainer.class)
 class RueckspielbefehlTest {
 
@@ -168,6 +169,10 @@ class RueckspielbefehlTest {
             assertThat(neuesGeraet.resolve("ablage").resolve(pfad))
                     .hasSameBinaryContentAs(altesGeraet.resolve("ablage").resolve(pfad));
         }
+        assertThat(neue.sql("select zustand from sendung where nachsehen_am is not null")
+                        .query(String.class)
+                        .list())
+                .containsExactly("unklar");
         assertThat(sieht(berechtigt)).isTrue();
         assertThat(sieht(andere)).isFalse();
         // Die Sicherung von heute soll nicht gleich nach dem Start von einer neuen ersetzt werden.
@@ -332,6 +337,7 @@ class RueckspielbefehlTest {
                             + " values ('sicherung_erstellen', 1, false, now() + interval '1 hour')")
                     .update();
         });
+        bestaetigteEmail();
         ziel.richteEin(kennung, Duration.ofSeconds(5));
         Zugriff.alsDienst(() -> {
             try {
@@ -341,6 +347,24 @@ class RueckspielbefehlTest {
             }
         });
         gesichertUm = speicher(altesGeraet.resolve("ziel")).zeiten().getFirst();
+    }
+
+    /** Sie wartet, während die Sicherung entsteht, und geht gleich danach hinaus. */
+    private void bestaetigteEmail() {
+        JdbcClient.create(new DriverManagerDataSource(
+                        alteDatenbank.getJdbcUrl(), alteDatenbank.getUsername(), alteDatenbank.getPassword()))
+                .sql("""
+                        with q as (insert into quelle (art, name, besitz, person_id)
+                                     values ('postfach', 'erika@example.org', 'person', ?) returning id, person_id),
+                             p as (insert into postfach (id, rechner, port, verschluesselung, benutzer, nur_fuer_mich)
+                                     select id, 'x', 993, 'tls', 'x', true from q returning id),
+                             k as (insert into versandkarte (person_id, postfach_id, empfaenger, betreff, text)
+                                     select q.person_id, p.id, 'x@example.org', 'x', 'x' from p, q returning id, person_id)
+                        insert into sendung (id, karte_id, person_id, pruefwert, nachricht_id)
+                        select gen_random_uuid(), id, person_id, 'x', gen_random_uuid()::text from k
+                        """)
+                .param(berechtigt)
+                .update();
     }
 
     private void lege(UUID dokument, String pfad, String inhalt) throws IOException {

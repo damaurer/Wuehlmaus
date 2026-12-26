@@ -3,6 +3,7 @@ package io.github.damaurer.wuehlmaus.postfaecher;
 import io.github.damaurer.wuehlmaus.personen.Angemeldet;
 import io.github.damaurer.wuehlmaus.postfaecher.Postfaecher.Postfachangaben;
 import io.github.damaurer.wuehlmaus.postfaecher.Postfaecher.Postfachuebersicht;
+import io.github.damaurer.wuehlmaus.postfaecher.Postfaecher.Sendeangaben;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -58,6 +59,13 @@ class PostfaecherController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void aeltere(@AuthenticationPrincipal Angemeldet ich, @PathVariable UUID id, @RequestBody Nachholen nachholen) {
         postfaecher.halteAeltereAn(ich.id(), id, nachholen.angehalten());
+    }
+
+    /** Dauert beim Erlauben, bis sich der Mailserver gemeldet hat. Er bekommt dabei nur die Anmeldung. */
+    @PutMapping("/{id}/senden")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void senden(@AuthenticationPrincipal Angemeldet ich, @PathVariable UUID id, @RequestBody Sendeangaben angaben) {
+        postfaecher.erlaubeSenden(ich.id(), id, angaben);
     }
 
     /** Beginnt den nächsten Abruf sofort und wartet nicht auf ihn. */

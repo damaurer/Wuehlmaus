@@ -247,6 +247,33 @@ public class Faktenauskunft {
         return sichtbare(ich, zeilen).stream().map(Sichtbar::fund).toList();
     }
 
+    /** Was in einem Text steht, zum Beispiel die Steuernummer. */
+    public record Textfund(Text was, String wert) {}
+
+    /**
+     * Welche Nummern in einem selbst geschriebenen Text stehen: alle, die in einem sichtbaren Dokument vorkommen, egal wie
+     * sie geschrieben sind, und jede IBAN, Steuernummer und Steuer-ID.
+     */
+    public List<Textfund> imText(UUID ich, String text) {
+        List<Zeile> zeilen = jdbc.sql(ABFRAGE + """
+                         where g.art in ('iban', 'steuer_id', 'steuernummer', 'nummer') and length(g.vergleichswert) >= 6
+                           and strpos(:text, g.vergleichswert) > 0
+                         order by g.art, d.nummer desc, g.id
+                        """)
+                .param("text", Werte.zeichen(text))
+                .query(Faktenauskunft::lies)
+                .list();
+        Map<String, Textfund> funde = new LinkedHashMap<>();
+        for (Fakt nummer : Muster.in(1, text)) {
+            funde.putIfAbsent(nummer.vergleichswert(), new Textfund(nummer.art().text(), nummer.wert()));
+        }
+        for (Sichtbar sichtbar : sichtbare(ich, zeilen)) {
+            Faktangabe angabe = sichtbar.fund().angabe();
+            funde.putIfAbsent(Werte.zeichen(angabe.wert()), new Textfund(angabe.was(), angabe.wert()));
+        }
+        return List.copyOf(funde.values());
+    }
+
     /** Alle Beträge und Fristen dieser Dokumente, wie sie darin aufeinanderfolgen. */
     List<Fund> betraegeUndFristen(UUID ich, Collection<UUID> ids) {
         List<Zeile> zeilen = jdbc.sql(ABFRAGE + """

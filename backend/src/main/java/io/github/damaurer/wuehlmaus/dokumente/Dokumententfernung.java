@@ -90,7 +90,8 @@ class Dokumententfernung implements Auftragsart {
 
     /**
      * Die E-Mails, aus denen es kam, auch wenn noch andere Dokumente daraus entstanden: In der Nachricht steckt immer
-     * auch dieses. Nicht dabei ist eine, die auch in einem Postfach liegt, aus dem dieses Dokument nicht kam.
+     * auch dieses. Nicht dabei ist eine, die auch in einem Postfach liegt, aus dem dieses Dokument nicht kam. Dazu alle, mit
+     * denen jemand es verschickt hat.
      */
     private List<Ablagepfad> nachrichten(UUID dokument) {
         return jdbc.sql("""
@@ -98,6 +99,9 @@ class Dokumententfernung implements Auftragsart {
                          where x.dokument_id = :dokument and e.pfad is not null and not exists (
                            select from email o where o.pfad = e.pfad and not exists (
                              select from email_dokument y where y.email_id = o.id and y.dokument_id = :dokument))
+                        union all
+                        select s.pfad from sendung s join versandanhang a on a.karte_id = s.karte_id
+                         where a.dokument_id = :dokument and s.pfad is not null
                         """).param("dokument", dokument).query(String.class).list().stream()
                 .map(Ablagepfad::new)
                 .toList();

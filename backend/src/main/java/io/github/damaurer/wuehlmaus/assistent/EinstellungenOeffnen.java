@@ -84,6 +84,9 @@ class EinstellungenOeffnen implements Springen {
 
     private static final String MAILS = "(?:e-?mails?|mails?|newsletter|werbung|werbemails?)";
 
+    private static final String POSTAUSGANG =
+            "(?:(?:den|der|meinen|die|meine) )?(?:postausgang" + "|(?:gesendeten|verschickten|versendeten) e-?mails)";
+
     private static final String AENDERUNG =
             "(?:(?:das|es|alles)|(?:die|deine|meine) (?:letzten? )?änderung(?:en)?|die letzte aktion)";
 
@@ -317,6 +320,21 @@ class EinstellungenOeffnen implements Springen {
                                     + "(?:überspringen|ignorieren)"),
                     Text.von("chat.weg.uebersprungen"),
                     Sprungziel.UEBERSPRUNGEN,
+                    false),
+            new Weg(
+                    Auftrag.muster(
+                            POSTAUSGANG,
+                            ANFANG + "(?:öffne|zeige?)(?: mir)?(?: bitte)? " + POSTAUSGANG + "(?: an)?",
+                            ANFANG + POSTAUSGANG + " (?:öffnen|zeigen|anzeigen|ansehen)",
+                            "wo (?:ist|finde ich|stehen|sind) " + POSTAUSGANG,
+                            "welche e-?mails (?:habe ich|hast du) (?:verschickt|gesendet|geschickt)",
+                            "(?:wo|wie) (?:schreibe|verschicke|sende|schicke) ich (?:hier )?(?:eine )?e-?mails?",
+                            ANFANG + "(?:verschicke?|schicke?|sende?) (?:bitte )?.{1,100} per e-?mail(?: an .{1,60})?",
+                            ANFANG + ".{1,100} per e-?mail (?:an .{1,60} )?(?:verschicken|schicken|senden)",
+                            ANFANG + "(?:schreibe?|verfasse) (?:bitte )?(?:eine )?(?:neue )?e-?mail(?: an .{1,60})?",
+                            ANFANG + "(?:eine )?(?:neue )?e-?mail(?: an .{1,60})? (?:schreiben|verfassen)"),
+                    Text.von("chat.weg.postausgang"),
+                    Sprungziel.POSTAUSGANG,
                     false),
             new Weg(
                     Auftrag.muster(

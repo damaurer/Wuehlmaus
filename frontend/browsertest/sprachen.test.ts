@@ -227,6 +227,7 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
             postfaecher: ['q1', 'q2'].map((id) => ({
               id,
               adresse: `${id}@example.org`,
+              senden: true,
               aeltere: { bis: '2024-03-09T10:00:00Z', gesehen: 3400, gesamt: 10000, dokumente: 12 },
             })),
           },
@@ -251,6 +252,47 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
       // Diesen Knopf gibt es erst mit der Liste der Absender, die manchmal nach den E-Mails kommt.
       await page.locator('main li button[aria-expanded]').first().click();
       await expect(page.locator('main li [role=group]')).toBeVisible();
+      await istBenutzbar(page, code, richtung);
+
+      const email = {
+        id: 'k',
+        postfach: 'q1',
+        absender: 'q1@example.org',
+        empfaenger: 'eine.ziemlich.lange.adresse.im.verein@example.com',
+        betreff: 'Mietvertrag',
+        am: '2026-03-09T10:00:00Z',
+        zustand: 'UNKLAR',
+      };
+      await page.route('**/api/versand', (route) =>
+        route.fulfill({ json: [{ ...email, anhaenge: 2 }] }),
+      );
+      await page.route('**/api/versand/k', (route) =>
+        route.fulfill({
+          json: {
+            ...email,
+            zustand: 'OFFEN',
+            text: 'Hallo Max,\nanbei der Vertrag.',
+            anhaenge: [
+              { dokument: 1, name: 'Mietvertrag_mit_allen_Anlagen_2026.pdf', groesse: 9e6 },
+            ],
+            warnungen: [
+              { schluessel: 'versand.warnung.beschraenkt', werte: { titel: 'Mietvertrag' } },
+            ],
+            erlaubt: true,
+            pruefwert: 'x',
+            kopie: false,
+            wirdGesucht: false,
+          },
+        }),
+      );
+      await page.goto('/versand');
+      await expect(page.locator('main li a')).toBeVisible();
+      await istBenutzbar(page, code, richtung);
+      await page.locator('main li a').click();
+      await expect(page.locator('main section ul li')).toBeVisible();
+      await istBenutzbar(page, code, richtung);
+      await page.locator('main .knoepfe button').nth(1).click();
+      await expect(page.locator('main select option')).toHaveCount(2);
       await istBenutzbar(page, code, richtung);
       await page.unrouteAll();
 

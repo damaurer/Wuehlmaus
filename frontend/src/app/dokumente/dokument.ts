@@ -22,6 +22,7 @@ import { Texte, angabe } from '../sprache/texte';
 import { Umzuege } from './umzuege';
 import { KontoexportAbschnitt } from './kontoexport-abschnitt';
 import { VertragAbschnitt } from './vertrag-abschnitt';
+import { VersandAbschnitt } from '../versand/versand-abschnitt';
 import { Verlaufsliste, type Verlaufszeile } from './verlaufsliste';
 
 type Quellenart = components['schemas']['Eingang']['quelle'];
@@ -79,6 +80,7 @@ const FAKTEN_ZUERST = 6;
     Umzuege,
     Verlaufsliste,
     KontoexportAbschnitt,
+    VersandAbschnitt,
     VertragAbschnitt,
   ],
   templateUrl: './dokument.html',
@@ -87,6 +89,7 @@ const FAKTEN_ZUERST = 6;
 export class Dokumentseite {
   private readonly texte = inject(Texte);
   protected readonly t = this.texte.t;
+  protected readonly groesse = this.texte.groesse;
   private readonly weg = inject(ActivatedRoute);
   private readonly pfad = toSignal(this.weg.paramMap, { requireSync: true });
   private readonly angaben = toSignal(this.weg.queryParamMap, { requireSync: true });
@@ -235,18 +238,5 @@ export class Dokumentseite {
     this.fakten.reload();
     this.verlauf.reload();
     this.beschraenkung()?.ladeNeu();
-  }
-
-  protected groesse(bytes: number) {
-    if (bytes < 1000) {
-      return this.t('dokument.groesse.byte', { wert: bytes });
-    }
-    const [wert, text] =
-      bytes < 1e6
-        ? ([bytes / 1e3, 'dokument.groesse.kb'] as const)
-        : ([bytes / 1e6, 'dokument.groesse.mb'] as const);
-    return this.t(text, {
-      wert: this.texte.zahl(wert, { maximumFractionDigits: wert < 10 ? 1 : 0 }),
-    });
   }
 }

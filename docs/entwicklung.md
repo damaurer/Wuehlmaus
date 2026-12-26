@@ -224,6 +224,7 @@ Jede Person verbindet ihre Postfächer selbst, in der App unter „Quellen“ mi
 - **Ältere E-Mails** holt die Wühlmaus nach und nach im Hintergrund nach, die neuesten zuerst. Was neu ankommt, liest sie trotzdem gleich. Bei großen Postfächern dauert das Tage. Unter „Quellen“ steht, wie weit sie ist, dort lässt es sich anhalten und fortsetzen. Ist ein Postfach fertig, steht das einmal beim Öffnen der App. Die Vorschläge dazu lassen sich im „Eingang“ Ordner für Ordner durchsehen.
 - **Nicht gelesen** werden Spam, Papierkorb und Entwürfe.
 - **Wer was sieht:** Das Postfach selbst sieht nur die Person, der es gehört, auch der Verwalter sieht es nicht. Bei „Alle Personen“ sehen die anderen beim Dokument auch Absender, Betreff und Datum, die ganze Nachricht nie.
+- **Verschicken:** Mit „Senden erlauben“ darf die Wühlmaus das Postfach auch zum Verschicken benutzen, siehe [E-Mails verschicken](#e-mails-verschicken). Ab Werk ist das aus. Kennt sie den SMTP-Server deines Anbieters nicht, fragt sie danach.
 - **Abschalten** geht unter „Quellen“ und im Chat. Was inzwischen ankommt, wird nach dem Einschalten gelesen. **Trennen** löscht das Passwort, die Dokumente bleiben.
 - **Für den ganzen Haushalt abschalten:** `WUEHLMAUS_ABHOLER=0` in der `.env`, danach `docker compose up --detach --wait`. Dann läuft der Container dafür nicht mehr.
 
@@ -393,7 +394,8 @@ Jedes Paket direkt unter `io.github.damaurer.wuehlmaus` ist ein Modul. Wofür es
 | `ablage`           | Wo die Dateien liegen: auflisten, lesen, schreiben, verschieben, löschen                                                                                                                                                                                                                                                                  |
 | `einlesen`         | Dateien in Quellen finden und zu Dokumenten machen                                                                                                                                                                                                                                                                                        |
 | `hochladen`        | Dateien aus dem Browser annehmen, ZIP-Archive entpacken und [Dokumente daraus machen](#hochladen)                                                                                                                                                                                                                                         |
-| `postfaecher`      | Postfächer verbinden, nur lesend abrufen und aus ihren Nachrichten [Dokumente machen](#postfächer)                                                                                                                                                                                                                                        |
+| `postfaecher`      | Postfächer verbinden, nur lesend abrufen, aus ihren Nachrichten [Dokumente machen](#postfächer), Nachrichten übergeben                                                                                                                                                                                                                    |
+| `versand`          | E-Mails als Karte zeigen, einzeln bestätigen lassen und [verschicken](#e-mails-verschicken)                                                                                                                                                                                                                                               |
 | `texte`            | Text je Seite, Vorschaubild und die Daten von E-Rechnungen aus den Dateien gewinnen, Seiten als Bild zeigen                                                                                                                                                                                                                               |
 | `suche`            | Suchindex, also Text in Abschnitten mit Volltext und Vektor, und die Suche darin                                                                                                                                                                                                                                                          |
 | `einordnung`       | Bestimmt mit dem LLM oder notfalls dem Ersatzmodell Art, Absender, Datum, Titel und Ordner jedes Dokuments                                                                                                                                                                                                                                |
@@ -644,7 +646,7 @@ Das Backend hat keinen eigenen Weg nach außen. Jede Verbindung geht über den C
 - **Heimnetz:** Ohne Bestätigung des Verwalters (`ausserhalbErlaubt`) lässt der Ausgang nur private Adressen zu. Er prüft das bei jeder Verbindung und verbindet genau mit der geprüften Adresse, weil ein Name später auf einen anderen Rechner zeigen kann. Weiterleitungen eines Servers auf ein anderes Ziel scheitern.
 - **Anzeige:** Ziele, die außerhalb liegen dürfen, erscheinen von selbst unter „Einstellungen“ im Abschnitt „Verbindungen nach außen“.
 - **Übergabe:** Das Backend schreibt die Ziele in eine Datei im Volume `ziele`, der Ausgang liest sie bei jeder Verbindung. Er schützt vor Bibliotheken und Servern, die ungefragt andere Ziele ansprechen, nicht vor jemandem, der das Backend selbst übernommen hat.
-- **Mailserver:** Jede Person darf ihre Postfächer ohne den Verwalter verbinden, er sieht unter „Verbindungen nach außen“ nur die Server. Mit ihnen spricht der Container `abholer`, und auch er hat kein Internet, siehe [Postfächer](#postfächer).
+- **Mailserver:** Jede Person darf ihre Postfächer ohne den Verwalter verbinden, er sieht unter „Verbindungen nach außen“ nur die Server. Mit ihnen spricht der Container `abholer`, und auch er hat kein Internet, siehe [Postfächer](#postfächer). SMTP-Server kommen dazu, sobald jemand das Senden erlaubt.
 - **Einzige Ausnahme** ist `modell-laden`. Der Container lädt das eingebaute Modell am Ausgang vorbei, sieht aber weder Dokumente noch Datenbank und teilt mit Backend und Modell kein Netz.
 - **Eingebautes Modell:** Backend und Modell teilen ein eigenes Netz ohne Internet. `EingebautesModell` verbindet deshalb direkt.
 - **Frontend:** nginx muss im Heimnetz erreichbar sein und lässt sich deshalb nicht ganz abschotten. Es bekommt von außerhalb des Geräts keine Antworten.
@@ -723,7 +725,7 @@ Der Auftrag `sicherung_erstellen` ruft `Sicherungslauf` auf. Am Ziel liegt je Sc
 
 - **Datenbank und Dateien passen zusammen:** `pg_dump` und die Liste der Dateien sehen denselben Snapshot. Die Dateien folgen danach und dürfen inzwischen umgezogen sein, gesucht wird der Inhalt mit der Prüfsumme aus der Datenbank. Deshalb darf nichts Dateien in der Ablage ersetzen. Fehlt ein Inhalt, nennt ihn das Verzeichnis unter `fehlende`, und es erscheint eine Warnung. Hat ihn während der Sicherung jemand [endgültig gelöscht](#papierkorb), steht er im Verzeichnis, aber ohne Warnung.
 - **Verschlüsselung:** `Chiffre`, AES-256-GCM in Stücken von 64 KB. Der Schlüssel entsteht mit HKDF aus der neuesten Zeile des Hauptschlüssels (`Zugaenge.ableitung`). Abgeschnittene, vertauschte oder veränderte Dateien fallen beim Lesen auf. `Sicherungslauf.SCHLUESSELZWECK` und das Format ändern sich nicht mehr, sonst sind vorhandene Sicherungen verloren. Ein neues Format bekommt eine neue `FASSUNG`.
-- **Neue Tabellen** sind von selbst dabei, denn gesichert wird die ganze Datenbank. Dateien, die nicht in der Tabelle `datei` stehen, sind es nicht, außer im `Eingang` und Originale von E-Mails (`email.pfad`).
+- **Neue Tabellen** sind von selbst dabei, denn gesichert wird die ganze Datenbank. Dateien, die nicht in der Tabelle `datei` stehen, sind es nicht, außer im `Eingang` und Originale von E-Mails (`email.pfad`, `sendung.pfad`).
 - **`pg_dump` im Image des Backends** darf nicht älter sein als die Datenbank. Wer die Hauptversion in `deploy/datenbank` anhebt, hebt sie auch in `backend/Dockerfile` an. In den Tests und bei `spring-boot:test-run` läuft das Programm aus dem Container der Datenbank.
 - **Zurückspielen:** `Rueckspielbefehl` spielt den Abzug in eine zweite Datenbank ein, prüft sie, kopiert die Dateien und gibt ihr erst zuletzt den Namen der eigentlichen. Bis dahin ist jeder Abbruch folgenlos.
   - Die Rollen stehen in keinem Abzug. Sie entstehen, indem zuerst die leere Datenbank ihre Migrationen bekommt. Diese ist zugleich das Vorbild für `Rechtevergleich`. Ein neuer Schutz, der weder Tabelle, Sicht, Funktion noch Auslöser ist, muss dort dazu.
@@ -788,7 +790,7 @@ Eine E-Mail kann jeder schicken. Deshalb spricht das Backend nicht selbst mit Ma
 
 - **Weg nach außen:** Der Abholer hat keinen. Das Backend verbindet über den [Ausgang](#verbindungen-nach-außen) und reicht nur Verschlüsseltes weiter. Es sieht nicht, was darin steht, und der Abholer erreicht nichts als diesen einen Server.
 - **Zugangsdaten** bekommt der Abholer für jeden Abruf neu. Gespeichert sind sie nur in `Zugaenge`.
-- **Nichts verändern:** Ordner werden mit `EXAMINE` geöffnet, Nachrichten mit `BODY.PEEK` geholt. Beides ändert auch den Lesestatus nicht. `PostfaecherTest` und `betrieb.sh` vergleichen das Postfach vor und nach dem Abruf.
+- **Nichts verändern:** Ordner werden mit `EXAMINE` geöffnet, Nachrichten mit `BODY.PEEK` geholt. Beides ändert auch den Lesestatus nicht. Einzige Ausnahme ist die Kopie einer [verschickten E-Mail](#e-mails-verschicken). `PostfaecherTest` und `betrieb.sh` vergleichen das Postfach vor und nach dem Abruf.
 - **Nie zweimal:** Je Ordner steht fest, bis zu welcher UID gelesen ist (`postfach_ordner`). Dazu hat jede Nachricht einen Schlüssel (`email.schluessel`), den sie behält, wenn sie in einen anderen Ordner umzieht oder der Server neu zählt.
 - **Nichts öffnen:** Anhänge werden nur gespeichert und wie jede Datei gelesen. HTML wird mit jsoup zu Text, das nichts nachlädt.
 - **Beleg oder nicht** entscheidet `Belegerkennung` mit festen Regeln: ein Wort wie „Rechnung“ im Betreff und dazu Betrag oder Nummer, oder beides im Text. Ein LLM ist nicht beteiligt. Was keiner ist, steht unter [Übersprungene E-Mails](#übersprungene-e-mails).
@@ -832,6 +834,31 @@ Was schon vor dem Verbinden im Postfach lag, kommt in Schüben, von neu nach alt
 | `GET /absender`, `PUT /absender`       | Gemerkte Absender, einen zulassen oder überspringen    |
 | `PUT /aeltere`                         | Das Nachholen älterer E-Mails anhalten oder fortsetzen |
 | `DELETE /absender/{regel}`             | Für diesen Absender entscheidet wieder die Wühlmaus    |
+
+## E-Mails verschicken
+
+**Nichts geht hinaus, was nicht jemand einzeln angesehen und bestätigt hat.** Das gilt für jede Funktion, die etwas verschickt. Alle benutzen deshalb das Modul `versand`, eine Sammel- oder Dauerfreigabe gibt es nicht.
+
+1. **Karte** (`Versandkarten`, Tabelle `versandkarte`): Postfach, genau ein Empfänger, Betreff, Text und Anhänge, so wie sie hinausgehen. Beim Speichern entstehen auch die Warnungen: andere Adresse als die, von der die beantwortete E-Mail kam, unbekannter Empfänger, beschränkter Anhang, ein gespeicherter Wert wie eine IBAN im Text.
+2. **Bestätigung** (`Bestaetigung`): Die App schickt den Prüfwert der Karte mit, die zu sehen war. Anhänge und Warnungen werden dabei noch einmal geprüft. Ist etwas anders als auf der Karte, gibt es keine Sendung, und die Person sieht die Karte neu.
+3. **Sendung** (`Zustellung`, Tabelle `sendung`): übergibt die Nachricht dem Mailserver und sorgt für die Kopie unter „Gesendet“.
+
+- **Die Datenbank hält die Regel ein, nicht der Code darüber:** Eine Zeile in `sendung` entsteht nur mit `bestaetige_versand()`. Aufrufen darf das nur die Rolle der angemeldeten Person, nie die des Dienstes. Die Funktion prüft, ob ihr das Postfach gehört, ob es senden darf und ob der Prüfwert zur Karte passt. Danach lassen Auslöser an Karte und Anhängen keine Änderung mehr zu.
+- **Nie zweimal:** Vor dem Punkt, mit dem der Mailserver eine Nachricht annimmt, fragt der Abholer beim Backend nach. Das vermerkt erst `uebergabe_am` und erlaubt es dann. Bricht es vorher ab, ging sicher nichts hinaus, und die Karte ist wieder offen. Bricht es danach ohne Antwort ab, ist die Sendung `unklar`. Dann sieht die Wühlmaus im Postfach nach der Message-ID, sie schickt nie von selbst noch einmal. `VersandTest` bricht an jeder Stelle ab.
+- **Kopie:** Sie liegt als `.eml` unter `Intern/Verschickt` in der Ablage und steht beim Dokument, zu sehen nur für die Person, die sie verschickt hat. Ins Postfach legt `Gesendetes` sie nur, wenn sie dort noch fehlt. Gmail macht das selbst.
+- **Erlauben:** Ab Werk darf kein Postfach senden (`postfach.senden_erlaubt`). Beim Einschalten meldet sich die Wühlmaus erst beim SMTP-Server an. Das hinterlegte Passwort geht nur an den Anbieter und den IMAP-Server. Für jeden anderen Server gibt es die Person noch einmal ein.
+- **Eine Bestätigung gilt eine Stunde.** War die Wühlmaus so lange aus, muss die Person noch einmal bestätigen. Nach dem Zurückspielen einer Sicherung ist unklar, was seitdem hinausging, deshalb wird dann nichts Wartendes verschickt.
+- **Neue Funktion, die etwas verschickt:** eine Karte anlegen und zu `/versand/{id}` führen. Den Rest macht dieses Modul.
+
+| Adresse unter `/api`                 | Zweck                                                        |
+| ------------------------------------ | ------------------------------------------------------------ |
+| `PUT /postfaecher/{id}/senden`       | Senden erlauben oder verbieten                               |
+| `GET /versand`, `POST /versand`      | Eigene E-Mails, eine Karte anlegen                           |
+| `GET`, `PUT`, `DELETE /versand/{id}` | Karte ansehen, ändern, verwerfen                             |
+| `POST /versand/{id}/bestaetigung`    | Mit dem Prüfwert bestätigen. Nur damit geht etwas hinaus     |
+| `POST /versand/{id}/suche`           | Gleich im Postfach nach der Nachricht oder ihrer Kopie sehen |
+| `GET /versand/{id}/datei`            | Die verschickte Nachricht herunterladen                      |
+| `GET /dokumente/{nummer}/versand`    | Womit die Person dieses Dokument verschickt hat              |
 
 ## Text gewinnen
 
@@ -1135,7 +1162,7 @@ Löschen geht nur in der App: auf der Seite des Dokuments oder im Chat („Lösc
 - **Wer darf:** wem es gehört, bei gemeinsamen jeder, der es sieht. Gehört es noch niemandem, darf es, wer es gebracht hat. Dasselbe Recht gilt fürs Zurückholen und fürs endgültige Löschen. Es steht in `darf_loeschen()`, wer was im Papierkorb findet, in der Sicht `papierkorb`. Beschränkungen gelten dort weiter.
 - **Im Papierkorb** hat das Dokument `geloescht_am`, und `berechne_dokumente` verbirgt es vor allen. Neue Abfragen mit `Dokumente.SICHTBAR` oder als Person brauchen deshalb keine eigene Bedingung, solche als Dienst schon. Die Datei zieht aus dem offenen `Archiv` nach `Beschränkt`, denn das Archiv lesen alle auch ohne die App.
 - **Endgültig** entfernt `Dokumententfernung`, erst die Dateien, dann mit `entferne_dokument()` alles in der Datenbank. Scheitert es, etwa weil die NAS aus ist, stellt `Papierkorbleerung` es jede Nacht um 3:40 Uhr neu ein. Zurückholen lässt es sich dann schon nicht mehr.
-- **Was mitgeht:** Datei samt Duplikaten, Text, Vektoren, Fakten, Vorschaubild, Bestätigungskarten, Werte im Protokoll, Aufträge, die Nachricht einer E-Mail, der Absender, wenn sonst nichts von ihm kam, und jede Antwort im Chat, die daraus stammt. Was jemand selbst im Chat geschrieben hat, bleibt stehen, ebenso im Protokoll, wer wann etwas gelöscht hat.
+- **Was mitgeht:** Datei samt Duplikaten, Text, Vektoren, Fakten, Vorschaubild, Bestätigungskarten, Werte im Protokoll, Aufträge, die Nachricht einer E-Mail, der Absender, wenn sonst nichts von ihm kam, und jede Antwort im Chat, die daraus stammt. Auch die Kopie einer E-Mail, mit der es verschickt wurde, verschwindet hier, im Postfach nicht. Was jemand selbst im Chat geschrieben hat, bleibt stehen, ebenso im Protokoll, wer wann etwas gelöscht hat.
 - **Neue Tabelle mit Inhalten aus Dokumenten:** `on delete cascade` auf `dokument` oder eine Zeile in `entferne_dokument()`. `PapierkorbTest` füllt Tabellen und Ablage mit einem Kennwort und sucht es danach in jeder Spalte und Datei. Eine neue Tabelle gehört dort in `verteileUeberall`.
 - **Außerhalb der eigenen Ablage,** also im Bestand und in überwachten Ordnern, löscht die Wühlmaus keine Dateien. Der Papierkorb nennt sie. Damit die nächste Durchsicht sie nicht wieder aufnimmt, merkt sich `geloeschte_datei` Prüfsummen von Pfad und Inhalt. Lädt jemand denselben Inhalt hoch oder legt ihn in den Eingang, wird er ein neues Dokument.
 - **E-Mails:** Gelöscht wird die Nachricht in der Ablage auch dann, wenn andere Anhänge bleiben, denn sie enthält den gelöschten. Im Postfach ändert sich nichts, und der nächste Abruf liest sie nicht noch einmal ein.

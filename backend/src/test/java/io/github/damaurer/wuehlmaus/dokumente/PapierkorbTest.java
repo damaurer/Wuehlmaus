@@ -129,8 +129,9 @@ class PapierkorbTest {
         verteileUeberall(dokument);
         verteileUeberall(bleibt);
         warteBis(() -> findet(erika, marke, nummer));
-        assertThat(tabellenMit(marke)).contains("dokument", "seite", "abschnitt", "email", "nachricht", "protokoll");
-        assertThat(dateienMit(marke)).hasSize(2);
+        assertThat(tabellenMit(marke))
+                .contains("dokument", "seite", "abschnitt", "email", "nachricht", "protokoll", "versandkarte");
+        assertThat(dateienMit(marke)).hasSize(3);
         List<String> vorher = tabellenMit(bleibt.toString());
 
         rufe(erika, delete("/api/dokumente/" + nummer), null, 204);
@@ -494,6 +495,21 @@ class PapierkorbTest {
                 returning id
                 """, postfach, erika, titel, titel, titel, titel, nachricht, titel);
         aendere("insert into email_dokument (email_id, dokument_id) values (?, ?)", email, dokument);
+        String verschickt = "Intern/Verschickt/" + dokument + ".eml";
+        Files.createDirectories(ablage.resolve("Intern/Verschickt"));
+        Files.writeString(ablage.resolve(verschickt), "Anhang: " + titel);
+        UUID karte = neu("""
+                insert into versandkarte (person_id, postfach_id, empfaenger, betreff, text)
+                values (?, ?, 'x@example.org', ?, ?) returning id
+                """, erika, postfach, titel, titel);
+        aendere("""
+                insert into versandanhang (karte_id, dokument_id, nr, name, sha256, groesse)
+                values (?, ?, 1, ?, sha256('x'), 1)
+                """, karte, dokument, titel);
+        aendere("""
+                insert into sendung (id, karte_id, person_id, pruefwert, nachricht_id, zustand, pfad, sha256, groesse)
+                values (gen_random_uuid(), ?, ?, 'x', gen_random_uuid()::text, 'gesendet', ?, sha256('x'), 1)
+                """, karte, erika, verschickt);
     }
 
     private UUID neuesGespraech(UUID person) {
