@@ -11,6 +11,7 @@ enum Sprungziel {
     ABHEFTEN(Text.von("sprung.abheften"), "/eingang/abheften", null),
     UEBERBLICK(Text.von("sprung.ueberblick"), "/ueberblick", null),
     FRISTEN(Text.von("sprung.fristen"), "/ueberblick/fristen", null),
+    FORMULARE(Text.von("sprung.formulare"), "/ueberblick/formulare", null),
     RECHNUNGEN(Text.von("sprung.rechnungen"), "/ueberblick/rechnungen", null),
     VERTRAEGE(Text.von("sprung.vertraege"), "/ueberblick/vertraege", null),
     KONTOBEWEGUNGEN(Text.von("sprung.kontobewegungen"), "/ueberblick/konten", null),

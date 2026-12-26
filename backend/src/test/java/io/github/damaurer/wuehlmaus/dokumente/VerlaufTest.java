@@ -86,6 +86,8 @@ class VerlaufTest {
             "POST /api/dokumente/{nummer}/kontoexport/vorschau",
             // Gilt für alle Exporte einer Bank.
             "PUT /api/dokumente/{nummer}/kontoexport/spalten",
+            // Was jemand in ein Formular schreibt, geht andere erst etwas an, wenn es fertig ist, siehe FormulareTest.
+            "PUT /api/dokumente/{nummer}/formular/felder/{nr}",
             "POST /api/ordner/{id}/beschraenkung/vorschau",
             // Was für einen Ordner gilt, steht am Dokument, siehe BeschraenkungenTest.
             "PUT /api/ordner/{id}/beschraenkung",
@@ -231,7 +233,9 @@ class VerlaufTest {
                                 "quelle_schalten",
                                 "notiz_anlegen",
                                 "notiz_loeschen",
-                                "dokument_loeschen")
+                                "dokument_loeschen",
+                                // Das weiß nur die Person selbst, siehe FormularAendernTest.
+                                "formularfelder_aendern")
                         .contains(art))
                 .containsExactlyInAnyOrderElementsOf(beispiele.keySet());
 
@@ -433,6 +437,17 @@ class VerlaufTest {
                     dokument,
                     put("/api/dokumente/" + daten.nummer(dokument) + "/buchungen/" + kontoexport()),
                     Map.of("passt", true));
+        });
+        beispiele.put("PUT /api/dokumente/{nummer}/formular", () -> {
+            UUID dokument = dokument();
+            daten.aendere("""
+                    insert into formular (dokument_id, sha256, gesperrt, unvollstaendig, text, zugeordnet, zugeordnet_am)
+                    values (?, sha256('x'), false, false, '', true, now())
+                    """, dokument);
+            return new Beispiel(
+                    dokument,
+                    put("/api/dokumente/" + daten.nummer(dokument) + "/formular"),
+                    Map.of("erledigt", true, "fassung", false, "trotzdem", false));
         });
         beispiele.put("PUT /api/dokumente/{nummer}/kontoexport", () -> {
             UUID dokument = kontoexport();

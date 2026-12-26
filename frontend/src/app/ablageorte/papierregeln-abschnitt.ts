@@ -129,7 +129,9 @@ export class PapierregelnAbschnitt {
   protected readonly hier = computed(() =>
     this.regeln.hasValue() ? this.regeln.value().filter((r) => r.ortId === this.ort().id) : [],
   );
-  protected readonly offen = linkedSignal({ source: this.ort, computation: () => false });
+  /** Lädt die Liste neu, ist `ort` ein anderes Objekt, aber derselbe Ort. Dann soll nichts zuklappen. */
+  private readonly ortId = computed(() => this.ort().id);
+  protected readonly offen = linkedSignal({ source: this.ortId, computation: () => false });
   /** Die Person hat gelesen, wohin es bisher gehört. */
   protected readonly nachgefragt = signal(false);
   protected readonly meldung = signal<Angabe | undefined>(undefined);

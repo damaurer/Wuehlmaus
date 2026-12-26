@@ -24,6 +24,9 @@ public final class Namen {
     static final int ORDNER_HOECHSTENS = 40;
     private static final int ABSENDER_HOECHSTENS = 50;
 
+    /** „ (999)“ */
+    private static final int NUMMER_HOECHSTENS = 6;
+
     private static final String OHNE_NAMEN = "Dokument";
 
     /** Unter Windows Namen von Geräten, auch mit Endung. */
@@ -46,12 +49,27 @@ public final class Namen {
             String titel,
             String endung,
             Collection<String> belegt) {
+        return datei(datum, absender, titel, "", endung, belegt);
+    }
+
+    /** @param zusatz steht hinter dem Titel und bleibt auch bei langen Namen ganz */
+    static String datei(
+            @Nullable LocalDate datum,
+            @Nullable String absender,
+            String titel,
+            String zusatz,
+            String endung,
+            Collection<String> belegt) {
         String von = absender == null ? "" : kuerze(bereinige(absender), ABSENDER_HOECHSTENS);
         String was = bereinige(titel);
         String name = (datum == null ? "" : datum + " ")
                 + (von.isEmpty() ? "" : von + " - ")
                 + (was.isEmpty() ? OHNE_NAMEN : was);
-        return freier(name, endung.isEmpty() ? "" : "." + endung, DATEI_HOECHSTENS, belegt);
+        String ende = endung.isEmpty() ? "" : "." + endung;
+        if (!zusatz.isEmpty()) {
+            name = kuerze(name, DATEI_HOECHSTENS - 1 - NUMMER_HOECHSTENS - laenge(zusatz) - laenge(ende)) + zusatz;
+        }
+        return freier(name, ende, DATEI_HOECHSTENS, belegt);
     }
 
     /** Der bisherige Name. Er bekommt nur eine Nummer, wenn es ihn schon gibt, und wird höchstens kürzer. */

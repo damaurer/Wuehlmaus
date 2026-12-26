@@ -52,7 +52,10 @@ public class Archivierung implements Auftragsart {
             "(f.ablage_id is not null and starts_with(f.pfad, case when d.beschraenkt then '" + Ordnerschema.OFFEN
                     + "/' else '" + Ordnerschema.BESCHRAENKT + "/' end))";
 
-    private record Datei(UUID id, String pfad, String sha256) {}
+    /** Damit eine ausgefüllte Fassung im selben Ordner neben ihrem Original steht. */
+    private static final String AUSGEFUELLT = " ausgefüllt";
+
+    private record Datei(UUID id, String pfad, String sha256, boolean fassung) {}
 
     private record Angaben(
             @Nullable LocalDate datum, @Nullable String absender, String titel) {}
@@ -168,8 +171,9 @@ public class Archivierung implements Auftragsart {
         Ablagepfad jetzt = new Ablagepfad(datei.pfad());
         String jetzigerName = Dateibewegungen.name(jetzt);
         String endung = Namen.endung(jetzigerName);
+        String zusatz = datei.fassung() ? AUSGEFUELLT : "";
         Function<Collection<String>, String> name =
-                belegt -> Namen.datei(angaben.datum(), angaben.absender(), angaben.titel(), endung, belegt);
+                belegt -> Namen.datei(angaben.datum(), angaben.absender(), angaben.titel(), zusatz, endung, belegt);
         if (ordner.mit(jetzigerName).equals(jetzt) && passt(jetzigerName, name)) {
             return Optional.empty();
         }
@@ -202,12 +206,13 @@ public class Archivierung implements Auftragsart {
      */
     private List<Datei> dateien(UUID dokument) {
         return jdbc.sql("""
-                        select f.id, f.pfad, encode(f.sha256, 'hex') as sha256
+                        select f.id, f.pfad, encode(f.sha256, 'hex') as sha256, f.fassung_am is not null as fassung
                           from datei f join dokument d on d.id = f.dokument_id
                          where d.id = ? and d.ordner_id is not null
                            and f.ablage_id is not null and f.vermisst_seit is null
                            and (not f.duplikat or f.id = (
                              select x.id from datei x where x.dokument_id = d.id and x.vermisst_seit is null
+                                and x.fassung_am is null
                               order by x.duplikat, x.id limit 1))
                            and (d.geloescht_am is not null or %s or not exists (
                              select from dateibewegung b

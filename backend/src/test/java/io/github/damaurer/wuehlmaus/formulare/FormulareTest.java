@@ -6,20 +6,28 @@ import static org.assertj.core.api.Assertions.tuple;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
 import io.github.damaurer.wuehlmaus.Datenbankcontainer;
+import io.github.damaurer.wuehlmaus.auftraege.Auftraege;
+import io.github.damaurer.wuehlmaus.auftraege.NeuerAuftrag;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.dokumente.Testdokumente;
+import io.github.damaurer.wuehlmaus.dokumente.Vorfilter;
 import io.github.damaurer.wuehlmaus.modelle.Llm;
 import io.github.damaurer.wuehlmaus.modelle.LlmAttrappe;
+import io.github.damaurer.wuehlmaus.neuigkeiten.Neuigkeitenquelle;
+import io.github.damaurer.wuehlmaus.neuigkeiten.Neuigkeitenquelle.Meldung;
 import io.github.damaurer.wuehlmaus.personen.Person.Rolle;
 import io.github.damaurer.wuehlmaus.texte.Testformulare;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
@@ -62,11 +70,15 @@ class FormulareTest {
     private static Path bestand;
 
     @TempDir
+    private static Path ablage;
+
+    @TempDir
     private Path ordner;
 
     @DynamicPropertySource
     static void ordner(DynamicPropertyRegistry angaben) {
         angaben.add("wuehlmaus.bestand.ordner", bestand::toString);
+        angaben.add("wuehlmaus.ablage", ablage::toString);
     }
 
     @Autowired
@@ -80,6 +92,21 @@ class FormulareTest {
 
     @Autowired
     private Llm llm;
+
+    @Autowired
+    private Auftraege auftraege;
+
+    @Autowired
+    private NeueFormulare neue;
+
+    @Autowired
+    private DringendeFormulare dringende;
+
+    @Autowired
+    private OffeneFormulare offene;
+
+    @Autowired
+    private Clock uhr;
 
     private Testdokumente daten;
     private LlmAttrappe server;
@@ -146,6 +173,7 @@ class FormulareTest {
                         tuple("PLZ", "00815", "DOKUMENT", null),
                         tuple("Wohnort", "Musterhausen", "DOKUMENT", null),
                         tuple("Geburtsdatum der antragstellenden Person", "14.03.1986", "ANGABE", null),
+                        tuple("Aktenzeichen", "BZ 4711", "ORIGINAL", null),
                         tuple("Name, Vorname", null, null, "UNBEKANNT"),
                         tuple("Geburtsdatum", null, null, "UNBEKANNT"),
                         tuple("IBAN", IBAN, "ANGABE", null),
@@ -184,6 +212,253 @@ class FormulareTest {
         assertThat(server.formularanfragen).isNotEmpty();
         assertThat(server.formularanfragen.toString())
                 .doesNotContain("Ahornweg", "Jonas", IBAN, "Feld 11: Besuchte Einrichtung:\\\"");
+    }
+
+    /** „Von der Person geänderte Felder überschreibt Wühlmaus nie“ */
+    @Test
+    void wasDiePersonEintraegtBleibt() throws Exception {
+        long nummer = lies(Testformulare.pdf(ordner));
+        gehoert(nummer, jonas);
+        aendere(nummer, 10, "DE12 5001 0517 0648 4898 90", 204);
+        aendere(nummer, 1, "", 204);
+        aendere(nummer, 12, "ja", 204);
+        aendere(nummer, 13, "verheiratet", 204);
+        aendere(nummer, 7, "BZ 4712", 204);
+        aendere(nummer, 15, "Jonas", 400);
+        aendere(nummer, 13, "verwitwet", 400);
+        aendere(nummer, 4, "123456", 400);
+        aendere(nummer, 99, "x", 404);
+        String stand = ansicht(jonas, nummer, "").path("stand").asString();
+
+        // Weder eine neue Angabe noch erneutes Lesen ändern daran etwas.
+        trageEin(jonas, "IBAN", "DE75 5121 0800 1245 1261 99");
+        liesErneut(nummer);
+        JsonNode ansicht = ansicht(jonas, nummer, "");
+        List<Feld> felder = felder(ansicht);
+        assertThat(felder.get(9)).isEqualTo(new Feld("IBAN", "DE12 5001 0517 0648 4898 90", "SELBST", null));
+        assertThat(felder.get(0)).isEqualTo(new Feld("Name", null, null, "GELEERT"));
+        assertThat(felder.get(11).wert()).isEqualTo("x");
+        assertThat(felder.get(12).wert()).isEqualTo("verheiratet");
+        assertThat(felder.get(6)).isEqualTo(new Feld("Aktenzeichen", "BZ 4712", "SELBST", null));
+        JsonNode iban = ansicht.path("felder").get(9);
+        assertThat(iban.path("geaendert").asBoolean()).isTrue();
+        assertThat(iban.path("vorschlag").path("wert").asString()).isEqualTo("DE75 5121 0800 1245 1261 99");
+        assertThat(iban.path("andere")
+                        .valueStream()
+                        .map(eine -> eine.path("wert").asString()))
+                .containsExactly(IBAN);
+        assertThat(ansicht.path("felder").get(12).path("optionen").size()).isEqualTo(3);
+        assertThat(ansicht.path("felder").get(9).path("lage").size()).isEqualTo(4);
+        assertThat(ansicht.path("stand").asString()).isEqualTo(stand);
+
+        try (PDDocument pdf = Loader.loadPDF(hole(jonas, nummer, "/datei").getContentAsByteArray())) {
+            var formular = pdf.getDocumentCatalog().getAcroForm();
+            assertThat(formular.getField("Text9").getValueAsString()).isEqualTo("DE12 5001 0517 0648 4898 90");
+            assertThat(formular.getField("Text1").getValueAsString()).isEmpty();
+            assertThat(formular.getField("aktenzeichen").getValueAsString()).isEqualTo("BZ 4712");
+        }
+
+        // Andere erfahren nichts davon.
+        assertThat(felder(ansicht(mira, nummer, "?trotzdem=true")).get(9))
+                .isEqualTo(new Feld("IBAN", null, null, "FEHLT"));
+
+        aendere(nummer, 10, null, 204);
+        assertThat(ansicht(jonas, nummer, "").path("stand").asString()).isNotEqualTo(stand);
+        assertThat(felder(ansicht(jonas, nummer, "")).get(9).quelle()).isEqualTo("ANGABE");
+    }
+
+    /** „Die fertige Fassung liegt beim Original“ */
+    @Test
+    void dieFertigeFassungLiegtBeimOriginal() throws Exception {
+        long nummer = lies(Testformulare.pdf(ordner));
+        gehoert(nummer, jonas);
+        byte[] original = Files.readAllBytes(bestand.resolve(datei(nummer)));
+        assertThat(offene(jonas)).contains(nummer);
+        assertThat(offene(mira)).doesNotContain(nummer);
+
+        stelleFertig(jonas, nummer, true, true, 204);
+        stelleFertig(jonas, nummer, true, true, 409);
+        aendere(nummer, 1, "Anders", 409);
+        assertThat(offene(jonas)).doesNotContain(nummer);
+        JsonNode ansicht = ansicht(mira, nummer, "");
+        assertThat(ansicht.path("erledigt").path("person").asString()).isEqualTo("Jonas Beispiel");
+        assertThat(ansicht.path("fassungen")).hasSize(1);
+        JsonNode fassung = ansicht.path("fassungen").get(0);
+        assertThat(fassung.path("name").asString()).contains("ausgefüllt").endsWith(".pdf");
+        assertThat(fassung.path("loeschbar").asBoolean()).isFalse();
+
+        // Mira sieht das Original und deshalb auch die Fassung.
+        String adresse = "/fassungen/" + fassung.path("id").asString();
+        MockHttpServletResponse kopie = hole(mira, nummer, adresse);
+        assertThat(kopie.getStatus()).isEqualTo(200);
+        try (PDDocument pdf = Loader.loadPDF(kopie.getContentAsByteArray())) {
+            assertThat(pdf.getDocumentCatalog().getAcroForm().getField("Text2").getValueAsString())
+                    .isEqualTo("Jonas");
+        }
+        JsonNode einzelheiten = json.readTree(mockMvc.get()
+                .uri("/api/dokumente/" + nummer)
+                .with(angemeldet(mira, Rolle.NUTZER))
+                .exchange()
+                .getResponse()
+                .getContentAsByteArray());
+        assertThat(einzelheiten
+                        .path("dateien")
+                        .valueStream()
+                        .filter(eine -> eine.path("ausgefuellt").asBoolean()))
+                .hasSize(1);
+        assertThat(mockMvc.get()
+                        .uri("/api/dokumente/" + nummer + "/datei")
+                        .with(angemeldet(mira, Rolle.NUTZER))
+                        .exchange()
+                        .getResponse()
+                        .getContentAsByteArray())
+                .isEqualTo(original);
+
+        // Wer das Original nicht sieht, erfährt auch von der Fassung nichts.
+        UUID dokument = daten.neu("select id from dokument where nummer = ?", nummer);
+        daten.beschraenkeDokument(dokument, jonas);
+        assertThat(hole(mira, nummer, adresse).getContentAsString())
+                .isEqualTo(hole(mira, 999_999_999, adresse).getContentAsString());
+        assertThat(loesche(mira, nummer, adresse)).isEqualTo(404);
+        daten.aendere("update dokument set beschraenkt_selbst = false where id = ?", dokument);
+
+        stelleFertig(jonas, nummer, false, false, 204);
+        assertThat(offene(jonas)).contains(nummer);
+        assertThat(ansicht(jonas, nummer, "").path("fassungen")).hasSize(1);
+        assertThat(loesche(mira, nummer, adresse)).isEqualTo(404);
+        assertThat(loesche(jonas, nummer, adresse)).isEqualTo(204);
+        assertThat(ansicht(jonas, nummer, "").path("fassungen")).isEmpty();
+        assertThat(hole(jonas, nummer, adresse).getStatus()).isEqualTo(404);
+        try (var dateien = Files.walk(ablage)) {
+            assertThat(dateien.filter(eine -> eine.toString().contains("ausgefüllt")))
+                    .isEmpty();
+        }
+
+        // Auf Papier ausgefüllt: erledigt, ohne dass etwas abgelegt wird.
+        stelleFertig(jonas, nummer, true, false, 204);
+        assertThat(ansicht(jonas, nummer, "").path("fassungen")).isEmpty();
+        assertThat(ansicht(jonas, nummer, "").path("erledigt").isObject()).isTrue();
+    }
+
+    @Test
+    void zeigtDieSeitenDerKopie() throws Exception {
+        long nummer = lies(Testformulare.pdf(ordner));
+        gehoert(nummer, jonas);
+        scan(jonas);
+        MockHttpServletResponse bild = hole(jonas, nummer, "/seiten/1/bild");
+        assertThat(bild.getStatus()).isEqualTo(200);
+        assertThat(bild.getContentType()).isEqualTo("image/jpeg");
+        // Gedruckt ist nichts mehr gelb.
+        assertThat(hole(jonas, nummer, "/seiten/1/bild?druck=true").getContentAsByteArray())
+                .isNotEqualTo(bild.getContentAsByteArray());
+        assertThat(hole(jonas, nummer, "/seiten/2/bild").getStatus()).isEqualTo(404);
+        assertThat(hole(mira, nummer, "/seiten/1/bild").getStatus()).isEqualTo(404);
+
+        long word = lies(Testformulare.word(ordner));
+        gehoert(word, jonas);
+        assertThat(hole(jonas, word, "/seiten/1/bild").getStatus()).isEqualTo(404);
+    }
+
+    /** „Hinweis in der Zusammenfassung, nahe Fristen oben“ */
+    @Test
+    void neueUndDringendeStehenInDerZusammenfassung() throws Exception {
+        // Was andere Tests offen ließen und niemandem gehört, wäre auch für Jonas neu.
+        daten.aendere("update formular set gesperrt = true");
+        long nummer = lies(Testformulare.zeilenAls(ordner, "a.pdf", "Name", "Vorname"));
+        gehoert(nummer, jonas);
+        assertThat(melde(neue, Instant.EPOCH))
+                .hasValueSatisfying(
+                        meldung -> assertThat(meldung.adresse()).isEqualTo("/dokumente/" + nummer + "/formular"));
+        assertThat(melde(neue, uhr.instant().plusSeconds(5))).isEmpty();
+        assertThat(melde(dringende, Instant.EPOCH)).isEmpty();
+
+        LocalDate frist = LocalDate.now(uhr).plusDays(3);
+        daten.aendere("""
+                insert into fakt (dokument_id, seite, anfang, ende, art, wert, vergleichswert, pruefung, fremd)
+                select id, 1, 0, 1, 'frist', to_char(?::date, 'DD.MM.YYYY'), ?, 'text', true from dokument where nummer = ?
+                """, frist, frist.toString(), nummer);
+        assertThat(melde(neue, Instant.EPOCH)).isEmpty();
+        assertThat(melde(dringende, Instant.EPOCH)).isPresent();
+        // Vor einer Woche war die Frist noch weit weg, heute früh nicht mehr.
+        daten.aendere(
+                "update formular set zugeordnet_am = now() - interval '60 days' where dokument_id = (select id from dokument where nummer = ?)",
+                nummer);
+        assertThat(melde(dringende, uhr.instant().minus(Duration.ofDays(10)))).isPresent();
+        assertThat(melde(dringende, uhr.instant().minus(Duration.ofDays(1)))).isEmpty();
+
+        long spaeter = lies(Testformulare.zeilenAls(ordner, "b.pdf", "Name", "Wohnort"));
+        gehoert(spaeter, jonas);
+        assertThat(Zugriff.alsPerson(jonas, () -> offene.liste(jonas, Vorfilter.von(jonas))))
+                .extracting(eines -> eines.dokument().nummer())
+                .containsExactly(nummer, spaeter);
+        // Alte Vordrucke aus dem Bestand zählen nur mit Frist.
+        daten.aendere("update dokument set altbestand = true where nummer in (?, ?)", nummer, spaeter);
+        assertThat(offene(jonas)).contains(nummer).doesNotContain(spaeter);
+
+        stelleFertig(jonas, nummer, true, false, 204);
+        assertThat(melde(dringende, Instant.EPOCH)).isEmpty();
+    }
+
+    private Optional<Meldung> melde(Neuigkeitenquelle quelle, Instant seit) {
+        return Zugriff.alsPerson(jonas, () -> quelle.meldung(jonas, seit));
+    }
+
+    private List<Long> offene(UUID ich) {
+        return json.readTree(mockMvc.get()
+                        .uri("/api/formulare")
+                        .with(angemeldet(ich, Rolle.NUTZER))
+                        .exchange()
+                        .getResponse()
+                        .getContentAsByteArray())
+                .valueStream()
+                .map(eines -> eines.path("dokument").path("nummer").asLong())
+                .toList();
+    }
+
+    private void aendere(long nummer, int nr, @Nullable String wert, int status) {
+        assertThat(mockMvc.put()
+                        .uri("/api/dokumente/" + nummer + "/formular/felder/" + nr)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(wert == null ? "{}" : json.writeValueAsString(Map.of("wert", wert)))
+                        .with(angemeldet(jonas, Rolle.NUTZER))
+                        .with(csrf()))
+                .hasStatus(status);
+    }
+
+    private void stelleFertig(UUID ich, long nummer, boolean erledigt, boolean fassung, int status) {
+        assertThat(mockMvc.put()
+                        .uri("/api/dokumente/" + nummer + "/formular")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(
+                                Map.of("erledigt", erledigt, "fassung", fassung, "trotzdem", false)))
+                        .with(angemeldet(ich, Rolle.NUTZER))
+                        .with(csrf()))
+                .hasStatus(status);
+    }
+
+    private int loesche(UUID ich, long nummer, String rest) {
+        return mockMvc.delete()
+                .uri("/api/dokumente/" + nummer + "/formular" + rest)
+                .with(angemeldet(ich, Rolle.NUTZER))
+                .with(csrf())
+                .exchange()
+                .getResponse()
+                .getStatus();
+    }
+
+    private void liesErneut(long nummer) throws Exception {
+        UUID dokument = daten.neu("select id from dokument where nummer = ?", nummer);
+        daten.aendere("update formular set text = 'veraltet' where dokument_id = ?", dokument);
+        Zugriff.alsDienst(() -> {
+            auftraege.stelleEin(
+                    NeuerAuftrag.fuer("formular_lesen").mitAngaben(Map.of("dokument", dokument.toString())));
+            return true;
+        });
+        warteBis(() -> Zugriff.alsDienst(
+                () -> jdbc.sql("select zugeordnet and text <> 'veraltet' from formular where dokument_id = ?")
+                        .param(dokument)
+                        .query(Boolean.class)
+                        .single()));
     }
 
     @Test
@@ -241,8 +516,7 @@ class FormulareTest {
 
     @Test
     void nurWasEindeutigZumAbsenderGehoertStehtBeiNummernVonKunden() throws Exception {
-        Path datei = Files.write(
-                ordner.resolve("zaehler.pdf"), Testformulare.zeilen("Name", "Ihre Kundennummer", "Zählerstand"));
+        Path datei = Testformulare.zeilenAls(ordner, "zaehler.pdf", "Name", "Ihre Kundennummer", "Zählerstand");
         long nummer = lies(datei);
         gehoert(nummer, jonas);
         String stadtwerke = "Stadtwerke " + UUID.randomUUID();

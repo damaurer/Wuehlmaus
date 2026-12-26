@@ -204,21 +204,33 @@ public class Dateibewegungen {
      * Inhalt.
      */
     void loescheDateien(UUID dokument) throws IOException {
+        loescheDateien(dokument, null);
+    }
+
+    /** Wie {@link #loescheDateien(UUID)}, nur mit dieser einen. */
+    void loescheDatei(UUID dokument, UUID datei) throws IOException {
+        loescheDateien(dokument, datei);
+    }
+
+    private void loescheDateien(UUID dokument, @Nullable UUID datei) throws IOException {
         record Fundort(String pfad, String sha256, boolean sicher) {}
         List<Fundort> orte = jdbc.sql("""
                         select f.pfad, encode(f.sha256, 'hex') as sha256,
                                not starts_with(f.pfad, :eingang) and not exists (
                                  select from dateibewegung b where b.datei_id = f.id and b.zustand = 'geplant') as sicher
                           from datei f where f.dokument_id = :dokument and f.ablage_id is not null
+                           and f.id = coalesce(cast(:datei as uuid), f.id)
                         union
                         select o.pfad, encode(f.sha256, 'hex'), false
                           from dateibewegung b join datei f on f.id = b.datei_id
                           cross join lateral (values (b.von_quelle_id, b.von_pfad), (b.nach_quelle_id, b.nach_pfad))
                             as o (quelle, pfad)
                          where f.dokument_id = :dokument and b.zustand = 'geplant' and o.quelle is null
+                           and f.id = coalesce(cast(:datei as uuid), f.id)
                         """)
                 .param("eingang", Ordnerschema.EINGANG.wert() + "/")
                 .param("dokument", dokument)
+                .param("datei", datei)
                 .query(Fundort.class)
                 .list();
         Ablage ablage = dateiablage.ablage();
@@ -389,11 +401,15 @@ public class Dateibewegungen {
                          where id = (select nimmt_zurueck from dateibewegung where id = ?)
                         """).param(bewegung.id()).update();
         record Umzug(
-                @Nullable UUID ich, UUID dokument, @Nullable UUID nimmtZurueck) {}
+                @Nullable UUID ich, UUID dokument, @Nullable UUID nimmtZurueck, boolean fassung) {}
         Umzug umzug = jdbc.sql("""
-                        select b.person_id as ich, f.dokument_id as dokument, b.nimmt_zurueck
+                        select b.person_id as ich, f.dokument_id as dokument, b.nimmt_zurueck,
+                               f.fassung_am is not null as fassung
                           from dateibewegung b join datei f on f.id = b.datei_id where b.id = ?
                         """).param(bewegung.id()).query(Umzug.class).single();
+        if (umzug.fassung()) {
+            return; // Sie folgt dem Original. Dessen Umzug steht schon im Verlauf.
+        }
         protokoll.schreibe(new Aenderung(
                 umzug.ich(),
                 Verlaufsarten.DATEI,
@@ -684,13 +700,13 @@ public class Dateibewegungen {
     private boolean bekannt(Ablagepfad von, Pruefsumme inhalt) {
         return jdbc.sql("""
                         select exists (select from datei f join dokument d on d.id = f.dokument_id
-                                        where f.sha256 = decode(:sha256, 'hex') and f.vermisst_seit is null
+                                        where f.sha256 = decode(:sha256, 'hex') and f.vermisst_seit is null and f.fassung_am is null
                                           and d.geloescht_am is null and not (f.ablage_id is not null and f.pfad = :von))
                             or exists (select from dateibewegung b
                                         where b.zustand = 'geplant' and b.sha256 = decode(:sha256, 'hex')
                                           and b.von_pfad <> :von and not exists (
                                             select from datei f join dokument d on d.id = f.dokument_id
-                                             where f.id = b.datei_id and d.geloescht_am is not null))
+                                             where f.id = b.datei_id and (d.geloescht_am is not null or f.fassung_am is not null)))
                         """)
                 .param("sha256", inhalt.sha256())
                 .param("von", von.wert())

@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.NoSuchFileException;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -51,13 +52,14 @@ public class Originale {
         this.bestand = bestand;
     }
 
-    /** Alle haben denselben Inhalt. Die aus der eigenen Ablage kommen zuerst, Duplikate zuletzt, vermisste fehlen. */
+    /** Alle haben denselben Inhalt, ausgefüllte {@link Fassungen} fehlen. Die aus der eigenen Ablage kommen zuerst, Duplikate zuletzt, vermisste fehlen. */
     public List<Original> zu(UUID dokument) {
         return jdbc.sql("""
                         select f.id, f.pfad, encode(f.sha256, 'hex') as sha256, f.groesse,
                                f.ablage_id is not null as eigene, q.pfad as ueberwacht
                           from datei f left join quelle q on q.id = f.quelle_id
-                         where f.dokument_id = ? and f.vermisst_seit is null order by f.duplikat, eigene desc, f.id
+                         where f.dokument_id = ? and f.vermisst_seit is null and f.fassung_am is null
+                         order by f.duplikat, eigene desc, f.id
                         """)
                 .param(dokument)
                 .query((satz, zeile) -> new Original(
@@ -68,6 +70,23 @@ public class Originale {
                         satz.getBoolean("eigene"),
                         ordner(satz.getString("ueberwacht"))))
                 .list();
+    }
+
+    /** Eine ausgefüllte Fassung, siehe {@link Fassungen}. */
+    Optional<Original> fassung(UUID dokument, UUID id) {
+        return jdbc.sql("""
+                        select id, pfad, encode(sha256, 'hex') as sha256, groesse from datei
+                         where dokument_id = ? and id = ? and fassung_am is not null
+                        """)
+                .params(dokument, id)
+                .query((satz, zeile) -> new Original(
+                        satz.getObject("id", UUID.class),
+                        new Ablagepfad(satz.getString("pfad")),
+                        new Pruefsumme(satz.getString("sha256")),
+                        satz.getLong("groesse"),
+                        true,
+                        null))
+                .optional();
     }
 
     /** Der Aufrufer schließt den Stream. */

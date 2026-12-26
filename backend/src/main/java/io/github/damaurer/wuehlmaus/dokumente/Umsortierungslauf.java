@@ -234,7 +234,7 @@ public class Umsortierungslauf implements Auftragsart {
         return jdbc.sql("""
                         select f.id, f.pfad, d.ordner_id as ordner, d.beschraenkt, d.datum, a.name as absender, d.titel,
                                exists (select from datei x
-                                        where x.dokument_id = d.id and x.vermisst_seit is null
+                                        where x.dokument_id = d.id and x.vermisst_seit is null and x.fassung_am is null
                                           and (x.ablage_id is not null and not x.duplikat
                                             or x.quelle_id = f.quelle_id and x.id < f.id)) as doppelt,
                                exists (select from umsortierung_datei z

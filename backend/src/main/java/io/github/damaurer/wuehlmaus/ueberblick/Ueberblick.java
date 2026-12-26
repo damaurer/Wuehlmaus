@@ -8,6 +8,7 @@ import io.github.damaurer.wuehlmaus.fakten.Fristen;
 import io.github.damaurer.wuehlmaus.fakten.Fristen.Frist;
 import io.github.damaurer.wuehlmaus.fakten.Fristen.Fristart;
 import io.github.damaurer.wuehlmaus.fakten.Fristen.Fristenliste;
+import io.github.damaurer.wuehlmaus.formulare.OffeneFormulare;
 import io.github.damaurer.wuehlmaus.kontobewegungen.Kontobewegungen;
 import io.github.damaurer.wuehlmaus.vertraege.Vertraege;
 import java.util.List;
@@ -23,6 +24,8 @@ class Ueberblick {
     static final int FRISTEN = 5;
 
     enum Bereichsart {
+        /** Vorausgefüllte Formulare, die noch jemand prüfen und fertigstellen soll */
+        FORMULARE,
         RECHNUNGEN,
         /** Laufende Verträge */
         VERTRAEGE,
@@ -44,13 +47,16 @@ class Ueberblick {
     private final Kontobewegungen kontobewegungen;
     private final Erwartungen erwartungen;
     private final Abheften abheften;
+    private final OffeneFormulare formulare;
 
     Ueberblick(
             Fristen fristen,
             Vertraege vertraege,
             Kontobewegungen kontobewegungen,
             Erwartungen erwartungen,
-            Abheften abheften) {
+            Abheften abheften,
+            OffeneFormulare formulare) {
+        this.formulare = formulare;
         this.fristen = fristen;
         this.vertraege = vertraege;
         this.kontobewegungen = kontobewegungen;
@@ -63,6 +69,9 @@ class Ueberblick {
         return new Ueberblicksstand(
                 Fristen.nurArt(alle, null).erste(FRISTEN),
                 Stream.of(
+                                new Bereich(
+                                        Bereichsart.FORMULARE,
+                                        formulare.liste(ich, vorfilter).size()),
                                 new Bereich(
                                         Bereichsart.RECHNUNGEN,
                                         fristen.liste(ich, vorfilter, Fristart.ZAHLUNG)

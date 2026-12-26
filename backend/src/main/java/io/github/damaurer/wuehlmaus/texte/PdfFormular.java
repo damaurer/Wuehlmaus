@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -19,12 +20,14 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.cos.COSDictionary;
 import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.PDResources;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy;
@@ -34,9 +37,13 @@ import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceRGB;
 import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation;
 import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget;
 import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceCharacteristicsDictionary;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceDictionary;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceEntry;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceStream;
 import org.apache.pdfbox.pdmodel.interactive.form.PDAcroForm;
 import org.apache.pdfbox.pdmodel.interactive.form.PDButton;
 import org.apache.pdfbox.pdmodel.interactive.form.PDChoice;
+import org.apache.pdfbox.pdmodel.interactive.form.PDComboBox;
 import org.apache.pdfbox.pdmodel.interactive.form.PDField;
 import org.apache.pdfbox.pdmodel.interactive.form.PDPushButton;
 import org.apache.pdfbox.pdmodel.interactive.form.PDSignatureField;
@@ -73,8 +80,16 @@ final class PdfFormular {
 
     private PdfFormular() {}
 
+    private static final String AUS = "Off";
+
+    /** Für Kästchen, denen die Datei kein Aussehen gibt */
+    private static final String AN = "Yes";
+
     /** @param lage links, oben, rechts, unten in Zehntausendsteln der Seite, wie sie zu sehen ist */
     private record Stelle(PDTerminalField feld, int seite, int[] lage) {}
+
+    /** Ein Kreis oder Kästchen eines Feldes, siehe {@link #waehltAus}. {@code lage} fehlt, wenn es auf einer anderen Seite steht. */
+    private record Kasten(PDAnnotationWidget feld, int @Nullable [] lage) {}
 
     /** Ein Wort oder ein Feld auf einer Seite. */
     private record Teil(
@@ -130,8 +145,11 @@ final class PdfFormular {
             }
             List<Stelle> stellen = stellen(pdf, formular);
             for (Feldeintrag eintrag : eintraege) {
-                if (stellen.get(eintrag.nr() - 1).feld() instanceof PDTextField feld) {
-                    trageEin(pdf, formular, feld, eintrag);
+                switch (stellen.get(eintrag.nr() - 1).feld()) {
+                    case PDTextField feld -> trageEin(pdf, formular, feld, eintrag);
+                    case PDButton feld -> kreuzeAn(pdf, feld, eintrag);
+                    case PDChoice feld -> waehle(feld, eintrag.option());
+                    default -> {}
                 }
             }
             // Sonst zeigt Acrobat statt der Felder deren zweite, jetzt veraltete Fassung.
@@ -177,6 +195,90 @@ final class PdfFormular {
             // Die Schrift fehlt, oder sie kennt nicht jedes Zeichen.
             setzeErsatzschrift(pdf, formular, feld);
             feld.setValue(eintrag.wert());
+        }
+    }
+
+    /** Mehrere Kreise oder Kästchen, von denen nur eines gilt. Für PDF ist das ein einziges Feld. */
+    private static boolean waehltAus(PDTerminalField feld) {
+        return feld instanceof PDButton
+                && feld.getWidgets().stream()
+                                .map(PdfFormular::anwert)
+                                .filter(wert -> !wert.isEmpty())
+                                .distinct()
+                                .count()
+                        > 1;
+    }
+
+    /** So heißt in der Datei das Aussehen mit Kreuz. Leer, wenn es keines gibt. */
+    private static String anwert(PDAnnotationWidget kasten) {
+        PDAppearanceDictionary aussehen = kasten.getAppearance();
+        PDAppearanceEntry normal = aussehen == null ? null : aussehen.getNormalAppearance();
+        return normal == null || !normal.isSubDictionary()
+                ? ""
+                : normal.getSubDictionary().keySet().stream()
+                        .map(COSName::getName)
+                        .filter(name -> !name.equals(AUS))
+                        .findFirst()
+                        .orElse("");
+    }
+
+    private static void kreuzeAn(PDDocument pdf, PDButton feld, Feldeintrag eintrag) throws IOException {
+        List<PDAnnotationWidget> kaesten = feld.getWidgets();
+        String an = AUS;
+        if (waehltAus(feld)) {
+            an = eintrag.option() >= 0 && eintrag.option() < kaesten.size()
+                    ? anwert(kaesten.get(eintrag.option()))
+                    : AUS;
+        } else if (!eintrag.wert().isEmpty()) {
+            an = anwert(kaesten.getFirst());
+            if (an.isEmpty()) {
+                an = AN;
+                for (PDAnnotationWidget kasten : kaesten) {
+                    zeichneKreuz(pdf, kasten);
+                }
+            }
+        }
+        feld.getCOSObject().setName(COSName.V, an);
+        for (PDAnnotationWidget kasten : kaesten) {
+            kasten.setAppearanceState(anwert(kasten).equals(an) ? an : AUS);
+        }
+    }
+
+    private static void zeichneKreuz(PDDocument pdf, PDAnnotationWidget kasten) throws IOException {
+        PDRectangle groesse = new PDRectangle(
+                kasten.getRectangle().getWidth(), kasten.getRectangle().getHeight());
+        PDAppearanceStream kreuz = new PDAppearanceStream(pdf);
+        kreuz.setBBox(groesse);
+        kreuz.setResources(new PDResources());
+        try (PDPageContentStream stift = new PDPageContentStream(pdf, kreuz)) {
+            float rand = Math.min(groesse.getWidth(), groesse.getHeight()) / 6;
+            stift.moveTo(rand, rand);
+            stift.lineTo(groesse.getWidth() - rand, groesse.getHeight() - rand);
+            stift.moveTo(rand, groesse.getHeight() - rand);
+            stift.lineTo(groesse.getWidth() - rand, rand);
+            stift.stroke();
+        }
+        PDAppearanceStream leer = new PDAppearanceStream(pdf);
+        leer.setBBox(groesse);
+        COSDictionary arten = new COSDictionary();
+        arten.setItem(COSName.getPDFName(AN), kreuz);
+        arten.setItem(COSName.getPDFName(AUS), leer);
+        PDAppearanceDictionary aussehen = new PDAppearanceDictionary();
+        aussehen.setNormalAppearance(new PDAppearanceEntry(arten));
+        kasten.setAppearance(aussehen);
+    }
+
+    private static void waehle(PDChoice feld, int option) throws IOException {
+        List<String> werte = feld.getOptionsExportValues();
+        if (option < 0 || option >= werte.size()) {
+            feld.setValue("");
+            feld.getCOSObject().removeItem(COSName.V);
+        } else if (feld instanceof PDComboBox) {
+            // PDFBox zeichnet den Wert, zu sehen sein soll aber sein Text.
+            feld.setValue(feld.getOptionsDisplayValues().get(option));
+            feld.getCOSObject().setString(COSName.V, werte.get(option));
+        } else {
+            feld.setValue(werte.get(option));
         }
     }
 
@@ -268,7 +370,7 @@ final class PdfFormular {
         for (Stelle stelle : darauf) {
             int nr = alle.indexOf(stelle) + 1;
             if (nr <= Formularinhalt.FELDER_HOECHSTENS) {
-                Formularfeld feld = lies(stelle, nr, woerter, darauf);
+                Formularfeld feld = lies(pdf, stelle, nr, woerter, darauf);
                 gelesen.put(stelle, feld);
                 felder.add(feld);
             }
@@ -296,14 +398,20 @@ final class PdfFormular {
         }
     }
 
-    private static Formularfeld lies(Stelle stelle, int nr, List<Teil> woerter, List<Stelle> darauf) {
+    private static Formularfeld lies(PDDocument pdf, Stelle stelle, int nr, List<Teil> woerter, List<Stelle> darauf) {
         PDTerminalField feld = stelle.feld();
-        Feldart art = feld instanceof PDButton
-                ? Feldart.ANKREUZEN
-                : feld instanceof PDChoice
-                        ? Feldart.AUSWAHL
+        Feldart art = feld instanceof PDChoice || waehltAus(feld)
+                ? Feldart.AUSWAHL
+                : feld instanceof PDButton
+                        ? Feldart.ANKREUZEN
                         : feld instanceof PDSignatureField ? Feldart.UNTERSCHRIFT : Feldart.TEXT;
-        String eingetragen = art == Feldart.TEXT ? Formularinhalt.bereinige(feld.getValueAsString()) : "";
+        List<String> optionen = art == Feldart.AUSWAHL
+                ? Formularinhalt.unterscheidbar(
+                        feld instanceof PDChoice liste
+                                ? liste.getOptionsDisplayValues()
+                                : nebenKaesten(pdf, stelle, woerter, darauf))
+                : List.of();
+        String eingetragen = eingetragen(feld, art, optionen);
         int laenge = feld instanceof PDTextField text ? text.getMaxLen() : -1;
         return new Formularfeld(
                 nr,
@@ -311,7 +419,86 @@ final class PdfFormular {
                 art,
                 beschriftung(stelle, art, woerter, darauf),
                 eingetragen.isEmpty() ? null : eingetragen,
-                laenge > 0 ? laenge : null);
+                laenge > 0 ? laenge : null,
+                optionen,
+                feld instanceof PDTextField mehrere && mehrere.isMultiline(),
+                Arrays.stream(stelle.lage()).boxed().toList());
+    }
+
+    private static String eingetragen(PDTerminalField feld, Feldart art, List<String> optionen) {
+        return switch (art) {
+            case TEXT -> Formularinhalt.bereinige(feld.getValueAsString());
+            case UNTERSCHRIFT -> "";
+            case ANKREUZEN ->
+                feld.getWidgets().stream().anyMatch(PdfFormular::angekreuzt) ? Formularinhalt.ANGEKREUZT : "";
+            case AUSWAHL -> {
+                int gewaehlt = -1;
+                if (feld instanceof PDChoice liste) {
+                    // Manche Dateien nennen hier den Text statt des Werts.
+                    String wert =
+                            liste.getValue().isEmpty() ? null : liste.getValue().getFirst();
+                    gewaehlt = liste.getOptionsExportValues().indexOf(wert);
+                    gewaehlt = gewaehlt < 0 ? liste.getOptionsDisplayValues().indexOf(wert) : gewaehlt;
+                } else {
+                    for (int i = 0; i < feld.getWidgets().size() && gewaehlt < 0; i++) {
+                        gewaehlt = angekreuzt(feld.getWidgets().get(i)) ? i : -1;
+                    }
+                }
+                yield gewaehlt >= 0 && gewaehlt < optionen.size() ? optionen.get(gewaehlt) : "";
+            }
+        };
+    }
+
+    private static boolean angekreuzt(PDAnnotationWidget kasten) {
+        COSName stand = kasten.getAppearanceState();
+        return stand != null && !stand.getName().equals(AUS);
+    }
+
+    /** Was rechts von jedem Kästchen steht, sonst wie es in der Datei heißt. */
+    private static List<String> nebenKaesten(PDDocument pdf, Stelle stelle, List<Teil> woerter, List<Stelle> darauf) {
+        PDPage seite = pdf.getPage(stelle.seite() - 1);
+        List<COSDictionary> hier;
+        try {
+            hier = seite.getAnnotations().stream()
+                    .map(PDAnnotation::getCOSObject)
+                    .toList();
+        } catch (IOException e) {
+            hier = List.of();
+        }
+        List<COSDictionary> aufDerSeite = hier;
+        List<Kasten> kaesten = stelle.feld().getWidgets().stream()
+                .map(kasten -> new Kasten(
+                        kasten,
+                        kasten.getRectangle() != null
+                                        && aufDerSeite.stream().anyMatch(eine -> eine == kasten.getCOSObject())
+                                ? lage(seite, kasten.getRectangle())
+                                : null))
+                .toList();
+        List<int[]> daneben = Stream.concat(
+                        darauf.stream().map(Stelle::lage),
+                        kaesten.stream().map(Kasten::lage).filter(Objects::nonNull))
+                .toList();
+        List<String> namen = new ArrayList<>();
+        for (Kasten kasten : kaesten) {
+            int[] lage = kasten.lage();
+            String text = lage == null ? "" : rechts(lage, woerter, daneben);
+            String wert = anwert(kasten.feld());
+            namen.add(!text.isEmpty() ? text : NICHTSSAGEND.matcher(wert).matches() ? "" + (namen.size() + 1) : wert);
+        }
+        return namen;
+    }
+
+    /** Was in derselben Zeile bis zum nächsten Feld folgt. */
+    private static String rechts(int[] feld, List<Teil> woerter, List<int[]> felder) {
+        int bis = felder.stream()
+                .filter(anderes -> anderes[0] >= feld[2] && anderes[1] < feld[3] && anderes[3] > feld[1])
+                .mapToInt(anderes -> anderes[0])
+                .min()
+                .orElse(Integer.MAX_VALUE);
+        return satz(woerter.stream()
+                .filter(wort -> wort.mitte() >= feld[1] && wort.mitte() <= feld[3])
+                .filter(wort -> mitteX(wort) > feld[2] && mitteX(wort) < bis)
+                .toList());
     }
 
     private static String beschriftung(Stelle stelle, Feldart art, List<Teil> woerter, List<Stelle> darauf) {
@@ -335,15 +522,8 @@ final class PdfFormular {
                 .toList();
         if (art == Feldart.ANKREUZEN) {
             // Was anzukreuzen ist, steht meistens rechts vom Kästchen.
-            int bis = darauf.stream()
-                    .map(Stelle::lage)
-                    .filter(anderes -> anderes[0] >= feld[2] && anderes[1] < feld[3] && anderes[3] > feld[1])
-                    .mapToInt(anderes -> anderes[0])
-                    .min()
-                    .orElse(Integer.MAX_VALUE);
-            String rechts = satz(zeile.stream()
-                    .filter(wort -> mitteX(wort) > feld[2] && mitteX(wort) < bis)
-                    .toList());
+            String rechts =
+                    rechts(feld, woerter, darauf.stream().map(Stelle::lage).toList());
             if (!rechts.isEmpty()) {
                 return rechts;
             }

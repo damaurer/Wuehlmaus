@@ -93,7 +93,7 @@ public enum Stammdatenart {
     }
 
     /** Bringt eine Eingabe in die Form, in der sie gespeichert wird. Wirft {@link Abgelehnt}, wenn sie nicht passt. */
-    String bereinige(String eingabe) {
+    public String bereinige(String eingabe) {
         String wert = eingabe.strip().replaceAll("\\s*,?\\s*\\R\\s*", ", ").replaceAll("[\\p{Cntrl}\\s]+", " ");
         if (wert.isEmpty() || wert.length() > WERT_HOECHSTENS) {
             throw abgelehnt(Text.von("fakt.fehler.laenge", "hoechstens", WERT_HOECHSTENS));

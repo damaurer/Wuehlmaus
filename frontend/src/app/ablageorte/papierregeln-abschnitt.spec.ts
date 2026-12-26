@@ -1,6 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { inputBinding } from '@angular/core';
+import { inputBinding, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { PapierregelnAbschnitt } from './papierregeln-abschnitt';
 
@@ -14,8 +14,9 @@ describe('PapierregelnAbschnitt', () => {
       providers: [provideHttpClient(), provideHttpClientTesting()],
     });
     const http = TestBed.inject(HttpTestingController);
+    const ort = signal({ id: 'o', name: 'Ordner 5', art: 'ORDNER' as const });
     const ansicht = TestBed.createComponent(PapierregelnAbschnitt, {
-      bindings: [inputBinding('ort', () => ort)],
+      bindings: [inputBinding('ort', ort)],
     });
     ansicht.detectChanges();
     http.expectOne('/api/papierregeln').flush([steuern, bank, woanders]);
@@ -28,9 +29,8 @@ describe('PapierregelnAbschnitt', () => {
       await new Promise((weiter) => setTimeout(weiter));
       ansicht.detectChanges();
     };
-    return { ansicht, seite, http, klicke };
+    return { ansicht, seite, http, klicke, ort };
   }
-  const ort = { id: 'o', name: 'Ordner 5', art: 'ORDNER' };
 
   it('nennt nur, was hierher gehört, und entfernt es', async () => {
     const { seite, http, klicke } = await starte();
@@ -68,5 +68,16 @@ describe('PapierregelnAbschnitt', () => {
     });
     await klicke('Künftig hierher');
     expect(http.expectOne(aufruf).request.body).toEqual({ ...regel, ersetzen: true });
+  });
+
+  it('bleibt offen, wenn die Liste der Orte neu lädt', async () => {
+    const { ansicht, seite, klicke, ort } = await starte();
+    await klicke('Regel hinzufügen');
+    ort.update((bisher) => ({ ...bisher }));
+    ansicht.detectChanges();
+    expect(seite.querySelector('form')).not.toBeNull();
+    ort.update((bisher) => ({ ...bisher, id: 'x' }));
+    ansicht.detectChanges();
+    expect(seite.querySelector('form')).toBeNull();
   });
 });

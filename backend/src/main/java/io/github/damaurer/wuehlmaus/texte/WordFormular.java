@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Deque;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -50,6 +51,12 @@ final class WordFormular {
     private static final String HAUPTTEXT = "word/document.xml";
 
     private static final String W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+
+    /** Kästchen gibt es erst seit Word 2010. */
+    private static final String W14 = "http://schemas.microsoft.com/office/word/2010/wordml";
+
+    private static final String KREUZ = "2612";
+    private static final String LEER = "2610";
 
     private static final String XML_LEERZEICHEN = "http://www.w3.org/XML/1998/namespace";
 
@@ -93,9 +100,14 @@ final class WordFormular {
 
     /**
      * @param steuerelement fehlt bei den älteren Formularfeldern
+     * @param angaben bei denen die Einstellungen
      * @param texte bei denen die Läufe mit dem Inhalt
      */
-    private record Stelle(Formularfeld feld, @Nullable Element steuerelement, List<Element> texte) {}
+    private record Stelle(
+            Formularfeld feld,
+            @Nullable Element steuerelement,
+            @Nullable Element angaben,
+            List<Element> texte) {}
 
     private WordFormular() {}
 
@@ -131,12 +143,18 @@ final class WordFormular {
         leser.lies(haupttext.getDocumentElement());
         for (Feldeintrag eintrag : eintraege) {
             Stelle stelle = leser.stellen.get(eintrag.nr() - 1);
-            if (stelle.feld().art() == Feldart.TEXT) {
-                if (stelle.steuerelement() == null) {
-                    fuelleFormularfeld(stelle.texte(), eintrag);
+            Element steuerelement = stelle.steuerelement();
+            Element angaben = stelle.angaben();
+            if (steuerelement != null) {
+                if (stelle.feld().art() == Feldart.ANKREUZEN) {
+                    kreuzeAn(steuerelement, eintrag);
                 } else {
-                    fuelleSteuerelement(stelle.steuerelement(), eintrag);
+                    fuelleSteuerelement(steuerelement, eintrag);
                 }
+            } else if (stelle.feld().art() == Feldart.TEXT) {
+                fuelleFormularfeld(stelle.texte(), eintrag);
+            } else if (angaben != null) {
+                entscheide(angaben, stelle.feld().art(), eintrag);
             }
         }
         var fertig = new ByteArrayOutputStream();
@@ -223,6 +241,56 @@ final class WordFormular {
                 datum.removeAttributeNS(W, "fullDate");
             }
         }
+    }
+
+    private static void kreuzeAn(Element steuerelement, Feldeintrag eintrag) {
+        Element angaben =
+                Objects.requireNonNull(kind(Objects.requireNonNull(kind(steuerelement, "sdtPr")), "checkbox"));
+        boolean an = !eintrag.wert().isEmpty();
+        Element stand = kind(angaben, "checked");
+        if (stand == null) {
+            stand = angaben.getOwnerDocument().createElementNS(W14, "w14:checked");
+            angaben.insertBefore(stand, angaben.getFirstChild());
+        }
+        stand.setAttributeNS(W14, "w14:val", an ? "1" : "0");
+        Element zeichen = kind(angaben, an ? "checkedState" : "uncheckedState");
+        String nummer = zeichen == null ? "" : zeichen.getAttributeNS(W14, "val");
+        String text = Character.toString(
+                Integer.parseInt(nummer.matches("[0-9A-Fa-f]{1,5}") ? nummer : an ? KREUZ : LEER, 16));
+        String schriftart = zeichen == null ? "" : zeichen.getAttributeNS(W14, "font");
+        List<Element> texte = alle(steuerelement, "t");
+        if (texte.isEmpty()) {
+            fuelleSteuerelement(steuerelement, new Feldeintrag(eintrag.nr(), text, false));
+            texte = alle(steuerelement, "t");
+        }
+        texte.getFirst().setTextContent(text);
+        texte.stream().skip(1).forEach(rest -> rest.setTextContent(""));
+        Element schrift = kind((Element) texte.getFirst().getParentNode(), "rPr");
+        Element arten = schrift == null ? null : kind(schrift, "rFonts");
+        if (arten != null && !schriftart.isEmpty()) {
+            for (String art : List.of("ascii", "eastAsia", "hAnsi")) {
+                arten.setAttributeNS(W, "w:" + art, schriftart);
+            }
+        }
+    }
+
+    /** Ältere Kästchen und Listen. Was zu sehen ist, macht Word aus der Einstellung. */
+    private static void entscheide(Element angaben, Feldart art, Feldeintrag eintrag) {
+        boolean kaestchen = art == Feldart.ANKREUZEN;
+        Element feld = kind(angaben, kaestchen ? "checkBox" : "ddList");
+        if (feld == null) {
+            return;
+        }
+        Element stand = kind(feld, kaestchen ? "checked" : "result");
+        if (stand == null) {
+            stand = feld.getOwnerDocument().createElementNS(W, kaestchen ? "w:checked" : "w:result");
+            // Bei Kästchen steht es am Ende, bei Listen am Anfang.
+            feld.insertBefore(stand, kaestchen ? null : feld.getFirstChild());
+        }
+        stand.setAttributeNS(
+                W,
+                "w:val",
+                kaestchen ? eintrag.wert().isEmpty() ? "0" : "1" : Integer.toString(Math.max(0, eintrag.option())));
     }
 
     private static void fuelleFormularfeld(List<Element> laeufe, Feldeintrag eintrag) {
@@ -405,13 +473,40 @@ final class WordFormular {
                 return;
             }
             String laenge = eingabe == null ? "" : wert(eingabe, "maxLength");
+            Element liste = kind(angaben, "ddList");
+            List<String> optionen = liste == null
+                    ? List.of()
+                    : Formularinhalt.unterscheidbar(kinder(liste)
+                            .filter(kind -> "listEntry".equals(kind.getLocalName()))
+                            .map(kind -> kind.getAttributeNS(W, "val"))
+                            .toList());
             nimm(
                     art,
                     Stream.of("helpText", "statusText", "name").map(name -> wert(angaben, name)),
-                    fertig.inhalt.toString(),
+                    art == Feldart.TEXT ? fertig.inhalt.toString() : entschieden(angaben, art, optionen),
                     laenge.matches("[1-9]\\d{0,4}") ? Integer.valueOf(laenge) : null,
+                    optionen,
                     null,
+                    angaben,
                     fertig.laeufe);
+        }
+
+        /** Bei Listen und Kästchen nur, was jemand entschieden hat. Was die Vorlage vorgibt, zählt bei Listen nicht. */
+        private static String entschieden(Element angaben, Feldart art, List<String> optionen) {
+            Element kaestchen = kind(angaben, "checkBox");
+            Element liste = kind(angaben, "ddList");
+            if (art == Feldart.ANKREUZEN && kaestchen != null) {
+                Element stand =
+                        kind(kaestchen, "checked") != null ? kind(kaestchen, "checked") : kind(kaestchen, "default");
+                return stand != null && ja(stand.getAttributeNS(W, "val"), true) ? Formularinhalt.ANGEKREUZT : "";
+            }
+            String stelle = liste == null ? "" : wert(liste, "result");
+            int nr = stelle.matches("\\d{1,3}") ? Integer.parseInt(stelle) : optionen.size();
+            return nr < optionen.size() ? optionen.get(nr) : "";
+        }
+
+        private static boolean ja(String wert, boolean ohneAngabe) {
+            return wert.isEmpty() ? ohneAngabe : Set.of("1", "true", "on").contains(wert);
         }
 
         private void liesSteuerelement(Element steuerelement) {
@@ -444,6 +539,13 @@ final class WordFormular {
                 kinder(inhalt).forEach(this::lies);
                 return;
             }
+            List<String> optionen = art == Feldart.AUSWAHL && angaben != null
+                    ? Formularinhalt.unterscheidbar(alle(angaben, "listItem").stream()
+                            .map(eine -> eine.hasAttributeNS(W, "displayText")
+                                    ? eine.getAttributeNS(W, "displayText")
+                                    : eine.getAttributeNS(W, "value"))
+                            .toList())
+                    : List.of();
             // Steuerelemente können auch ganze Absätze oder Zellen umschließen.
             boolean absatz = kind(inhalt, "p") != null && zeile == null;
             boolean zelle = kind(inhalt, "tc") != null;
@@ -453,9 +555,11 @@ final class WordFormular {
             nimm(
                     art,
                     angaben == null ? Stream.empty() : Stream.of("alias", "tag").map(name -> wert(angaben, name)),
-                    arten.contains("showingPlcHdr") ? "" : steht,
+                    arten.contains("showingPlcHdr") ? "" : inhalt(art, angaben, steht, optionen),
                     null,
+                    optionen,
                     steuerelement,
+                    null,
                     List.of());
             if (absatz) {
                 vorigerAbsatz = "";
@@ -466,24 +570,36 @@ final class WordFormular {
             }
         }
 
+        private static String inhalt(Feldart art, @Nullable Element angaben, String steht, List<String> optionen) {
+            return switch (art) {
+                case ANKREUZEN -> {
+                    Element kaestchen = angaben == null ? null : kind(angaben, "checkbox");
+                    Element stand = kaestchen == null ? null : kind(kaestchen, "checked");
+                    yield stand != null && ja(stand.getAttributeNS(W14, "val"), true) ? Formularinhalt.ANGEKREUZT : "";
+                }
+                case AUSWAHL -> optionen.contains(Formularinhalt.bereinige(steht)) ? steht : "";
+                default -> steht;
+            };
+        }
+
         private void nimm(
                 Feldart art,
                 Stream<String> namen,
                 String inhalt,
                 @Nullable Integer laenge,
+                List<String> optionen,
                 @Nullable Element steuerelement,
+                @Nullable Element angaben,
                 List<Element> laeufe) {
             String beschriftung = namen.filter(
                             name -> !NICHTSSAGEND.matcher(name).matches())
                     .map(name -> Formularinhalt.bereinige(name.replace('_', ' ')))
                     .findFirst()
                     .orElseGet(this::davor);
-            String eingetragen =
-                    art != Feldart.TEXT || NUR_LINIE.matcher(inhalt).matches()
-                            ? null
-                            : Formularinhalt.bereinige(inhalt);
-            Formularfeld feld = new Formularfeld(stellen.size() + 1, 1, art, beschriftung, eingetragen, laenge);
-            stellen.add(new Stelle(feld, steuerelement, laeufe));
+            String eingetragen = NUR_LINIE.matcher(inhalt).matches() ? null : Formularinhalt.bereinige(inhalt);
+            Formularfeld feld = new Formularfeld(
+                    stellen.size() + 1, 1, art, beschriftung, eingetragen, laenge, optionen, false, null);
+            stellen.add(new Stelle(feld, steuerelement, angaben, laeufe));
             text.append(' ').append(Formularinhalt.marke(feld)).append(' ');
             seitFeld = new StringBuilder();
         }

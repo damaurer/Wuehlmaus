@@ -41,8 +41,8 @@ class FormularZeigenTest {
         daten.aendere("update dokument set titel = 'Betreuungsantrag', gemeinsam = false where id = ?", antrag);
         daten.aendere("insert into dokument_besitzer (dokument_id, person_id) values (?, ?)", antrag, jonas);
         daten.aendere("""
-                insert into formular (dokument_id, sha256, gesperrt, unvollstaendig, text, zugeordnet)
-                values (?, sha256('x'), false, false, '', true)
+                insert into formular (dokument_id, sha256, gesperrt, unvollstaendig, text, zugeordnet, zugeordnet_am)
+                values (?, sha256('x'), false, false, '', true, now())
                 """, antrag);
         daten.aendere("""
                 insert into formularfeld (dokument_id, nr, seite, art, beschriftung, angabe)

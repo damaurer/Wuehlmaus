@@ -30,8 +30,13 @@ public record Formularinhalt(boolean gesperrt, boolean unvollstaendig, List<Form
     /**
      * @param seite beginnt bei 1. Word kennt keine festen Seiten, dort ist es immer 1
      * @param beschriftung was beim Feld steht, manchmal leer
-     * @param eingetragen was schon darin steht. Fehlt bei leeren Feldern
+     * @param eingetragen was schon darin steht. Fehlt bei leeren Feldern. Bei einem Kästchen {@link #ANGEKREUZT}, bei
+     *     einer Auswahl eine der Optionen
      * @param laenge so viele Zeichen passen hinein. Fehlt, wenn es keine Grenze gibt
+     * @param optionen nur bei {@link Feldart#AUSWAHL}, in der Reihenfolge der Datei. Leere stehen dort, wo das Formular
+     *     eine ohne Text anbietet
+     * @param mehrzeilig ob das Feld mehrere Zeilen fasst
+     * @param lage links, oben, rechts, unten in Zehntausendsteln der Seite, wie sie zu sehen ist. Fehlt bei Word
      */
     public record Formularfeld(
             int nr,
@@ -39,10 +44,27 @@ public record Formularinhalt(boolean gesperrt, boolean unvollstaendig, List<Form
             Feldart art,
             String beschriftung,
             @Nullable String eingetragen,
-            @Nullable Integer laenge) {}
+            @Nullable Integer laenge,
+            List<String> optionen,
+            boolean mehrzeilig,
+            @Nullable List<Integer> lage) {}
 
-    /** @param ungeprueft von einem Bild abgelesen. Das Feld bekommt dann eine Farbe */
-    public record Feldeintrag(int nr, String wert, boolean ungeprueft) {}
+    /**
+     * @param wert leer, um das Feld zu leeren. Bei einem Kästchen {@link #ANGEKREUZT}
+     * @param option nur bei einer Auswahl: Stelle in {@link Formularfeld#optionen}, sonst -1
+     * @param ungeprueft von einem Bild abgelesen. Das Feld bekommt dann eine Farbe
+     */
+    public record Feldeintrag(int nr, String wert, int option, boolean ungeprueft) {
+
+        public Feldeintrag(int nr, String wert, boolean ungeprueft) {
+            this(nr, wert, -1, ungeprueft);
+        }
+    }
+
+    /** Der Wert eines Kästchens mit Kreuz. */
+    public static final String ANGEKREUZT = "x";
+
+    static final int OPTIONEN_HOECHSTENS = 300;
 
     static final int FELDER_HOECHSTENS = 500;
 
@@ -55,14 +77,17 @@ public record Formularinhalt(boolean gesperrt, boolean unvollstaendig, List<Form
 
     /** Ob es hier etwas auszufüllen gibt. */
     boolean istFormular() {
-        long leer = felder.stream().filter(feld -> feld.eingetragen() == null).count();
+        // In einer Liste ist oft schon etwas gewählt, das niemand entschieden hat.
+        long leer = felder.stream()
+                .filter(feld -> feld.eingetragen() == null || feld.art() != Feldart.TEXT)
+                .count();
         return leer >= FELDER_MINDESTENS
                 && felder.stream().anyMatch(feld -> feld.art() == Feldart.TEXT && feld.eingetragen() == null);
     }
 
     /** So steht ein Feld im {@link #text}. Was schon eingetragen ist, steht dort wie jeder andere Text. */
     static String marke(Formularfeld feld) {
-        if (feld.eingetragen() != null) {
+        if (feld.art() == Feldart.TEXT && feld.eingetragen() != null) {
             return feld.eingetragen();
         }
         return switch (feld.art()) {
@@ -88,6 +113,20 @@ public record Formularinhalt(boolean gesperrt, boolean unvollstaendig, List<Form
         return sauber.length() <= BESCHRIFTUNG_HOECHSTENS ? sauber : sauber.substring(0, BESCHRIFTUNG_HOECHSTENS);
     }
 
+    /** Optionen mit demselben Text bekommen eine Nummer, sonst ließen sie sich nicht auseinanderhalten. */
+    static List<String> unterscheidbar(List<String> optionen) {
+        List<String> verschiedene = new ArrayList<>();
+        for (String option : optionen.subList(0, Math.min(optionen.size(), OPTIONEN_HOECHSTENS))) {
+            String sauber = bereinige(option);
+            String name = sauber;
+            for (int nr = 2; !name.isEmpty() && verschiedene.contains(name); nr++) {
+                name = sauber + " (" + nr + ")";
+            }
+            verschiedene.add(name);
+        }
+        return verschiedene;
+    }
+
     void schreibe(DataOutputStream ziel) throws IOException {
         ziel.writeBoolean(gesperrt);
         ziel.writeBoolean(unvollstaendig);
@@ -102,6 +141,17 @@ public record Formularinhalt(boolean gesperrt, boolean unvollstaendig, List<Form
                 ziel.writeUTF(feld.eingetragen());
             }
             ziel.writeInt(feld.laenge() == null ? -1 : feld.laenge());
+            ziel.writeInt(feld.optionen().size());
+            for (String option : feld.optionen()) {
+                ziel.writeUTF(option);
+            }
+            ziel.writeBoolean(feld.mehrzeilig());
+            ziel.writeBoolean(feld.lage() != null);
+            if (feld.lage() != null) {
+                for (int kante : feld.lage()) {
+                    ziel.writeInt(kante);
+                }
+            }
         }
         byte[] zeichen = text.getBytes(StandardCharsets.UTF_8);
         ziel.writeInt(zeichen.length);
@@ -120,7 +170,16 @@ public record Formularinhalt(boolean gesperrt, boolean unvollstaendig, List<Form
             String beschriftung = quelle.readUTF();
             String eingetragen = quelle.readBoolean() ? quelle.readUTF() : null;
             int laenge = quelle.readInt();
-            felder.add(new Formularfeld(nr, seite, art, beschriftung, eingetragen, laenge < 0 ? null : laenge));
+            List<String> optionen = new ArrayList<>();
+            for (int rest = quelle.readInt(); rest > 0; rest--) {
+                optionen.add(quelle.readUTF());
+            }
+            boolean mehrzeilig = quelle.readBoolean();
+            List<Integer> lage = quelle.readBoolean()
+                    ? List.of(quelle.readInt(), quelle.readInt(), quelle.readInt(), quelle.readInt())
+                    : null;
+            felder.add(new Formularfeld(
+                    nr, seite, art, beschriftung, eingetragen, laenge < 0 ? null : laenge, optionen, mehrzeilig, lage));
         }
         byte[] zeichen = new byte[quelle.readInt()];
         quelle.readFully(zeichen);

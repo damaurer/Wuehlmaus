@@ -50,6 +50,16 @@ final class Formularleser {
         }
     }
 
+    /** Eine Seite der gefüllten Kopie als JPEG, {@code null}, wenn es nicht geht. */
+    byte @Nullable [] zeige(Path datei, String name, List<Formularinhalt.Feldeintrag> eintraege, int nr, int drehung) {
+        try {
+            byte[] kopie = format(datei, name).equals(PDF) ? PdfFormular.fuelle(datei, eintraege) : null;
+            return kopie == null ? null : Seitenbild.zeigePdf(kopie, nr, drehung);
+        } catch (Exception | StackOverflowError e) {
+            return null;
+        }
+    }
+
     private String format(Path datei, String name) throws IOException {
         Metadata angaben = new Metadata();
         angaben.set(TikaCoreProperties.RESOURCE_NAME_KEY, name);

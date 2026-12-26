@@ -4,6 +4,7 @@ import io.github.damaurer.wuehlmaus.ablage.Pruefsumme;
 import io.github.damaurer.wuehlmaus.texte.Formularinhalt;
 import io.github.damaurer.wuehlmaus.texte.Formularinhalt.Feldart;
 import io.github.damaurer.wuehlmaus.texte.Formularinhalt.Formularfeld;
+import java.time.OffsetDateTime;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
@@ -77,7 +78,14 @@ class Formulare {
                                                     satz.getString("art").toUpperCase(Locale.ROOT)),
                                             satz.getString("beschriftung"),
                                             satz.getString("eingetragen"),
-                                            satz.getObject("laenge", Integer.class)),
+                                            satz.getObject("laenge", Integer.class),
+                                            List.of((String[])
+                                                    satz.getArray("optionen").getArray()),
+                                            satz.getBoolean("mehrzeilig"),
+                                            satz.getArray("lage") == null
+                                                    ? null
+                                                    : List.of((Integer[]) satz.getArray("lage")
+                                                            .getArray())),
                                     satz.getString("angabe") == null
                                             ? null
                                             : Formularangabe.valueOf(
@@ -106,25 +114,35 @@ class Formulare {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void ersetze(UUID dokument, Pruefsumme datei, @Nullable Formularinhalt inhalt) {
+        // Liest die App dieselbe Datei noch einmal, ist das Formular nicht neu.
+        OffsetDateTime seit = jdbc.sql(
+                        "select zugeordnet_am from formular where dokument_id = ? and sha256 = ? and zugeordnet_am is not null")
+                .params(dokument, HexFormat.of().parseHex(datei.sha256()))
+                .query(OffsetDateTime.class)
+                .optional()
+                .orElse(null);
         jdbc.sql("delete from formular where dokument_id = ?").param(dokument).update();
         if (inhalt == null) {
             return;
         }
         jdbc.sql("""
-                        insert into formular (dokument_id, sha256, gesperrt, unvollstaendig, text, zugeordnet)
-                        values (?, ?, ?, ?, ?, false)
+                        insert into formular (dokument_id, sha256, gesperrt, unvollstaendig, text, zugeordnet,
+                                              zugeordnet_am)
+                        values (?, ?, ?, ?, ?, false, ?)
                         """)
                 .params(
                         dokument,
                         HexFormat.of().parseHex(datei.sha256()),
                         inhalt.gesperrt(),
                         inhalt.unvollstaendig(),
-                        inhalt.text())
+                        inhalt.text(),
+                        seit)
                 .update();
         stapel.batchUpdate(
                 """
-                insert into formularfeld (dokument_id, nr, seite, art, beschriftung, eingetragen, laenge)
-                values (?, ?, ?, ?, ?, ?, ?)
+                insert into formularfeld (dokument_id, nr, seite, art, beschriftung, eingetragen, laenge,
+                                          optionen, mehrzeilig, lage)
+                values (?, ?, ?, ?, ?, ?, ?, cast(? as text[]), ?, cast(? as int[]))
                 """,
                 inhalt.felder().stream()
                         .map(feld -> new Object[] {
@@ -134,7 +152,10 @@ class Formulare {
                             feld.art().name().toLowerCase(Locale.ROOT),
                             feld.beschriftung(),
                             feld.eingetragen(),
-                            feld.laenge()
+                            feld.laenge(),
+                            feld.optionen().toArray(String[]::new),
+                            feld.mehrzeilig(),
+                            feld.lage() == null ? null : feld.lage().toArray(Integer[]::new)
                         })
                         .toList());
     }
@@ -165,7 +186,8 @@ class Formulare {
                 .param(dokument)
                 .update();
         schreibe(dokument, angaben);
-        jdbc.sql("update formular set zugeordnet = true where dokument_id = ?")
+        jdbc.sql(
+                        "update formular set zugeordnet = true, zugeordnet_am = coalesce(zugeordnet_am, now()) where dokument_id = ?")
                 .param(dokument)
                 .update();
     }

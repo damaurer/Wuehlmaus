@@ -1,0 +1,174 @@
+@let f = feld();
+<p class="kopf">
+  <bdi class="neben" [id]="'feld-' + f.nr">{{ name() }}</bdi>
+  @if (f.wert?.pruefen) {
+    <span class="zeichen">{{ t('formular.pruefen') }}</span>
+  }
+</p>
+<p #gemeldet class="meldung neben" role="status" tabindex="-1">{{ t(meldung()) }}</p>
+
+@switch (f.art) {
+  @case ('ANKREUZEN') {
+    <label class="ankreuzen">
+      <input
+        #kasten
+        type="checkbox"
+        [attr.aria-labelledby]="'feld-' + f.nr"
+        [checked]="!!f.wert"
+        (change)="kreuzeAn(kasten)"
+      />
+      {{ t(f.wert ? 'formular.angekreuzt' : 'formular.nichtAngekreuzt') }}
+    </label>
+  }
+  @case ('AUSWAHL') {
+    <select #auswahl [attr.aria-labelledby]="'feld-' + f.nr" (change)="waehle(auswahl)">
+      <option value="" [selected]="!f.wert">{{ t('formular.wert.keine') }}</option>
+      @for (option of f.optionen; track option) {
+        <option [value]="option" [selected]="f.wert?.wert === option">{{ option }}</option>
+      }
+    </select>
+  }
+  @default {
+    @if (f.wert; as wert) {
+      <p class="wert">
+        <bdi>{{ wert.wert }}</bdi>
+      </p>
+    }
+  }
+}
+
+@if (f.wert; as wert) {
+  @switch (wert.quelle) {
+    @case ('KONTO') {
+      <p class="neben">{{ t('formular.quelle.konto') }}</p>
+    }
+    @case ('ANGABE') {
+      <a routerLink="/einstellungen/angaben">{{ t('formular.quelle.angabe') }}</a>
+    }
+    @case ('DOKUMENT') {
+      @if (wert.fakt; as fakt) {
+        <a
+          [routerLink]="['/dokumente', fakt.dokument]"
+          [queryParams]="{ seite: fakt.seite, stelle: fakt.anfang + '-' + fakt.ende }"
+          >{{ t('formular.quelle.dokument', { nummer: '' + fakt.dokument, seite: fakt.seite }) }}</a
+        >
+      }
+    }
+    @case ('ORIGINAL') {
+      <p class="neben">{{ t('formular.quelle.original') }}</p>
+    }
+    @case ('SELBST') {
+      <p class="neben">{{ t('formular.quelle.selbst') }}</p>
+    }
+  }
+}
+@if (grund(); as text) {
+  <p class="neben">{{ t(text) }}</p>
+}
+@if (hinweis()) {
+  <p class="hinweis">{{ hinweis() }}</p>
+}
+@if (f.geaendert && f.vorschlag && f.art === 'TEXT') {
+  <p class="neben">{{ t('formular.vorschlag', { wert: f.vorschlag.wert }) }}</p>
+}
+<div role="alert">
+  @if (fehler(); as text) {
+    <p class="hinweis">{{ t(text) }}</p>
+  }
+</div>
+
+@if (offen()) {
+  <form [app-formular]="speichere">
+    @if (f.mehrzeilig) {
+      <label class="mehrzeilig"
+        >{{ t('formular.wert') }}
+        <textarea
+          name="wert"
+          rows="4"
+          dir="auto"
+          [attr.maxlength]="hoechstens()"
+          [value]="f.wert?.wert ?? ''"
+        ></textarea>
+      </label>
+    } @else {
+      <app-eingabe
+        feld="wert"
+        [titel]="t('formular.wert')"
+        [wert]="f.wert?.wert ?? ''"
+        [hoechstens]="hoechstens()"
+        [pflicht]="false"
+      />
+    }
+    <button app-knopf>{{ t('formular.wert.uebernehmen') }}</button>
+    <button type="button" app-knopf (click)="offen.set(false)">
+      {{ t('allgemein.abbrechen') }}
+    </button>
+  </form>
+  @if (f.andere.length) {
+    <p class="andere" [id]="'andere-' + f.nr">{{ t('formular.andere') }}</p>
+    <ul [attr.aria-labelledby]="'andere-' + f.nr">
+      @for (wahl of f.andere; track wahl.wert) {
+        <li>
+          <button type="button" app-knopf (click)="setze(wahl.wert)">
+            {{
+              wahl.seit
+                ? t('formular.andere.seit', { wert: wahl.wert, tag: kalendertag(wahl.seit) })
+                : wahl.wert
+            }}
+          </button>
+        </li>
+      }
+    </ul>
+  }
+}
+<div class="knoepfe">
+  @if (f.wert?.pruefen && !offen()) {
+    <button
+      type="button"
+      app-knopf
+      [attr.aria-label]="t('formular.stimmtZu', { feld: name() })"
+      (click)="setze(f.wert!.wert)"
+    >
+      {{ t('formular.stimmt') }}
+    </button>
+  }
+  @if (f.art === 'TEXT' && !offen()) {
+    <button
+      type="button"
+      app-knopf
+      [attr.aria-label]="t('formular.aendernZu', { feld: name() })"
+      (click)="oeffne()"
+    >
+      {{ t('formular.aendern') }}
+    </button>
+  }
+  @if (f.geaendert) {
+    <button
+      type="button"
+      app-knopf
+      [attr.aria-label]="f.vorschlag ? t('formular.zurueckZu', { feld: name() }) : null"
+      (click)="setze(undefined)"
+    >
+      {{ t(f.vorschlag ? 'formular.zurueck' : 'formular.zurueck.leer') }}
+    </button>
+  }
+  @if (zeigbar() && f.lage) {
+    <button
+      type="button"
+      app-knopf
+      [attr.aria-pressed]="gezeigt()"
+      [attr.aria-label]="t('formular.zeigenZu', { feld: name() })"
+      (click)="zeigen.emit()"
+    >
+      {{ t('formular.zeigen') }}
+    </button>
+  }
+  @if (f.grund === 'FEHLT') {
+    <a
+      app-knopf
+      routerLink="/einstellungen/angaben"
+      [attr.aria-label]="t('formular.ergaenzenZu', { feld: name() })"
+      >{{ t('formular.ergaenzen') }}</a
+    >
+  }
+</div>
