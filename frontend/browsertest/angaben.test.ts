@@ -34,15 +34,10 @@ async function raeumeAuf(page: Page) {
   while (uebrig > 0) {
     await entfernen.click();
     await passtInDieBreite(page);
-    // Danach lädt die Seite die Liste neu. Bis dahin steht der entfernte Eintrag noch da.
-    const neuGeladen = page.waitForResponse(
-      (antwort) =>
-        antwort.url().endsWith('/api/stammdaten') && antwort.request().method() === 'GET',
-    );
     await anschrift.getByRole('button', { name: 'Ja, entfernen' }).click();
     await expect(meldung).toHaveText('Anschrift: Eintrag entfernt.');
-    await (await neuGeladen).finished();
-    // Aufgeklappt oder nicht, die früheren stehen immer in der Seite.
+    // Danach lädt die Seite die Liste neu. Bis dahin steht der entfernte Eintrag noch da. Auch zugeklappt stehen die
+    // früheren in der Seite.
     await expect(anschrift.locator('strong')).toHaveCount(--uebrig);
     await expect(leer.or(entfernen)).toBeVisible();
   }
