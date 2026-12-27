@@ -344,7 +344,9 @@ wecken_stand | enthaelt '"weckerDa":true' || fehler 'Das Backend erreicht den We
 [ "$(sende PUT /api/llm/wecken "{\"mac\": \"$mac\", \"hoechstensMinuten\": 3}")" = 204 ] ||
   fehler 'Das Wecken lässt sich nicht einstellen.'
 docker stop --time 1 "$llm_pc" >/dev/null
-warte_auf_hinweise '"llmPc":\{"faehrtHoch":false' 'Dass der PC schläft, fällt nicht auf.' 60
+# Fragt das Backend den PC gerade, während er ausgeht, weist er die Verbindung noch ab und gilt als wach. Das klärt sich
+# erst mit der nächsten Prüfung des LLM (30 Sekunden) und dem nächsten Nachsehen (eine Minute).
+warte_auf_hinweise '"llmPc":\{"faehrtHoch":false' 'Dass der PC schläft, fällt nicht auf.' 120
 schlafender_pc "$llm_pc-karte" host netzwerkkarte "$mac"
 for _ in {1..30}; do
   if docker logs "$llm_pc-karte" | enthaelt 'hört zu'; then break; fi
