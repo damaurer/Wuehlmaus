@@ -1,0 +1,52 @@
+:host {
+  display: block;
+  width: 100%;
+}
+
+fieldset {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  padding: 0;
+  font-weight: 500;
+}
+
+label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--bedienhoehe);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+label > span {
+  min-width: 0;
+}
+
+input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--farbe-haupt);
+}
+
+.neben {
+  color: var(--farbe-nebentext);
+  font-size: 0.9375rem;
+}
+
+label .neben {
+  display: block;
+}
+
+.gleiche {
+  padding-top: 8px;
+  border-top: 1px solid var(--farbe-linie);
+}

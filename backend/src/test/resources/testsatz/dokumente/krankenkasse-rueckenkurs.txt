@@ -1,0 +1,33 @@
+Art: Bescheid
+Absender: Krankenkasse Wohlauf
+Datum: 2025-03-05
+Ordner: Mira/Gesundheit/2025
+Wiedergabe: scan
+Schrift: sans
+Fakt Aktenzeichen: RK-25-00871
+Fakt Höchstbetrag: 90,00 EUR
+Fakt Gültig bis: 30.09.2025
+---
+# Krankenkasse Wohlauf
+~ Gesundheitsring 100, 00305 Neubeispiel · Telefon 069 90009 200 · www.kk-wohlauf.example
+
+Frau
+Mira Beispiel
+Ahornweg 7
+00815 Musterhausen
+
+>> Versichertennummer: X000567800
+>> Aktenzeichen: RK-25-00871
+>> Neubeispiel, 5. März 2025
+
+# Bewilligung Ihres Rückenkurses
+
+Sehr geehrte Frau Beispiel,
+
+wir bewilligen Ihnen den Kurs „Starker Rücken“ und übernehmen 80 Prozent der Kosten, höchstens 90,00 EUR. Schicken Sie uns nach dem Kurs bitte die Teilnahmebescheinigung und die Quittung.
+
+Diese Zusage gilt bis zum 30.09.2025.
+
+Gegen diesen Bescheid können Sie innerhalb eines Monats Widerspruch einlegen.
+
+~ Krankenkasse Wohlauf · info@kk-wohlauf.example

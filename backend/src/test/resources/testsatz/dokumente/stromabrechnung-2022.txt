@@ -1,0 +1,42 @@
+Art: Rechnung
+Absender: Stadtwerke Musterhausen GmbH
+Datum: 2023-02-17
+Ordner: Gemeinsam/Energie/2023
+Wiedergabe: scan-schlecht
+Schrift: sans
+Fakt Kundennummer: 5500123987
+Fakt Rechnungsnummer: SW-2023-004355
+Fakt Verbrauch: 3.380 kWh
+Fakt Nachzahlung: 237,36 EUR
+---
+# Stadtwerke Musterhausen GmbH
+~ Kraftwerksweg 20, 00818 Musterhausen · Telefon 030 23125 300 · www.stadtwerke-musterhausen.example
+
+Jonas und Mira Beispiel
+Ahornweg 7
+00815 Musterhausen
+
+>> Kundennummer: 5500123987
+>> Rechnungsnummer: SW-2023-004355
+>> Musterhausen, 17. Februar 2023
+
+# Ihre Jahresabrechnung Strom 2022
+
+Verbrauchsstelle: Ahornweg 7, 00815 Musterhausen
+Abrechnungszeitraum: 01.01.2022 bis 31.12.2022
+Zählernummer: 1EMH0098765432
+
+| Verbrauch | 3.380 kWh
+| Arbeitspreis 31,2 Cent je kWh | 1.054,56 EUR
+| Grundpreis | 142,80 EUR
+| Summe brutto | 1.197,36 EUR
+| Gezahlte Abschläge | 960,00 EUR
+| Nachzahlung | 237,36 EUR
+
+Die Nachzahlung buchen wir am 10.03.2023 von Ihrem Konto ab.
+Ihr neuer Abschlag beträgt ab April 88,00 EUR im Monat.
+
+Freundliche Grüße
+Ihre Stadtwerke Musterhausen
+
+~ Stadtwerke Musterhausen GmbH · info@stadtwerke-musterhausen.example · Bankverbindung: DE86 0099 0003 0055 0123 00

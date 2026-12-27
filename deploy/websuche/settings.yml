@@ -1,0 +1,8 @@
+# Was hier nicht steht, bleibt wie von SearXNG voreingestellt, auch die Auswahl der Suchmaschinen.
+use_default_settings: true
+search:
+  # Die Wühlmaus liest JSON. Seiten zum Ansehen gibt es nicht.
+  formats: [json]
+server:
+  # Schützt öffentliche Instanzen vor zu vielen Fragen und bräuchte eine eigene Datenbank.
+  limiter: false

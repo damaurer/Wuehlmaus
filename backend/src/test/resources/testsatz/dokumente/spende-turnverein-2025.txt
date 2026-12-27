@@ -1,0 +1,28 @@
+Art: Bescheinigung
+Absender: Turnverein Musterhausen 1899 e. V.
+Datum: 2025-12-04
+Ordner: Jonas/Steuern/2025
+Wiedergabe: scan-schlecht
+Schrift: serif
+Fakt Spende: 75,00 EUR
+Fakt Tag der Spende: 28.11.2025
+---
+# Turnverein Musterhausen 1899 e. V.
+~ Sportplatzweg 1, 00816 Musterhausen · Telefon 030 23125 850 · www.tv-musterhausen.example
+
+Herrn
+Jonas Beispiel
+Ahornweg 7
+00815 Musterhausen
+
+>> Musterhausen, 4. Dezember 2025
+
+# Spendenbescheinigung
+
+Wir bestätigen, dass wir von Jonas Beispiel am 28.11.2025 eine Geldspende in Höhe von 75,00 EUR erhalten haben. In Worten: fünfundsiebzig Euro.
+
+Der Verein ist wegen Förderung des Sports als gemeinnützig anerkannt. Es handelt sich nicht um den Verzicht auf Erstattung von Aufwendungen.
+
+Theo Turner, 1. Vorsitzender
+
+~ Turnverein Musterhausen 1899 e. V. · info@tv-musterhausen.example · Bankverbindung: DE22 0099 0001 0060 9900 11

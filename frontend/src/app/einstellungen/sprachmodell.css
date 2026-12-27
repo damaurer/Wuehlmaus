@@ -1,0 +1,18 @@
+.adresse {
+  overflow-wrap: anywhere;
+}
+
+.warnung {
+  padding: 10px 12px;
+  color: var(--farbe-warnung);
+  background: var(--farbe-warnung-flaeche);
+  border-radius: var(--rundung);
+}
+
+.schlecht {
+  color: var(--farbe-warnung);
+}
+
+fieldset input {
+  flex: none;
+}

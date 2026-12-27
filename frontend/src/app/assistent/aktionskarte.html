@@ -1,0 +1,65 @@
+<section [attr.aria-label]="t(aktion().vorschau.titel)" [attr.aria-busy]="laeuft()">
+  <h3>{{ t(aktion().vorschau.titel) }}</h3>
+  <dl>
+    @for (zeile of aktion().vorschau.aenderungen; track $index) {
+      <div>
+        <dt>{{ t('aktion.bisher', { was: zeile.was }) }}</dt>
+        <dd>
+          <bdi>{{ zeile.vorher ? t(zeile.vorher) : t('aktion.nichts') }}</bdi>
+        </dd>
+      </div>
+      <div>
+        <dt>{{ t('aktion.neu', { was: zeile.was }) }}</dt>
+        <dd class="neu">
+          <bdi>{{ zeile.nachher ? t(zeile.nachher) : t('aktion.nichts') }}</bdi>
+        </dd>
+      </div>
+    }
+  </dl>
+  @if (aktion().vorschau.hinweis && zustand() === 'OFFEN') {
+    <p class="hinweis">{{ t(aktion().vorschau.hinweis) }}</p>
+  }
+  @if (aktion().dokumente) {
+    <p class="neben">
+      {{ t('aktion.betrifft', { anzahl: aktion().dokumente }) }}
+    </p>
+  }
+  <p #stand class="stand" tabindex="-1" role="status">
+    @switch (zustand()) {
+      @case ('OFFEN') {
+        {{ t('aktion.offen', { zeitpunkt: zeitpunkt(aktion().gueltigBis) }) }}
+      }
+      @case ('AUSGEFUEHRT') {
+        {{ t('aktion.ausgefuehrt') }}
+      }
+      @case ('ABGELEHNT') {
+        {{ t('aktion.verworfen') }}
+      }
+      @case ('ABGELAUFEN') {
+        {{ t('aktion.abgelaufen') }}
+      }
+      @case ('ZURUECKGENOMMEN') {
+        {{ t('aktion.zurueckgenommen') }}
+      }
+    }
+  </p>
+  @if (fehler()) {
+    <p role="alert" class="hinweis">{{ t(fehler()) }}</p>
+  }
+  @if (zustand() === 'OFFEN') {
+    <div class="knoepfe">
+      <button type="button" app-knopf (click)="fuehreAus()">
+        {{ t('aktion.ausfuehren') }}
+      </button>
+      <button type="button" app-knopf (click)="lehneAb()">
+        {{ t('aktion.verwerfen') }}
+      </button>
+    </div>
+  } @else if (zustand() === 'AUSGEFUEHRT') {
+    <div class="knoepfe">
+      <button type="button" app-knopf (click)="nimmZurueck()">
+        {{ t('aktion.rueckgaengigMachen') }}
+      </button>
+    </div>
+  }
+</section>

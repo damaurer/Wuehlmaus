@@ -1,0 +1,87 @@
+:host {
+  display: block;
+  width: 100%;
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  padding: 14px 0;
+  border-top: 1px solid var(--farbe-linie);
+  overflow-wrap: anywhere;
+}
+
+/* Am Handy steht der Tag über dem Text, am PC daneben. */
+.tag {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  flex: 1 0 11rem;
+  align-content: flex-start;
+}
+
+.was {
+  display: flex;
+  flex: 999 1 18rem;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.was > a {
+  align-self: flex-start;
+  font-weight: 600;
+}
+
+.was > button {
+  align-self: flex-start;
+}
+
+app-faktkarte,
+.knoepfe,
+.was > button {
+  margin-top: 8px;
+}
+
+.knoepfe,
+.gemeldet {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.gemeldet:has(button) {
+  margin-bottom: 16px;
+}
+
+.gemeldet p:empty {
+  position: absolute;
+}
+
+.hinweis {
+  padding: 10px 12px;
+  color: var(--farbe-warnung);
+  background: var(--farbe-warnung-flaeche);
+  border-radius: var(--rundung);
+}
+
+.betrag {
+  font-weight: 600;
+}
+
+.neben {
+  color: var(--farbe-nebentext);
+  font-size: 0.9375rem;
+}
+
+.vorbei {
+  color: var(--farbe-warnung);
+}

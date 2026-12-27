@@ -1,0 +1,35 @@
+Art: Vertrag
+Absender: IGEL Lebens- und Rentenversicherung a. G.
+Datum: 2019-10-01
+Ordner: Jonas/Versicherung/2019
+Wiedergabe: text
+Schrift: serif
+Fakt Versicherungsnummer: BU 8.341.207
+Fakt Monatliche Rente: 1.600,00 EUR
+Fakt Monatlicher Beitrag: 58,73 EUR
+---
+# IGEL Lebens- und Rentenversicherung a. G.
+~ Stachelweg 5, 00305 Neubeispiel · Telefon 069 90009 150 · www.igel-leben.example
+
+Herrn
+Jonas Beispiel
+Ahornweg 7
+00815 Musterhausen
+
+>> Versicherungsnummer: BU 8.341.207
+>> Neubeispiel, 1. Oktober 2019
+
+# Berufsunfähigkeitsversicherung
+
+Versicherte Person ist Jonas Beispiel, geboren am 14.03.1986.
+
+| Monatliche Rente bei Berufsunfähigkeit | 1.600,00 EUR
+| Beitrag im Monat | 58,73 EUR
+| Beginn | 01.11.2019
+| Ende der Leistung | 31.10.2053
+
+Eine Rente zahlen wir, wenn die versicherte Person ihren Beruf voraussichtlich sechs Monate lang zu mindestens 50 Prozent nicht ausüben kann.
+
+Bitte bewahren Sie diesen Versicherungsschein sorgfältig auf.
+
+~ IGEL Lebens- und Rentenversicherung a. G. · info@igel-leben.example

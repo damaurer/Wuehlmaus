@@ -1,0 +1,195 @@
+<app-seite [titel]="titel()" [breit]="true">
+  @if (art() === 'KUENDIGUNG') {
+    <a
+      aktionen
+      app-knopf
+      [routerLink]="['/ueberblick/vertraege', ansicht()?.dokument?.nummer ?? nummer()]"
+      >{{ t('schreiben.zumVertrag') }}</a
+    >
+  } @else {
+    <a aktionen app-knopf [routerLink]="['/dokumente', nummer()]">{{
+      t('formular.zumDokument')
+    }}</a>
+  }
+  @if (fertig()) {
+    <button aktionen type="button" app-knopf [disabled]="druck.laeuft()" (click)="drucke()">
+      {{ t('formular.drucken') }}
+    </button>
+  }
+  @if (fertig()) {
+    <a aktionen app-knopf download [href]="adresse() + '/datei?ngsw-bypass'">{{
+      t('schreiben.speichern')
+    }}</a>
+  }
+
+  <p #gemeldet class="meldung" role="status" tabindex="-1">
+    {{ druck.laeuft() ? t('formular.drucken.laedt') : t(meldung()) }}
+  </p>
+  <div role="alert">
+    @if (fehler(); as text) {
+      <p class="hinweis">{{ t(text) }}</p>
+    }
+    @if (!art()) {
+      <p>{{ t('fehler.nichtGefunden') }}</p>
+    } @else if (gelesen.error(); as grund) {
+      <p class="hinweis">{{ t(fehlertext(grund)) }}</p>
+    }
+  </div>
+
+  @if (ansicht(); as s) {
+    @if (s.hinweise.length || s.form || s.fehlt.length) {
+      <div class="vorweg">
+        @if (s.fehlt.length) {
+          <p class="hinweis">{{ t('schreiben.fehlt', { felder: fehlende() }) }}</p>
+        }
+        @for (hinweis of s.hinweise; track $index) {
+          <p class="hinweis">{{ t(hinweis) }}</p>
+        }
+        @if (s.form; as form) {
+          <section aria-labelledby="form">
+            <h2 id="form">{{ t('schreiben.form') }}</h2>
+            <p [class.hinweis]="form.vorgabe !== 'TEXTFORM'">{{ t(form.text) }}</p>
+            <blockquote>
+              <bdi>{{ form.satz }}</bdi>
+            </blockquote>
+            <a
+              [routerLink]="['/dokumente', form.stelle.dokument]"
+              [queryParams]="{
+                seite: form.stelle.seite,
+                stelle: form.stelle.anfang + '-' + form.stelle.ende,
+              }"
+              >{{
+                t('schreiben.herkunft.dokument', { titel: form.titel, seite: form.stelle.seite })
+              }}</a
+            >
+          </section>
+        }
+      </div>
+    }
+    <div class="spalten">
+      <section class="ansicht" [attr.aria-label]="t('schreiben.ansicht')">
+        @if (s.seiten > 1) {
+          <div class="leiste">
+            <button
+              type="button"
+              app-knopf
+              [attr.aria-label]="t('betrachter.vorigeSeite')"
+              [disabled]="seite() === 1"
+              (click)="blaettere(-1)"
+            >
+              <app-symbol name="zurueck" />
+            </button>
+            <span role="status">{{
+              t('formular.seite', { seite: seite(), seiten: s.seiten })
+            }}</span>
+            <button
+              type="button"
+              app-knopf
+              [attr.aria-label]="t('betrachter.naechsteSeite')"
+              [disabled]="seite() === s.seiten"
+              (click)="blaettere(1)"
+            >
+              <app-symbol name="weiter" />
+            </button>
+          </div>
+        }
+        <app-formular-seitenbild
+          [adresse]="bild(seite()) + '&stand=' + s.stand"
+          [titel]="t('schreiben.ansicht.seite', { seite: seite() })"
+        />
+        <p class="neben">{{ t('schreiben.immerDeutsch') }}</p>
+      </section>
+
+      <div class="felder">
+        @if (s.email; as email) {
+          <section>
+            <h2>{{ t('formular.email.titel') }}</h2>
+            <p>{{ t('schreiben.email.erklaerung') }}</p>
+            <div class="knoepfe">
+              <a app-knopf art="haupt" [routerLink]="['/versand', email]">{{
+                t('formular.email.oeffnen')
+              }}</a>
+              <button type="button" app-knopf [disabled]="laeuft()" (click)="verwirfEmail(email)">
+                {{ t('formular.email.verwerfen') }}
+              </button>
+            </div>
+          </section>
+        } @else {
+          <section>
+            <h2>{{ t('schreiben.angaben') }}</h2>
+            <p class="neben">{{ t('schreiben.angaben.erklaerung') }}</p>
+            <ul>
+              @for (angabe of s.angaben; track angabe.feld) {
+                <li>
+                  <app-brieffeld
+                    [nummer]="s.dokument.nummer"
+                    [art]="s.art"
+                    [angabe]="angabe"
+                    [fehlt]="s.fehlt.includes(angabe.feld)"
+                    [unterschrift]="s.unterschrift"
+                    [unterschreiben]="s.unterschreiben"
+                    (geaendert)="gelesen.reload()"
+                  />
+                </li>
+              }
+            </ul>
+            @if (geaendert()) {
+              <div class="knoepfe">
+                <button type="button" app-knopf [disabled]="laeuft()" (click)="beginneNeu()">
+                  {{ t('schreiben.vonVorn') }}
+                </button>
+              </div>
+            }
+          </section>
+          <section class="fertig">
+            <h2>{{ t('formular.fertig') }}</h2>
+            @if (s.fehlt.length) {
+              <p class="hinweis">{{ t('schreiben.fehlt', { felder: fehlende() }) }}</p>
+            } @else {
+              <p>{{ t('schreiben.fertig.erklaerung') }}</p>
+              <div class="knoepfe">
+                <a
+                  app-knopf
+                  [art]="papier() ? 'neben' : 'haupt'"
+                  routerLink="/versand/schreiben"
+                  [queryParams]="{ dokument: s.dokument.nummer, art: s.art.toLowerCase() }"
+                  >{{ t('formular.senden.vorbereiten') }}</a
+                >
+                <button
+                  type="button"
+                  app-knopf
+                  [art]="papier() ? 'haupt' : 'neben'"
+                  [disabled]="druck.laeuft()"
+                  (click)="drucke()"
+                >
+                  {{ t('formular.drucken') }}
+                </button>
+                <button type="button" app-knopf [disabled]="laeuft()" (click)="legeAb()">
+                  {{ t('schreiben.ablegen') }}
+                </button>
+              </div>
+              <p class="neben">
+                {{
+                  t(
+                    unterschrieben()
+                      ? 'schreiben.ablegen.unterschrieben'
+                      : 'schreiben.ablegen.sichtbar'
+                  )
+                }}
+              </p>
+            }
+          </section>
+        }
+        <app-fassungsliste
+          [titel]="'schreiben.abgelegt'"
+          [nummer]="s.dokument.nummer"
+          [fassungen]="s.abgelegte"
+          (geloescht)="neu($event)"
+        />
+        <p class="neben">{{ t('schreiben.keineRechtsauskunft') }}</p>
+      </div>
+    </div>
+  }
+</app-seite>
+
+<app-druckseiten #druck (gescheitert)="druckGescheitert()" />

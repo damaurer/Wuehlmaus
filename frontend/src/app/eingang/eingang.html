@@ -1,0 +1,198 @@
+<app-seite [titel]="t('bereich.eingang')">
+  <a aktionen app-knopf routerLink="/eingang/abheften">{{ t('eingang.abheften') }}</a>
+  <a aktionen app-knopf routerLink="/eingang/regeln">{{ t('eingang.regeln') }}</a>
+  <a aktionen app-knopf routerLink="/eingang/verantwortliche">{{ t('eingang.verantwortliche') }}</a>
+
+  <p>{{ t('eingang.erklaerung') }}</p>
+
+  <app-hochladeknoepfe />
+  <app-hochladestand />
+
+  <app-ersatzbetrieb class="neben" [stand]="ersatzbetrieb()" />
+
+  <app-personenwahl [fuerMich]="true" [wer]="wer()" (gewaehlt)="waehlePerson($event)" />
+
+  @if (ordnerliste().length > 1) {
+    <label class="feld">
+      {{ t('eingang.ordner') }}
+      <select #ordnerfeld (change)="waehleOrdner(ordnerfeld.value)">
+        <option value="" [selected]="!ordner()">{{ t('eingang.ordner.alle') }}</option>
+        @for (einer of ordnerliste(); track einer.id) {
+          <option [value]="einer.id" [selected]="einer.id === ordner()">
+            {{
+              t('eingang.ordner.eintrag', {
+                ordner: ordnerpfad(einer.ordner, t),
+                offen: einer.offen,
+              })
+            }}
+          </option>
+        }
+      </select>
+    </label>
+  }
+
+  <div class="ergebnis">
+    <div #meldung class="meldung" tabindex="-1">
+      <p role="status">
+        @if (ergebnis(); as text) {
+          <strong>{{ t(text) }}</strong>
+        }
+        {{ t(stand()) }}
+      </p>
+      <div role="alert">
+        @if (fehler() ?? (liste.error() ? fehlertext(liste.error()) : undefined); as text) {
+          <p class="hinweis">{{ t(text) }}</p>
+        }
+      </div>
+    </div>
+
+    @if (vorschlaege().length) {
+      <div class="auswahl" [class.haftet]="gewaehlt().size" [attr.aria-busy]="laeuft()">
+        <label>
+          <input
+            #alleFeld
+            type="checkbox"
+            [checked]="alleGewaehlt()"
+            [indeterminate]="gewaehlt().size > 0 && !alleGewaehlt()"
+            (change)="kreuzeAlleAn(alleFeld.checked)"
+          />
+          <span>{{
+            gewaehlt().size
+              ? t('eingang.gewaehlt', { anzahl: gewaehlt().size })
+              : t('eingang.alleWaehlen')
+          }}</span>
+        </label>
+        @if (gewaehlt().size) {
+          <button
+            type="button"
+            app-knopf
+            [attr.aria-label]="t('eingang.auswahlBestaetigen')"
+            [attr.aria-disabled]="laeuft()"
+            (click)="bestaetige(auswahlAngaben())"
+          >
+            {{ t('vorschlag.bestaetigen') }}
+          </button>
+          <button
+            type="button"
+            app-knopf
+            [attr.aria-label]="t('eingang.auswahlAendern')"
+            [attr.aria-expanded]="offen() === auswahl"
+            (click)="schalte(auswahl)"
+          >
+            {{ t('vorschlag.aendern') }}
+          </button>
+        }
+      </div>
+      @if (offen() === auswahl) {
+        <app-ordnerwahl
+          [dokumente]="auswahlAngaben()"
+          (verschoben)="verschoben(auswahlAngaben().length)"
+          (veraltet)="veraltet($event)"
+        />
+      }
+
+      <ul [attr.aria-label]="t('eingang.vorschlaege')">
+        @for (vorschlag of vorschlaege(); track vorschlag.einordnung.id) {
+          @let dokument = vorschlag.dokument;
+          <li>
+            <div class="kopf">
+              <label class="kreuz">
+                <input
+                  #feld
+                  type="checkbox"
+                  [attr.aria-label]="t('eingang.waehlen', { titel: dokument.titel })"
+                  [checked]="gewaehlt().has(dokument.nummer)"
+                  (change)="kreuzeAn(dokument.nummer, feld.checked)"
+                />
+              </label>
+              <app-vorschaubild [nummer]="dokument.nummer" />
+              <div class="text">
+                <h2>
+                  <a [routerLink]="['/dokumente', dokument.nummer]"
+                    ><bdi>{{ dokument.titel }}</bdi></a
+                  >
+                </h2>
+                <p class="neben">{{ kurz(dokument) }}</p>
+                <p class="ordner">
+                  <bdi>{{ ordnerpfad(vorschlag.ordner, t) }}</bdi>
+                </p>
+                <p class="neben">
+                  {{ t('vorschlag.frist', { tag: tag(vorschlag.einordnung.fristBis!) }) }}
+                </p>
+              </div>
+            </div>
+            @if (vorschlag.einordnung.unsicher) {
+              <div class="hinweis">
+                <p>{{ t('einordnung.unsicher') }}</p>
+                @for (grund of vorschlag.einordnung.gruende; track $index) {
+                  <p>{{ t(begruende(grund)) }}</p>
+                }
+                @if (llmMeint(vorschlag.einordnung, t); as meinung) {
+                  <p>
+                    <strong>{{ t(meinung) }}</strong>
+                  </p>
+                }
+              </div>
+            }
+            <div class="knoepfe">
+              <button
+                type="button"
+                app-knopf
+                [attr.aria-label]="t('vorschlag.bestaetigenVon', { titel: dokument.titel })"
+                [attr.aria-disabled]="laeuft()"
+                (click)="bestaetige(alsAuswahl(vorschlag))"
+              >
+                {{ t('vorschlag.bestaetigen') }}
+              </button>
+              <button
+                type="button"
+                app-knopf
+                [attr.aria-label]="t('vorschlag.aendernVon', { titel: dokument.titel })"
+                [attr.aria-expanded]="offen() === dokument.nummer"
+                (click)="schalte(dokument.nummer)"
+              >
+                {{ t('vorschlag.aendern') }}
+              </button>
+            </div>
+            @if (offen() === dokument.nummer) {
+              <app-ordnerwahl
+                [dokumente]="alsAuswahl(vorschlag)"
+                [alternativen]="vorschlag.einordnung.alternativen"
+                (verschoben)="verschoben(1)"
+                (veraltet)="veraltet($event)"
+              />
+            }
+          </li>
+        }
+      </ul>
+    } @else if (liste.hasValue() && wer() !== alle) {
+      <button type="button" app-knopf (click)="waehlePerson(alle)">
+        {{ t('eingang.alleZeigen') }}
+      </button>
+    }
+  </div>
+
+  @if (teile() > 1) {
+    <nav [attr.aria-label]="t('allgemein.teileDerListe')">
+      @if (teil() > 1) {
+        <a
+          app-knopf
+          routerLink="."
+          queryParamsHandling="merge"
+          [queryParams]="{ teil: teil() - 1 }"
+          >{{ t('eingang.vorige') }}</a
+        >
+      }
+      <span>{{ t('allgemein.teilVon', { teil: teil(), teile: teile() }) }}</span>
+      @if (teil() < teile()) {
+        <a
+          app-knopf
+          routerLink="."
+          queryParamsHandling="merge"
+          [queryParams]="{ teil: teil() + 1 }"
+          >{{ t('eingang.naechste') }}</a
+        >
+      }
+    </nav>
+  }
+</app-seite>

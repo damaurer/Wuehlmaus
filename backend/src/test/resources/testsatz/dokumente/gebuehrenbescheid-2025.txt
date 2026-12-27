@@ -1,0 +1,33 @@
+Art: Bescheid
+Absender: Stadt Musterhausen, Steueramt
+Datum: 2025-01-20
+Ordner: Gemeinsam/Wohnen/2025
+Wiedergabe: foto
+Schrift: sans
+Fakt Kassenzeichen: 20.0815.0007
+Fakt Abfallgebühr: 178,80 EUR
+Fakt Summe: 507,90 EUR
+---
+# Stadt Musterhausen, Steueramt
+~ Rathausplatz 1, 00810 Musterhausen · Telefon 030 23125 400 · www.musterhausen.example
+
+Jonas und Mira Beispiel
+Ahornweg 7
+00815 Musterhausen
+
+>> Kassenzeichen: 20.0815.0007
+>> Musterhausen, 20. Januar 2025
+
+# Gebührenbescheid 2025
+
+Aufgrund der Satzungen der Stadt Musterhausen werden für das Grundstück Ahornweg 7 festgesetzt:
+
+| Abfallgebühr, 80-Liter-Tonne | 178,80 EUR
+| Wasser und Abwasser | 329,10 EUR
+| Summe | 507,90 EUR
+
+Der Betrag ist in zwei gleichen Teilen am 15.02.2025 und am 15.08.2025 fällig.
+
+Gegen diesen Bescheid kann innerhalb eines Monats nach Bekanntgabe Widerspruch erhoben werden. Der Widerspruch hat keine aufschiebende Wirkung.
+
+~ Stadt Musterhausen, Steueramt · info@musterhausen.example · Bankverbindung: DE82 0099 0003 0010 0000 07

@@ -1,0 +1,87 @@
+section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+}
+
+.neben {
+  color: var(--farbe-nebentext);
+  font-size: 0.9375rem;
+}
+
+[role='status']:empty {
+  display: none;
+}
+
+/* Bekommen den Fokus, wenn der angetippte Knopf verschwindet, damit er nicht verloren geht. */
+p:focus {
+  outline: none;
+}
+
+.meldung,
+.frage {
+  padding: 10px 12px;
+  background: var(--farbe-auswahl);
+  border-radius: var(--rundung);
+}
+
+.frage {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.warnung {
+  padding: 10px 12px;
+  color: var(--farbe-warnung);
+  background: var(--farbe-warnung-flaeche);
+  border-radius: var(--rundung);
+}
+
+.knoepfe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+progress {
+  width: 100%;
+  max-width: 30rem;
+  height: 0.75rem;
+  accent-color: var(--farbe-haupt);
+}
+
+code {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  background: var(--farbe-flaeche);
+  border: 1px solid var(--farbe-linie);
+  border-radius: var(--rundung);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+ul {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 14px 0;
+  border-top: 1px solid var(--farbe-linie);
+}
+
+h3 {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}

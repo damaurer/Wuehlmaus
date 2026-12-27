@@ -1,0 +1,98 @@
+<app-seite [titel]="t('verantwortung.titel')">
+  <a aktionen app-knopf routerLink="/eingang">{{ t('regel.zumEingang') }}</a>
+  <p>{{ t('verantwortung.erklaerung') }}</p>
+  <p>{{ t('verantwortung.keinEinblick') }}</p>
+
+  <p #status role="status" tabindex="-1" [class.meldung]="meldung()">{{ t(stand()) }}</p>
+  <div role="alert">
+    @if (fehler() ?? (liste.error() ? fehlertext(liste.error()) : undefined); as text) {
+      <p class="hinweis">{{ t(text) }}</p>
+    }
+  </div>
+
+  @for (abschnitt of abschnitte(); track abschnitt.art) {
+    <section>
+      <h2>{{ t(abschnitt.texte.titel) }}</h2>
+      <p class="neben">
+        {{ t(abschnitt.texte.erklaerung) }}
+        @if (!abschnitt.aenderbar) {
+          {{ t('verantwortung.arten.nurVerwalter') }}
+        }
+      </p>
+      @if (abschnitt.mitRegel.length) {
+        <ul [attr.aria-label]="t(abschnitt.texte.titel)">
+          @for (zeile of abschnitt.mitRegel; track zeile.id) {
+            <li>
+              <h3>
+                <bdi>{{ zeile.name }}</bdi>
+              </h3>
+              <p>{{ t('verantwortung.kuemmern', { namen: namen(zeile.regel) }) }}</p>
+              @if (zeile.ohneZugriff.length) {
+                <p class="hinweis">
+                  {{
+                    t('verantwortung.ohneZugriff', {
+                      namen: aufzaehlung(zeile.ohneZugriff),
+                      anzahl: zeile.ohneZugriff.length,
+                      ziel: abschnitt.art === 'ordner' ? 'ordner' : 'dokumenttyp',
+                    })
+                  }}
+                </p>
+              }
+              @if (abschnitt.aenderbar) {
+                <button
+                  type="button"
+                  app-knopf
+                  [attr.aria-label]="t('verantwortung.aendernVon', { ziel: zeile.name })"
+                  [attr.aria-expanded]="offen() === zeile.id"
+                  (click)="oeffne(offen() === zeile.id ? '' : zeile.id)"
+                >
+                  {{ t('verantwortung.aendern') }}
+                </button>
+                @if (offen() === zeile.id) {
+                  <app-verantwortliche-formular
+                    [ziel]="{ art: abschnitt.art, id: zeile.id }"
+                    [name]="zeile.name"
+                    [regel]="zeile.regel"
+                    (gespeichert)="gespeichert()"
+                    (abgebrochen)="oeffne('')"
+                    (veraltet)="veraltet($event)"
+                  />
+                }
+              }
+            </li>
+          }
+        </ul>
+      } @else {
+        <p>{{ t(abschnitt.texte.leer) }}</p>
+      }
+      @if (abschnitt.aenderbar && abschnitt.ohneRegel.length) {
+        <label class="feld">
+          {{ t(abschnitt.texte.waehlen) }}
+          <select #feld (change)="oeffne(feld.value)">
+            <option value="" [selected]="!abschnitt.neue">
+              {{ t('verantwortung.bitteWaehlen') }}
+            </option>
+            @for (zeile of abschnitt.ohneRegel; track zeile.id) {
+              <option [value]="zeile.id" [selected]="zeile.id === offen()">{{ zeile.name }}</option>
+            }
+          </select>
+        </label>
+        @if (abschnitt.neue; as neue) {
+          @if (neue.geerbt; as geerbt) {
+            <p>
+              {{ t('verantwortung.bisher', { ordner: geerbt.name, namen: namen(geerbt.regel) }) }}
+            </p>
+          }
+          <app-verantwortliche-formular
+            [ziel]="{ art: abschnitt.art, id: neue.id }"
+            [name]="neue.name"
+            [regel]="neue.regel"
+            (gespeichert)="gespeichert()"
+            (abgebrochen)="oeffne('')"
+            (veraltet)="veraltet($event)"
+          />
+        }
+      }
+    </section>
+  }
+</app-seite>

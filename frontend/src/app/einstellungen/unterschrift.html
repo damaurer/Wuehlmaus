@@ -1,0 +1,118 @@
+<app-seite [titel]="t('unterschrift.titel')">
+  <p>{{ t('unterschrift.erklaerung') }}</p>
+  <p class="neben">{{ t('unterschrift.schutz') }}</p>
+  <p #gemeldet role="status" tabindex="-1">{{ t(meldung()) }}</p>
+  <div role="alert">
+    @if (fehler(); as grund) {
+      <p class="hinweis">{{ t(grund) }}</p>
+    }
+    @if (daten.error(); as grund) {
+      <p class="hinweis">{{ t(fehlertext(grund)) }}</p>
+    }
+  </div>
+
+  @if (stand(); as s) {
+    @if (s.lage !== 'KEINE') {
+      <section>
+        @if (s.lage === 'BEREIT') {
+          <div class="papier"><img [src]="bild()" [alt]="t('unterschrift.bild')" /></div>
+        } @else {
+          <p class="hinweis">{{ t('unterschrift.unlesbar') }}</p>
+        }
+        @if (s.seit; as seit) {
+          <p class="neben">{{ t('unterschrift.hinterlegt', { tag: texte.tag(seit) }) }}</p>
+        }
+        @if (gefragt()) {
+          <div
+            #rueckfrage
+            class="frage"
+            tabindex="-1"
+            role="group"
+            [attr.aria-label]="t('unterschrift.loeschen')"
+          >
+            <p>{{ t('unterschrift.loeschen.frage') }}</p>
+            <div class="knoepfe">
+              <button type="button" app-knopf [disabled]="laeuft()" (click)="loesche()">
+                {{ t('unterschrift.loeschen') }}
+              </button>
+              <button type="button" app-knopf (click)="brichAb()">
+                {{ t('allgemein.abbrechen') }}
+              </button>
+            </div>
+          </div>
+        } @else {
+          <button type="button" app-knopf id="unterschrift-loeschen" (click)="frage()">
+            {{ t('unterschrift.loeschen') }}
+          </button>
+        }
+      </section>
+    }
+
+    <section>
+      <h2>{{ t(s.lage === 'KEINE' ? 'unterschrift.neu' : 'unterschrift.ersetzen') }}</h2>
+      <div class="knoepfe" role="group" [attr.aria-label]="t('unterschrift.art')">
+        <button
+          type="button"
+          app-knopf
+          [attr.aria-pressed]="art() === 'ZEICHNEN'"
+          (click)="waehle('ZEICHNEN')"
+        >
+          {{ t('unterschrift.zeichnen') }}
+        </button>
+        <button
+          type="button"
+          app-knopf
+          [attr.aria-pressed]="art() === 'HOCHLADEN'"
+          (click)="waehle('HOCHLADEN')"
+        >
+          {{ t('unterschrift.hochladen') }}
+        </button>
+      </div>
+      @if (art() === 'ZEICHNEN') {
+        <app-unterschrift-feld (gezeichnet)="gezeichnet($event)" />
+      } @else {
+        <p class="neben">{{ t('unterschrift.hochladen.hilfe') }}</p>
+        <input #auswahl type="file" accept="image/*" hidden (change)="nimm(auswahl)" />
+        <button type="button" app-knopf (click)="auswahl.click()">
+          {{ t('unterschrift.hochladen.waehlen') }}
+        </button>
+        @if (entwurf(); as adresse) {
+          <h3>{{ t('unterschrift.vorschau') }}</h3>
+          <div class="papier"><img [src]="adresse" [alt]="t('unterschrift.vorschau.bild')" /></div>
+        }
+      }
+      <button
+        type="button"
+        app-knopf
+        art="haupt"
+        [disabled]="laeuft() || !entwurf()"
+        (click)="speichere()"
+      >
+        {{ t('allgemein.speichern') }}
+      </button>
+    </section>
+
+    <section>
+      <h2>{{ t('unterschrift.verwendungen') }}</h2>
+      @if (verwendungen().length) {
+        <ul>
+          @for (eine of verwendungen(); track $index) {
+            <li>
+              <span>{{ t(eine.text) }}</span>
+              @if (eine.nummer) {
+                <a [routerLink]="['/dokumente', eine.nummer]"
+                  ><bdi>{{ eine.titel }}</bdi></a
+                >
+              } @else {
+                <span class="neben">{{ t('unterschrift.verwendung.dokumentWeg') }}</span>
+              }
+              <span class="neben">{{ texte.zeitpunkt(eine.am) }}</span>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="neben">{{ t('unterschrift.verwendungen.keine') }}</p>
+      }
+    </section>
+  }
+</app-seite>

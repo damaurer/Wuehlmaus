@@ -1,0 +1,67 @@
+:host {
+  display: block;
+  width: 100%;
+}
+
+section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--farbe-haupt);
+  border-radius: var(--rundung);
+  overflow-wrap: anywhere;
+}
+
+h3 {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+dl {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+}
+
+dl div {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 8px;
+}
+
+dt,
+.neben {
+  color: var(--farbe-nebentext);
+}
+
+dd {
+  min-width: 0;
+  margin: 0;
+}
+
+.neu {
+  font-weight: 600;
+}
+
+.neben,
+.stand {
+  font-size: 0.9375rem;
+}
+
+.hinweis {
+  padding: 10px 12px;
+  color: var(--farbe-warnung);
+  background: var(--farbe-warnung-flaeche);
+  border-radius: var(--rundung);
+}
+
+.knoepfe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}

@@ -1,0 +1,6 @@
+# Nur was der Build braucht. Tests und alles andere bleiben draußen.
+*
+!.mvn/
+!mvnw
+!pom.xml
+!src/main/

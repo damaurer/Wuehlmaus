@@ -1,0 +1,93 @@
+ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--bedienhoehe);
+  padding: 0 12px;
+  color: var(--farbe-text);
+  border-radius: var(--rundung);
+  text-decoration: none;
+}
+
+a span:not(.zaehler) {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+.gewaehlt {
+  color: var(--farbe-haupt);
+  font-weight: 600;
+}
+
+:host(.liste) .gewaehlt {
+  background: var(--farbe-auswahl);
+}
+
+:host(.leiste) ul {
+  flex-direction: row;
+  gap: 0;
+}
+
+:host(.leiste) li {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+:host(.leiste) a {
+  position: relative;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  height: calc(var(--leistenhoehe) - 1px);
+  padding: 0;
+  border-top: 3px solid transparent;
+  border-radius: 0;
+  font-size: 0.8125rem;
+}
+
+:host(.leiste) .gewaehlt {
+  border-top-color: var(--farbe-haupt);
+}
+
+:host(.leiste) a:focus-visible {
+  outline-offset: -3px;
+}
+
+.zaehler {
+  flex: none;
+  min-width: 22px;
+  margin-inline-start: auto;
+  padding: 0 6px;
+  color: var(--farbe-grund);
+  background: var(--farbe-haupt);
+  border-radius: 11px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 22px;
+  text-align: center;
+}
+
+/* Am Symbol, daneben ist kein Platz. */
+:host(.leiste) .zaehler {
+  position: absolute;
+  top: 2px;
+  inset-inline-start: calc(50% + 4px);
+  min-width: 18px;
+  padding: 0 5px;
+  font-size: 0.6875rem;
+  line-height: 18px;
+}

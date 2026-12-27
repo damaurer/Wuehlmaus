@@ -1,0 +1,55 @@
+Art: Bescheid
+Absender: Finanzamt Musterhausen
+Datum: 2022-07-12
+Ordner: Jonas/Steuern/2021
+Wiedergabe: text
+Schrift: serif
+Fakt Steuernummer: 198/215/08154
+Fakt Identifikationsnummer: 04 271 635 847
+Fakt Festgesetzte Einkommensteuer: 8.090,00 EUR
+Fakt Erstattung: 312,00 EUR
+---
+# Finanzamt Musterhausen
+~ Amtsplatz 1, 00810 Musterhausen · Telefon 030 23125 110 · www.finanzamt-musterhausen.example
+
+Herrn
+Jonas Beispiel
+Ahornweg 7
+00815 Musterhausen
+
+>> Steuernummer: 198/215/08154
+>> Identifikationsnummer: 04 271 635 847
+>> Musterhausen, 12. Juli 2022
+
+# Bescheid für 2021 über Einkommensteuer und Solidaritätszuschlag
+
+Der Bescheid ist nach § 165 Abs. 1 Satz 2 AO teilweise vorläufig.
+
+## Festsetzung
+
+| | Einkommensteuer | Solidaritätszuschlag
+| Festgesetzt werden | 8.090,00 EUR | 0,00 EUR
+| Ab Steuerabzug vom Lohn | 8.402,00 EUR | 0,00 EUR
+| Verbleibende Steuer | -312,00 EUR | 0,00 EUR
+
+Das Guthaben von 312,00 EUR wird auf das Konto DE38 0099 0001 4711 0012 34 bei der Hamsterbank eG erstattet.
+
+## Besteuerungsgrundlagen
+
+| Bruttoarbeitslohn | 51.200,00 EUR
+| ab Werbungskosten | 1.000,00 EUR
+| Einkünfte aus nichtselbständiger Arbeit | 50.200,00 EUR
+=====
+~ Steuernummer 198/215/08154 · Bescheid für 2021 · Seite 2
+
+## Erläuterungen
+
+Die Aufwendungen für Arbeitsmittel wurden in der erklärten Höhe berücksichtigt. Die Entfernungspauschale wurde für 210 Arbeitstage gewährt.
+Belege, die Sie eingereicht haben, sind für Ihre Unterlagen bestimmt. Bitte bewahren Sie sie auf.
+
+## Rechtsbehelfsbelehrung
+
+Gegen diesen Bescheid können Sie Einspruch einlegen. Der Einspruch ist beim Finanzamt Musterhausen schriftlich oder elektronisch einzureichen oder zur Niederschrift zu erklären.
+Die Frist für die Einlegung des Einspruchs beträgt einen Monat. Sie beginnt mit Ablauf des Tages, an dem Ihnen dieser Bescheid bekannt gegeben worden ist.
+
+~ Finanzamt Musterhausen · info@finanzamt-musterhausen.example · Bankverbindung: DE90 0099 0009 0001 0002 00

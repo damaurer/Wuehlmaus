@@ -1,0 +1,57 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+}
+
+label {
+  font-weight: 500;
+}
+
+.zeile {
+  display: flex;
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--rundung);
+}
+
+.zeile:focus-within {
+  outline: 2px solid var(--farbe-haupt-hell);
+  outline-offset: 2px;
+}
+
+input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--bedienhoehe);
+  padding: 0 12px;
+  color: inherit;
+  background: var(--farbe-grund);
+  border: 0;
+  border-radius: var(--rundung);
+  font: inherit;
+}
+
+input:focus-visible {
+  outline: none;
+}
+
+button {
+  min-height: var(--bedienhoehe);
+  padding: 0 12px;
+  color: var(--farbe-haupt);
+  background: none;
+  border: 0;
+  border-radius: var(--rundung);
+  font: inherit;
+  cursor: pointer;
+}
+
+button:focus-visible {
+  outline-offset: -4px;
+}
+
+p {
+  color: var(--farbe-nebentext);
+  font-size: 0.875rem;
+}

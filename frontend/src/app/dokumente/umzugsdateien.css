@@ -1,0 +1,87 @@
+:host {
+  display: block;
+  width: 100%;
+  container-type: inline-size;
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 0;
+  border-top: 1px solid var(--farbe-linie);
+  overflow-wrap: anywhere;
+}
+
+.kopf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 16px;
+}
+
+label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--bedienhoehe);
+}
+
+input {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--farbe-haupt);
+}
+
+/* Alt und neu nebeneinander, am Handy untereinander. */
+dl {
+  display: grid;
+  gap: 6px 20px;
+  margin: 0;
+}
+
+@container (min-width: 36rem) {
+  dl {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.ausgenommen {
+  color: var(--farbe-nebentext);
+}
+
+.ausgenommen div:last-child dd {
+  text-decoration: line-through;
+}
+
+dt {
+  color: var(--farbe-nebentext);
+  font-size: 0.875rem;
+}
+
+dd {
+  margin: 0;
+}
+
+.grund {
+  padding: 8px 12px;
+  color: var(--farbe-warnung);
+  background: var(--farbe-warnung-flaeche);
+  border-radius: var(--rundung);
+}
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+}

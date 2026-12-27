@@ -1,0 +1,135 @@
+@let wert = kauf();
+<h3>
+  <bdi>{{ wert.name }}</bdi>
+</h3>
+<p class="neben">{{ gekauft(wert) }}</p>
+@if (mitBeleg()) {
+  <p>
+    {{ t('kauf.beleg') }}
+    <a [routerLink]="['/dokumente', wert.beleg.nummer]"
+      ><bdi>{{ wert.beleg.titel }}</bdi></a
+    >
+  </p>
+}
+@if (wert.weitere.length) {
+  <p class="neben">{{ t('kauf.weitere', { namen: wert.weitere.join(', ') }) }}</p>
+}
+
+<h4>{{ t('kauf.garantie') }}</h4>
+@if (wert.garantie.eingetragenBis; as bis) {
+  <p class="wichtig">{{ eingetragen(bis, wert.garantie.eingetragenAbgelaufen) }}</p>
+} @else if (!wert.garantie.funde.length) {
+  <p class="wichtig">{{ t('kauf.garantie.unbekannt') }}</p>
+}
+@if (wert.garantie.funde.length > 1) {
+  <p class="hinweis">{{ t('kauf.garantie.mehrere') }}</p>
+}
+@for (fund of wert.garantie.funde; track $index) {
+  <div class="fund">
+    <p class="wichtig">{{ garantie(fund) }}</p>
+    <blockquote>„{{ fund.wortlaut }}“</blockquote>
+    <a [routerLink]="['/dokumente', fund.nummer]" [queryParams]="{ seite: fund.seite }">{{
+      t('kauf.garantie.stelle', { titel: fund.titel, seite: '' + fund.seite })
+    }}</a>
+    @if (fund.beginn === 'UNGENANNT' && fund.bis) {
+      <p class="neben">{{ t('kauf.garantie.ungenannt') }}</p>
+    } @else if (fund.beginn === 'ANDERER' && fund.bis) {
+      <p class="neben">{{ t('kauf.garantie.anderer') }}</p>
+    }
+    @if (fund.vomBild) {
+      <p class="hinweis">{{ t('kauf.garantie.vomBild') }}</p>
+    }
+  </div>
+}
+
+<h4>{{ t('kauf.unterlagen') }}</h4>
+@if (wert.unterlagen.length) {
+  <ul>
+    @for (unterlage of wert.unterlagen; track unterlage.dokument.nummer) {
+      <li>
+        <span>
+          {{ t(unterlagen[unterlage.art]) }}:
+          <a [routerLink]="['/dokumente', unterlage.dokument.nummer]"
+            ><bdi>{{ unterlage.dokument.titel }}</bdi></a
+          >
+        </span>
+        <button
+          type="button"
+          app-knopf
+          [attr.aria-label]="t('kauf.gehoertNichtDazu.zu', { titel: unterlage.dokument.titel })"
+          (click)="setze(unterlage, false)"
+        >
+          {{ t('kauf.gehoertNichtDazu') }}
+        </button>
+      </li>
+    }
+  </ul>
+} @else {
+  <p>{{ t('kauf.unterlagen.keine') }}</p>
+}
+@for (unterlage of wert.vorschlaege; track unterlage.dokument.nummer) {
+  <div class="hinweis vorschlag">
+    <p>
+      {{ t('kauf.vorschlag') }}
+      <a [routerLink]="['/dokumente', unterlage.dokument.nummer]"
+        ><bdi>{{ unterlage.dokument.titel }}</bdi></a
+      >
+    </p>
+    <div class="knoepfe">
+      <button
+        type="button"
+        app-knopf
+        [attr.aria-label]="t('kauf.gehoertDazu.zu', { titel: unterlage.dokument.titel })"
+        (click)="setze(unterlage, true)"
+      >
+        {{ t('kauf.gehoertDazu') }}
+      </button>
+      <button
+        type="button"
+        app-knopf
+        [attr.aria-label]="t('kauf.gehoertNichtDazu.zu', { titel: unterlage.dokument.titel })"
+        (click)="setze(unterlage, false)"
+      >
+        {{ t('kauf.gehoertNichtDazu') }}
+      </button>
+    </div>
+  </div>
+}
+
+@if (fehler(); as grund) {
+  <p role="alert" class="hinweis">{{ t(grund) }}</p>
+}
+<div class="knoepfe">
+  @if (wert.reklamierbar) {
+    <a
+      app-knopf
+      [routerLink]="['/dokumente', wert.beleg.nummer, 'schreiben', 'reklamation']"
+      [attr.aria-label]="t('kauf.reklamation.zu', { name: wert.name })"
+      >{{ t('kauf.reklamation') }}</a
+    >
+  }
+  <button
+    type="button"
+    app-knopf
+    [attr.aria-label]="t('kauf.aendern.zu', { name: wert.name })"
+    [attr.aria-expanded]="offen()"
+    (click)="offen.set(!offen())"
+  >
+    {{ t('kauf.aendern') }}
+  </button>
+  <button
+    type="button"
+    app-knopf
+    [attr.aria-label]="t('kauf.keinKauf.zu', { name: wert.name })"
+    (click)="keinKauf()"
+  >
+    {{ t('kauf.keinKauf') }}
+  </button>
+</div>
+@if (offen()) {
+  <app-kaufformular
+    [nummer]="wert.beleg.nummer"
+    [angaben]="wert.angaben"
+    (gespeichert)="gespeichert()"
+  />
+}

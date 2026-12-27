@@ -1,0 +1,30 @@
+Art: Brief
+Absender: Buschfunk Telekommunikation GmbH
+Datum: 2025-01-14
+Ordner: Mira/Telefon/2025
+Wiedergabe: scan-schlecht
+Schrift: sans
+Fakt Vertragsnummer: BF-M-118020
+Fakt Vertragsende: 28.02.2025
+---
+# Buschfunk Telekommunikation GmbH
+~ Antennenweg 77, 00440 Senderstadt · Telefon 0221 4710 900 · www.buschfunk.example
+
+Frau
+Mira Beispiel
+Ahornweg 7
+00815 Musterhausen
+
+>> Vertragsnummer: BF-M-118020
+>> Senderstadt, 14. Januar 2025
+
+# Bestätigung Ihrer Kündigung
+
+Sehr geehrte Frau Beispiel,
+
+wir bestätigen die Kündigung Ihres Mobilfunkvertrags zum 28.02.2025. Offene Beträge gibt es nicht. Ihre Rufnummer können Sie bis zum 31.03.2025 mitnehmen.
+
+Schade, dass Sie gehen!
+Ihr Buschfunk-Team
+
+~ Buschfunk Telekommunikation GmbH · info@buschfunk.example · Bankverbindung: DE67 0099 0004 0065 6565 00

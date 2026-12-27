@@ -1,0 +1,11 @@
+:host:empty {
+  display: none;
+}
+
+p {
+  font-weight: inherit;
+}
+
+.zeile span + span::before {
+  content: ' · ';
+}

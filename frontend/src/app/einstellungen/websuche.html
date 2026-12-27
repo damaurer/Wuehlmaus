@@ -1,0 +1,111 @@
+<h2>{{ t('websuche.titel') }}</h2>
+<p class="neben">{{ t('websuche.erklaerung') }}</p>
+<p role="status" [class.hinweis]="meldung()">{{ t(meldung()) }}</p>
+@if (stand.error()) {
+  <p>{{ t('websuche.nichtGeladen') }}</p>
+}
+@if (stand.hasValue()) {
+  @if (aktuell(); as aktuell) {
+    <div>
+      @if (aktuell.anbieter === 'BRAVE') {
+        <p class="name">{{ t('websuche.brave') }}</p>
+        <p class="neben">{{ t('websuche.braveStand') }}</p>
+      } @else {
+        <p class="name">{{ t('websuche.searxng') }}</p>
+        <p class="neben adresse">{{ aktuell.adresse }}</p>
+      }
+    </div>
+    <p class="neben">
+      {{
+        aktuell.verlaesslichkeit.suchen
+          ? t('websuche.verlaesslichkeit', aktuell.verlaesslichkeit)
+          : t('websuche.nochKeine')
+      }}
+    </p>
+  } @else {
+    <p>{{ t('websuche.aus') }}</p>
+  }
+
+  <div class="knoepfe">
+    @if (aktuell()) {
+      <button type="button" app-knopf [attr.aria-busy]="probiert()" (click)="probiere()">
+        {{ t('websuche.probieren') }}
+      </button>
+    }
+    <button type="button" app-knopf [attr.aria-expanded]="offen()" (click)="oeffne()">
+      {{ t(aktuell() ? 'websuche.aendern' : 'websuche.einrichten') }}
+    </button>
+    @if (aktuell()) {
+      <button
+        type="button"
+        app-knopf
+        [attr.aria-expanded]="ausschalten()"
+        (click)="ausschalten.set(!ausschalten())"
+      >
+        {{ t('websuche.entfernen') }}
+      </button>
+    }
+  </div>
+  @if (ausschalten()) {
+    <p>{{ t('websuche.entfernenFolge') }}</p>
+    <button type="button" app-knopf (click)="schalteAus()">{{ t('websuche.entfernenJa') }}</button>
+  }
+  @if (offen()) {
+    <form [app-formular]="speichere" (input)="eingabeGeaendert($event)">
+      <fieldset class="wahl">
+        <legend>{{ t('websuche.anbieter') }}</legend>
+        <label>
+          <input
+            type="radio"
+            name="anbieter"
+            value="SEARXNG"
+            [checked]="anbieter() === 'SEARXNG'"
+            (change)="waehle('SEARXNG')"
+          />
+          {{ t('websuche.searxng') }}
+        </label>
+        <label>
+          <input
+            type="radio"
+            name="anbieter"
+            value="BRAVE"
+            [checked]="anbieter() === 'BRAVE'"
+            (change)="waehle('BRAVE')"
+          />
+          {{ t('websuche.brave') }}
+        </label>
+      </fieldset>
+      @if (anbieter() === 'SEARXNG') {
+        <p class="neben">{{ t('websuche.searxngHilfe') }}</p>
+        <app-eingabe
+          [titel]="t('websuche.adresse')"
+          feld="adresse"
+          [wert]="aktuell()?.adresse ?? eigene"
+          [technisch]="true"
+          [hoechstens]="500"
+          [hilfe]="t('websuche.adresseHilfe', { beispiel: eigene })"
+        />
+      } @else {
+        <p class="neben">{{ t('websuche.braveHilfe') }}</p>
+        <app-eingabe
+          [titel]="t('websuche.schluessel')"
+          feld="schluessel"
+          [passwort]="true"
+          [pflicht]="!aktuell()?.schluesselHinterlegt"
+          [hoechstens]="1000"
+          [hilfe]="aktuell()?.schluesselHinterlegt ? t('websuche.schluesselHilfe') : ''"
+        />
+      }
+      @if (ausserhalb()) {
+        <fieldset>
+          <legend>{{ t('llm.ausserhalb') }}</legend>
+          <label>
+            <input type="checkbox" name="bestaetigt" value="ja" />
+            {{ t('websuche.einverstanden') }}
+          </label>
+        </fieldset>
+      }
+      <button type="submit" app-knopf>{{ t('allgemein.speichern') }}</button>
+    </form>
+  }
+}

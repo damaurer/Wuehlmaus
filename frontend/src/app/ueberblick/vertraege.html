@@ -1,0 +1,117 @@
+<app-seite [titel]="t('vertrag.titel')">
+  <a aktionen app-knopf routerLink="/ueberblick/vertraege/neu">{{ t('vertrag.neu') }}</a>
+  <p>{{ t('vertrag.erklaerung') }}</p>
+  <app-personenwahl fuerMich="danach" [wer]="wer()" (gewaehlt)="waehlePerson($event)" />
+  <div role="alert">
+    @if (liste.error(); as fehler) {
+      <p class="hinweis">{{ t(fehlertext(fehler)) }}</p>
+    }
+  </div>
+
+  @if (liste.hasValue()) {
+    @let summen = liste.value().summen;
+    @if (summen.haushalt || summen.ohneKosten) {
+      <section class="summen">
+        <h2>{{ t('vertrag.summe') }}</h2>
+        <dl>
+          @for (summe of summen.personen; track summe.person) {
+            <div>
+              <dt>
+                <bdi>{{ summe.person ?? t('vertrag.summe.gemeinsam') }}</bdi>
+              </dt>
+              <dd>{{ texte.euro(summe.imMonat) }}</dd>
+            </div>
+          }
+          <div class="haushalt">
+            <dt>{{ t('vertrag.summe.haushalt') }}</dt>
+            <dd>{{ texte.euro(summen.haushalt) }}</dd>
+          </div>
+        </dl>
+        @if (summen.ohneKosten) {
+          <p class="hinweis">
+            {{ t('vertrag.summe.ohneKosten', { anzahl: summen.ohneKosten }) }}
+          </p>
+        }
+        <p class="neben">{{ t('vertrag.summe.erklaerung') }}</p>
+      </section>
+    }
+  }
+
+  <p role="status">
+    @if (liste.hasValue()) {
+      {{
+        liste.value().laufend.length
+          ? t('vertrag.anzahl', { anzahl: liste.value().laufend.length })
+          : t('vertrag.leer')
+      }}
+    } @else if (liste.isLoading()) {
+      {{ t('suche.wirdGeladen') }}
+    }
+  </p>
+  @if (liste.hasValue()) {
+    @if (liste.value().laufend.length) {
+      <ng-container
+        [ngTemplateOutlet]="eintraege"
+        [ngTemplateOutletContext]="{ $implicit: liste.value().laufend }"
+      />
+    } @else {
+      <p class="neben">{{ t('vertrag.woher') }}</p>
+      @if (wer() !== alle) {
+        <button type="button" app-knopf (click)="waehlePerson(alle)">
+          {{ t('vertrag.alleZeigen') }}
+        </button>
+      }
+    }
+    @if (liste.value().beendet.length; as anzahl) {
+      <button
+        type="button"
+        app-knopf
+        [attr.aria-expanded]="beendeteOffen()"
+        (click)="beendeteOffen.set(!beendeteOffen())"
+      >
+        {{
+          beendeteOffen() ? t('vertrag.beendeteVerbergen') : t('vertrag.beendeteZeigen', { anzahl })
+        }}
+      </button>
+      @if (beendeteOffen()) {
+        <ng-container
+          [ngTemplateOutlet]="eintraege"
+          [ngTemplateOutletContext]="{ $implicit: liste.value().beendet }"
+        />
+      }
+    }
+  }
+</app-seite>
+
+<ng-template #eintraege let-vertraege>
+  <ul>
+    @for (vertrag of vertraege; track vertrag.dokument.nummer) {
+      @let angaben = zeile(vertrag);
+      <li>
+        <a [routerLink]="['/ueberblick/vertraege', vertrag.dokument.nummer]">
+          <span class="text">
+            <strong
+              ><bdi>{{ vertrag.name }}</bdi></strong
+            >
+            <span class="neben">{{ angaben.wem }}</span>
+            <span>
+              {{ angaben.wichtig }}
+              @if (angaben.tage !== undefined) {
+                <span class="neben">· {{ t('frist.in', { tage: angaben.tage }) }}</span>
+              }
+            </span>
+            @if (angaben.dann) {
+              <span class="neben">{{ angaben.dann }}</span>
+            }
+            @if (angaben.fehlt) {
+              <span class="fehlt">{{ angaben.fehlt }}</span>
+            }
+          </span>
+          @if (angaben.kosten) {
+            <strong class="kosten">{{ angaben.kosten }}</strong>
+          }
+        </a>
+      </li>
+    }
+  </ul>
+</ng-template>

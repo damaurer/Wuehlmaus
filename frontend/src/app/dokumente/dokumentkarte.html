@@ -1,0 +1,81 @@
+<article>
+  <app-vorschaubild [nummer]="dokument().nummer" [notiz]="istNotiz()" />
+  <div class="text">
+    <h3>
+      <bdi>{{ dokument().titel }}</bdi>
+    </h3>
+    @if (istNotiz()) {
+      <p class="notiz">
+        <span>{{ t('notiz.notiz') }}</span>
+        <bdi>{{ dokument().notiz }}</bdi>
+      </p>
+    }
+    <dl>
+      @if (dokument().absender; as absender) {
+        <div>
+          <dt>{{ t('dokument.absender') }}</dt>
+          <dd>
+            <bdi>{{ absender }}</bdi>
+          </dd>
+        </div>
+      }
+      @if (dokument().datum; as datum) {
+        <div>
+          <dt>{{ t('dokument.datum') }}</dt>
+          <dd>{{ kalendertag(datum) }}</dd>
+        </div>
+      } @else {
+        <div>
+          <dt>{{ t(istNotiz() ? 'notiz.geschrieben' : 'dokument.aufgenommen') }}</dt>
+          <dd>{{ tag(dokument().erstelltAm) }}</dd>
+        </div>
+      }
+      <div>
+        <dt>{{ t('dokument.besitzer') }}</dt>
+        <dd>{{ besitzer() }}</dd>
+      </div>
+      @if (!istNotiz()) {
+        <div>
+          <dt>{{ t('dokument.datei') }}</dt>
+          @if (datei(); as datei) {
+            <dd>
+              <bdi dir="ltr">
+                @if (datei.ordner; as ordner) {
+                  <a routerLink="/dokumente" [queryParams]="{ ordner, wer: 'alle' }">{{
+                    ordner
+                  }}</a>
+                  /
+                }
+                {{ datei.name }}
+              </bdi>
+            </dd>
+          } @else {
+            <dd>{{ t('dokument.liegtNichtMehrAmPlatz') }}</dd>
+          }
+        </div>
+        <div>
+          <dt>{{ t('dokument.originalAufPapier') }}</dt>
+          <dd>{{ t(beschreibe(dokument().original)) }}</dd>
+        </div>
+      }
+    </dl>
+    <div class="knoepfe">
+      <a
+        app-knopf
+        [routerLink]="['/dokumente', dokument().nummer]"
+        [queryParams]="{ frage: frage() || null, seite: seite() }"
+        [attr.aria-label]="oeffnen().vorgelesen"
+        >{{ oeffnen().text }}</a
+      >
+      @if (datei()) {
+        <a
+          app-knopf
+          download
+          [href]="'/api/dokumente/' + dokument().nummer + '/datei?ngsw-bypass'"
+          [attr.aria-label]="t('dokument.herunterladenVon', { titel: dokument().titel })"
+          >{{ t('dokument.herunterladen') }}</a
+        >
+      }
+    </div>
+  </div>
+</article>

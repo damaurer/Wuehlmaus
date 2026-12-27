@@ -1,0 +1,35 @@
+Art: Vertrag
+Absender: Dachsbau Versicherung AG
+Datum: 2022-02-08
+Ordner: Gemeinsam/Versicherung/2022
+Wiedergabe: text
+Schrift: serif
+Fakt Vertragsnummer: PH-5510-3321
+Fakt Jahresbeitrag: 62,90 EUR
+---
+# Dachsbau Versicherung AG
+~ Hafenallee 90, 00201 Beispielhafen · Telefon 040 66969 500 · www.dachsbau-versicherung.example
+
+Jonas und Mira Beispiel
+Ahornweg 7
+00815 Musterhausen
+
+>> Vertragsnummer: PH-5510-3321
+>> Beispielhafen, 8. Februar 2022
+
+# Ihre Privathaftpflichtversicherung
+
+Sehr geehrte Frau Beispiel, sehr geehrter Herr Beispiel,
+
+vielen Dank für Ihren Antrag. Seit dem 01.02.2022 sind Sie und Ihre Familie bei uns versichert.
+
+| Versicherungssumme je Schaden | 20.000.000,00 EUR
+| Selbstbeteiligung | keine
+| Jahresbeitrag | 62,90 EUR
+
+Mietsachschäden und der Verlust fremder Schlüssel sind mitversichert.
+
+Mit freundlichen Grüßen
+Dachsbau Versicherung AG
+
+~ Dachsbau Versicherung AG · info@dachsbau-versicherung.example · Bankverbindung: DE30 0099 0004 0077 0011 22

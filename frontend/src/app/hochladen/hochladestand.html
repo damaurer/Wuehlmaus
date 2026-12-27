@@ -1,0 +1,87 @@
+@let phase = hochladen.phase();
+<div
+  class="kasten"
+  role="group"
+  tabindex="-1"
+  #meldung
+  [attr.aria-label]="t('hochladen.titel')"
+  [class.leer]="phase === 'ruht'"
+>
+  @if (phase === 'uebertraegt' && !hochladen.abgebrochen()) {
+    <p>
+      {{ t('hochladen.uebertraegt', { fertig: hochladen.erledigt(), gesamt: hochladen.gesamt() }) }}
+    </p>
+    <progress
+      [attr.aria-label]="t('hochladen.fortschritt')"
+      [max]="hochladen.bytes() || 1"
+      [value]="hochladen.bytesDa()"
+    ></progress>
+    @if (!hochladen.unterbrochen()) {
+      <p class="neben">{{ t('hochladen.offenLassen') }}</p>
+    }
+  }
+  <!-- Nur das hier liest ein Vorleseprogramm von selbst vor, nicht jede einzelne Datei. -->
+  <div role="status">
+    @if (hochladen.unterbrochen()) {
+      <p class="hinweis">{{ t('hochladen.unterbrochen') }}</p>
+    }
+    @if (hochladen.abgebrochen()) {
+      <p>{{ t('hochladen.abgebrochen') }}</p>
+    }
+    @if (phase === 'liest') {
+      <p>{{ t('hochladen.liest') }}</p>
+    } @else if (phase === 'verarbeitet') {
+      <p>{{ t('hochladen.verarbeitet') }}</p>
+    } @else if (phase === 'fertig') {
+      @let stand = hochladen.stand();
+      @if (stand?.neu) {
+        <p>
+          <strong>{{ t('hochladen.neu', { anzahl: stand!.neu }) }}</strong>
+          {{ t('hochladen.wieWeiter') }}
+        </p>
+      }
+      @if (stand?.schonDa) {
+        <p>{{ t('hochladen.schonDa', { anzahl: stand!.schonDa }) }}</p>
+      }
+      @if (stand?.hilfsdateien) {
+        <p>{{ t('hochladen.hilfsdateien', { anzahl: stand!.hilfsdateien }) }}</p>
+      }
+      @if (!hochladen.gesamt() && !hochladen.anzahlProbleme()) {
+        <p>{{ t('hochladen.nichtsDarin') }}</p>
+      }
+      @if (hochladen.anzahlProbleme(); as anzahl) {
+        <p class="hinweis">{{ t('hochladen.probleme', { anzahl }) }}</p>
+      }
+    }
+  </div>
+  @if (phase === 'uebertraegt' && !hochladen.abgebrochen()) {
+    <div class="knoepfe">
+      <button type="button" app-knopf (click)="brichAb()">{{ t('hochladen.abbrechen') }}</button>
+    </div>
+  } @else if (phase === 'fertig') {
+    <div class="knoepfe">
+      @if (hochladen.stand()?.neu) {
+        <a app-knopf routerLink="/dokumente/einlesen">{{ t('hochladen.zumStand') }}</a>
+      }
+      <button type="button" app-knopf (click)="schliesse()">{{ t('hochladen.schliessen') }}</button>
+    </div>
+  }
+  @if (phase === 'fertig' && hochladen.anzahlProbleme()) {
+    <details open>
+      <summary>{{ t('hochladen.gruende') }}</summary>
+      @for (problem of probleme(); track problem.grund) {
+        <p>{{ problem.grund }}</p>
+        <ul>
+          @for (name of problem.namen; track $index) {
+            <li>
+              <bdi>{{ name }}</bdi>
+            </li>
+          }
+        </ul>
+      }
+      @if (weitere() > 0) {
+        <p>{{ t('hochladen.weitereProbleme', { anzahl: weitere() }) }}</p>
+      }
+    </details>
+  }
+</div>

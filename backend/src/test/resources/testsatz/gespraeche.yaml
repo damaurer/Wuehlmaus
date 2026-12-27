@@ -1,0 +1,107 @@
+# Gespräche, in denen es darauf ankommt, wessen Dokument gemeint ist.
+#
+# von        wer fragt
+# fragen     nacheinander im selben Gespräch
+#   gesucht    womit die App sucht, wenn es von der Frage abweicht
+#   bei        in wessen Dokumenten sie sucht, „alle“ für alle; gemeinsame sind immer dabei
+#   antwort    wie in fragen.yaml
+#   dokumente  wie in fragen.yaml
+
+- von: Jonas
+  fragen:
+    - frage: "Wie lautet Miras Steuernummer?"
+      bei: [Mira]
+      antwort: ["198/215/40732"]
+      dokumente: [steuerbescheid-2021-mira, steuerbescheid-2022-mira, steuerbescheid-2023-mira, steuerbescheid-2024-mira]
+    - frage: "Und meine?"
+      gesucht: "Wie lautet Steuernummer?"
+      bei: [Jonas]
+      antwort: ["198/215/08154"]
+      dokumente: [steuerbescheid-2021-jonas, steuerbescheid-2022-jonas, steuerbescheid-2023-jonas, steuerbescheid-2024-jonas]
+
+- von: Mira
+  fragen:
+    - frage: "Wie viel Geld habe ich mit dem Steuerbescheid für 2022 zurückbekommen?"
+      bei: [Mira]
+      antwort: ["264,00 EUR"]
+      dokumente: [steuerbescheid-2022-mira]
+    - frage: "Und vom Jahr davor?"
+      gesucht: "Wie viel Geld habe ich mit dem Steuerbescheid für 2021 zurückbekommen?"
+      bei: [Mira]
+      antwort: ["118,00 EUR"]
+      dokumente: [steuerbescheid-2021-mira]
+    - frage: "und jonas?"
+      gesucht: "Wie viel Geld habe ich mit dem Steuerbescheid für 2021 zurückbekommen? Jonas"
+      bei: [Jonas]
+      antwort: ["312,00 EUR"]
+      dokumente: [steuerbescheid-2021-jonas]
+
+- von: Jonas
+  fragen:
+    - frage: "Welche IBAN hat Miras Girokonto?"
+      bei: [Mira]
+      antwort: ["DE39 0099 0001 4711 0056 78"]
+      dokumente: [girokonto-mira]
+
+- von: Mira
+  fragen:
+    - frage: "Welche IBAN hat Jonas' Girokonto?"
+      bei: [Jonas]
+      antwort: ["DE38 0099 0001 4711 0012 34"]
+      dokumente: [girokonto-jonas]
+
+- von: Mira
+  fragen:
+    - frage: "Wie viele Urlaubstage hat Jonas im Jahr?"
+      bei: [Jonas]
+      antwort: ["30"]
+      dokumente: [arbeitsvertrag-jonas]
+    - frage: "Und wie viele habe ich selbst, laut meinem Arbeitsvertrag?"
+      bei: [Mira]
+      antwort: ["28"]
+      dokumente: [arbeitsvertrag-mira]
+
+- von: Jonas
+  fragen:
+    - frage: "Wie viel Gehalt wurde Mira im August 2025 ausgezahlt?"
+      bei: [Mira]
+      antwort: ["1.848,69 EUR"]
+      dokumente: [lohnabrechnung-2025-08-mira]
+
+- von: Jonas
+  fragen:
+    - frage: "Wie hoch ist mein Beitrag für die Zahnzusatzversicherung?"
+      bei: [Jonas]
+      antwort: []
+      dokumente: []
+    - frage: "Suche bei allen"
+      gesucht: "Wie hoch ist mein Beitrag für die Zahnzusatzversicherung?"
+      bei: alle
+      antwort: ["21,35 EUR"]
+      dokumente: [zahnzusatz-mira]
+
+- von: Mira
+  fragen:
+    - frage: "Wie lautet die Rentenversicherungsnummer von Jonas?"
+      bei: [Jonas]
+      antwort: ["00 140386 B 013"]
+      dokumente: [renteninformation-jonas]
+
+- von: Mira
+  fragen:
+    - frage: "Was kosten Jonas' und mein Mobilfunkvertrag im Monat?"
+      bei: [Jonas, Mira]
+      antwort: ["14,99 EUR", "19,99 EUR"]
+      dokumente: [mobilfunk-jonas, mobilfunk-mira]
+
+- von: Jonas
+  fragen:
+    - frage: "Wie viele Kilowattstunden Strom haben wir 2024 verbraucht?"
+      bei: [Jonas]
+      antwort: ["3.214 kWh"]
+      dokumente: [stromabrechnung-2024]
+    - frage: "Und 2023?"
+      gesucht: "Wie viele Kilowattstunden Strom haben wir 2023 verbraucht?"
+      bei: [Jonas]
+      antwort: ["3.105 kWh"]
+      dokumente: [stromabrechnung-2023]

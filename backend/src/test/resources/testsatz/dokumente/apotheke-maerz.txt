@@ -1,0 +1,27 @@
+Art: Quittung
+Absender: Maulwurf-Apotheke
+Datum: 2025-03-17
+Ordner: Mira/Gesundheit/2025
+Wiedergabe: foto
+Schrift: mono
+Papier: Bon
+Fakt Summe: 22,44
+---
+^ Maulwurf-Apotheke
+^ Marktgasse 9
+^ 00815 Musterhausen
+^ Tel. 030 23125 520
+
+| 17.03.2025 | 17:42 Uhr
+
+| Ibuprofen 400 20 St | 5,95
+| Zuzahlung Rezept | 10,00
+| Nasenspray Meer | 6,49
+
+| SUMME EUR | 22,44
+| Bar | 22,44
+
+Beratung: Hr. Grün
+Rezept Mira Beispiel
+
+^ Vielen Dank für Ihren Einkauf!

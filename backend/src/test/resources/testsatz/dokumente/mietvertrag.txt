@@ -1,0 +1,53 @@
+Art: Vertrag
+Absender: Hausverwaltung Lindenhof KG
+Datum: 2021-03-12
+Ordner: Gemeinsam/Wohnen/2021
+Wiedergabe: text
+Schrift: serif
+Fakt Vertragsnummer: LH-0412-07
+Fakt Gesamtmiete im Monat: 1.100,00 EUR
+Fakt Kaution: 2.670,00 EUR
+---
+# Mietvertrag über Wohnraum
+
+zwischen der Hausverwaltung Lindenhof KG, Lindenallee 44, 00816 Musterhausen, als Vermieterin und Jonas Beispiel und Mira Beispiel als Mietern
+
+Vertragsnummer: LH-0412-07
+
+## § 1 Mietsache
+
+Vermietet wird die Wohnung Ahornweg 7, 00815 Musterhausen, 2. Obergeschoss links, mit 84 m² Wohnfläche. Zur Wohnung gehört der Kellerraum Nr. 7.
+
+## § 2 Mietzeit
+
+Das Mietverhältnis beginnt am 01.05.2021 und läuft auf unbestimmte Zeit.
+
+## § 3 Miete
+
+| Grundmiete im Monat | 890,00 EUR
+| Vorauszahlung Betriebskosten | 210,00 EUR
+| Gesamtmiete im Monat | 1.100,00 EUR
+
+Die Miete ist bis zum dritten Werktag jedes Monats auf das Konto DE11 0099 0002 0088 1122 33 zu zahlen.
+=====
+~ Mietvertrag LH-0412-07 · Seite 2
+
+## § 4 Kaution
+
+Die Mieter leisten eine Kaution von 2.670,00 EUR. Sie kann in drei gleichen Raten gezahlt werden.
+
+## § 5 Tierhaltung
+
+Kleintiere sind erlaubt. Für Hunde und Katzen ist die Zustimmung der Vermieterin nötig.
+
+## § 6 Kündigung
+
+Für die Mieter beträgt die Kündigungsfrist drei Monate zum Monatsende. Die Kündigung muss schriftlich erfolgen.
+
+## § 7 Schlüssel
+
+Übergeben wurden vier Haustürschlüssel, vier Wohnungsschlüssel und zwei Kellerschlüssel.
+
+Musterhausen, 12. März 2021
+
+| Vermieterin: gez. L. Lindenhof | Mieter: gez. J. Beispiel, M. Beispiel

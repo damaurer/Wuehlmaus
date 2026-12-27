@@ -1,37 +1,66 @@
+---
+stand: teilweise
+---
+
 # Quellen
 
-Unter „Quellen“ legst du fest, woher neue Dokumente kommen. Zu jeder Quelle siehst du den letzten Eingang und mögliche Fehler, und jede lässt sich einzeln abschalten.
+Unter „Quellen“ legst du fest, woher neue Dokumente kommen. Bei jeder Quelle steht, wann Wühlmaus zuletzt nachgesehen hat und ob es ein Problem gibt. Jede lässt sich einzeln abschalten.
 
-## Überwachte Ordner
+Überwachte Ordner richtet der Verwalter ein. Postfächer verbindet jede Person selbst.
 
-Wühlmaus liest jede neue Datei in einem überwachten Ordner ein. Das ist der einfachste Weg für Scanner, Downloads und alles, was Dateien ablegen kann. Du kannst beliebig viele Ordner angeben.
+## Scanner anschließen
 
-## E-Mail-Postfächer
+1. Tippe unter „Quellen“ auf „Quelle hinzufügen“ und wähle „Neuer Ordner im Eingang“. Nenne ihn zum Beispiel „Scanner von Alex“.
+2. Lege fest, wem gehört, was dort ankommt: einer Person, allen gemeinsam, oder nach Inhalt entscheiden. Am sichersten ist ein Ordner je Person. Dann sieht nur sie die Dokumente, bis sie eingeordnet sind.
+3. Gib den Ordner im Heimnetz frei. Er liegt in der [Dateiablage](/einstellungen/speicherort) unter `Eingang`, dafür muss sie ein eigener Ordner sein und kein Docker-Volume. Der Scanner braucht Schreibrecht.
+4. Trage die Freigabe am Scanner als Ziel ein.
 
-Jede Person verbindet ihre eigenen Postfächer, so viele sie möchte. Wühlmaus liest neue Nachrichten und beim ersten Verbinden auch alle alten. Im Postfach wird nichts gelöscht oder verschoben.
+Wühlmaus holt jede neue Datei nach etwa einer halben Minute ab und legt sie ins Archiv.
 
-Der Anbieter bestimmt die Anmeldung:
+## Vorhandene Ordner überwachen
 
-- **App-Passwort:** Du erzeugst es beim Anbieter und trägst es mit Adresse und Mailserver ein.
-- **Anmeldung beim Anbieter (OAuth):** Du meldest dich auf dessen Seite an.
+Für Fotosicherung, Downloads und alles, was an seinem Platz bleiben soll. Wühlmaus liest hier nur.
 
-Die Anleitungen für einzelne Anbieter folgen, wenn die Anbindung gebaut ist.
+1. Trage in der `.env` den Ordner ein, unter dem sie alle liegen: `WUEHLMAUS_QUELLEN=/mnt/nas/quellen`
+2. Führe `docker compose up --detach --wait` aus. Unter Linux muss die Kennung 10001 den Ordner lesen dürfen.
+3. Tippe auf „Quelle hinzufügen“, „Vorhandener Ordner“ und wähle den Unterordner.
 
-::: warning Eingelesene E-Mails sehen nach jetzigem Stand alle
-Ohne Beschränkung sind Dokumente aus deinem Postfach für alle Konten sichtbar. Schränke vorher ein, was privat bleiben soll. [Personen und Zugriff](/einstellungen/personen)
-:::
+Diese Dateien gehören nicht zur [Sicherung](/start/aktualisieren-sichern).
 
-Das Einlesen alter Nachrichten kann bei großen Postfächern Tage bis Wochen dauern. Es läuft im Hintergrund und lässt sich anhalten. Spam, Papierkorb und Werbung bleiben draußen.
+## Postfächer
 
-## Cloud-Speicher
+Wühlmaus liest Rechnungen und andere Belege aus deinen Postfächern. Dort bleibt alles, wie es ist, auch ungelesene Nachrichten bleiben ungelesen.
 
-Wühlmaus liest nur den Ordner, den du auswählst.
+1. Schalte beim Anbieter IMAP ein, falls es dafür einen Schalter gibt.
+2. Erzeuge dort ein App-Passwort, meist unter „Sicherheit“. Es gilt nur für Wühlmaus. Anbieter ohne App-Passwörter nehmen das normale.
+3. Tippe unter „Quellen“ auf „Postfach verbinden“ und trage Adresse und Passwort ein.
+4. Wähle, wer die Dokumente daraus sieht: „Nur ich“ oder „Alle Personen“.
+5. Tippe auf „Anmelden und verbinden“.
 
-| Speicher | Verbindung |
+| Anbieter | Was du brauchst |
 | --- | --- |
-| Google Drive, OneDrive, Dropbox | Anmeldung beim Anbieter |
-| WebDAV, etwa Nextcloud | Adresse und App-Passwort |
-| iCloud Drive, empfohlen | Abgeglichenen Ordner auf einem Mac oder Windows-PC überwachen |
-| iCloud Drive, experimentell | Direkte Anmeldung mit Apple-ID, alle 30 Tage neu |
+| GMX, WEB.DE, Gmail, Telekom, Freenet, iCloud, Yahoo, AOL, Posteo, mailbox.org | Adresse und Passwort |
+| Andere mit IMAP | zusätzlich den IMAP-Server |
+| Outlook und Hotmail | geht noch nicht, Microsoft nimmt keine Passwörter mehr an |
 
-Für iCloud Drive bietet Apple keine offizielle Schnittstelle. Der direkte Weg kann deshalb jederzeit ausfallen.
+Mit echten Konten dieser Anbieter ist die Anbindung noch nicht erprobt.
+
+**Was ins Archiv kommt:** lesbare Anhänge und Nachrichten, die selbst ein Beleg sind, etwa eine Bestellbestätigung mit Betrag. Spam, Papierkorb und Entwürfe liest Wühlmaus nicht.
+
+**Übersprungene E-Mails:** Werbung und Newsletter bleiben draußen. Bei jedem Postfach steht, wie viele es sind und warum. Mit „Doch einlesen“ holst du eine nach. Unter „Absender merken“ legst du fest, dass E-Mails einer Adresse immer eingelesen oder immer übersprungen werden.
+
+**Ältere E-Mails** holt Wühlmaus im Hintergrund nach, die neuesten zuerst. Bei großen Postfächern dauert das Tage. Mit „Ältere anhalten“ machst du eine Pause, Neues kommt weiter an.
+
+**Wer was sieht:** Dein Postfach siehst nur du, auch der Verwalter nicht. Bei „Alle Personen“ sehen die anderen zum Dokument auch Absender, Betreff und Datum, nie die ganze Nachricht.
+
+**Senden erlauben** ist ab Werk aus. Du brauchst es, um [E-Mails zu beantworten oder zu verschicken](/benutzung/emails).
+
+**Trennen** löscht das Passwort, die Dokumente bleiben. Für den ganzen Haushalt schaltet der Verwalter Postfächer mit `WUEHLMAUS_ABHOLER=0` in der `.env` ab.
+
+## Kontoumsätze
+
+Lade die Umsätze bei deiner Bank als CAMT oder CSV herunter und lege sie in einen überwachten Ordner, am besten je Person einen. Überschneidungen schaden nicht. Bei CSV fragt Wühlmaus einmal je Bank, welche Spalte was bedeutet. Was daraus entsteht, steht unter [Überblick im Alltag](/benutzung/alltag#kontobewegungen).
+
+## Geplant: Cloud-Speicher
+
+Google Drive, OneDrive, Dropbox und WebDAV, etwa Nextcloud, kann Wühlmaus noch nicht selbst abrufen. Bis dahin hilft ein Umweg: Gleiche den Ordner mit dem Programm des Anbieters auf das Gerät ab und überwache ihn als vorhandenen Ordner. Für iCloud Drive bleibt das voraussichtlich auch später der empfohlene Weg.

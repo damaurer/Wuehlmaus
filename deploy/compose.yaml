@@ -1,0 +1,410 @@
+# Nur das Frontend ist im Heimnetz erreichbar. Nach außen kommt nur der Ausgang, und er lässt nur Ziele
+# durch, die in den Einstellungen stehen. Backend, Datenbank und eingebaute Modelle haben keinen eigenen
+# Weg hinaus. Ausnahmen sind "modell-laden", das beim ersten Start die Modelle holt, und "websuche" und "wecker", falls
+# ihr sie einschaltet. Alle drei sehen weder Dokumente noch Datenbank.
+name: wuehlmaus
+
+x-absicherung: &absicherung
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+
+x-modelldatei: &modelldatei /opt/wuehlmaus/modelle/bge-m3-q8_0.gguf
+x-ersatzdatei: &ersatzdatei /opt/wuehlmaus/modelle/gemma-4-e2b-it-qat-q4_0.gguf
+
+services:
+  datenbank:
+    <<: *absicherung
+    image: wuehlmaus-datenbank
+    pull_policy: never # wird hier gebaut, nicht heruntergeladen
+    build: ./datenbank
+    user: postgres
+    # Ohne abgelehnte Befehle, sie enthalten Werte aus den Tabellen. Das Backend meldet sie ohne Werte.
+    command: ['postgres', '-c', 'log_min_messages=log']
+    environment:
+      POSTGRES_DB: wuehlmaus
+      POSTGRES_USER: wuehlmaus
+      POSTGRES_PASSWORD: ${DATENBANK_PASSWORT:?Bitte in deploy/.env setzen, Vorlage ist .env.example}
+    volumes:
+      - datenbank:/var/lib/postgresql
+    tmpfs:
+      - /tmp
+      - /var/run/postgresql:uid=999,gid=999
+    networks:
+      - intern
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U wuehlmaus -d wuehlmaus']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 60s
+
+  backend:
+    <<: *absicherung
+    image: wuehlmaus-backend
+    pull_policy: never # wird hier gebaut, nicht heruntergeladen
+    build: ../backend
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://datenbank:5432/wuehlmaus
+      SPRING_DATASOURCE_USERNAME: wuehlmaus
+      SPRING_DATASOURCE_PASSWORD: ${DATENBANK_PASSWORT:?Bitte in deploy/.env setzen, Vorlage ist .env.example}
+      # Leer, solange WUEHLMAUS_BESTAND fehlt. Dann hängt unten nur ein leeres Volume.
+      WUEHLMAUS_BESTAND_ORDNER: ${WUEHLMAUS_BESTAND:+/opt/wuehlmaus/bestand}
+      # Ebenso, solange das offene Archiv in der Ablage liegt
+      WUEHLMAUS_ARCHIV_ORDNER: ${WUEHLMAUS_ARCHIV:+/opt/wuehlmaus/archiv}
+      # Ebenso für die Ordner, die sich unter „Quellen“ einzeln überwachen lassen
+      WUEHLMAUS_QUELLEN_ORDNER: ${WUEHLMAUS_QUELLEN:+/opt/wuehlmaus/quellen}
+      # Nur zum Anzeigen: Die Einrichtung nennt damit Zeilen und Befehle, die zu diesem Gerät passen.
+      WUEHLMAUS_AUF_DEM_GERAET_ABLAGE: ${WUEHLMAUS_ABLAGE:-}
+      WUEHLMAUS_AUF_DEM_GERAET_ARCHIV: ${WUEHLMAUS_ARCHIV:-}
+      WUEHLMAUS_AUF_DEM_GERAET_BESTAND: ${WUEHLMAUS_BESTAND:-}
+      WUEHLMAUS_AUF_DEM_GERAET_SCHLUESSEL: ${WUEHLMAUS_SCHLUESSEL:-}
+      WUEHLMAUS_AUF_DEM_GERAET_SICHERUNG: ${WUEHLMAUS_SICHERUNG:-}
+      # Leer, solange WUEHLMAUS_SICHERUNG fehlt, wie beim Bestand
+      WUEHLMAUS_SICHERUNG_ORDNER: ${WUEHLMAUS_SICHERUNG:+/opt/wuehlmaus/sicherung}
+      WUEHLMAUS_ZUGRIFF_STAND: /opt/wuehlmaus/zugriff/stand
+      WUEHLMAUS_AUSGANG_PROXY: ausgang:1080
+      WUEHLMAUS_AUSGANG_ZIELE: /opt/wuehlmaus/ziele/ziele
+      WUEHLMAUS_EINGEBAUTES_MODELL_ADRESSE: http://modell:8080/v1
+      WUEHLMAUS_ERSATZMODELL_ADRESSE: http://ersatzmodell:8080/v1
+      WUEHLMAUS_ABHOLER_ADRESSE: abholer:1143
+      WUEHLMAUS_ABHOLER_AN: ${WUEHLMAUS_ABHOLER:-1}
+      WUEHLMAUS_WECKEN_WECKER: /opt/wuehlmaus/wecker/wecker
+    volumes:
+      # Bewusst kein Volume wie die Datenbank: Der Schlüssel gehört nicht in deren Sicherung.
+      - ${WUEHLMAUS_SCHLUESSEL:-./schluessel}:/opt/wuehlmaus/schluessel:ro
+      # Name des Volumes unten oder ein Pfad auf dem Gerät
+      - ${WUEHLMAUS_ABLAGE:-ablage}:/opt/wuehlmaus/ablage
+      # Was alle sehen dürfen, wenn es einen eigenen Ordner bekommt
+      - ${WUEHLMAUS_ARCHIV:-archiv}:/opt/wuehlmaus/archiv
+      # Vorhandene Dokumente, nur lesend: Selbst ein Fehler im Backend kann hier nichts ändern. Nur wer sie
+      # umsortieren will, erlaubt mit WUEHLMAUS_BESTAND_RECHTE=rw das Schreiben.
+      - ${WUEHLMAUS_BESTAND:-bestand}:/opt/wuehlmaus/bestand:${WUEHLMAUS_BESTAND_RECHTE:-ro}
+      # Ordner anderer Programme, etwa Fotosicherung und Downloads, immer nur lesend
+      - ${WUEHLMAUS_QUELLEN:-quellen}:/opt/wuehlmaus/quellen:ro
+      # Ziel der täglichen Sicherung, am besten auf einem anderen Gerät
+      - ${WUEHLMAUS_SICHERUNG:-sicherung}:/opt/wuehlmaus/sicherung
+      - ziele:/opt/wuehlmaus/ziele
+      - zugriff:/opt/wuehlmaus/zugriff:ro
+      - wecker:/opt/wuehlmaus/wecker:ro
+    tmpfs:
+      - /tmp
+    networks:
+      - intern
+      - ausgang
+      - modell
+      - abholung
+    depends_on:
+      datenbank:
+        condition: service_healthy
+    healthcheck:
+      # Das Image enthält weder curl noch wget, deshalb spricht bash selbst HTTP.
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/8080
+          && printf 'GET /actuator/health HTTP/1.0\r\n\r\n' >&3
+          && grep -q '"status":"UP"' <&3
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 90s
+
+  ausgang:
+    <<: *absicherung
+    image: wuehlmaus-backend # der Proxy steckt in derselben Anwendung und braucht kein eigenes Image
+    pull_policy: never
+    entrypoint:
+      - java
+      - -Xmx64m
+      - -XX:+UseSerialGC
+      - -cp
+      - wuehlmaus.jar
+      - io.github.damaurer.wuehlmaus.zugaenge.Ausgangsproxy
+    command: ['1080', /opt/wuehlmaus/ziele/ziele]
+    volumes:
+      - ziele:/opt/wuehlmaus/ziele:ro
+    tmpfs:
+      - /tmp
+    networks:
+      - ausgang
+      - aussen
+    extra_hosts:
+      # Damit sich ein LLM auf demselben Gerät einstellen lässt. Unter Linux fehlt der Name sonst.
+      - host.docker.internal:host-gateway
+    healthcheck:
+      test: ['CMD', 'bash', '-c', 'exec 3<>/dev/tcp/127.0.0.1/1080']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
+
+  # Spricht mit Mailservern und zerlegt fremde E-Mails. Sieht dabei nur das Backend, das ihm für jeden Abruf die
+  # Anmeldung gibt und die verschlüsselte Verbindung nach außen durchreicht.
+  abholer:
+    <<: *absicherung
+    image: wuehlmaus-backend # wie beim Ausgang
+    pull_policy: never
+    scale: ${WUEHLMAUS_ABHOLER:-1}
+    entrypoint:
+      - java
+      - -Xmx256m
+      - -XX:+UseSerialGC
+      - -cp
+      - wuehlmaus.jar
+      - io.github.damaurer.wuehlmaus.postfaecher.Abholer
+    command: ['1143']
+    tmpfs:
+      - /tmp # für die E-Mail, die gerade gelesen wird
+    networks:
+      - abholung
+    healthcheck:
+      test: ['CMD', 'bash', '-c', 'exec 3<>/dev/tcp/127.0.0.1/1143']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
+
+  # Fragt mehrere Suchmaschinen und kennt nur den Suchtext. Läuft nur mit COMPOSE_PROFILES=websuche in der .env. Das
+  # Backend erreicht den Container wie jedes andere Ziel nur über den Ausgang, sobald der Verwalter ihn einstellt.
+  websuche:
+    <<: *absicherung
+    profiles: [websuche]
+    image: wuehlmaus-websuche
+    pull_policy: never # wird hier gebaut, nicht heruntergeladen
+    build: ./websuche
+    init: true
+    tmpfs:
+      - /tmp
+      - /var/cache/searxng:uid=977,gid=977
+      - /etc/searxng:uid=977,gid=977 # bleibt leer, sonst legte Docker ein Volume dafür an
+    networks:
+      - aussen
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '--spider', 'http://127.0.0.1:8080/healthz']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 60s
+
+  # Schickt das Signal, das den PC mit dem LLM einschaltet (Wake-on-LAN). Läuft nur mit COMPOSE_PROFILES=wecker in der
+  # .env. Das Signal ist ein Rundruf, und den lässt Docker nur am Netz des Geräts selbst hinaus. Dafür öffnet der
+  # Container keinen Port: Das Backend erreicht ihn über einen Socket im gemeinsamen Volume.
+  wecker:
+    <<: *absicherung
+    profiles: [wecker]
+    image: wuehlmaus-backend # wie beim Ausgang
+    pull_policy: never
+    entrypoint:
+      - java
+      - -Xmx32m
+      - -XX:+UseSerialGC
+      - -cp
+      - wuehlmaus.jar
+      - io.github.damaurer.wuehlmaus.modelle.Wecker
+    command: [/opt/wuehlmaus/wecker/wecker]
+    volumes:
+      - wecker:/opt/wuehlmaus/wecker
+    tmpfs:
+      - /tmp
+    network_mode: host
+    healthcheck:
+      test: ['CMD', 'test', '-S', /opt/wuehlmaus/wecker/wecker]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
+
+  # Rechnet die Vektoren für die Suche nach Bedeutung, nur mit dem Prozessor.
+  modell:
+    <<: *absicherung
+    image: wuehlmaus-modell
+    pull_policy: never # wird hier gebaut, nicht heruntergeladen
+    build: ./modell
+    user: '10001:10001'
+    init: true
+    # Wartet auf die Datei, falls das Laden erst später gelingt. Der Name hinter --alias steht später an
+    # jedem Vektor: Ein anderes Modell braucht einen anderen, dann baut sich der Suchindex neu auf.
+    entrypoint:
+      - bash
+      - -c
+      - 'until [ -f "$$0" ]; do sleep 2; done; exec /app/llama-server --model "$$0" "$$@"'
+      - *modelldatei
+    command:
+      - --alias
+      - bge-m3-q8_0
+      - --embeddings
+      - --pooling
+      - cls
+      # Zwei Plätze zu 2.048 Token: Eine Suche muss nicht warten, bis der Suchindex fertig ist.
+      - --parallel
+      - '2'
+      - --ctx-size
+      - '4096'
+      - --batch-size
+      - '2048'
+      - --ubatch-size
+      - '2048'
+      - --host
+      - 0.0.0.0
+      - --port
+      - '8080'
+      - --no-ui
+      - --log-verbosity # nur Warnungen und Fehler
+      - '2'
+    volumes:
+      - modelle:/opt/wuehlmaus/modelle:ro
+    tmpfs:
+      - /tmp
+    networks:
+      - modell
+    healthcheck:
+      disable: true # Das Backend sieht selbst nach und läuft auch ohne das Modell.
+
+  # Antwortet im Chat, wenn kein eingestelltes LLM zu gebrauchen ist, nur mit dem Prozessor.
+  ersatzmodell:
+    <<: *absicherung
+    image: wuehlmaus-modell # dasselbe Programm, nur mit einem anderen Modell
+    pull_policy: never
+    user: '10001:10001'
+    init: true
+    entrypoint:
+      - bash
+      - -c
+      - 'until [ -f "$$0" ]; do sleep 2; done; exec /app/llama-server --model "$$0" "$$@"'
+      - *ersatzdatei
+    command:
+      - --alias
+      - ersatzmodell
+      # Eine Antwort nach der anderen. Platz für 1.500 Token Fundstellen, eine lange Frage und die Antwort.
+      - --parallel
+      - '1'
+      - --ctx-size
+      - '6144'
+      - --cache-ram
+      - '0'
+      # Braucht wach rund 4,7 GB Arbeitsspeicher, schlafend unter 0,2 GB. Eine Frage weckt es in Sekunden.
+      - --sleep-idle-seconds
+      - '600'
+      # Verbietet das Zeichen, mit dem das Modell laut nachzudenken beginnt. Es tut das manchmal trotz Verbot, und
+      # für die Antwort bliebe dann kein Platz. "--reasoning off" und "reasoning_effort" genügen dafür nicht.
+      - --logit-bias
+      - 100-100
+      - --host
+      - 0.0.0.0
+      - --port
+      - '8080'
+      - --no-ui
+      - --log-verbosity # nur Warnungen und Fehler
+      - '2'
+    volumes:
+      - modelle:/opt/wuehlmaus/modelle:ro
+    tmpfs:
+      - /tmp
+    networks:
+      - modell
+    healthcheck:
+      disable: true # wie beim Modell für die Suche
+
+  # Lädt beide Modelle einmal herunter. Hat Internet, aber keinen Zugang zu Dokumenten, Datenbank und Backend.
+  # Danach schläft der Container nur noch: Einen beendeten hielte "docker compose up --wait" für einen Fehler.
+  modell-laden:
+    <<: *absicherung
+    image: wuehlmaus-backend # wie beim Ausgang
+    pull_policy: never
+    init: true
+    entrypoint:
+      - bash
+      - -c
+      - >-
+        until java -Xmx64m -XX:+UseSerialGC -cp wuehlmaus.jar
+        io.github.damaurer.wuehlmaus.modelle.Modelldownload "$$@"; do sleep 60; done; exec sleep infinity
+      - modell-laden
+    command:
+      - https://huggingface.co/ggml-org/bge-m3-Q8_0-GGUF/resolve/9eba04c5d75ba5a1595e45de734d36bef4e5cb98/bge-m3-q8_0.gguf
+      - aa473d51f451a22f0fcf39ba3330c14bed38a385712b1113440f69df4047a173
+      - *modelldatei
+      - https://huggingface.co/google/gemma-4-E2B-it-qat-q4_0-gguf/resolve/675cff42a74c774d6cb76f76d8eacb49b48c9b93/gemma-4-E2B_q4_0-it.gguf
+      - fa401b55b07ee70a54c6dae3903c783a6e65064312529ea57175cb5f8dec6634
+      - *ersatzdatei
+    volumes:
+      - modelle:/opt/wuehlmaus/modelle
+    tmpfs:
+      - /tmp
+    networks:
+      - aussen
+
+  frontend:
+    <<: *absicherung
+    image: wuehlmaus-frontend
+    pull_policy: never # wird hier gebaut, nicht heruntergeladen
+    build: ../frontend
+    ports:
+      - '${WUEHLMAUS_PORT:-8080}:8080'
+    environment:
+      WUEHLMAUS_NETZE: ${WUEHLMAUS_NETZE:-}
+      WUEHLMAUS_NAMEN: ${WUEHLMAUS_NAMEN:-}
+    volumes:
+      - zugriff:/opt/wuehlmaus/zugriff
+    tmpfs:
+      - /tmp
+    networks:
+      - intern
+      - heimnetz
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '--spider', 'http://127.0.0.1:8080/']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
+
+  # Geräte im Heimnetz haben oft öffentliche IPv6-Adressen, deren Anfang der Anbieter immer wieder ändert. Dieser
+  # Container sieht nach, welchen das Gerät gerade hat, und sagt es dem Frontend. Er hat selbst kein Netz.
+  heimnetz-ipv6:
+    <<: *absicherung
+    image: wuehlmaus-frontend
+    pull_policy: never
+    init: true
+    entrypoint: [/opt/wuehlmaus/heimnetz-ipv6.sh]
+    volumes:
+      # Der ganze Ordner, weil es die Datei if_inet6 darin ohne IPv6 nicht gibt
+      - /proc/1/net:/opt/wuehlmaus/geraet:ro
+      - zugriff:/opt/wuehlmaus/zugriff
+    network_mode: none
+    healthcheck:
+      disable: true
+
+networks:
+  intern: &abgeschottet
+    internal: true
+    driver_opts:
+      # Sonst wären über das Netz auch die Dienste des Geräts selbst erreichbar. Wirkt ab Docker 28.
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+  ausgang: *abgeschottet
+  modell: *abgeschottet
+  abholung: *abgeschottet
+  heimnetz:
+    # Ohne IPv6 im Netz sähe das Frontend bei Zugriffen darüber nur eine Adresse von Docker.
+    enable_ipv6: ${WUEHLMAUS_IPV6:-true}
+    driver_opts:
+      # Geräte im Heimnetz erreichen das Frontend, es selbst bekommt von außen keine Antwort.
+      com.docker.network.bridge.enable_ip_masquerade: 'false'
+  aussen:
+
+volumes:
+  datenbank:
+  ablage:
+  archiv: # bleibt leer, solange WUEHLMAUS_ARCHIV einen Ordner nennt oder fehlt
+  bestand: # bleibt immer leer
+  quellen: # ebenso
+  sicherung: # bleibt leer, solange WUEHLMAUS_SICHERUNG einen Ordner nennt
+  ziele:
+  zugriff: # woher Zugriffe erlaubt sind und wie viele abgelehnt wurden
+  wecker: # nur der Socket, über den das Backend mit ihm spricht
+  modelle: # lädt sich neu, braucht keine Sicherung

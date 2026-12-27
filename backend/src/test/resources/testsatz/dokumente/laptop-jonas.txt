@@ -1,0 +1,34 @@
+Art: Rechnung
+Absender: Elektro Funke GmbH
+Datum: 2025-04-11
+Ordner: Jonas/Einkauf/2025
+Wiedergabe: text
+Schrift: sans
+Fakt Rechnungsnummer: EF-93307
+Fakt Gesamtbetrag: 933,95 EUR
+Fakt Seriennummer: WB14-5521-0098
+---
+# Elektro Funke GmbH
+~ Gewerbepark 6, 00822 Musterhausen · Telefon 030 23125 810 · www.elektro-funke.example
+
+Herrn
+Jonas Beispiel
+Ahornweg 7
+00815 Musterhausen
+
+>> Rechnungsnummer: EF-93307
+>> Musterhausen, 11. April 2025
+
+# Rechnung
+
+| Notebook Wühlbook 14 | 899,00
+| Notebooktasche | 34,95
+
+| Gesamtbetrag | 933,95 EUR
+| darin 19 % Mehrwertsteuer | 149,12 EUR
+
+Seriennummer: WB14-5521-0098
+
+Die Garantie des Herstellers beträgt zwei Jahre. Zahlbar sofort ohne Abzug auf das Konto DE31 0099 0002 0012 1212 00.
+
+~ Elektro Funke GmbH · info@elektro-funke.example · Bankverbindung: DE31 0099 0002 0012 1212 00

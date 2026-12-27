@@ -1,0 +1,182 @@
+<div class="leiste">
+  @if (seiten() > 1) {
+    <div class="gruppe">
+      <button
+        type="button"
+        app-knopf
+        [attr.aria-label]="t('betrachter.vorigeSeite')"
+        [disabled]="seite() === 1"
+        (click)="geheZu(seite() - 1)"
+      >
+        <app-symbol name="zurueck" />
+      </button>
+      <label
+        >{{ seitenfeld().davor }}
+        <input
+          #feld
+          type="number"
+          inputmode="numeric"
+          min="1"
+          [max]="seiten()"
+          [value]="seite()"
+          (change)="geheZu(feld.valueAsNumber); feld.valueAsNumber = seite()"
+        />
+        {{ seitenfeld().danach }}</label
+      >
+      <button
+        type="button"
+        app-knopf
+        [attr.aria-label]="t('betrachter.naechsteSeite')"
+        [disabled]="seite() === seiten()"
+        (click)="geheZu(seite() + 1)"
+      >
+        <app-symbol name="weiter" />
+      </button>
+    </div>
+  }
+  @if (alsBild() && !istRechnung()) {
+    @if (!nurText()) {
+      <div class="gruppe">
+        <button
+          type="button"
+          app-knopf
+          [attr.aria-label]="t('betrachter.kleiner')"
+          [disabled]="stufe() === 0"
+          (click)="stufe.set(stufe() - 1)"
+        >
+          <app-symbol name="kleiner" />
+        </button>
+        <button
+          type="button"
+          app-knopf
+          [attr.aria-label]="t('betrachter.groesser')"
+          [disabled]="stufe() === stufen.length - 1"
+          (click)="stufe.set(stufe() + 1)"
+        >
+          <app-symbol name="groesser" />
+        </button>
+      </div>
+    }
+    <button
+      type="button"
+      app-knopf
+      [attr.aria-pressed]="nurText()"
+      (click)="nurText.set(!nurText())"
+    >
+      {{ t('betrachter.nurText') }}
+    </button>
+  }
+  <button type="button" app-knopf [disabled]="!text()?.text" (click)="kopiereSeite()">
+    {{ t('betrachter.kopieren') }}
+  </button>
+</div>
+
+@if (fundstellen().length) {
+  <div class="leiste fundleiste">
+    <p role="status">
+      {{
+        t('betrachter.fundstelle', {
+          stelle: stelle() + 1,
+          stellen: fundstellen().length,
+          seite: fundstellen()[stelle()].seite,
+        })
+      }}
+    </p>
+    @if (fundstellen().length > 1) {
+      <div class="gruppe">
+        <button
+          type="button"
+          app-knopf
+          [attr.aria-label]="t('betrachter.vorigeFundstelle')"
+          (click)="springe(-1)"
+        >
+          <app-symbol name="zurueck" />
+        </button>
+        <button
+          type="button"
+          app-knopf
+          [attr.aria-label]="t('betrachter.naechsteFundstelle')"
+          (click)="springe(1)"
+        >
+          <app-symbol name="weiter" />
+        </button>
+      </div>
+    }
+  </div>
+}
+<p role="status" class="neben">{{ t(meldung()) }}</p>
+
+@if (alsText()) {
+  @if (textfehler()) {
+    <p role="alert">{{ t('betrachter.textNichtGeladen') }}</p>
+  } @else if (text(); as inhalt) {
+    @if (inhalt.wartet) {
+      <p class="neben">{{ t('betrachter.textWartet') }}</p>
+    } @else if (!inhalt.text) {
+      <p class="neben">{{ t('betrachter.ohneText') }}</p>
+    } @else {
+      @if (inhalt.unsicher) {
+        <p class="neben">{{ t('betrachter.unsicher') }}</p>
+      }
+      @if (istRechnung()) {
+        <p class="neben">{{ t('betrachter.rechnungsdaten') }}</p>
+        <div #flaeche>
+          <app-rechnungsansicht [text]="inhalt.text" [marken]="marken()" />
+        </div>
+      } @else {
+        <div #flaeche class="nur-text" dir="auto">
+          <app-markierter-text [text]="inhalt.text" [marken]="marken()" />
+        </div>
+      }
+    }
+  }
+} @else {
+  <!-- Vergrößert lässt sich die Seite auch mit den Pfeiltasten verschieben. -->
+  <div
+    #flaeche
+    class="flaeche"
+    tabindex="0"
+    role="group"
+    [attr.aria-label]="t('betrachter.ansicht')"
+  >
+    @if (gescheitert() === bildadresse()) {
+      <div class="fehler" role="alert">
+        <p>{{ t('betrachter.nichtZuZeigen') }}</p>
+        <button type="button" app-knopf (click)="versucheErneut()">
+          {{ t('allgemein.erneutVersuchen') }}
+        </button>
+      </div>
+    } @else {
+      <div class="blatt" [style.width.%]="stufen[stufe()]" [style.--hoehe]="geladen().hoehe">
+        <img
+          #bild
+          [class.wartet]="!bildDa()"
+          [src]="bildadresse()"
+          [alt]="t('betrachter.seite', { seite: zahl(seite()), seiten: seiten() })"
+          (load)="merkeBild(bild)"
+          (error)="gescheitert.set(bildadresse())"
+        />
+        @if (bildDa()) {
+          <!-- Der Text liegt unsichtbar über dem Bild. Vorleseprogramme nehmen „Nur Text“. -->
+          <div #schicht class="schicht" aria-hidden="true" (copy)="kopiereAuswahl($event, schicht)">
+            @for (wort of woerter(); track $index) {
+              <span
+                [class.wort]="wort.art === 'wort'"
+                [class.ganz]="wort.art === 'ganz'"
+                [attr.data-ende]="wort.art && wort.ende"
+                [style.left.%]="wort.links"
+                [style.top.%]="wort.oben"
+                [style.width.%]="wort.breite"
+                [style.height.%]="wort.hoehe"
+                [style.--zeile]="wort.hoehe"
+                >{{ wort.text }}</span
+              >
+            }
+          </div>
+        } @else {
+          <p class="laedt">{{ t('betrachter.laedt') }}</p>
+        }
+      </div>
+    }
+  </div>
+}

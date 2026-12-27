@@ -1,0 +1,54 @@
+li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px 0;
+  overflow-wrap: anywhere;
+}
+
+/* Hier ist ein Link kein ganzer Eintrag wie in den anderen Listen. */
+li a {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  text-decoration: underline;
+}
+
+li a:hover {
+  background: none;
+}
+
+.was {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.tage li {
+  flex-flow: row wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 6px 0;
+  border: 0;
+}
+
+.fehlt {
+  padding: 4px 8px;
+  color: var(--farbe-warnung);
+  background: var(--farbe-warnung-flaeche);
+  border-radius: var(--rundung);
+}
+
+.knoepfe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+summary {
+  min-height: var(--bedienhoehe);
+  align-content: center;
+  cursor: pointer;
+}

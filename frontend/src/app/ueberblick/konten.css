@@ -1,0 +1,74 @@
+form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  width: 100%;
+}
+
+.feld {
+  display: flex;
+  flex: 1 1 8rem;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.feld.wer {
+  flex: 3 1 16rem;
+}
+
+label {
+  font-weight: 500;
+}
+
+input,
+select {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--bedienhoehe);
+  padding: 0 12px;
+  color: inherit;
+  background: var(--farbe-grund);
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--rundung);
+  font: inherit;
+}
+
+dl {
+  margin: 0;
+}
+
+.hinweis a {
+  color: inherit;
+}
+
+.hinweis {
+  overflow-wrap: anywhere;
+}
+
+.buchung {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px 16px;
+  padding: 12px 0;
+  overflow-wrap: anywhere;
+}
+
+.buchung .text {
+  flex: 1;
+}
+
+.name {
+  font-weight: 500;
+}
+
+.kosten {
+  flex: none;
+}
+
+.wege {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}

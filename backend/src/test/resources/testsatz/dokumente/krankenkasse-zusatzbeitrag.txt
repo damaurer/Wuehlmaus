@@ -1,0 +1,32 @@
+Art: Brief
+Absender: Krankenkasse Wohlauf
+Datum: 2024-12-18
+Ordner: Jonas/Gesundheit/2024
+Wiedergabe: scan
+Schrift: sans
+Fakt Versichertennummer: X000471100
+Fakt Sonderkündigung bis: 31.01.2025
+---
+# Krankenkasse Wohlauf
+~ Gesundheitsring 100, 00305 Neubeispiel · Telefon 069 90009 200 · www.kk-wohlauf.example
+
+Herrn
+Jonas Beispiel
+Ahornweg 7
+00815 Musterhausen
+
+>> Versichertennummer: X000471100
+>> Neubeispiel, 18. Dezember 2024
+
+# Ihr Zusatzbeitrag ab 1. Januar 2025
+
+Sehr geehrter Herr Beispiel,
+
+unser Zusatzbeitrag steigt zum 01.01.2025 von 1,7 auf 2,4 Prozent. Die Hälfte davon trägt Ihr Arbeitgeber.
+
+Sie haben ein Sonderkündigungsrecht. Es gilt bis zum 31.01.2025.
+
+Bleiben Sie gesund!
+Ihre Krankenkasse Wohlauf
+
+~ Krankenkasse Wohlauf · info@kk-wohlauf.example

@@ -1,0 +1,26 @@
+Art: Quittung
+Absender: Maulwurf-Apotheke
+Datum: 2025-10-06
+Ordner: Gemeinsam/Gesundheit/2025
+Wiedergabe: scan-schlecht
+Schrift: mono
+Papier: Bon
+Fakt Summe: 18,55
+---
+^ Maulwurf-Apotheke
+^ Marktgasse 9
+^ 00815 Musterhausen
+^ Tel. 030 23125 520
+
+| 06.10.2025 | 09:15 Uhr
+
+| Zuzahlung Rezept | 5,00
+| Hustensaft 200 ml | 9,80
+| Pflaster 20 St | 3,75
+
+| SUMME EUR | 18,55
+| Bar | 18,55
+
+Rezept Lina Beispiel
+
+^ Vielen Dank für Ihren Einkauf!
