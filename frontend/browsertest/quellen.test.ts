@@ -43,8 +43,8 @@ test('Ordner für Scanner und Downloads hinzufügen, abschalten und im Chat wied
   await page.locator('main form button').last().click();
   const karte = page.locator('app-aktionskarte').last();
   await expect(karte.getByText(scanner).first()).toBeVisible();
-  await karte.getByRole('button').first().click();
-  await expect(karte.getByRole('button', { name: 'Abbrechen' })).toHaveCount(0);
+  await karte.getByRole('button', { name: 'Ausführen' }).click();
+  await expect(karte.getByRole('button', { name: 'Rückgängig machen' })).toBeVisible();
   await page.goto('/quellen');
   await expect(schalter).toBeChecked();
 });
