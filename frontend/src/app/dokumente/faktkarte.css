@@ -1,0 +1,84 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+:host(.gross) {
+  width: 100%;
+  padding: 16px;
+  border: 1px solid var(--farbe-linie);
+  border-radius: var(--rundung);
+}
+
+.kopf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  width: 100%;
+}
+
+.was .neben {
+  margin-inline-start: 6px;
+}
+
+.neben {
+  color: var(--farbe-nebentext);
+  font-size: 0.9375rem;
+}
+
+.neben span + span::before {
+  content: ' · ';
+}
+
+.zeichen {
+  padding: 1px 8px;
+  color: var(--farbe-haupt);
+  background: var(--farbe-auswahl);
+  border-radius: var(--rundung);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.offen,
+.hinweis {
+  color: var(--farbe-warnung);
+  background: var(--farbe-warnung-flaeche);
+}
+
+.hinweis {
+  padding: 10px 12px;
+  border-radius: var(--rundung);
+}
+
+.wert {
+  font-weight: 600;
+}
+
+:host(.gross) .wert {
+  font-size: 1.5rem;
+  line-height: 1.25;
+}
+
+/* Nimmt keinen Platz ein und kann trotzdem den Fokus bekommen. */
+.stand:empty {
+  position: absolute;
+}
+
+.knoepfe {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.knoepfe a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--bedienhoehe);
+}

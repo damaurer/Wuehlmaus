@@ -1,0 +1,39 @@
+Art: Lohnabrechnung
+Absender: Buchhandlung Leseratte e. K.
+Datum: 2025-10-26
+Ordner: Mira/Arbeit/2025
+Wiedergabe: text
+Schrift: mono
+Fakt Personalnummer: 118
+Fakt Gesamtbrutto: 2.836,00
+Fakt Auszahlungsbetrag: 1.869,77 EUR
+---
+# Buchhandlung Leseratte e. K.
+~ Marktgasse 3, 00815 Musterhausen · Personalabteilung · Telefon 030 23125 231
+
+# Entgeltabrechnung Oktober 2025
+
+| Mira Beispiel | Personalnummer 118
+| Ahornweg 7 | Steuerklasse 5
+| 00815 Musterhausen | Identifikationsnummer 06 351 829 465
+| Erstellt am 26.10.2025 | SV-Nummer 00 230988 B 529
+
+## Bezüge
+
+| Grundgehalt | 2.740,00
+| Sonntagszuschlag | 96,00
+| Gesamtbrutto | 2.836,00
+
+## Abzüge
+
+| Lohnsteuer | 372,08
+| Krankenversicherung | 242,48
+| Pflegeversicherung | 51,05
+| Rentenversicherung | 263,75
+| Arbeitslosenversicherung | 36,87
+
+| Auszahlungsbetrag | 1.869,77 EUR
+
+Überweisung auf das Konto DE39 0099 0001 4711 0056 78
+
+~ Diese Abrechnung wurde maschinell erstellt und ist ohne Unterschrift gültig.

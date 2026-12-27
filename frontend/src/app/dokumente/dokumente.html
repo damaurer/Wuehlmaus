@@ -1,0 +1,144 @@
+<app-seite [titel]="t('bereich.dokumente')">
+  <a aktionen app-knopf routerLink="/dokumente/notiz">{{ t('notiz.neu') }}</a>
+  <form role="search" (submit)="sucheNach($event, feld.value)">
+    <label for="dokumente-frage">{{ t('suche.frage') }}</label>
+    <div class="zeile">
+      <input
+        #feld
+        id="dokumente-frage"
+        type="search"
+        maxlength="500"
+        enterkeyhint="search"
+        autocomplete="off"
+        [placeholder]="t('suche.beispiel')"
+        [value]="frage()"
+      />
+      <button type="submit" app-knopf art="haupt">{{ t('suche.suchen') }}</button>
+    </div>
+  </form>
+
+  <app-personenwahl [fuerMich]="!!neuSeit()" [wer]="wer()" (gewaehlt)="waehle({ wer: $event })" />
+
+  @if (ordner(); as ordner) {
+    <div class="ordner">
+      <p>
+        @let text = teile('suche.ordner', 'ordner');
+        {{ text.davor
+        }}<strong
+          ><bdi>{{ ordner }}</bdi></strong
+        >{{ text.danach }}
+      </p>
+      <button type="button" app-knopf (click)="waehle({ ordner: null })">
+        {{ t('suche.alleOrdner') }}
+      </button>
+    </div>
+  }
+
+  @if (neuSeit(); as neuSeit) {
+    <div class="ordner">
+      <p>
+        @let satz = teile('suche.neuSeit', 'eingang', { tag: tag(neuSeit) });
+        {{ satz.davor }}<a routerLink="/eingang">{{ t('bereich.eingang') }}</a
+        >{{ satz.danach }}
+      </p>
+      <button type="button" app-knopf (click)="waehle({ neuSeit: null })">
+        {{ t('suche.neuAlle') }}
+      </button>
+    </div>
+  }
+
+  <p class="neben">
+    {{ einlesen() }}
+    <a routerLink="/dokumente/einlesen">{{ t('einlesen.titel') }}</a>
+    <a routerLink="/dokumente/verlauf">{{ t('verlauf.titel') }}</a>
+    <a routerLink="/dokumente/ordner">{{ t('beschraenkung.ordnerliste') }}</a>
+    <a routerLink="/dokumente/papierkorb">{{ t('papierkorb.titel') }}</a>
+  </p>
+
+  <div class="ergebnis">
+    <p role="status" class="neben">{{ t(meldung()) }}</p>
+    @if (quelle().error(); as fehler) {
+      <p role="alert">{{ t(fehlertext(fehler)) }}</p>
+    }
+    @if (nurWortlaut()) {
+      <p class="hinweis">
+        {{ t('suche.nurWortlaut') }}
+      </p>
+    }
+
+    @if (zeilen().length) {
+      <ul [attr.aria-label]="t(frage() ? 'suche.gefundene' : 'bereich.dokumente')">
+        @for (zeile of zeilen(); track zeile.dokument.id) {
+          <li>
+            <app-vorschaubild
+              [nummer]="zeile.dokument.nummer"
+              [notiz]="zeile.dokument.notiz !== undefined"
+            />
+            <div class="text">
+              <h2>
+                <a
+                  [routerLink]="['/dokumente', zeile.dokument.nummer]"
+                  [queryParams]="{
+                    frage: frage() || null,
+                    wer: wer(),
+                    neuSeit: neuSeit(),
+                    seite: zeile.seite,
+                  }"
+                  ><bdi>{{ zeile.dokument.titel }}</bdi></a
+                >
+              </h2>
+              @if (zeile.auszug; as auszug) {
+                <p class="auszug" dir="auto">
+                  <app-markierter-text [text]="auszug.text" [marken]="auszug.marken" />
+                </p>
+              }
+              <p class="neben">
+                {{
+                  zeile.seite && zeile.dokument.notiz === undefined
+                    ? t('suche.kurzMitFundstelle', {
+                        kurz: kurz(zeile.dokument),
+                        seite: zeile.seite,
+                      })
+                    : kurz(zeile.dokument)
+                }}
+              </p>
+              @if (zeile.dokument.notiz === undefined) {
+                <p class="neben pfad">
+                  <bdi>{{ zeile.dokument.pfad ?? t('dokument.nichtMehrAmPlatz') }}</bdi>
+                </p>
+              }
+            </div>
+          </li>
+        }
+      </ul>
+    } @else if (bereit() && wer() !== alle) {
+      <button type="button" app-knopf (click)="waehle({ wer: alle })">
+        {{ t(frage() ? 'suche.inAllen' : 'suche.alleZeigen') }}
+      </button>
+    }
+  </div>
+
+  @if (anzahlTeile() > 1) {
+    <nav [attr.aria-label]="t('allgemein.teileDerListe')">
+      @if (teil() > 1) {
+        <a
+          app-knopf
+          routerLink="."
+          queryParamsHandling="merge"
+          [queryParams]="{ teil: teil() - 1 }"
+          >{{ t('allgemein.neuere') }}</a
+        >
+      }
+      <span>{{ t('allgemein.teilVon', { teil: teil(), teile: anzahlTeile() }) }}</span>
+      @if (teil() < anzahlTeile()) {
+        <a
+          app-knopf
+          routerLink="."
+          queryParamsHandling="merge"
+          [queryParams]="{ teil: teil() + 1 }"
+          >{{ t('allgemein.aeltere') }}</a
+        >
+      }
+    </nav>
+  }
+</app-seite>

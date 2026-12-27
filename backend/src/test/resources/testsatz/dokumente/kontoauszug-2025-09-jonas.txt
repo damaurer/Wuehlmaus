@@ -1,0 +1,26 @@
+Art: Kontoauszug
+Absender: Hamsterbank eG
+Datum: 2025-09-30
+Ordner: Jonas/Bank/2025
+Wiedergabe: scan
+Schrift: mono
+Fakt IBAN: DE38 0099 0001 4711 0012 34
+Fakt Neuer Kontostand: 3.625,84
+---
+# Hamsterbank eG
+~ Sparplatz 8, 00815 Musterhausen · Telefon 030 23125 700
+
+# Kontoauszug Nr. 9/2025
+
+| Kontoinhaber | Jonas Beispiel
+| IBAN | DE38 0099 0001 4711 0012 34
+
+| 01.09.2025 | Alter Kontostand | 1.842,17
+| 01.09.2025 | Dauerauftrag Haushaltskonto | -1.250,00
+| 04.09.2025 | Fahrradladen Kettenblatt | -64,90
+| 10.09.2025 | IGEL Leben, Beitrag | -58,73
+| 15.09.2025 | Buschfunk Mobilfunk | -14,99
+| 26.09.2025 | Grabowerk, Entgelt September | 3.172,29
+| 30.09.2025 | Neuer Kontostand | 3.625,84
+
+Bitte prüfen Sie die Buchungen. Einwände erheben Sie innerhalb von sechs Wochen.

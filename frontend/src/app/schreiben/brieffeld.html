@@ -1,0 +1,126 @@
+@let a = angabe();
+<p class="kopf">
+  <span class="neben" [id]="id()">{{ name() }}</span>
+  @if (fehlt()) {
+    <span class="zeichen">{{ t('schreiben.feld.fehlt') }}</span>
+  }
+</p>
+<p #gemeldet class="meldung neben" role="status" tabindex="-1">{{ t(meldung()) }}</p>
+
+@if (a.form === 'JA_ODER_NEIN') {
+  <p [class.wert]="a.wert">
+    {{ t(a.wert ? 'formular.unterschrift.steht' : 'schreiben.unterschrift.vonHand') }}
+  </p>
+} @else if (a.wert) {
+  <p class="wert" [class.lang]="a.feld === 'TEXT'">
+    <bdi>{{ a.wert }}</bdi>
+  </p>
+} @else {
+  <p>{{ t('schreiben.feld.leer') }}</p>
+}
+@if (a.wert && a.herkunft; as herkunft) {
+  <ng-container [ngTemplateOutlet]="woher" [ngTemplateOutletContext]="{ $implicit: herkunft }" />
+}
+@if (a.feld === 'TEXT' && a.geaendert) {
+  <p class="neben">{{ t('schreiben.text.eigener') }}</p>
+}
+@if (a.hinweis; as hinweis) {
+  <p class="hinweis">{{ t(hinweis) }}</p>
+}
+@if (a.vorschlag && a.feld !== 'TEXT') {
+  <p class="neben vorschlag">{{ t('formular.vorschlag', { wert: a.vorschlag }) }}</p>
+  @if (a.vorschlagsherkunft; as herkunft) {
+    <ng-container [ngTemplateOutlet]="woher" [ngTemplateOutletContext]="{ $implicit: herkunft }" />
+  }
+}
+<div role="alert">
+  @if (fehler(); as text) {
+    <p class="hinweis">{{ t(text) }}</p>
+  }
+</div>
+
+@if (offen()) {
+  <form [app-formular]="speichere">
+    @if (a.form === 'ABSATZ') {
+      <label class="mehrzeilig"
+        >{{ t('formular.wert') }}
+        <textarea
+          name="wert"
+          dir="auto"
+          [rows]="a.feld === 'TEXT' ? 12 : 4"
+          [attr.maxlength]="a.feld === 'TEXT' ? 5000 : 1000"
+          [value]="a.wert ?? ''"
+        ></textarea>
+      </label>
+    } @else {
+      <app-eingabe
+        feld="wert"
+        [titel]="t('formular.wert')"
+        [wert]="zumEingeben()"
+        [datum]="a.form === 'TAG'"
+        [technisch]="a.form === 'IBAN'"
+        [hoechstens]="150"
+        [pflicht]="false"
+      />
+    }
+    <button app-knopf>{{ t('formular.wert.uebernehmen') }}</button>
+    <button type="button" app-knopf (click)="offen.set(false)">
+      {{ t('allgemein.abbrechen') }}
+    </button>
+  </form>
+} @else if (a.form === 'JA_ODER_NEIN') {
+  <div class="knoepfe">
+    @if (unterschrift() !== 'BEREIT') {
+      <a app-knopf routerLink="/einstellungen/unterschrift">{{
+        t('formular.unterschrift.hinterlegen')
+      }}</a>
+    } @else if (a.wert) {
+      <button type="button" app-knopf (click)="setze('', 'formular.gemeldet.unterschriftEntfernt')">
+        {{ t('formular.unterschrift.entfernen') }}
+      </button>
+    } @else if (unterschreiben()) {
+      <button type="button" app-knopf (click)="setze('x', 'formular.gemeldet.unterschrieben')">
+        {{ t('formular.unterschrift.einsetzen') }}
+      </button>
+    }
+  </div>
+} @else {
+  <div class="knoepfe">
+    <button
+      type="button"
+      app-knopf
+      [attr.aria-label]="t('formular.aendernZu', { feld: name() })"
+      (click)="oeffne()"
+    >
+      {{ t(a.wert ? 'formular.aendern' : 'schreiben.feld.eintragen') }}
+    </button>
+    @if (a.geaendert) {
+      <button
+        type="button"
+        app-knopf
+        [attr.aria-label]="a.vorschlag ? t('formular.zurueckZu', { feld: name() }) : null"
+        (click)="setze(undefined, 'formular.gemeldet.zurueck')"
+      >
+        {{ t(a.vorschlag ? 'formular.zurueck' : 'formular.zurueck.leer') }}
+      </button>
+    } @else if (a.vorschlag) {
+      <button
+        type="button"
+        app-knopf
+        [attr.aria-label]="t('schreiben.feld.einsetzenZu', { feld: name() })"
+        (click)="setze(a.vorschlag)"
+      >
+        {{ t('schreiben.feld.einsetzen') }}
+      </button>
+    }
+  </div>
+}
+
+<ng-template #woher let-herkunft>
+  @let ziel = zu(herkunft);
+  @if (ziel) {
+    <a [routerLink]="ziel.weg" [queryParams]="ziel.stelle">{{ t(herkunft.text) }}</a>
+  } @else {
+    <p class="neben">{{ t(herkunft.text) }}</p>
+  }
+</ng-template>

@@ -1,0 +1,117 @@
+:host {
+  display: block;
+}
+
+.meldung:focus {
+  outline: none;
+}
+
+.meldung:empty,
+[role='alert']:empty {
+  display: none;
+}
+
+.spalten {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 100%;
+}
+
+.ansicht,
+.felder,
+.felder section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.felder section {
+  gap: 8px;
+}
+
+.felder {
+  gap: 24px;
+}
+
+.zeile {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.leiste,
+.gruppe {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.gruppe button:has(app-symbol) {
+  width: var(--bedienhoehe);
+  padding: 0;
+}
+
+.gruppe button[aria-pressed='true'] {
+  color: var(--farbe-haupt);
+  background: var(--farbe-auswahl);
+  border-color: var(--farbe-haupt);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.blaetter {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+h3 {
+  margin-top: 10px;
+  font-size: 1rem;
+}
+
+li {
+  padding: 12px 0;
+}
+
+.fertig,
+.senden {
+  padding-top: 16px;
+  border-top: 1px solid var(--farbe-linie);
+}
+
+@media (min-width: 800px) {
+  .spalten {
+    flex-direction: row;
+    gap: 32px;
+  }
+
+  .ansicht {
+    position: sticky;
+    top: 16px;
+    flex: 3 1 0;
+    align-self: flex-start;
+  }
+
+  .felder {
+    flex: 2 1 0;
+  }
+}
+
+@media (max-width: 1199.98px) {
+  .nur-breit {
+    display: none;
+  }
+}
+
+@media (min-width: 1200px) {
+  .ansicht {
+    flex-grow: 5;
+  }
+}

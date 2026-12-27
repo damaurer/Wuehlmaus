@@ -1,0 +1,59 @@
+@if (anmeldung.schritt() === 'fertig') {
+  <button type="button" app-knopf class="sprung" (click)="zumInhalt()">
+    {{ t('app.zumInhalt') }}
+  </button>
+
+  <header class="kopf">
+    <a class="marke" routerLink="/"
+      ><img src="logo.svg" alt="" width="32" height="32" /> Wühlmaus</a
+    >
+    @if (menue.weitere.length) {
+      <app-weitere-bereiche class="nur-schmal" [bereiche]="menue.weitere" />
+    }
+    <app-navigation class="nur-breit" form="liste" [bereiche]="menue.seite" />
+    <app-ki-hinweis class="nur-breit" />
+  </header>
+}
+
+<div class="mitte">
+  <div role="status">
+    @if (!heimnetz.erreichbar()) {
+      <div class="hinweis">
+        <app-symbol name="warnung" />
+        <p>
+          <strong>{{ t('app.keineVerbindung') }}</strong> {{ t('app.nurImHeimnetz') }}
+        </p>
+        <button type="button" app-knopf (click)="heimnetz.pruefe()">
+          {{ t('allgemein.erneutVersuchen') }}
+        </button>
+      </div>
+    }
+    @if (aktualisierung.bereit()) {
+      <div class="hinweis neu">
+        <p>{{ t('app.neueVersion') }}</p>
+        <button type="button" app-knopf (click)="aktualisierung.ladeNeu()">
+          {{ t('app.neuLaden') }}
+        </button>
+      </div>
+    }
+    @if (anmeldung.schritt() === 'fertig') {
+      <app-neuigkeiten (erledigt)="nachWechsel()" />
+    }
+  </div>
+  <main>
+    @if (anmeldung.schritt() === 'fertig') {
+      <router-outlet />
+    } @else if (anmeldung.schritt() === 'einrichtung') {
+      <!-- Die meisten sehen sie nie, sie lädt deshalb erst bei Bedarf. -->
+      @defer (on immediate) {
+        <app-einrichtung />
+      }
+    } @else {
+      <app-zugang />
+    }
+  </main>
+</div>
+
+@if (anmeldung.schritt() === 'fertig') {
+  <app-navigation class="fuss nur-schmal" form="leiste" [bereiche]="menue.leiste" />
+}

@@ -1,0 +1,28 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.neben {
+  color: var(--farbe-nebentext);
+}
+
+.hinweis {
+  padding: 10px 12px;
+  color: var(--farbe-warnung);
+  background: var(--farbe-warnung-flaeche);
+  border-radius: var(--rundung);
+}
+
+.knoepfe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+app-postfach-formular {
+  margin-top: 6px;
+}

@@ -1,0 +1,107 @@
+<h2>{{ t('llm.titel') }}</h2>
+<p class="neben">
+  {{ t('llm.erklaerung') }}
+</p>
+<p role="status" [class.hinweis]="meldung()">{{ t(meldung()) }}</p>
+@if (llm.error()) {
+  <p>{{ t('llm.nichtGeladen') }}</p>
+}
+@if (llm.hasValue()) {
+  @if (angaben(); as angaben) {
+    <div>
+      <p class="name">{{ angaben.modell }}</p>
+      <p class="neben adresse">
+        {{
+          angaben.schluesselHinterlegt
+            ? t('llm.mitSchluessel', { adresse: angaben.adresse })
+            : angaben.adresse
+        }}
+      </p>
+      @if (angaben.ausserhalbBestaetigt) {
+        <p class="neben">{{ t('llm.ausserhalbBestaetigt') }}</p>
+      }
+    </div>
+  }
+  <p role="status" [class.warnung]="llm.value().zustand === 'NICHT_BEREIT'">{{ t(zustand()) }}</p>
+
+  @if (llm.value().schritte.length) {
+    <ul class="liste" [attr.aria-label]="t('llm.verbindungstest')">
+      @for (schritt of llm.value().schritte; track schritt.art) {
+        <li>
+          <p class="name">
+            @let ergebnis = ergebnisVon(schritt);
+            {{ ergebnis.davor
+            }}<span [class.schlecht]="schritt.ergebnis !== 'GUT'">{{ ergebnis.danach }}</span>
+          </p>
+          <p class="neben">{{ t(schritt.text) }}</p>
+        </li>
+      }
+    </ul>
+  }
+  @if (getestet()) {
+    <p class="neben">{{ getestet() }}</p>
+  }
+
+  <div class="knoepfe">
+    @if (angaben()) {
+      <button type="button" app-knopf [disabled]="llm.value().testLaeuft" (click)="teste()">
+        {{ t('llm.testen') }}
+      </button>
+    }
+    <button type="button" app-knopf [attr.aria-expanded]="offen()" (click)="oeffne()">
+      {{ t(angaben() ? 'llm.aendern' : 'llm.einstellen') }}
+    </button>
+    @if (angaben()) {
+      <button
+        type="button"
+        app-knopf
+        [attr.aria-expanded]="entfernen()"
+        (click)="entfernen.set(!entfernen())"
+      >
+        {{ t('llm.entfernen') }}
+      </button>
+    }
+  </div>
+  @if (entfernen()) {
+    <p>{{ t('llm.entfernenFolge') }}</p>
+    <button type="button" app-knopf (click)="entferne()">{{ t('llm.entfernenJa') }}</button>
+  }
+  @if (offen()) {
+    <form [app-formular]="speichere" (input)="adresseGeaendert($event)">
+      <app-eingabe
+        [titel]="t('llm.adresse')"
+        feld="adresse"
+        [wert]="angaben()?.adresse ?? ''"
+        [technisch]="true"
+        [hoechstens]="500"
+        [hilfe]="t('llm.adresseHilfe', beispiele)"
+      />
+      <app-eingabe
+        [titel]="t('llm.modell')"
+        feld="modell"
+        [wert]="angaben()?.modell ?? ''"
+        [technisch]="true"
+        [hoechstens]="200"
+        [hilfe]="t('llm.modellHilfe')"
+      />
+      <app-eingabe
+        [titel]="t('llm.schluessel')"
+        feld="schluessel"
+        [passwort]="true"
+        [pflicht]="false"
+        [hoechstens]="1000"
+        [hilfe]="angaben()?.schluesselHinterlegt ? t('llm.schluesselHilfe') : ''"
+      />
+      @if (ausserhalb()) {
+        <fieldset>
+          <legend>{{ t('llm.ausserhalb') }}</legend>
+          <label>
+            <input type="checkbox" name="bestaetigt" value="ja" />
+            {{ t('llm.einverstanden') }}
+          </label>
+        </fieldset>
+      }
+      <button type="submit" app-knopf>{{ t('llm.speichernUndTesten') }}</button>
+    </form>
+  }
+}

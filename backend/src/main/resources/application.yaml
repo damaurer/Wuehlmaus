@@ -1,0 +1,146 @@
+spring:
+  application:
+    name: wuehlmaus
+  # Konten stehen in der Tabelle person, der Standardnutzer von Spring Security entfällt.
+  autoconfigure:
+    exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
+  # Besitzer der Datenbank. Mit diesen Angaben laufen nur die Migrationen, die Anwendung selbst
+  # meldet sich mit den Rollen wm_person und wm_dienst an (siehe Paket datenbank).
+  datasource:
+    url: jdbc:postgresql://localhost:5432/wuehlmaus
+    username: wuehlmaus
+    # Bei Abfragen mit Zeilenschutz kostet das Übersetzen Sekunden, die es nie wieder einspart.
+    hikari:
+      connection-init-sql: set jit = off
+  # Leere Angaben fehlen in Antworten, so passen sie zu den erzeugten Typen im Frontend.
+  jackson:
+    default-property-inclusion: non_null
+  flyway:
+    url: ${spring.datasource.url}
+    user: ${spring.datasource.username}
+    password: ${spring.datasource.password}
+
+# nginx sagt, ob der Browser über HTTPS kommt. Nur dann bekommt das Sitzungscookie die Angabe Secure.
+server:
+  forward-headers-strategy: native
+
+# Datei mit dem Hauptschlüssel für gespeicherte Zugangsdaten, siehe docs/entwicklung.md
+wuehlmaus:
+  hauptschluessel: schluessel/hauptschluessel
+  # Ordner mit den Dokumenten, siehe docs/entwicklung.md
+  ablage: ablage
+  # Eigener Ordner für das offene Archiv, damit es sich getrennt freigeben lässt. Leer: Es liegt in der Ablage.
+  archiv:
+    ordner: ''
+  # Vorhandene Dokumente, siehe docs/entwicklung.md. Von selbst ändert sich dort nichts. Leer: keine.
+  bestand:
+    ordner: ''
+    # So oft wird nachgesehen, ob der Ordner da ist und sich etwas gemeldet hat.
+    takt: 10s
+    # So oft wird der ganze Ordner durchgesehen, auch ohne Meldung.
+    durchsicht: 5m
+    # So lange muss eine neue Datei unverändert bleiben, bis sie als vollständig gilt.
+    # Gilt auch für den Eingang.
+    ruhe: 30s
+    # Fehlt einer Datei erkennbar das Ende, wartet sie höchstens so lange. Danach gilt sie als beschädigt.
+    unvollstaendig: 1h
+  # Ordner, unter dem die Verwalter in der App überwachte Ordner auswählen. Leer: keiner.
+  # Takt, Durchsicht und Ruhe gelten wie beim Bestand.
+  quellen:
+    ordner: ''
+  # Dieselben Ordner, wie sie auf dem Gerät heißen. Nur für Zeilen und Befehle in der Einrichtung.
+  auf-dem-geraet:
+    ablage: ''
+    archiv: ''
+    bestand: ''
+    schluessel: ''
+    sicherung: ''
+  # Hierhin kommt jede Nacht die Sicherung, siehe docs/entwicklung.md. Leer: keine.
+  sicherung:
+    ordner: ''
+    # Muss zur Version der Datenbank passen, also mindestens so neu sein.
+    pg-dump: pg_dump
+    pg-restore: pg_restore
+  # Der Ordner „Eingang“ in der Ablage. So oft wird nachgesehen, ob etwas Neues darin liegt.
+  eingang:
+    takt: 10s
+  # Dateien aus dem Browser, siehe docs/entwicklung.md
+  hochladen:
+    datei-hoechstens: 2GB
+    # So viel darf ein ZIP-Archiv entpackt enthalten, zusammen und in wie vielen Dateien und Ordnern.
+    entpackt-hoechstens: 10GB
+    archiv-eintraege: 10000
+    # So viel Platz bleibt in der Ablage immer frei, damit alles andere weiterläuft.
+    frei-lassen: 2GB
+    # So lange lässt sich ein unterbrochenes Hochladen fortsetzen.
+    aufheben: 3d
+  # Hierhin gehen Suchen, wenn der Verwalter Brave Search eingestellt hat.
+  websuche:
+    brave: https://api.search.brave.com/res/v1/web/search
+  # So lange darf es dauern, den Text aus einer Datei zu lesen.
+  texte:
+    hoechstdauer: 5m
+  # Gilt für Uhrzeiten und Tage, die Uhr im Container läuft in UTC.
+  zeitzone: Europe/Berlin
+  auftraege:
+    gleichzeitig: 2
+    # So oft fragt ein untätiger Arbeiter nach neuen Aufträgen.
+    nachfrage: 1s
+    # So lange wartet ein Auftrag nach einem Absturz, bis er neu beginnt.
+    sperrdauer: 1m
+  # Verbindungen nach außen gehen nur über diesen Proxy, siehe docs/entwicklung.md. Ohne Rechner und
+  # Port läuft er im Backend mit, dann bleibt auch die Datei mit den erlaubten Zielen leer.
+  ausgang:
+    proxy: ''
+    ziele: ''
+  # Liest Postfächer, siehe docs/entwicklung.md. Ohne Rechner und Port läuft er im Backend mit.
+  abholer:
+    adresse: ''
+    # Aus: Der Container ist abgeschaltet. Postfächer lassen sich dann nicht verbinden, vorhandene ruhen.
+    an: true
+    # So oft wird nachgesehen, ob ein Postfach an der Reihe ist.
+    takt: 10s
+    # So lange liegt zwischen zwei Abrufen desselben Postfachs.
+    abstand: 5m
+    # So viel laden ältere E-Mails je Postfach und Tag. Gmail sperrt das Konto bei 2500 MB für bis zu einen Tag.
+    aeltere-je-tag: 1500MB
+  versand:
+    # So oft wird nachgesehen, ob eine bestätigte E-Mail wartet. Nach dem Bestätigen geschieht das sofort.
+    takt: 10s
+  # Wen nginx nicht zur App lässt, schreibt das Frontend in diese Datei. Leer: Es läuft keines davor.
+  zugriff:
+    stand: ''
+  llm:
+    # So oft wird geprüft, ob das eingestellte LLM erreichbar ist.
+    nachsehen: 30s
+    # So lange misst der Verbindungstest höchstens die Textlänge.
+    textlaenge-messen: 3m
+  # Schaltet den PC mit dem LLM per Wake-on-LAN ein, wenn der Verwalter das eingestellt hat.
+  wecken:
+    # Der Socket des Containers „Wecker“. Leer: Das Backend schickt das Signal selbst.
+    wecker: ''
+    # So oft wird geprüft, ob genug Arbeit wartet.
+    nachsehen: 1m
+    # Wacht er nicht auf, kommt frühestens nach dieser Pause der nächste Versuch.
+    pause: 30m
+    # So oft wird nach dem Signal geprüft, ob das LLM antwortet.
+    abfragen: 3s
+  # Rechnet die Vektoren für die Suche nach Bedeutung. Ohne Adresse gibt es nur die nach dem Wortlaut.
+  eingebautes-modell:
+    adresse: ''
+    # So oft wird nachgesehen, ob es bereit ist und ob dem Suchindex etwas fehlt.
+    nachsehen: 30s
+  # Antwortet im Chat und ordnet notfalls ein, solange kein eingestelltes LLM zu gebrauchen ist. Ohne Adresse
+  # gibt es dann keine Antwort, und Dokumente warten.
+  ersatzmodell:
+    adresse: ''
+    # So oft wird nachgesehen, ob es bereit ist.
+    nachsehen: 30s
+    # So lange wartet das Einordnen auf ein ausgefallenes LLM, dann übernimmt das Ersatzmodell auch das.
+    wartezeit: 24h
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

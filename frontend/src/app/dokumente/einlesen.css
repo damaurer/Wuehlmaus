@@ -1,0 +1,84 @@
+section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+}
+
+/* Bekommt den Fokus, wenn ein Eintrag verschwindet, damit er nicht verloren geht. */
+h2:focus {
+  outline: none;
+}
+
+dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  gap: 12px;
+  width: 100%;
+  margin: 0;
+}
+
+dl div {
+  padding: 10px 14px;
+  border: 1px solid var(--farbe-linie);
+  border-radius: var(--rundung);
+}
+
+dt,
+.neben {
+  color: var(--farbe-nebentext);
+  font-size: 0.9375rem;
+}
+
+dd {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+.hinweis {
+  padding: 10px 12px;
+  background: var(--farbe-auswahl);
+  border-radius: var(--rundung);
+}
+
+ul {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 0;
+  border-top: 1px solid var(--farbe-linie);
+  overflow-wrap: anywhere;
+}
+
+h3 {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.knoepfe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+app-angaben-formular {
+  margin-top: 12px;
+}
+
+nav {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}

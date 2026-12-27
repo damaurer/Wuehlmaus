@@ -1,0 +1,260 @@
+<app-seite [titel]="t('notfall.titel')">
+  @if (ansicht.hasValue() && ansicht.value().mappe.eingerichtet) {
+    <a aktionen app-knopf art="haupt" download href="/api/notfallmappe/pdf?ngsw-bypass">{{
+      t('notfall.pdf')
+    }}</a>
+  }
+  <p>{{ t('notfall.erklaerung') }}</p>
+  <p #gemeldet role="status" tabindex="-1">{{ t(meldung()) }}</p>
+  <div role="alert">
+    @if (fehler(); as grund) {
+      <p class="hinweis">{{ t(grund) }}</p>
+    }
+    @if (ansicht.error(); as grund) {
+      <p class="hinweis">{{ t(fehlertext(grund)) }}</p>
+    }
+  </div>
+
+  @if (ansicht.hasValue()) {
+    @let mappe = ansicht.value().mappe;
+    @if (!mappe.eingerichtet) {
+      <section>
+        <h2>{{ t('notfall.einrichten') }}</h2>
+        <p>{{ t('notfall.nurDeins') }}</p>
+        <app-notfallangaben [neu]="true" (gespeichert)="gespeichert()" />
+      </section>
+    } @else {
+      <p class="neben">
+        {{ t('notfall.pdf.hilfe') }} {{ t('notfall.keinePasswoerter') }}
+        @if (mitKopien()) {
+          {{ t('notfall.pdf.kopien') }}
+        }
+      </p>
+
+      <section>
+        @if (bearbeitet()) {
+          <h2>{{ t('notfall.angaben.aendern') }}</h2>
+          <app-notfallangaben
+            [zugangsdaten]="mappe.zugangsdaten"
+            [hinweise]="mappe.hinweise"
+            [haushalt]="mappe.haushalt"
+            (gespeichert)="gespeichert()"
+          />
+          <button type="button" app-knopf (click)="bearbeitet.set(false)">
+            {{ t('allgemein.abbrechen') }}
+          </button>
+        } @else {
+          <h2>{{ t('notfall.zugangsdaten.titel') }}</h2>
+          @if (mappe.zugangsdaten) {
+            <p class="eigenes" dir="auto">{{ mappe.zugangsdaten }}</p>
+          } @else {
+            <p class="hinweis">{{ t('notfall.zugangsdaten.fehlt') }}</p>
+          }
+          @if (mappe.hinweise) {
+            <h3>{{ t('notfall.hinweise.titel') }}</h3>
+            <p class="eigenes" dir="auto">{{ mappe.hinweise }}</p>
+          }
+          <p class="neben">
+            {{ mappe.haushalt ? t('notfall.freigegeben') : t('notfall.nichtFreigegeben') }}
+          </p>
+          <button type="button" app-knopf (click)="bearbeitet.set(true)">
+            {{ t('notfall.angaben.aendern') }}
+          </button>
+        }
+      </section>
+
+      <section>
+        <h2>{{ t('notfall.inhalt') }}</h2>
+        <p role="status">{{ t(stand()) }}</p>
+        <p class="neben">
+          {{ t('notfall.inhalt.hilfe') }}
+          @if (mappe.themen.length) {
+            {{ t('notfall.kopie.hilfe') }}
+          }
+        </p>
+        @for (gruppe of mappe.themen; track gruppe.thema) {
+          <h3>{{ t(themen[gruppe.thema]) }}</h3>
+          <ng-container
+            [ngTemplateOutlet]="liste"
+            [ngTemplateOutletContext]="{ $implicit: gruppe.eintraege }"
+          />
+        }
+        <p class="neben">{{ t('notfall.ergaenzen') }}</p>
+      </section>
+
+      @if (mappe.vorschlaege.length) {
+        <section>
+          <h2>{{ t('notfall.vorschlaege') }}</h2>
+          <p class="neben">{{ t('notfall.vorschlaege.hilfe') }}</p>
+          <ng-container
+            [ngTemplateOutlet]="liste"
+            [ngTemplateOutletContext]="{ $implicit: mappe.vorschlaege }"
+          />
+        </section>
+      }
+
+      @if (mappe.zurueckgehaltene.length) {
+        <section>
+          <h2>{{ t('notfall.zurueckgehalten') }}</h2>
+          <p class="neben">{{ t('notfall.zurueckgehalten.hilfe') }}</p>
+          <ng-container
+            [ngTemplateOutlet]="liste"
+            [ngTemplateOutletContext]="{ $implicit: mappe.zurueckgehaltene }"
+          />
+        </section>
+      }
+
+      @if (mappe.ausgeschlossene.length; as ausgeschlossen) {
+        <button
+          type="button"
+          app-knopf
+          [attr.aria-expanded]="ausgeschlosseneOffen()"
+          (click)="ausgeschlosseneOffen.set(!ausgeschlosseneOffen())"
+        >
+          {{
+            ausgeschlosseneOffen()
+              ? t('notfall.ausgeschlosseneVerbergen')
+              : t('notfall.ausgeschlosseneZeigen', { anzahl: ausgeschlossen })
+          }}
+        </button>
+        @if (ausgeschlosseneOffen()) {
+          <ng-container
+            [ngTemplateOutlet]="liste"
+            [ngTemplateOutletContext]="{ $implicit: mappe.ausgeschlossene }"
+          />
+        }
+      }
+
+      <section>
+        <h2>{{ t('notfall.person') }}</h2>
+        @if (mappe.angaben.length) {
+          <dl>
+            @for (eine of mappe.angaben; track $index) {
+              <div>
+                <dt>{{ t(arten[eine.art]) }}</dt>
+                <dd>
+                  <bdi class="eigenes">{{
+                    eine.ungeprueft
+                      ? t('notfall.person.ungeprueft', { wert: eine.wert })
+                      : eine.wert
+                  }}</bdi>
+                </dd>
+              </div>
+            }
+          </dl>
+          <p class="neben">{{ t('notfall.person.hilfe') }}</p>
+        } @else {
+          <p>{{ t('notfall.person.leer') }}</p>
+        }
+        <a routerLink="/einstellungen/angaben">{{ t('stammdaten.titel') }}</a>
+      </section>
+    }
+
+    <section>
+      <h2>{{ t('notfall.imHaushalt.titel') }}</h2>
+      @let namen = ansicht.value().imHaushalt;
+      @if (namen.length) {
+        <p>{{ t('notfall.imHaushalt', { namen: texte.aufzaehlung(namen) }) }}</p>
+        <a app-knopf download href="/api/notfallmappe/pdf?haushalt=true&ngsw-bypass">{{
+          t('notfall.pdf.haushalt')
+        }}</a>
+      } @else {
+        <p>{{ t('notfall.imHaushalt.niemand') }}</p>
+      }
+    </section>
+
+    @if (mappe.eingerichtet) {
+      <button
+        type="button"
+        app-knopf
+        [attr.aria-expanded]="aufloesenOffen()"
+        (click)="aufloesenOffen.set(!aufloesenOffen())"
+      >
+        {{ t('notfall.aufloesen') }}
+      </button>
+      @if (aufloesenOffen()) {
+        <p class="hinweis">{{ t('notfall.aufloesen.wirklich') }}</p>
+        <button type="button" app-knopf (click)="loeseAuf()">
+          {{ t('notfall.aufloesen.ja') }}
+        </button>
+      }
+    }
+  } @else {
+    <p role="status">{{ t(stand()) }}</p>
+  }
+</app-seite>
+
+<ng-template #liste let-eintraege>
+  <ul>
+    @for (eintrag of $any(eintraege); track eintrag.dokument.nummer) {
+      <li>
+        <div class="was">
+          <a [routerLink]="['/dokumente', eintrag.dokument.nummer]"
+            ><bdi>{{ eintrag.name }}</bdi></a
+          >
+          <span class="neben">{{ beschreibung(eintrag) }}</span>
+          @if (eintrag.zustand !== 'GESAMMELT' && eintrag.zustand !== 'AUFGENOMMEN') {
+            <span class="neben">{{ t($any(themen)[eintrag.thema]) }}</span>
+          } @else {
+            <span [class.offen]="unbestaetigt(eintrag)">{{ t(ort(eintrag)) }}</span>
+            @if (unbestaetigt(eintrag)) {
+              <a
+                [routerLink]="['/dokumente', eintrag.dokument.nummer]"
+                [attr.aria-label]="t('notfall.ort.pruefen.zu', { titel: eintrag.name })"
+                >{{ t('notfall.ort.pruefen') }}</a
+              >
+            }
+            @if (eintrag.beschraenkt) {
+              <span class="neben">{{ t('notfall.beschraenkt') }}</span>
+            }
+          }
+        </div>
+        @if (eintrag.neueres; as nummer) {
+          <p class="hinweis">
+            {{ t('notfall.neueres') }}
+            <a [routerLink]="['/dokumente', nummer]">{{
+              t('notfall.neueres.nummer', { nummer: '' + nummer })
+            }}</a>
+          </p>
+        }
+        <div class="knoepfe">
+          @if (eintrag.zustand !== 'GESAMMELT' && eintrag.zustand !== 'AUFGENOMMEN') {
+            <button
+              type="button"
+              app-knopf
+              [attr.aria-label]="
+                eintrag.beschraenkt
+                  ? t('notfall.trotzdem.zu', { titel: eintrag.name })
+                  : t('notfall.aufnehmen.zu', { titel: eintrag.name })
+              "
+              (click)="nimmAuf(eintrag)"
+            >
+              {{ eintrag.beschraenkt ? t('notfall.trotzdem') : t('notfall.aufnehmen') }}
+            </button>
+          } @else {
+            <label class="kopie">
+              <input
+                #kopie
+                type="checkbox"
+                [checked]="eintrag.kopie"
+                [attr.aria-label]="t('notfall.kopie.zu', { titel: eintrag.name })"
+                (change)="setzeKopie(eintrag, kopie)"
+              />
+              {{ t('notfall.kopie') }}
+            </label>
+          }
+          @if (eintrag.zustand !== 'AUSGESCHLOSSEN') {
+            <button
+              type="button"
+              app-knopf
+              [attr.aria-label]="t('notfall.ausschliessen.zu', { titel: eintrag.name })"
+              (click)="schliesseAus(eintrag)"
+            >
+              {{ t('notfall.ausschliessen') }}
+            </button>
+          }
+        </div>
+      </li>
+    }
+  </ul>
+</ng-template>

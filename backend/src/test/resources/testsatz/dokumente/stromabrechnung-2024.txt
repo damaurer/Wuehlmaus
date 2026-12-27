@@ -1,0 +1,42 @@
+Art: Rechnung
+Absender: Stadtwerke Musterhausen GmbH
+Datum: 2025-02-21
+Ordner: Gemeinsam/Energie/2025
+Wiedergabe: text
+Schrift: sans
+Fakt Kundennummer: 5500123987
+Fakt Rechnungsnummer: SW-2025-004417
+Fakt Verbrauch: 3.214 kWh
+Fakt Nachzahlung: 91,28 EUR
+---
+# Stadtwerke Musterhausen GmbH
+~ Kraftwerksweg 20, 00818 Musterhausen · Telefon 030 23125 300 · www.stadtwerke-musterhausen.example
+
+Jonas und Mira Beispiel
+Ahornweg 7
+00815 Musterhausen
+
+>> Kundennummer: 5500123987
+>> Rechnungsnummer: SW-2025-004417
+>> Musterhausen, 21. Februar 2025
+
+# Ihre Jahresabrechnung Strom 2024
+
+Verbrauchsstelle: Ahornweg 7, 00815 Musterhausen
+Abrechnungszeitraum: 01.01.2024 bis 31.12.2024
+Zählernummer: 1EMH0098765432
+
+| Verbrauch | 3.214 kWh
+| Arbeitspreis 32,0 Cent je kWh | 1.028,48 EUR
+| Grundpreis | 142,80 EUR
+| Summe brutto | 1.171,28 EUR
+| Gezahlte Abschläge | 1.080,00 EUR
+| Nachzahlung | 91,28 EUR
+
+Die Nachzahlung buchen wir am 10.03.2025 von Ihrem Konto ab.
+Ihr neuer Abschlag beträgt ab April 98,00 EUR im Monat.
+
+Freundliche Grüße
+Ihre Stadtwerke Musterhausen
+
+~ Stadtwerke Musterhausen GmbH · info@stadtwerke-musterhausen.example · Bankverbindung: DE86 0099 0003 0055 0123 00

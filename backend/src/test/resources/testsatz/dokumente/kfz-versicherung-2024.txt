@@ -1,0 +1,38 @@
+Art: Rechnung
+Absender: Dachsbau Versicherung AG
+Datum: 2023-11-06
+Ordner: Mira/Versicherung/2023
+Wiedergabe: scan-schlecht
+Schrift: sans
+Fakt Vertragsnummer: KFZ-7733-1180-B
+Fakt Jahresbeitrag: 431,72 EUR
+Fakt Kündigung möglich bis: 30.11.2023
+---
+# Dachsbau Versicherung AG
+~ Hafenallee 90, 00201 Beispielhafen · Telefon 040 66969 500 · www.dachsbau-versicherung.example
+
+Frau
+Mira Beispiel
+Ahornweg 7
+00815 Musterhausen
+
+>> Vertragsnummer: KFZ-7733-1180-B
+>> Kennzeichen: XX-MB 412
+>> Beispielhafen, 6. November 2023
+
+# Beitragsrechnung zur Kraftfahrtversicherung 2024
+
+Sehr geehrte Frau Beispiel,
+
+der Beitrag für Ihre Kfz-Haftpflicht mit Teilkasko beträgt ab dem 01.01.2024 insgesamt 431,72 EUR. Im Vorjahr waren es 418,55 EUR.
+
+| Schadenfreiheitsklasse | SF 10
+| Selbstbeteiligung Teilkasko | 150,00 EUR
+| Jahresbeitrag 2024 | 431,72 EUR
+
+Wir buchen den Betrag am 02.01.2024 von Ihrem Konto ab. Wegen der Erhöhung können Sie den Vertrag bis zum 30.11.2023 kündigen.
+
+Mit freundlichen Grüßen
+Dachsbau Versicherung AG
+
+~ Dachsbau Versicherung AG · info@dachsbau-versicherung.example · Bankverbindung: DE30 0099 0004 0077 0011 22

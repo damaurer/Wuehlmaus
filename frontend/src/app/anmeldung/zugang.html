@@ -1,0 +1,103 @@
+<p class="marke"><img src="logo.svg" alt="" width="40" height="40" /> Wühlmaus</p>
+@switch (anmeldung.schritt()) {
+  @case ('laden') {
+    @if (anmeldung.gestoert()) {
+      <h1 tabindex="-1">{{ t('anmeldung.nochNichtBereit') }}</h1>
+      <p>{{ t('anmeldung.startetGerade') }}</p>
+      <button type="button" app-knopf (click)="anmeldung.lade()">
+        {{ t('allgemein.erneutVersuchen') }}
+      </button>
+    }
+  }
+  @case ('einrichten') {
+    <h1 tabindex="-1">{{ t('anmeldung.erstesKonto') }}</h1>
+    <p>{{ t('anmeldung.erstesKontoErklaerung') }} {{ t('anmeldung.danachEinrichtung') }}</p>
+    <p>{{ t('anmeldung.einrichtungscodeHolen') }}</p>
+    <ng-container *ngTemplateOutlet="befehl; context: { $implicit: einrichtungscode }" />
+    <form [app-formular]="richteEin">
+      <app-eingabe
+        [titel]="t('anmeldung.einrichtungscode')"
+        feld="code"
+        [technisch]="true"
+        [hilfe]="t('anmeldung.einrichtungscodeHilfe')"
+      />
+      <app-eingabe [titel]="t('anmeldung.deinName')" feld="name" autocomplete="name" />
+      <app-eingabe [titel]="t('konto.anmeldename')" feld="anmeldename" autocomplete="username" />
+      <app-eingabe
+        [titel]="t('konto.passwort')"
+        feld="passwort"
+        [passwort]="true"
+        autocomplete="new-password"
+        [mindestens]="10"
+        [hilfe]="t('konto.passwortHilfe', { mindestens: 10 })"
+      />
+      <button type="submit" app-knopf art="haupt">{{ t('konto.anlegen') }}</button>
+    </form>
+    <details>
+      <summary>{{ t('anmeldung.schonSicherung') }}</summary>
+      <p>{{ t('anmeldung.zurueckspielen') }}</p>
+      <ng-container *ngTemplateOutlet="befehl; context: { $implicit: haltBackendAn }" />
+      <ng-container *ngTemplateOutlet="befehl; context: { $implicit: spielZurueck }" />
+      <ng-container *ngTemplateOutlet="befehl; context: { $implicit: starte }" />
+      <p>{{ t('anmeldung.nachZurueckspielen') }}</p>
+    </details>
+  }
+  @case ('anmelden') {
+    <h1 tabindex="-1">{{ t('anmeldung.anmelden') }}</h1>
+    <form [app-formular]="meldeAn">
+      <app-eingabe [titel]="t('konto.anmeldename')" feld="anmeldename" autocomplete="username" />
+      <app-eingabe
+        [titel]="t('konto.passwort')"
+        feld="passwort"
+        [passwort]="true"
+        autocomplete="current-password"
+      />
+      <button type="submit" app-knopf art="haupt">{{ t('anmeldung.anmelden') }}</button>
+    </form>
+    <details>
+      <summary>{{ t('anmeldung.passwortVergessen') }}</summary>
+      <p>{{ t('anmeldung.vergessenAlsNutzer') }}</p>
+      <p>{{ t('anmeldung.vergessenAlsVerwalter') }}</p>
+      <ng-container *ngTemplateOutlet="befehl; context: { $implicit: zugangWiederherstellen }" />
+      <p>{{ t('anmeldung.vergessenBefehl') }}</p>
+    </details>
+  }
+  @case ('passwort') {
+    <h1 tabindex="-1">{{ t('anmeldung.eigenesPasswort') }}</h1>
+    @if (zurueckgesetzt()) {
+      <p class="hinweis">{{ zurueckgesetzt() }}</p>
+    }
+    <p>{{ t('anmeldung.eigenesPasswortErklaerung') }}</p>
+    <form [app-formular]="aenderePasswort">
+      <app-eingabe
+        [titel]="t('konto.bisherigesPasswort')"
+        feld="bisher"
+        [passwort]="true"
+        autocomplete="current-password"
+      />
+      <app-eingabe
+        [titel]="t('konto.neuesPasswort')"
+        feld="neu"
+        [passwort]="true"
+        autocomplete="new-password"
+        [mindestens]="10"
+        [hilfe]="t('konto.passwortHilfe', { mindestens: 10 })"
+      />
+      <button type="submit" app-knopf art="haupt">{{ t('anmeldung.passwortFestlegen') }}</button>
+    </form>
+    <form [app-formular]="meldeAb">
+      <button type="submit" app-knopf>{{ t('konto.abmelden') }}</button>
+    </form>
+  }
+}
+<app-sprachwahl />
+
+<ng-template #befehl let-woerter>
+  <p>
+    <code dir="ltr">
+      @for (wort of woerter; track $index) {
+        <span>{{ wort }}</span>&ngsp;
+      }
+    </code>
+  </p>
+</ng-template>

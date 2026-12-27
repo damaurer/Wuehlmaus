@@ -1,0 +1,32 @@
+Art: Brief
+Absender: Hausverwaltung Lindenhof KG
+Datum: 2024-10-07
+Ordner: Gemeinsam/Wohnen/2024
+Wiedergabe: scan-schlecht
+Schrift: serif
+Fakt Neue Grundmiete: 935,00 EUR
+Fakt Neue Gesamtmiete: 1.145,00 EUR
+Fakt Zustimmung bis: 31.12.2024
+---
+# Hausverwaltung Lindenhof KG
+~ Lindenallee 44, 00816 Musterhausen · Telefon 030 23125 450 · www.lindenhof-hv.example
+
+Jonas und Mira Beispiel
+Ahornweg 7
+00815 Musterhausen
+
+>> Vertragsnummer: LH-0412-07
+>> Musterhausen, 7. Oktober 2024
+
+# Erhöhung der Grundmiete zum 1. Januar 2025
+
+Sehr geehrte Frau Beispiel, sehr geehrter Herr Beispiel,
+
+wir bitten Sie, der Erhöhung Ihrer Grundmiete von 890,00 EUR auf 935,00 EUR ab dem 01.01.2025 zuzustimmen. Die Vorauszahlung für Betriebskosten bleibt bei 210,00 EUR. Die neue Gesamtmiete beträgt damit 1.145,00 EUR im Monat.
+
+Die ortsübliche Vergleichsmiete liegt laut Mietspiegel bei 11,40 EUR je Quadratmeter. Bitte senden Sie uns Ihre Zustimmung bis zum 31.12.2024 zurück.
+
+Mit freundlichen Grüßen
+Lore Lindenhof
+
+~ Hausverwaltung Lindenhof KG · info@lindenhof-hv.example · Bankverbindung: DE11 0099 0002 0088 1122 33

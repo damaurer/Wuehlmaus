@@ -1,0 +1,57 @@
+@if (ansicht(); as formular) {
+  <h2>{{ t('formular.titel') }}</h2>
+  @if (formular.betroffene.length || (formular.frist && !formular.erledigt)) {
+    <p class="neben zeile">
+      @if (formular.betroffene.length) {
+        <span>{{ t('formular.fuer', { namen: texte.aufzaehlung(formular.betroffene) }) }}</span>
+      }
+      @if (formular.frist && !formular.erledigt) {
+        <span>{{ t('formular.frist', { tag: texte.kalendertag(formular.frist) }) }}</span>
+      }
+    </p>
+  }
+  @if (formular.erledigt; as erledigt) {
+    <p>
+      {{
+        erledigt.person
+          ? t('formular.erledigt', {
+              name: erledigt.person,
+              tag: texte.kalendertag(erledigt.am),
+            })
+          : t('formular.erledigt.ohneName', { tag: texte.kalendertag(erledigt.am) })
+      }}
+    </p>
+    <a [routerLink]="['/dokumente', nummer(), 'formular']">{{ t('formular.ansehen') }}</a>
+  } @else if (formular.lage === 'GESPERRT') {
+    <p>{{ t('formular.gesperrt') }}</p>
+  } @else if (formular.lage === 'WARTET') {
+    <p>{{ t(formular.llmFehlt ? 'formular.wartet.ohneLlm' : 'formular.wartet') }}</p>
+  } @else if (!formular.fuerMich) {
+    <p>
+      {{
+        formular.betroffene.length
+          ? t('formular.betrifft', { namen: texte.aufzaehlung(formular.betroffene) })
+          : t('formular.betrifftAndere')
+      }}
+    </p>
+    <div class="knoepfe">
+      <a
+        app-knopf
+        [routerLink]="['/dokumente', nummer(), 'formular']"
+        [queryParams]="{ trotzdem: true }"
+        >{{ t('formular.trotzdem') }}</a
+      >
+    </div>
+  } @else {
+    <p>{{ t('formular.gefuellt', { anzahl: gefuellte() }) }}</p>
+    @if (formular.unsicher) {
+      <p class="neben">{{ t('formular.unsicher') }}</p>
+    }
+    <div class="knoepfe">
+      <a app-knopf [routerLink]="['/dokumente', nummer(), 'formular']">{{
+        t('formular.pruefen.oeffnen')
+      }}</a>
+    </div>
+  }
+  <app-fassungsliste [nummer]="nummer()" [fassungen]="formular.fassungen" (geloescht)="ladeNeu()" />
+}

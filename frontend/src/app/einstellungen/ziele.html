@@ -1,0 +1,22 @@
+<h2>{{ t('ziel.titel') }}</h2>
+<p class="neben">
+  {{ t('ziel.erklaerung') }}
+</p>
+@if (ziele.error()) {
+  <p>{{ t('ziel.nichtGeladen') }}</p>
+}
+@if (ziele.hasValue()) {
+  @if (ziele.value().length) {
+    <p>{{ t('ziel.hinaus') }}</p>
+    <ul class="liste" [attr.aria-label]="t('ziel.ausserhalb')">
+      @for (ziel of ziele.value(); track $index) {
+        <li>
+          <p class="name">{{ t('ziel.zeile', { zweck: ziel.zweck, adresse: ziel.adresse }) }}</p>
+          <p class="neben">{{ t(ziel.inhalt) }}</p>
+        </li>
+      }
+    </ul>
+  } @else {
+    <p>{{ t('ziel.keines') }}</p>
+  }
+}

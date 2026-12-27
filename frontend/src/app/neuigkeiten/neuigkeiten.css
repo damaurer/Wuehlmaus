@@ -1,0 +1,34 @@
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px var(--seitenrand);
+  padding-inline-end: 8px;
+  background: var(--farbe-auswahl);
+  border-bottom: 1px solid var(--farbe-linie);
+}
+
+a {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  min-height: var(--bedienhoehe);
+  color: var(--farbe-haupt);
+  font-weight: 500;
+}
+
+button {
+  flex: none;
+  width: var(--bedienhoehe);
+  padding: 0;
+  color: var(--farbe-haupt);
+  background: none;
+  border: 0;
+}

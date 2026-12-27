@@ -1,29 +1,38 @@
+---
+stand: teilweise
+---
+
 # Notfallmappe
 
-Die Notfallmappe ist eine PDF-Datei für deine Angehörigen. Sie nennt Konten, Versicherungen, Vollmachten und die Plätze der Originale. Sie lässt sich auch öffnen, wenn Wühlmaus und die NAS ausgefallen sind.
+Die Notfallmappe ist eine PDF-Datei für deine Angehörigen. Sie nennt Konten, Versicherungen, Vollmachten und Verträge und sagt, wo die Originale liegen. Ausgedruckt hilft sie auch, wenn Wühlmaus und die NAS ausgefallen sind.
 
 ## Einrichten
 
-1. Lege fest, was in deine Mappe gehört. Jede Person entscheidet nur über ihren eigenen Teil.
-2. Wähle mindestens zwei Orte für die Kopien, einen davon außer Haus.
-3. Vergib ein Kennwort und schreibe es auf Papier.
-4. Gib das Kennwort einer Vertrauensperson, getrennt von der Kopie.
-5. Drucke das Blatt „So öffnet ihr die Notfallmappe“ für die Familie.
-6. Öffne die Kopie einmal zur Probe.
+1. Öffne „Überblick“, „Notfallmappe“ und tippe auf „Einrichten“. Du richtest nur deinen eigenen Teil ein.
+2. Trage ein, wo deine Zugangsdaten liegen, zum Beispiel „Notizbuch im Schreibtisch, oberste Schublade“. Passwörter gehören nicht hinein.
+3. Sieh dir den Inhalt an. Eindeutiges nimmt Wühlmaus von selbst auf, bei Unsicherem fragt es „Gehört das dazu?“.
+4. Bestätige die Papierorte. Unbestätigte stehen in der Mappe mit dem Zusatz „NICHT BESTÄTIGT“.
+5. Mit „Kopie beilegen“ kommt ein ganzes Dokument hinten in die Mappe, etwa eine Vollmacht. Möglich sind 20 Seiten je Dokument und 60 insgesamt.
+6. Lade die „Mappe als PDF“ herunter, drucke sie aus und lege sie dorthin, wo deine Angehörigen sie finden.
 
-## Orte für die Kopien
+Fehlt etwas, öffne das Dokument und nimm es dort unter „Notfallmappe“ auf.
 
-| Ort | Wird aktualisiert | Hilft auch bei Brand oder Einbruch? |
-| --- | --- | --- |
-| USB-Stick oder externe Platte | solange sie eingesteckt ist | nur, wenn sie außer Haus liegt |
-| Anderes Gerät im Heimnetz | sobald es erreichbar ist | nein |
-| Cloud-Speicher | bei jeder Änderung | ja |
-| Ausdruck | von Hand, Wühlmaus erinnert dich | nur, wenn er außer Haus liegt |
+::: warning Das PDF ist nicht verschlüsselt
+Wer es öffnen kann, liest alles darin. Lege die Datei nicht ins offene Archiv und nicht unverschlüsselt in eine Cloud. Lädst du die unveränderte Datei wieder in Wühlmaus hoch, erkennt es sie und nimmt sie nicht auf. Bei einem Scan des Ausdrucks geht das nicht.
+:::
 
-Wühlmaus aktualisiert die Kopien bei wesentlichen Änderungen und mindestens einmal im Monat. Ist eine Kopie veraltet, siehst du das beim Öffnen der App. Auf der ersten Seite der Mappe steht groß, von wann sie ist.
+## Mappe des Haushalts
 
-## Schutz
+Schaltest du „Mein Teil soll auch in der Mappe des Haushalts stehen“ ein, können alle mit einem Konto deinen Teil herunterladen. Ab Werk ist das aus, und niemand sonst sieht deinen Teil.
 
-- Die Datei ist mit dem Kennwort verschlüsselt. Für Cloud-Speicher ist das Pflicht.
-- Passwörter stehen nicht in der Mappe, nur wo Angehörige sie finden.
-- Dokumente mit beschränktem Zugriff kommen nur hinein, wenn ihr Besitzer das eigens einschaltet.
+## Beschränkte Dokumente
+
+Sie fehlen in der Mappe, bis du sie mit „Trotz Beschränkung aufnehmen“ einzeln einschaltest. Das gilt auch für Dokumente, die noch nicht eingeordnet sind.
+
+## Aktuell halten
+
+Die Mappe entsteht bei jedem Herunterladen neu aus deinen Dokumenten. Den Ausdruck musst du bisher selbst erneuern, zum Beispiel einmal im Jahr oder nach wichtigen Änderungen.
+
+## Geplant
+
+Verschlüsselte Kopien an anderen Orten, etwa auf einem USB-Stick oder in der Cloud, die Wühlmaus regelmäßig selbst erneuert.

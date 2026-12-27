@@ -1,0 +1,65 @@
+.meldung {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.meldung:focus,
+.frage:focus {
+  outline: none;
+}
+
+[role='alert']:empty {
+  display: none;
+}
+
+.neben {
+  color: var(--farbe-nebentext);
+  font-size: 0.9375rem;
+}
+
+.hinweis,
+.frage {
+  padding: 10px 12px;
+  background: var(--farbe-warnung-flaeche);
+  border-radius: var(--rundung);
+}
+
+.hinweis {
+  color: var(--farbe-warnung);
+}
+
+.frage {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+ul {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 0;
+  border-top: 1px solid var(--farbe-linie);
+  overflow-wrap: anywhere;
+}
+
+h2 {
+  font-size: 1.0625rem;
+}
+
+.knoepfe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}

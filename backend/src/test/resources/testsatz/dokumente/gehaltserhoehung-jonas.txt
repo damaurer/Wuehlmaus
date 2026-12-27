@@ -1,0 +1,31 @@
+Art: Brief
+Absender: Grabowerk Maschinenbau GmbH
+Datum: 2025-06-30
+Ordner: Jonas/Arbeit/2025
+Wiedergabe: text
+Schrift: sans
+Fakt Neues Grundgehalt: 4.480,00 EUR
+Fakt Gültig ab: 01.07.2025
+---
+# Grabowerk Maschinenbau GmbH
+~ Stollenstraße 12, 00822 Musterhausen · Telefon 030 23125 220 · www.grabowerk.example
+
+Herrn
+Jonas Beispiel
+Ahornweg 7
+00815 Musterhausen
+
+>> Musterhausen, 30. Juni 2025
+
+# Anpassung Ihres Gehalts
+
+Sehr geehrter Herr Beispiel,
+
+wir danken Ihnen für Ihre gute Arbeit. Zum 01.07.2025 erhöhen wir Ihr Grundgehalt von 4.350,00 EUR auf 4.480,00 EUR brutto im Monat.
+
+Alle anderen Vereinbarungen des Arbeitsvertrags bleiben unverändert.
+
+Mit freundlichen Grüßen
+Paula Personal, Personalabteilung
+
+~ Grabowerk Maschinenbau GmbH · info@grabowerk.example

@@ -7,8 +7,8 @@ const { frontmatter } = useData()
 
 <template>
   <p v-if="(frontmatter.stand ?? 'geplant') === 'geplant'" class="stand">
-    <strong>Geplant.</strong> Diese Seite beschreibt, wie es werden soll. Es gibt noch keine
-    lauffähige Version, und Einzelheiten können sich ändern.
+    <strong>Geplant.</strong> Das gibt es noch nicht. Diese Seite beschreibt, wie es werden soll,
+    und Einzelheiten können sich ändern.
     <a :href="withBase('/hintergrund/stand')">Stand des Projekts</a>
   </p>
   <p v-else-if="frontmatter.stand === 'teilweise'" class="stand">

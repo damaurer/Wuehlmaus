@@ -1,0 +1,37 @@
+Art: Brief
+Absender: Rentenversicherung Musterland
+Datum: 2025-08-12
+Ordner: Mira/Rente/2025
+Wiedergabe: scan-schlecht
+Schrift: serif
+Fakt Versicherungsnummer: 00 230988 B 529
+Fakt Bisher erreichte Altersrente: 287,15 EUR
+Fakt Rente bei weiteren Beiträgen: 1.094,81 EUR
+---
+# Rentenversicherung Musterland
+~ Lebensabendweg 2, 00305 Neubeispiel · Telefon 069 90009 300 · www.rv-musterland.example
+
+Frau
+Mira Beispiel
+Ahornweg 7
+00815 Musterhausen
+
+>> Versicherungsnummer: 00 230988 B 529
+>> Neubeispiel, 12. August 2025
+
+# Ihre Renteninformation
+
+Sehr geehrte Frau Beispiel,
+
+in dieser Information stehen Ihre bisher erreichten Ansprüche. Berücksichtigt sind Zeiten bis zum 31.12.2024.
+
+| Ihre bisher erreichte Altersrente | 287,15 EUR
+| Rente bei weiteren Beiträgen wie bisher | 1.094,81 EUR
+| Regelaltersgrenze erreicht am | 22.09.2055
+
+Alle Beträge gelten je Monat und vor Abzug von Steuern und Beiträgen zur Kranken- und Pflegeversicherung.
+
+Mit freundlichen Grüßen
+Ihre Rentenversicherung
+
+~ Rentenversicherung Musterland · info@rv-musterland.example

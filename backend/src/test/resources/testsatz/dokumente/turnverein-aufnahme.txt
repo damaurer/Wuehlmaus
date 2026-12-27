@@ -1,0 +1,35 @@
+Art: Brief
+Absender: Turnverein Musterhausen 1899 e. V.
+Datum: 2024-01-18
+Ordner: Gemeinsam/Verein/2024
+Wiedergabe: scan-schlecht
+Schrift: sans
+Fakt Mitgliedsnummer: TV-3307
+Fakt Familienbeitrag im Quartal: 42,00 EUR
+---
+# Turnverein Musterhausen 1899 e. V.
+~ Sportplatzweg 1, 00816 Musterhausen · Telefon 030 23125 850 · www.tv-musterhausen.example
+
+Familie Beispiel
+für Lina Beispiel
+Ahornweg 7
+00815 Musterhausen
+
+>> Mitgliedsnummer: TV-3307
+>> Musterhausen, 18. Januar 2024
+
+# Willkommen im Turnverein
+
+Liebe Lina, liebe Familie Beispiel,
+
+wir freuen uns über unser neues Mitglied. Lina turnt ab Februar jeden Mittwoch von 16:30 bis 18:00 Uhr in der Sporthalle am Stadtpark.
+
+| Familienbeitrag im Quartal | 42,00 EUR
+| Erste Abbuchung | 20.02.2024
+
+Ein Austritt ist zum 30. Juni und zum 31. Dezember möglich. Die Frist beträgt sechs Wochen.
+
+Mit sportlichen Grüßen
+Theo Turner, 1. Vorsitzender
+
+~ Turnverein Musterhausen 1899 e. V. · info@tv-musterhausen.example · Bankverbindung: DE22 0099 0001 0060 9900 11

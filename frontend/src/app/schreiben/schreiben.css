@@ -1,0 +1,88 @@
+:host {
+  display: block;
+}
+
+.meldung:focus {
+  outline: none;
+}
+
+.meldung:empty,
+[role='alert']:empty {
+  display: none;
+}
+
+.vorweg {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 48rem;
+}
+
+blockquote {
+  margin: 0;
+  padding-inline-start: 12px;
+  border-inline-start: 3px solid var(--farbe-linie);
+}
+
+.spalten {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 100%;
+}
+
+section,
+.felder {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.felder {
+  gap: 24px;
+}
+
+.leiste {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.leiste button {
+  width: var(--bedienhoehe);
+  padding: 0;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+li {
+  padding: 12px 0;
+}
+
+.fertig {
+  padding-top: 16px;
+  border-top: 1px solid var(--farbe-linie);
+}
+
+@media (min-width: 800px) {
+  .spalten {
+    flex-direction: row;
+    gap: 32px;
+  }
+
+  .ansicht {
+    position: sticky;
+    top: 16px;
+    flex: 3 1 0;
+    align-self: flex-start;
+  }
+
+  .felder {
+    flex: 2 1 0;
+  }
+}

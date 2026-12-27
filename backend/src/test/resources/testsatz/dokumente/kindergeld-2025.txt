@@ -1,0 +1,32 @@
+Art: Bescheid
+Absender: Familienkasse Musterland
+Datum: 2025-01-09
+Ordner: Mira/Behörde/2025
+Wiedergabe: scan-schlecht
+Schrift: sans
+Fakt Kindergeldnummer: 000FK471100
+Fakt Kindergeld im Monat: 255,00 EUR
+Fakt Identifikationsnummer: 09 517 382 654
+---
+# Familienkasse Musterland
+~ Kinderallee 5, 00850 Kreisstadt · Telefon 069 90009 350 · www.familienkasse-musterland.example
+
+Frau
+Mira Beispiel
+Ahornweg 7
+00815 Musterhausen
+
+>> Kindergeldnummer: 000FK471100
+>> Kreisstadt, 9. Januar 2025
+
+# Bescheid über Kindergeld
+
+Für Ihr Kind Lina Beispiel, geboren am 17.06.2014, Identifikationsnummer 09 517 382 654, wird ab Januar 2025 Kindergeld in Höhe von monatlich 255,00 EUR festgesetzt.
+
+Das Geld wird auf das Konto DE20 0099 0001 4711 0099 00 überwiesen.
+
+Bitte teilen Sie uns jede Änderung mit, die für den Anspruch wichtig ist. Das gilt besonders für einen Umzug und für einen längeren Aufenthalt des Kindes im Ausland.
+
+Gegen diesen Bescheid können Sie innerhalb eines Monats Einspruch einlegen.
+
+~ Familienkasse Musterland · info@familienkasse-musterland.example

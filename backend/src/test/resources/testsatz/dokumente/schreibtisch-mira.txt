@@ -1,0 +1,33 @@
+Art: Rechnung
+Absender: Möbelhaus Eichenkorb KG
+Datum: 2025-01-30
+Ordner: Mira/Einkauf/2025
+Wiedergabe: text
+Schrift: sans
+Absichtlich falsch: DE21 0099 0004 0034 3443 00
+Fakt Rechnungsnummer: MK 70 4415
+Fakt Gesamtbetrag: 368,00 EUR
+Fakt Zahlbar bis: 13.02.2025
+---
+# Möbelhaus Eichenkorb KG
+~ Gewerbepark 15, 00822 Musterhausen · Telefon 030 23125 815 · www.eichenkorb.example
+
+Frau
+Mira Beispiel
+Ahornweg 7
+00815 Musterhausen
+
+>> Rechnungsnummer: MK 70 4415
+>> Musterhausen, 30. Januar 2025
+
+# Rechnung
+
+| Schreibtisch Eiche 140 x 70 cm | 279,00
+| Rollcontainer | 89,00
+
+| Gesamtbetrag | 368,00 EUR
+| darin 19 % Mehrwertsteuer | 58,76 EUR
+
+Bitte zahlen Sie bis zum 13.02.2025 auf das Konto DE21 0099 0004 0034 3443 00.
+
+Die Ware bleibt bis zur vollständigen Bezahlung unser Eigentum.

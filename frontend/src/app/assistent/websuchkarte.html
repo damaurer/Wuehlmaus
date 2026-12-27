@@ -1,0 +1,96 @@
+<section [attr.aria-label]="t('websuche.karte.titel')" [attr.aria-busy]="sucht()">
+  <h3>{{ t('websuche.karte.titel') }}</h3>
+  <form (submit)="$event.preventDefault(); suche()">
+    <label [for]="id">{{ t('websuche.karte.suchtext') }}</label>
+    <textarea
+      [id]="id"
+      rows="2"
+      dir="auto"
+      [attr.maxlength]="hoechstens"
+      [value]="eingabe()"
+      [attr.aria-describedby]="id + '-hinweis'"
+      (input)="tippe($event)"
+      (keydown.enter)="eingabetaste($event)"
+    ></textarea>
+    <p class="neben" [id]="id + '-hinweis'">{{ t('websuche.karte.hinweis') }}</p>
+
+    <div role="status">
+      @if (nichtGeprueft()) {
+        <p class="hinweis">{{ t('websuche.karte.nichtGeprueft') }}</p>
+      } @else if (prueft()) {
+        <p class="neben">{{ t('websuche.karte.prueft') }}</p>
+      } @else if (funde().length) {
+        <div class="hinweis">
+          <p>{{ t('websuche.karte.auffaellig') }}</p>
+          <p class="vorschau" dir="auto">
+            @for (abschnitt of abschnitte(); track $index) {
+              @if (abschnitt.fund) {
+                <mark>{{ abschnitt.text }}</mark>
+              } @else {
+                <span>{{ abschnitt.text }}</span>
+              }
+            }
+          </p>
+        </div>
+      }
+    </div>
+    @for (fund of funde(); track fund.text) {
+      <label class="wahl">
+        <input
+          type="checkbox"
+          [checked]="erlaubt().has(fund.text)"
+          (change)="erlaube(fund.text, $event)"
+        />
+        <span>{{ t('websuche.karte.erlaube', { stelle: fund.text, was: fund.fund.was }) }}</span>
+      </label>
+    }
+    @if (nichtGeprueft()) {
+      <button type="button" app-knopf (click)="pruefe()">
+        {{ t('allgemein.erneutVersuchen') }}
+      </button>
+    } @else {
+      <button type="submit" app-knopf [disabled]="!kannSuchen()" [attr.aria-busy]="sucht()">
+        {{ t(treffer() ? 'websuche.karte.nochmal' : 'websuche.karte.suchen') }}
+      </button>
+    }
+  </form>
+
+  <p role="status" class="neben stand">
+    @if (sucht()) {
+      {{ t('websuche.karte.sucht') }}
+    } @else if (treffer(); as treffer) {
+      {{
+        treffer.length
+          ? t('websuche.karte.anzahl', { anzahl: treffer.length })
+          : t('websuche.karte.keine')
+      }}
+    } @else if (gesucht()) {
+      {{ gesucht() }}
+    }
+  </p>
+  @if (fehler()) {
+    <p role="alert" class="hinweis">{{ t(fehler()) }}</p>
+  }
+  @if (treffer()?.length) {
+    <h4>{{ t('websuche.karte.treffer') }}</h4>
+    <ul>
+      @for (eintrag of treffer(); track $index) {
+        <li>
+          <a
+            [href]="eintrag.adresse"
+            target="_blank"
+            rel="noopener noreferrer"
+            referrerpolicy="no-referrer"
+            dir="auto"
+            [attr.aria-label]="t('websuche.karte.neuesFenster', { titel: eintrag.titel })"
+            >{{ eintrag.titel }}</a
+          >
+          <p class="neben adresse" dir="ltr">{{ rechner(eintrag.adresse) }}</p>
+          @if (eintrag.auszug) {
+            <p dir="auto">{{ eintrag.auszug }}</p>
+          }
+        </li>
+      }
+    </ul>
+  }
+</section>

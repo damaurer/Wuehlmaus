@@ -1,0 +1,37 @@
+Art: Rechnung
+Absender: Kfz-Meisterbetrieb Schrauber
+Datum: 2025-07-17
+Ordner: Mira/Auto/2025
+Wiedergabe: scan-schlecht
+Schrift: sans
+Fakt Rechnungsnummer: 2025/882
+Fakt Gesamt: 453,87 EUR
+Fakt Zahlbar bis: 31.07.2025
+---
+# Kfz-Meisterbetrieb Schrauber
+~ Werkstraße 31, 00822 Musterhausen · Telefon 030 23125 600 · www.kfz-schrauber.example
+
+Frau
+Mira Beispiel
+Ahornweg 7
+00815 Musterhausen
+
+>> Rechnungsnummer: 2025/882
+>> Kennzeichen: XX-MB 412
+>> Musterhausen, 17. Juli 2025
+
+# Rechnung
+
+Fahrzeug: Kleinwagen Typ Hoppel 1.2, Kilometerstand 98.450
+
+| Hauptuntersuchung mit AU | 149,00
+| Bremsbeläge vorn erneuert | 89,90
+| Arbeitslohn 1,5 Stunden | 142,50
+
+| Netto | 381,40
+| Mehrwertsteuer 19 % | 72,47
+| Gesamt | 453,87 EUR
+
+Zahlbar bis zum 31.07.2025. Nächste Hauptuntersuchung: Juli 2027.
+
+~ Kfz-Meisterbetrieb Schrauber · info@kfz-schrauber.example · Bankverbindung: DE98 0099 0002 0044 5566 00

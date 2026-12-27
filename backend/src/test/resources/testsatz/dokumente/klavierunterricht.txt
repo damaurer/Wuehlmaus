@@ -1,0 +1,31 @@
+Art: Vertrag
+Absender: Musikschule Tonleiter
+Datum: 2025-08-19
+Ordner: Gemeinsam/Schule/2025
+Wiedergabe: foto
+Schrift: serif
+Fakt Vertragsnummer: TL-2025-118
+Fakt Gebühr im Monat: 54,00 EUR
+---
+# Musikschule Tonleiter
+~ Notengasse 6, 00815 Musterhausen · Telefon 030 23125 870 · www.tonleiter.example
+
+Familie Beispiel
+für Lina Beispiel
+Ahornweg 7
+00815 Musterhausen
+
+>> Vertragsnummer: TL-2025-118
+>> Musterhausen, 19. August 2025
+
+# Unterrichtsvertrag Klavier
+
+Lina Beispiel erhält ab dem 01.09.2025 einmal in der Woche 30 Minuten Klavierunterricht.
+
+| Unterricht | donnerstags, 16:15 Uhr
+| Lehrkraft | Klara Klangvoll
+| Gebühr im Monat | 54,00 EUR
+
+Der Vertrag kann mit einer Frist von sechs Wochen zum 31. Januar und zum 31. Juli gekündigt werden. In den Schulferien findet kein Unterricht statt.
+
+~ Musikschule Tonleiter · info@tonleiter.example · Bankverbindung: DE26 0099 0001 0060 5500 44

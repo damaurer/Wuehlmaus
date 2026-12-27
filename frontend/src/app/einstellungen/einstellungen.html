@@ -1,0 +1,73 @@
+<!-- Die Ids nennt Sprungziel im Backend. -->
+<app-seite [titel]="t('bereich.einstellungen')">
+  <app-mein-konto id="konto" />
+  <app-bundeslandwahl id="bundesland" />
+
+  @if (anmeldung.person()?.rolle === 'VERWALTER') {
+    <app-offene-punkte #offen id="einrichtung" />
+    <app-personen id="personen" (geaendert)="offen.aktualisiere(); gruppen.aktualisiere()" />
+    <app-gruppen #gruppen id="gruppen" />
+    <app-sprachmodell
+      id="llm"
+      (geaendert)="ziele.aktualisiere(); offen.aktualisiere(); llmPc.aktualisiere()"
+    />
+    <app-llm-pc #llmPc id="llm-pc" (geaendert)="zustand.reload()" />
+    <app-websuche id="websuche" (geaendert)="ziele.aktualisiere()" />
+    <app-sicherung id="sicherung" (geaendert)="offen.aktualisiere(); zustand.reload()" />
+    <app-ziele #ziele />
+  }
+
+  <section>
+    <h2>{{ t('geraet.titel') }}</h2>
+    @switch (installation.stand()) {
+      @case ('installiert') {
+        <p>{{ t('geraet.installiert') }}</p>
+      }
+      @case ('angeboten') {
+        <p>{{ t('geraet.angeboten') }}</p>
+        <button type="button" app-knopf art="haupt" (click)="installation.installiere()">
+          {{ t('geraet.installieren') }}
+        </button>
+      }
+      @case ('ueber-browsermenue') {
+        <p>
+          {{ t('geraet.ueberBrowsermenue') }}
+        </p>
+      }
+      @case ('https-fehlt') {
+        <p>{{ t('geraet.httpsFehlt') }}</p>
+      }
+    }
+    <p class="neben">
+      {{ t('geraet.nurOberflaeche') }}
+    </p>
+  </section>
+
+  <section>
+    <h2>{{ t('zustand.titel') }}</h2>
+    <p role="status">{{ t(meldung()) }}</p>
+    @for (hinweis of hinweise(); track $index) {
+      <p class="hinweis">{{ t(hinweis) }}</p>
+      @if (
+        hinweis.schluessel === 'zustand.auftraegeGescheitert' &&
+        anmeldung.person()?.rolle === 'VERWALTER'
+      ) {
+        <a app-knopf routerLink="/einstellungen/aufgaben">{{ t('auftrag.ansehen') }}</a>
+      }
+    }
+    @if (ersatzmodell(); as aktiv) {
+      <p>{{ t(aktiv) }}</p>
+    }
+    <app-ersatzbetrieb [stand]="ersatzbetrieb()" />
+    <button type="button" app-knopf (click)="zustand.reload()">
+      {{ t('zustand.erneutPruefen') }}
+    </button>
+  </section>
+
+  <section>
+    <h2>{{ t('lizenzen.titel') }}</h2>
+    <p>
+      <a href="3rdpartylicenses.txt" target="_blank">{{ t('lizenzen.verwendet') }}</a>
+    </p>
+  </section>
+</app-seite>

@@ -1,0 +1,73 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
+h3,
+h4,
+p,
+blockquote {
+  margin: 0;
+}
+
+h4 {
+  margin-top: 8px;
+  font-size: 1rem;
+}
+
+.wichtig {
+  font-weight: 500;
+}
+
+.fund {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+blockquote {
+  padding-inline-start: 12px;
+  border-inline-start: 3px solid var(--farbe-linie);
+}
+
+li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+}
+
+/* Hier ist ein Link kein ganzer Eintrag wie in den anderen Listen. */
+li a {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  text-decoration: underline;
+}
+
+li a:hover {
+  background: none;
+}
+
+.vorschlag {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.vorschlag a {
+  color: inherit;
+}
+
+.knoepfe {
+  margin-top: 4px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

@@ -1,0 +1,29 @@
+Art: Brief
+Absender: Hausverwaltung Lindenhof KG
+Datum: 2025-11-24
+Ordner: Gemeinsam/Wohnen/2025
+Wiedergabe: text
+Schrift: sans
+Fakt Termin: 11.12.2025
+---
+# Hausverwaltung Lindenhof KG
+~ Lindenallee 44, 00816 Musterhausen · Telefon 030 23125 450 · www.lindenhof-hv.example
+
+Jonas und Mira Beispiel
+Ahornweg 7
+00815 Musterhausen
+
+>> Musterhausen, 24. November 2025
+
+# Ablesung der Heizkörper und Prüfung der Rauchmelder
+
+Liebe Mieterinnen und Mieter,
+
+am Donnerstag, dem 11.12.2025, liest die Firma Wärmezähler Willi zwischen 8:00 und 11:30 Uhr die Heizkörper ab. Zugleich werden die Rauchmelder geprüft.
+
+Bitte sorgen Sie dafür, dass alle Räume zugänglich sind. Können Sie nicht da sein, geben Sie den Schlüssel bitte bei Frau Müßig im Erdgeschoss ab.
+
+Vielen Dank für Ihre Mithilfe
+Ihre Hausverwaltung
+
+~ Hausverwaltung Lindenhof KG · info@lindenhof-hv.example · Bankverbindung: DE11 0099 0002 0088 1122 33

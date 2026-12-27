@@ -1,0 +1,76 @@
+:host {
+  display: block;
+  width: 100%;
+}
+
+.kasten,
+[role='status'],
+details {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kasten {
+  /* Im Chat bleibt das Eingabefeld auch mit einer langen Liste zu sehen. */
+  max-height: 50dvh;
+  padding: 12px;
+  overflow-y: auto;
+  border: 1px solid var(--farbe-linie);
+  border-radius: var(--rundung);
+}
+
+.kasten:focus {
+  outline: none;
+}
+
+.leer {
+  padding: 0;
+  border: 0;
+}
+
+/* Ein leerer Bereich nähme sonst den Platz eines Abstands ein. */
+:host:has(.leer) {
+  position: absolute;
+  width: auto;
+}
+
+progress {
+  width: 100%;
+  height: 10px;
+  accent-color: var(--farbe-haupt);
+}
+
+.neben {
+  color: var(--farbe-nebentext);
+  font-size: 0.9375rem;
+}
+
+.hinweis {
+  padding: 10px 12px;
+  color: var(--farbe-warnung);
+  background: var(--farbe-warnung-flaeche);
+  border-radius: var(--rundung);
+}
+
+summary {
+  min-height: var(--bedienhoehe);
+  align-content: center;
+  color: var(--farbe-haupt);
+  cursor: pointer;
+}
+
+ul {
+  margin: 0;
+  padding-inline-start: 20px;
+}
+
+li {
+  overflow-wrap: anywhere;
+}
+
+.knoepfe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

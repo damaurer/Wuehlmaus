@@ -1,0 +1,86 @@
+.warnung {
+  padding: 10px 12px;
+  color: var(--farbe-warnung);
+  background: var(--farbe-warnung-flaeche);
+  border-radius: var(--rundung);
+}
+
+.angaben,
+.versuch {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+}
+
+.versuch {
+  gap: 8px;
+}
+
+.programm,
+.programm [role='status'] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.programm [role='status']:empty {
+  display: none;
+}
+
+/* Bräche der Befehl nach einem Bindestrich um, tippte ihn jemand falsch ab. */
+.programm code span {
+  white-space: nowrap;
+}
+
+.programm code {
+  display: block;
+  padding: 10px 12px;
+  overflow-wrap: anywhere;
+  background: var(--farbe-flaeche);
+  border: 1px solid var(--farbe-linie);
+  border-radius: var(--rundung);
+}
+
+.versuch h3,
+.programm h3 {
+  margin: 8px 0 0;
+  font-size: 1rem;
+}
+
+.paar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+form > label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--bedienhoehe);
+}
+
+form > label input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--farbe-haupt);
+}
+
+summary {
+  min-height: var(--bedienhoehe);
+  align-content: center;
+  color: var(--farbe-haupt);
+  cursor: pointer;
+}
+
+details ol {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding-inline-start: 24px;
+  overflow-wrap: anywhere;
+}

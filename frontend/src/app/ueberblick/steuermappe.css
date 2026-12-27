@@ -1,0 +1,117 @@
+.jahr {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.jahr label {
+  font-weight: 500;
+}
+
+.jahr select {
+  min-width: 7rem;
+  min-height: var(--bedienhoehe);
+  padding: 0 12px;
+  color: inherit;
+  background: var(--farbe-grund);
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--rundung);
+  font: inherit;
+}
+
+details {
+  width: 100%;
+  border-top: 1px solid var(--farbe-linie);
+}
+
+summary {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: baseline;
+  gap: 2px 12px;
+  min-height: var(--bedienhoehe);
+  padding: 12px 0;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+/* Das Dreieck des Browsers fehlt, sobald die Zeile ein Raster ist. */
+summary::before {
+  grid-row: span 2;
+  content: '›';
+  color: var(--farbe-haupt);
+  font-weight: 600;
+}
+
+[open] > summary::before {
+  rotate: 90deg;
+}
+
+summary .neben {
+  grid-column: 2 / -1;
+  grid-row: 2;
+}
+
+.thema {
+  font-weight: 600;
+}
+
+.summe {
+  font-variant-numeric: tabular-nums;
+}
+
+summary .summe {
+  font-weight: 600;
+}
+
+li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 16px 0;
+  overflow-wrap: anywhere;
+}
+
+details li {
+  padding-inline-start: 20px;
+}
+
+/* Hier ist ein Link kein ganzer Eintrag wie in den anderen Listen. */
+li a {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  text-decoration: underline;
+}
+
+li a:hover {
+  background: none;
+}
+
+.beleg {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  width: 100%;
+}
+
+.was {
+  display: flex;
+  flex: 1 1 14rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
+
+.hinweis a {
+  color: inherit;
+}
+
+.knoepfe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

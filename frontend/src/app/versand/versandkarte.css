@@ -1,0 +1,93 @@
+section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+}
+
+[role='alert']:empty {
+  display: none;
+}
+
+.stand {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.neben,
+dt {
+  color: var(--farbe-nebentext);
+}
+
+.hinweis {
+  padding: 10px 12px;
+  color: var(--farbe-warnung);
+  background: var(--farbe-warnung-flaeche);
+  border-radius: var(--rundung);
+  overflow-wrap: anywhere;
+}
+
+.hinweis h2 {
+  font-size: 1.0625rem;
+}
+
+.hinweis ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding-inline-start: 20px;
+}
+
+.email {
+  gap: 0;
+  border: 1px solid var(--farbe-linie);
+  border-radius: var(--rundung);
+}
+
+dl {
+  width: 100%;
+  margin: 0;
+}
+
+dl div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--farbe-linie);
+}
+
+dt {
+  flex: 0 0 5.5rem;
+}
+
+dd {
+  display: flex;
+  flex: 1 1 14rem;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.wichtig {
+  font-weight: 600;
+}
+
+.inhalt {
+  width: 100%;
+  padding: 16px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.knoepfe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

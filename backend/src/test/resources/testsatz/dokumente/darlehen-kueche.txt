@@ -1,0 +1,48 @@
+Art: Vertrag
+Absender: Hamsterbank eG
+Datum: 2023-08-21
+Ordner: Gemeinsam/Bank/2023
+Wiedergabe: text
+Schrift: sans
+Fakt Darlehensnummer: 600 118 3342
+Fakt Darlehensbetrag: 8.000,00 EUR
+Fakt Monatliche Rate: 183,42 EUR
+---
+# Hamsterbank eG
+~ Sparplatz 8, 00815 Musterhausen · Telefon 030 23125 700 · www.hamsterbank.example
+
+Jonas und Mira Beispiel
+Ahornweg 7
+00815 Musterhausen
+
+>> Darlehensnummer: 600 118 3342
+>> Musterhausen, 21. August 2023
+
+# Darlehensvertrag
+
+Die Hamsterbank eG gewährt Jonas Beispiel und Mira Beispiel ein Darlehen zum Kauf einer Einbauküche.
+
+| Nettodarlehensbetrag | 8.000,00 EUR
+| Sollzins, gebunden | 4,79 % im Jahr
+| Effektiver Jahreszins | 4,90 %
+| Laufzeit | 48 Monate
+| Monatliche Rate | 183,42 EUR
+| Erste Rate | 01.10.2023
+
+Das Darlehen kann jederzeit ganz oder teilweise zurückgezahlt werden.
+=====
+~ Darlehensnummer 600 118 3342 · Seite 2
+
+## Widerrufsrecht
+
+Sie können Ihre Vertragserklärung innerhalb von 14 Tagen ohne Angabe von Gründen widerrufen. Die Frist beginnt nach Abschluss des Vertrags und nachdem Sie alle Pflichtangaben erhalten haben.
+
+## Verzug
+
+Kommen Sie mit zwei Raten in Verzug, kann die Bank das Darlehen nach einer weiteren Frist von zwei Wochen kündigen.
+
+Musterhausen, 21. August 2023
+
+| gez. Hamsterbank eG | gez. J. Beispiel, M. Beispiel
+
+~ Hamsterbank eG · info@hamsterbank.example

@@ -1,0 +1,20 @@
+li {
+  padding: 16px 0;
+}
+
+dl {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+dt {
+  color: var(--farbe-nebentext);
+  font-size: 0.9375rem;
+}
+
+dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}

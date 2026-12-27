@@ -1,0 +1,35 @@
+Art: Rechnung
+Absender: Elektro Funke GmbH
+Datum: 2024-02-16
+Ordner: Gemeinsam/Einkauf/2024
+Wiedergabe: scan
+Schrift: sans
+Fakt Rechnungsnummer: EF-88120
+Fakt Gesamtbetrag: 588,90 EUR
+Fakt Seriennummer: SX8-0024-77193
+---
+# Elektro Funke GmbH
+~ Gewerbepark 6, 00822 Musterhausen · Telefon 030 23125 810 · www.elektro-funke.example
+
+Jonas und Mira Beispiel
+Ahornweg 7
+00815 Musterhausen
+
+>> Rechnungsnummer: EF-88120
+>> Musterhausen, 16. Februar 2024
+
+# Rechnung
+
+| Waschmaschine Schleuderix 8 kg | 549,00
+| Lieferung und Anschluss | 39,90
+
+| Gesamtbetrag | 588,90 EUR
+| darin 19 % Mehrwertsteuer | 94,03 EUR
+
+Seriennummer: SX8-0024-77193
+
+Auf das Gerät geben wir drei Jahre Garantie ab Rechnungsdatum. Bitte bewahren Sie diese Rechnung als Nachweis auf.
+
+Betrag dankend erhalten.
+
+~ Elektro Funke GmbH · info@elektro-funke.example · Bankverbindung: DE31 0099 0002 0012 1212 00

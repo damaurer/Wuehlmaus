@@ -1,0 +1,31 @@
+:host {
+  display: block;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.vorschau {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vorschau:empty {
+  display: none;
+}
+
+.titel {
+  font-weight: 500;
+}
+
+.neben {
+  color: var(--farbe-nebentext);
+  font-size: 0.9375rem;
+}
+
+.hinweis {
+  padding: 10px 12px;
+  color: var(--farbe-warnung);
+  background: var(--farbe-warnung-flaeche);
+  border-radius: var(--rundung);
+}
