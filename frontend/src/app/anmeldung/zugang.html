@@ -44,6 +44,9 @@
   }
   @case ('anmelden') {
     <h1 tabindex="-1">{{ t('anmeldung.anmelden') }}</h1>
+    @if (ergebnis(); as text) {
+      <p class="hinweis" role="status">{{ text }}</p>
+    }
     <form [app-formular]="meldeAn">
       <app-eingabe [titel]="t('konto.anmeldename')" feld="anmeldename" autocomplete="username" />
       <app-eingabe
@@ -54,6 +57,11 @@
       />
       <button type="submit" app-knopf art="haupt">{{ t('anmeldung.anmelden') }}</button>
     </form>
+    @if (anmeldung.anbieter(); as anbieter) {
+      <a app-knopf [href]="zumAnbieter()">
+        {{ t('anbieter.anmelden', { name: anbieter.name }) }}
+      </a>
+    }
     <details>
       <summary>{{ t('anmeldung.passwortVergessen') }}</summary>
       <p>{{ t('anmeldung.vergessenAlsNutzer') }}</p>

@@ -3,6 +3,8 @@ package io.github.damaurer.wuehlmaus.personen;
 import io.github.damaurer.wuehlmaus.personen.Konten.EigenesKonto;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.time.Instant;
+import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -22,8 +24,16 @@ class AnmeldungController {
      *
      * @param eingerichtet ob es schon ein Konto gibt
      * @param einrichtungLaeuft ob die Person zuerst die Einrichtung sieht
+     * @param anbieter steht nur da, wenn beim Start ein Anmeldedienst angegeben war
      */
-    record Anmeldestand(boolean eingerichtet, @Nullable EigenesKonto person, boolean einrichtungLaeuft) {}
+    record Anmeldestand(
+            boolean eingerichtet,
+            @Nullable EigenesKonto person,
+            boolean einrichtungLaeuft,
+            @Nullable Anmeldedienst anbieter) {}
+
+    /** @param verknuepftAm fehlt, solange niemand angemeldet oder das Konto nicht verknüpft ist */
+    record Anmeldedienst(String name, @Nullable Instant verknuepftAm) {}
 
     record Anmeldedaten(String anmeldename, String passwort) {}
 
@@ -35,18 +45,30 @@ class AnmeldungController {
     record Sprachwahl(String sprache) {}
 
     private final Konten konten;
+    private final Anbieter anbieter;
+    private final Anbieteranmeldung anbieteranmeldung;
 
-    AnmeldungController(Konten konten) {
+    AnmeldungController(Konten konten, Anbieter anbieter, Anbieteranmeldung anbieteranmeldung) {
         this.konten = konten;
+        this.anbieter = anbieter;
+        this.anbieteranmeldung = anbieteranmeldung;
     }
 
     @GetMapping("/anmeldung")
     Anmeldestand stand(@AuthenticationPrincipal @Nullable Angemeldet ich) {
         if (ich == null) {
-            return new Anmeldestand(konten.eingerichtet(), null, false);
+            return new Anmeldestand(konten.eingerichtet(), null, false, dienst(null));
         }
         EigenesKonto konto = konten.eigenes(ich.id());
-        return new Anmeldestand(true, konto, konten.einrichtungLaeuft(konto));
+        return new Anmeldestand(true, konto, konten.einrichtungLaeuft(konto), dienst(ich.id()));
+    }
+
+    private @Nullable Anmeldedienst dienst(@Nullable UUID ich) {
+        return anbieter.einstellung()
+                .map(angaben -> new Anmeldedienst(
+                        angaben.name(),
+                        ich == null ? null : anbieteranmeldung.verknuepftAm(ich).orElse(null)))
+                .orElse(null);
     }
 
     @PostMapping("/anmeldung")
@@ -62,6 +84,9 @@ class AnmeldungController {
     void meldeAb(HttpServletRequest anfrage, HttpServletResponse antwort) {
         Sitzungscookie.lies(anfrage).ifPresent(konten::meldeAb);
         Sitzungscookie.entferne(anfrage, antwort);
+        if (anbieter.einstellung().isPresent()) {
+            Anbietercookie.ABGEMELDET.setze(anfrage, antwort, "ja");
+        }
     }
 
     @PostMapping("/anmeldung/ersteinrichtung")

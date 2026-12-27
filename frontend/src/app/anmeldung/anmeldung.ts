@@ -1,5 +1,5 @@
 import { HttpClient, HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { DOCUMENT, Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom, tap } from 'rxjs';
 import { Aenderung } from '../api/api';
 import type { components } from '../api/beschreibung';
@@ -13,6 +13,7 @@ export class Anmeldung {
   private readonly http = inject(HttpClient);
   private readonly aenderung = inject(Aenderung);
   private readonly texte = inject(Texte);
+  private readonly fenster = inject(DOCUMENT).defaultView;
 
   /** Vor der Anmeldung gewählt. Hat das Konto noch keine eigene Sprache, bekommt es diese. */
   private vorabGewaehlt?: string;
@@ -25,6 +26,9 @@ export class Anmeldung {
   readonly gestoert = this.gestoertIntern.asReadonly();
 
   readonly person = computed(() => this.stand()?.person);
+
+  /** Der fremde Anmeldedienst, etwa Keycloak. Meistens gibt es keinen. */
+  readonly anbieter = computed(() => this.stand()?.anbieter);
 
   /** Hat die Person die Einrichtung geöffnet oder verlassen, gilt das bis zum Neuladen. */
   private readonly einrichtungOffen = signal<boolean | undefined>(undefined);
@@ -145,10 +149,30 @@ export class Anmeldung {
     await this.lade();
   }
 
+  /** Danach geht der Browser zum Anmeldedienst und kommt mit einem `Anbieterergebnis` zurück. */
+  async verknuepfe(passwort: string) {
+    const { adresse } = await this.aenderung.sende('post', '/api/ich/anbieter', {
+      inhalt: { passwort },
+    });
+    this.fenster?.location.assign(adresse);
+  }
+
+  async trenne() {
+    await this.aenderung.sende('delete', '/api/ich/anbieter', {});
+    await this.lade();
+  }
+
   /** Die Sitzung gilt nicht mehr. Damit verschwindet auch alles, was noch auf dem Bildschirm stand. */
   beendet() {
     this.einrichtungOffen.set(undefined);
-    this.stand.update((stand) => stand && { eingerichtet: true, einrichtungLaeuft: false });
+    this.stand.update(
+      (stand) =>
+        stand && {
+          eingerichtet: true,
+          einrichtungLaeuft: false,
+          anbieter: stand.anbieter && { name: stand.anbieter.name },
+        },
+    );
     void this.texte.wechsle();
   }
 }

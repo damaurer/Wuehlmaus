@@ -14,6 +14,8 @@ export WUEHLMAUS_SICHERUNG= # noch keine, auch wenn die .env eine nennt
 export WUEHLMAUS_ARCHIV= # zuerst in der Dateiablage
 export WUEHLMAUS_ABHOLER=1
 export COMPOSE_PROFILES=websuche,wecker
+# Zuerst ohne Anmeldedienst, auch wenn die .env einen nennt
+export WUEHLMAUS_ANBIETER_ADRESSE= WUEHLMAUS_ANBIETER_KENNUNG= WUEHLMAUS_ANBIETER_GEHEIMNIS= WUEHLMAUS_ANBIETER_NAME= WUEHLMAUS_EIGENE_ADRESSE=
 eigene_ablage=$(mktemp -d)
 sicherung=$(mktemp -d)
 archiv=$(mktemp -d)
@@ -82,8 +84,9 @@ leere_archiv() {
 mailserver=wuehlmaus-pruefung-mailserver
 zertifikat=$(mktemp -d) # für den Mailserver
 llm_pc=wuehlmaus-pruefung-llm-pc
+keycloak=wuehlmaus-pruefung-keycloak
 raeume_auf() {
-  docker rm --force --volumes "$mailserver" "$llm_pc" "$llm_pc-karte"
+  docker rm --force --volumes "$mailserver" "$llm_pc" "$llm_pc-karte" "$keycloak"
   compose down --volumes
 } >/dev/null 2>&1
 trap 'raeume_auf; leere_sicherung; leere_archiv; rm -rf "$archiv" "$zertifikat" "$sicherung" "$WUEHLMAUS_SCHLUESSEL" "$WUEHLMAUS_BESTAND" "$WUEHLMAUS_QUELLEN" "$cookies" "$eigene_ablage"' EXIT
@@ -780,6 +783,42 @@ export WUEHLMAUS_ABHOLER=1
 compose up --no-build --wait || fehler 'Mit Abholer wird die Anwendung nicht wieder bereit.'
 docker rm --force --volumes "$mailserver" >/dev/null
 echo 'Eine Rechnung aus einem Postfach wird genau einmal zum Dokument, Werbung steht in der Liste und lässt sich doch einlesen, das Postfach bleibt unverändert, und ohne geprüftes Zertifikat bekommt der Mailserver keine Anmeldung. Eine E-Mail geht erst nach der Bestätigung hinaus, genau einmal, und ihre Kopie liegt unter „Gesendet“. Der Abholer lässt sich abschalten.'
+
+# Browser und Ausgang erreichen Keycloak unter derselben Adresse am Gerät. Für den Browser ist es eine fremde Seite.
+keycloak_port=${PRUEF_KEYCLOAK_PORT:-18081}
+keycloak_realm=$zertifikat/realm.json
+sed "s/localhost:18080/localhost:$WUEHLMAUS_PORT/" pruefung/keycloak-realm.json >"$keycloak_realm"
+chmod 755 "$zertifikat" && chmod 644 "$keycloak_realm"
+docker run --detach --name "$keycloak" --publish "$keycloak_port:8080" \
+  --volume "$keycloak_realm:/opt/keycloak/data/import/realm.json:ro" \
+  keycloak/keycloak:26.8.4 start-dev --import-realm >/dev/null
+export WUEHLMAUS_ANBIETER_ADRESSE="http://$(geraet_in aussen):$keycloak_port/realms/haushalt"
+export WUEHLMAUS_ANBIETER_KENNUNG=wuehlmaus WUEHLMAUS_ANBIETER_GEHEIMNIS=nur-fuer-die-pruefung WUEHLMAUS_ANBIETER_NAME=Keycloak
+compose up --no-build --wait || fehler 'Mit unvollständigen Angaben zum Anmeldedienst wird die Anwendung nicht bereit.'
+angemeldet -f "$adresse/api/zustand" | enthaelt '"anbieter.fehlt"' || fehler 'Unvollständige Angaben zum Anmeldedienst fallen nicht auf.'
+[ "$(angemeldet -o /dev/null -w '%{http_code}' "$adresse/api/anmeldung/anbieter")" = 404 ] ||
+  fehler 'Mit unvollständigen Angaben gibt es die Adressen für den Anmeldedienst.'
+export WUEHLMAUS_EIGENE_ADRESSE="http://localhost:$WUEHLMAUS_PORT"
+for _ in {1..120}; do
+  curl -fsS "$WUEHLMAUS_ANBIETER_ADRESSE/.well-known/openid-configuration" >/dev/null 2>&1 && break
+  sleep 1
+done
+compose up --no-build --wait || fehler 'Mit Anmeldedienst wird die Anwendung nicht bereit.'
+(cd ../frontend && WUEHLMAUS_ADRESSE=$WUEHLMAUS_EIGENE_ADRESSE WUEHLMAUS_KEYCLOAK=1 npm run test:browser -- anmeldedienst) ||
+  fehler 'Die Anmeldung über Keycloak verhält sich im Browser nicht wie erwartet.'
+docker rm --force --volumes "$keycloak" >/dev/null
+for _ in {1..90}; do
+  angemeldet -f "$adresse/api/zustand" | enthaelt '"anbieter.stoerung.nichtErreichbar"' && break
+  sleep 1
+done
+angemeldet -f "$adresse/api/zustand" | enthaelt '"anbieter.stoerung.nichtErreichbar"' ||
+  fehler 'Fällt der Anmeldedienst aus, fehlt der Hinweis.'
+[ "$(sende POST /api/anmeldung '{"anmeldename": "pruefung", "passwort": "nur-fuer-die-pruefung"}')" = 204 ] ||
+  fehler 'Ohne Anmeldedienst kommt der Verwalter nicht mit seinem Passwort hinein.'
+if compose logs | enthaelt -E 'eyJ[A-Za-z0-9_-]{20}|[?&](code|state)='; then fehler 'Im Protokoll steht etwas aus der Anmeldung über Keycloak.'; fi
+export WUEHLMAUS_ANBIETER_ADRESSE= WUEHLMAUS_ANBIETER_KENNUNG= WUEHLMAUS_ANBIETER_GEHEIMNIS= WUEHLMAUS_ANBIETER_NAME= WUEHLMAUS_EIGENE_ADRESSE=
+compose up --no-build --wait || fehler 'Ohne Anmeldedienst wird die Anwendung nicht wieder bereit.'
+echo 'Über ein echtes Keycloak kann man sich im Browser anmelden, sobald das Konto verknüpft ist. Fehlt eine Angabe oder fällt es aus, steht da ein Hinweis, und das Passwort gilt weiter.'
 
 # Die Prüfung hat das erste Konto angelegt, es steht deshalb in der Liste oben.
 sql "UPDATE person SET aktiv = false WHERE anmeldename = 'pruefung'"

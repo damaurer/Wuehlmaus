@@ -107,6 +107,30 @@ class AnmeldungTest {
     }
 
     @Test
+    void ohneAnmeldedienstGibtEsNichtsDavon() throws Exception {
+        rufe(null, "GET", "/api/anmeldung", null)
+                .andExpect(jsonPath("$.anbieter").doesNotExist());
+        rufe(verwalter, "GET", "/api/anmeldung", null)
+                .andExpect(jsonPath("$.anbieter").doesNotExist());
+        for (String adresse : List.of("/api/anmeldung/anbieter", "/api/anmeldung/anbieter/antwort?state=a&code=b")) {
+            rufe(null, "GET", adresse, null).andExpect(status().isUnauthorized());
+            rufe(verwalter, "GET", adresse, null).andExpect(status().isNotFound());
+        }
+        rufe(verwalter, "POST", "/api/ich/anbieter", Map.of("passwort", PASSWORT))
+                .andExpect(status().isNotFound());
+        assertThat(rufe(verwalter, "GET", "/api/zustand", null)
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString())
+                .doesNotContain("anbieter");
+        assertThat(rufe(verwalter, "DELETE", "/api/anmeldung", null)
+                        .andReturn()
+                        .getResponse()
+                        .getHeaders("Set-Cookie"))
+                .noneMatch(cookie -> cookie.contains("abgemeldet"));
+    }
+
+    @Test
     void dasCookieIstFuerSkripteUndFremdeSeitenGesperrt() throws Exception {
         MockHttpServletResponse antwort = meldeAn("erika", PASSWORT).andReturn().getResponse();
 

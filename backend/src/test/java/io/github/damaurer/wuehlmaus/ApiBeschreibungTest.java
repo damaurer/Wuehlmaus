@@ -28,7 +28,12 @@ import org.springframework.test.web.servlet.MockMvc;
             "springdoc.paths-to-match=/api/**",
             "springdoc.default-produces-media-type=application/json",
             "springdoc.writer-with-default-pretty-printer=true",
-            "springdoc.writer-with-order-by-keys=true"
+            "springdoc.writer-with-order-by-keys=true",
+            // Damit auch die Adressen dabei sind, die es nur mit einem Anmeldedienst gibt. Dort antwortet niemand.
+            "wuehlmaus.anbieter.adresse=http://localhost:1",
+            "wuehlmaus.anbieter.kennung=wuehlmaus",
+            "wuehlmaus.anbieter.geheimnis=erfunden",
+            "wuehlmaus.anbieter.eigene-adresse=http://localhost:8080"
         })
 @AutoConfigureMockMvc
 @Import(Datenbankcontainer.class)

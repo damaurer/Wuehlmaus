@@ -13,7 +13,7 @@ Das meiste stellst du in der App ein. Ordner, Port und Netzwerk stehen dagegen i
 
 | Einstellung | Was sie bewirkt | Vorgabe | Wer |
 | --- | --- | --- | --- |
-| Mein Konto | Eigenes Passwort ändern, abmelden | – | jede Person für sich |
+| Mein Konto | Eigenes Passwort ändern, abmelden, mit dem [Anmeldedienst](/einstellungen/anmeldedienst) verknüpfen | – | jede Person für sich |
 | [Meine Angaben](/benutzung/formulare#meine-angaben) | Werte für Formulare und Schreiben | leer, mit Vorschlägen aus deinen Dokumenten | jede Person für sich |
 | [Meine Unterschrift](/benutzung/formulare#unterschrift) | Wird in deine Formulare und Schreiben eingesetzt | keine | jede Person für sich |
 | Bundesland | Welche Feiertage bei Einspruchsfristen zählen | nicht gewählt | gilt für alle |
@@ -85,6 +85,13 @@ docker compose up --detach --wait
 | `WUEHLMAUS_NETZE` | Weitere Netze, die hineindürfen. Mehr: [Zugriff im Heimnetz](/einstellungen/heimnetz) | nur das Heimnetz |
 | `WUEHLMAUS_NAMEN` | Eigene Namen, unter denen du das Gerät aufrufst. Mehr: [Zugriff im Heimnetz](/einstellungen/heimnetz) | keine |
 | `WUEHLMAUS_IPV6` | `false`, wenn das Gerät kein IPv6 hat. Mehr: [Zugriff im Heimnetz](/einstellungen/heimnetz) | an |
+
+Nur für einen eigenen [Anmeldedienst](/einstellungen/anmeldedienst) wie Keycloak, sonst weglassen:
+
+- `WUEHLMAUS_ANBIETER_ADRESSE`: Adresse des Dienstes, bei Keycloak samt Realm
+- `WUEHLMAUS_ANBIETER_KENNUNG` und `WUEHLMAUS_ANBIETER_GEHEIMNIS`: womit sich Wühlmaus dort ausweist
+- `WUEHLMAUS_ANBIETER_NAME`: steht auf dem Knopf „Anmelden mit …“, ohne Angabe der Name des Rechners
+- `WUEHLMAUS_EIGENE_ADRESSE`: Adresse, unter der ihr Wühlmaus im Browser aufruft
 
 ## Geplant
 

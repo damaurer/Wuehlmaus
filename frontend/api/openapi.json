@@ -179,6 +179,81 @@
         "tags" : [ "anmeldung-controller" ]
       }
     },
+    "/api/anmeldung/anbieter" : {
+      "get" : {
+        "operationId" : "beginne_5",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "ziel",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "umgeleitet",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "in" : "query",
+          "name" : "erneut",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "anbieter-controller" ]
+      }
+    },
+    "/api/anmeldung/anbieter/antwort" : {
+      "get" : {
+        "operationId" : "beende_1",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "state",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "code",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "error",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "iss",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "anbieter-controller" ]
+      }
+    },
     "/api/anmeldung/ersteinrichtung" : {
       "post" : {
         "operationId" : "richteEin_2",
@@ -3400,6 +3475,43 @@
           }
         },
         "tags" : [ "hochladungen-controller" ]
+      }
+    },
+    "/api/ich/anbieter" : {
+      "delete" : {
+        "operationId" : "trenne_1",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "anbieter-controller" ]
+      },
+      "post" : {
+        "operationId" : "verknuepfe",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Verknuepfungswunsch"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Weiterleitung"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "anbieter-controller" ]
       }
     },
     "/api/ich/passwort" : {
@@ -6886,9 +6998,25 @@
         },
         "required" : [ "anmeldename", "passwort" ]
       },
+      "Anmeldedienst" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "verknuepftAm" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "name" ]
+      },
       "Anmeldestand" : {
         "type" : "object",
         "properties" : {
+          "anbieter" : {
+            "$ref" : "#/components/schemas/Anmeldedienst"
+          },
           "eingerichtet" : {
             "type" : "boolean"
           },
@@ -12022,6 +12150,15 @@
           }
         }
       },
+      "Verknuepfungswunsch" : {
+        "type" : "object",
+        "properties" : {
+          "passwort" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "passwort" ]
+      },
       "Verlaesslichkeit" : {
         "type" : "object",
         "properties" : {
@@ -12775,6 +12912,16 @@
           }
         },
         "required" : [ "moeglich", "weckerDa" ]
+      },
+      "Weiterleitung" : {
+        "type" : "object",
+        "properties" : {
+          "adresse" : {
+            "type" : "string",
+            "format" : "uri"
+          }
+        },
+        "required" : [ "adresse" ]
       },
       "Wertstelle" : {
         "type" : "object",

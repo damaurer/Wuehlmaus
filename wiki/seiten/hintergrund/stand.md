@@ -9,6 +9,7 @@ Wühlmaus läuft und deckt den größten Teil des Plans ab, ist aber noch jung. 
 | Bereich | Stand |
 | --- | --- |
 | Start mit Docker, Einrichtungsassistent, Konten | fertig |
+| Anmelden über einen eigenen Dienst wie Keycloak | fertig |
 | Einlesen, Texterkennung, Suche, Chat mit Fundort | fertig |
 | Einordnung, sieben Tage zum Ändern, gelernte Regeln | fertig |
 | Eigenes Sprachmodell und Ersatzmodell | fertig |

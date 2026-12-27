@@ -71,6 +71,10 @@ class ZugangsbefehlTest {
                 .andExpect(status().isNoContent());
         Cookie max = sitzung(meldeAn("max", PASSWORT));
         dienst("update person set aktiv = false where anmeldename = 'erika'");
+        dienst("""
+                insert into anbieterkonto (person_id, aussteller, kennung)
+                select id, 'https://keycloak.example/realms/haushalt', anmeldename from person
+                """);
         for (int i = 0; i < 5; i++) {
             meldeAn("erika", "falsch geraten").andExpect(status().isBadRequest());
         }
@@ -101,6 +105,11 @@ class ZugangsbefehlTest {
         rufe(eigenes, "GET", "/api/personen", null).andExpect(status().isOk());
 
         assertThat(stand()).isEqualTo(vorher);
+        assertThat(Zugriff.alsDienst(() -> jdbc.sql("select kennung from anbieterkonto")
+                        .query(String.class)
+                        .list()))
+                .as("Wer das Passwort zurücksetzt, traut auch der Verknüpfung nicht mehr")
+                .containsExactly("max");
         rufe(max, "GET", "/api/anmeldung", null)
                 .andExpect(jsonPath("$.person.name").value("Max"));
         assertThat(Zugriff.alsDienst(() -> jdbc.sql("""

@@ -102,6 +102,7 @@ public final class Zugangsbefehl {
                 return false;
             }
             sitzungen.beendeAlle(id);
+            Anbieteranmeldung.loese(jdbc, id);
             if (gesperrt) {
                 protokolliere("konto_entsperrt", id);
             }
