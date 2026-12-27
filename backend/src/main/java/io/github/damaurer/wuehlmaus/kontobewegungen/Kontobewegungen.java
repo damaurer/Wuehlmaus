@@ -230,6 +230,35 @@ public class Kontobewegungen {
                 .list();
     }
 
+    /**
+     * Eine Buchung in beide Richtungen.
+     *
+     * @param konto eigene IBAN, leer, wenn der Export sie nicht nennt
+     * @param betrag Ausgaben sind negativ
+     * @param name wer das Geld bekommen oder geschickt hat, leer, wenn der Export es nicht sagt
+     * @param iban dessen Konto oder leer
+     */
+    public record Geldbewegung(
+            String konto, LocalDate tag, BigDecimal betrag, String waehrung, String name, String iban, String zweck) {}
+
+    /** Alle seit diesem Tag aus den Exporten, die zum Vorfilter gehören. Jede Buchung kommt einmal vor. */
+    public List<Geldbewegung> bewegungen(UUID ich, Vorfilter vorfilter, LocalDate seit) {
+        List<UUID> exporte = jdbc.sql("select dokument_id from kontoexport where not verworfen")
+                .query(UUID.class)
+                .list();
+        if (exporte.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.sql("""
+                        select distinct on (b.vorgang) b.konto, b.tag, b.betrag, b.waehrung, b.name, b.iban, b.zweck
+                          from buchung b where b.dokument_id = any (?) and b.tag >= ?
+                         order by b.vorgang, b.name = '', b.konto = '', b.dokument_id, b.nr
+                        """)
+                .params(dokumente.sichtbare(ich, exporte, vorfilter).toArray(UUID[]::new), seit)
+                .query(Geldbewegung.class)
+                .list();
+    }
+
     Optional<Exportstand> exportstand(UUID ich, UUID dokument) {
         return exporte(ich, Vorfilter.ALLE).stream()
                 .filter(stand -> stand.dokument().id().equals(dokument))

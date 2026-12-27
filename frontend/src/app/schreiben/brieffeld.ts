@@ -88,6 +88,8 @@ export class Brieffeld {
     switch (art) {
       case 'ANGABEN':
         return { weg: '/einstellungen/angaben' };
+      case 'UMZUG':
+        return { weg: '/ueberblick/umzug' };
       case 'UNTERSCHRIFT':
         return { weg: '/einstellungen/unterschrift' };
       case 'VERTRAG':

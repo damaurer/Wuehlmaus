@@ -726,6 +726,50 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
       await expect(page.locator('app-notfallangaben textarea')).toHaveCount(2);
       await istBenutzbar(page, code, richtung);
       await page.unrouteAll();
+      const empfaenger = {
+        schluessel: 'a',
+        name: 'Stadtwerke Musterstadt',
+        stand: 'OFFEN',
+        sicher: true,
+        dokument: 7,
+        gruende: [
+          { art: 'VERTRAG', titel: 'Strom', dokument: 7, vermutlichBeendet: true },
+          {
+            art: 'ZAHLUNG',
+            titel: 'Stadtwerke',
+            tag: '2026-12-01',
+            betrag: 50,
+            waehrung: 'EUR',
+            vermutlichBeendet: false,
+          },
+        ],
+      };
+      await page.route('**/api/mitteilungen', (route) =>
+        route.fulfill({
+          json: {
+            wechsel: { anschrift: 'Ahornweg 7, 12345 Musterstadt', gueltigAb: '2027-01-15' },
+            angaben: [
+              { art: 'ANSCHRIFT', wert: 'Ahornweg 7, 12345 Musterstadt', eingetragen: false },
+            ],
+            empfaenger: [
+              empfaenger,
+              { ...empfaenger, schluessel: 'b', dokument: undefined },
+              { ...empfaenger, schluessel: 'c', sicher: false },
+              { ...empfaenger, schluessel: 'd', stand: 'VERSCHICKT', am: '2026-12-20' },
+              { ...empfaenger, schluessel: 'e', stand: 'ERLEDIGT', am: '2026-12-20' },
+              { ...empfaenger, schluessel: 'f', stand: 'NICHT_NOETIG', am: '2026-12-20' },
+            ],
+          },
+        }),
+      );
+      await page.goto('/ueberblick/umzug');
+      await expect(page.locator('app-empfaengerkarte')).toHaveCount(6);
+      await page.locator('app-umzug button[aria-expanded]').click();
+      await istBenutzbar(page, code, richtung);
+      await page.locator('app-umzug section button').first().click();
+      await expect(page.locator('app-umzugsangaben input')).toHaveCount(3);
+      await istBenutzbar(page, code, richtung);
+      await page.unrouteAll();
       await page.goto('/ueberblick/vertraege/neu');
       await expect(page.locator('app-vertragsfelder select')).toHaveCount(3);
       await istBenutzbar(page, code, richtung);

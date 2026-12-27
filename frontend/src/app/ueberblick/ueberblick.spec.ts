@@ -145,12 +145,14 @@ describe('Überblick', () => {
       // Diese Liste beginnt sonst mit etwas anderem, und die Zahl stimmte nicht.
       '/eingang/abheften?wer=e',
       '/ueberblick/notfallmappe',
+      '/ueberblick/umzug',
       '/ablageorte',
     ]);
     expect(text('section li a .neben')).toEqual([
       '1 Zahlungsfrist',
       '12 Dokumente auf Papier',
       'Für deine Angehörigen',
+      'Wem du es mitteilen musst',
       'Räume, Schränke und Ordner',
     ]);
   });
@@ -223,6 +225,7 @@ describe('Überblick', () => {
       '/ueberblick/vertraege?wer=verantwortlich',
       '/eingang/abheften',
       '/ueberblick/notfallmappe',
+      '/ueberblick/umzug',
       '/ablageorte',
     ]);
   });
@@ -231,8 +234,8 @@ describe('Überblick', () => {
     await oeffne('/ueberblick');
     await beantworte('/api/ueberblick', leer);
     expect(text('[role=status]')).toEqual(['Hier steht gerade nichts an.', '']);
-    // Die Notfallmappe steht immer da. Den Weg zu den Ablageorten braucht es nur am Handy.
-    expect(links()).toEqual(['/ueberblick/notfallmappe', '/ablageorte']);
+    // Notfallmappe und Umzug stehen immer da. Den Weg zu den Ablageorten braucht es nur am Handy.
+    expect(links()).toEqual(['/ueberblick/notfallmappe', '/ueberblick/umzug', '/ablageorte']);
 
     [...seite().querySelectorAll('button')]
       .find((k) => k.textContent?.includes('aus allen Dokumenten'))!

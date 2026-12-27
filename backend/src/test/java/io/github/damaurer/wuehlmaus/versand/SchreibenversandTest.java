@@ -335,6 +335,63 @@ class SchreibenversandTest {
         assertThat(wert(lies(jonas, adresse + "AENDERUNG"), "TEXT")).contains("IBAN DE02 1203 0000 0000 2020 51");
     }
 
+    /** Die Werte kommen aus dem Vorhaben, und wer Bescheid weiß, steht danach dort. */
+    @Test
+    void beimUmzugStehtDasNeueSchonImSchreiben() throws Exception {
+        UUID vertrag = vertrag();
+        UUID zweiter = dokument("Gas", "Dein Gasvertrag");
+        daten.aendere("""
+                insert into fakt (dokument_id, seite, anfang, ende, art, wert, vergleichswert, pruefung)
+                values (?, 1, 0, 4, 'vertrag', 'G-0042', 'NUMMER G0042', 'text')
+                """, zweiter);
+        daten.aendere("insert into vertragsdokument (dokument_id, zuordnung) values (?, 'eigener')", zweiter);
+        String neu = "Neue Allee 3, 98765 Neustadt";
+        Map<String, Object> umzug =
+                Map.of("anschrift", neu, "gueltigAb", heute.plusDays(20).toString());
+        sende(jonas, HttpMethod.PUT, "/api/mitteilungen", umzug, 204);
+
+        String adresse = adresse(vertrag) + "/schreiben/AENDERUNG";
+        JsonNode schreiben = lies(jonas, adresse);
+        assertThat(wert(schreiben, "ANSCHRIFT")).startsWith("Ahornweg 7");
+        assertThat(wert(schreiben, "NEUE_ANSCHRIFT")).isEqualTo("Neue Allee 3\n98765 Neustadt");
+        assertThat(wert(schreiben, "NEUE_IBAN")).isEmpty();
+        assertThat(wert(schreiben, "GUELTIG_AB")).isEqualTo(TAG.format(heute.plusDays(20)));
+        assertThat(angabe(schreiben, "NEUE_ANSCHRIFT")
+                        .path("herkunft")
+                        .path("art")
+                        .asString())
+                .isEqualTo("UMZUG");
+        assertThat(wert(schreiben, "VERTRAGSNUMMER")).contains("S-4711").contains("G-0042");
+        // Gekündigt wird nur der eine.
+        assertThat(wert(lies(jonas, adresse(vertrag) + "/schreiben/KUENDIGUNG"), "VERTRAGSNUMMER"))
+                .isEqualTo("S-4711");
+        assertThat(lies(mira, "/api/mitteilungen").path("empfaenger")).isEmpty();
+
+        UUID karte = id(sende(
+                jonas,
+                HttpMethod.POST,
+                adresse + "/versand",
+                anschreiben(postfach, "service@stadtwerke.example"),
+                200));
+        assertThat(stand()).isEqualTo("OFFEN");
+        bestaetige(karte);
+        warteBis(() -> stand().equals("VERSCHICKT"));
+
+        sende(jonas, HttpMethod.PUT, "/api/mitteilungen", Map.of("anschrift", neu, "gueltigAb", heute.toString()), 204);
+        assertThat(wert(lies(jonas, adresse), "ANSCHRIFT")).startsWith("Neue Allee 3");
+    }
+
+    private String stand() {
+        return lies(jonas, "/api/mitteilungen")
+                .path("empfaenger")
+                .valueStream()
+                .filter(einer -> einer.path("name").asString().equals(firma))
+                .findFirst()
+                .orElseThrow()
+                .path("stand")
+                .asString();
+    }
+
     /** Endet in zehn Monaten, drei Monate vorher ist zu kündigen. */
     private UUID vertrag() {
         UUID vertrag = dokument(

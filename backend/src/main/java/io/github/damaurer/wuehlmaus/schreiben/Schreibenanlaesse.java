@@ -1,9 +1,13 @@
 package io.github.damaurer.wuehlmaus.schreiben;
 
+import static java.util.stream.Collectors.toSet;
+
 import io.github.damaurer.wuehlmaus.api.NichtGefunden;
+import io.github.damaurer.wuehlmaus.dokumente.Absendernamen;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente;
 import io.github.damaurer.wuehlmaus.dokumente.Dokumente.Dokument;
 import io.github.damaurer.wuehlmaus.dokumente.Schreibenart;
+import io.github.damaurer.wuehlmaus.dokumente.Vorfilter;
 import io.github.damaurer.wuehlmaus.kaeufe.Kaeufe;
 import io.github.damaurer.wuehlmaus.vertraege.Vertraege;
 import io.github.damaurer.wuehlmaus.vertraege.Vertraege.Vertrag;
@@ -12,7 +16,10 @@ import io.github.damaurer.wuehlmaus.vertraege.Vertraege.Zugehoerig;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
@@ -46,7 +53,7 @@ class Schreibenanlaesse {
             if (art == Schreibenart.KUENDIGUNG) {
                 throw new NichtGefunden();
             }
-            return new Anlass(dokument, null, worum(ich, dokument, art), List.of(dokument));
+            return new Anlass(dokument, null, worum(ich, dokument, art), mitWeiteren(ich, art, List.of(dokument)));
         }
         Vertrag vertrag = einzelheiten.vertrag();
         Dokument wichtigstes = art == Schreibenart.KUENDIGUNG ? vertrag.dokument() : dokument;
@@ -60,7 +67,35 @@ class Schreibenanlaesse {
                 wichtigstes,
                 vertrag,
                 art == Schreibenart.KUENDIGUNG ? vertrag.name() : worum(ich, dokument, art),
-                alle);
+                mitWeiteren(ich, art, alle));
+    }
+
+    /** Eine neue Anschrift betrifft alles bei dieser Firma. Deshalb kommen ihre übrigen Verträge dazu. */
+    private List<Dokument> mitWeiteren(UUID ich, Schreibenart art, List<Dokument> bisher) {
+        String absender = bisher.stream()
+                .map(Dokument::absender)
+                .filter(Objects::nonNull)
+                .findFirst()
+                .orElse(null);
+        if (art != Schreibenart.AENDERUNG || absender == null) {
+            return bisher;
+        }
+        String kern = Absendernamen.kern(absender);
+        Set<UUID> schon = bisher.stream().map(Dokument::id).collect(toSet());
+        List<UUID> weitere = vertraege.laufendeMitQuellen(ich, Vorfilter.von(ich)).stream()
+                .filter(stamm -> stamm.vertrag().dokument().absender() != null
+                        && kern.equals(
+                                Absendernamen.kern(stamm.vertrag().dokument().absender())))
+                .flatMap(stamm -> stamm.quellen().stream())
+                .filter(id -> !schon.contains(id))
+                .toList();
+        return weitere.isEmpty()
+                ? bisher
+                : Stream.concat(
+                                bisher.stream(),
+                                dokumente.finde(ich, weitere).stream()
+                                        .sorted(Comparator.comparingInt(eines -> weitere.indexOf(eines.id()))))
+                        .toList();
     }
 
     /** „Die Waschmaschine“ versteht der Verkäufer besser als „Rechnung vom 16. Februar“. */

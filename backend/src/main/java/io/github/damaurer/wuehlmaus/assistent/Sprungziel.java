@@ -22,6 +22,7 @@ enum Sprungziel {
     STEUERMAPPE(Text.von("sprung.steuermappe"), "/ueberblick/steuermappe", null),
     KAEUFE(Text.von("sprung.kaeufe"), "/ueberblick/kaeufe", null),
     NOTFALLMAPPE(Text.von("sprung.notfallmappe"), "/ueberblick/notfallmappe", null),
+    UMZUG(Text.von("sprung.umzug"), "/ueberblick/umzug", null),
     REGELN(Text.von("sprung.regeln"), "/eingang/regeln", null),
     VERANTWORTLICHE(Text.von("sprung.verantwortliche"), "/eingang/verantwortliche", null),
     VERLAUF(Text.von("sprung.verlauf"), "/dokumente/verlauf", null),

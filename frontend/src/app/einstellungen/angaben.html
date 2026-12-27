@@ -96,6 +96,14 @@
             } @else {
               <p class="neben">{{ t('stammdaten.leer') }}</p>
             }
+            @if (eine.art === 'ANSCHRIFT' || eine.art === 'IBAN') {
+              <a
+                class="umzug"
+                routerLink="/ueberblick/umzug"
+                [attr.aria-label]="t('umzug.wem.zu', { art: name(eine.art) })"
+                >{{ t('umzug.wem') }}</a
+              >
+            }
             @if (offen() === eine.art) {
               <form #formular [app-formular]="trageEin">
                 <app-eingabe

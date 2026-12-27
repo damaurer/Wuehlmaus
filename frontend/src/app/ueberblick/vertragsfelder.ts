@@ -41,7 +41,7 @@ let anzahl = 0;
       [titel]="t('vertrag.name')"
       feld="name"
       [hoechstens]="120"
-      [wert]="vertrag()?.name ?? ''"
+      [wert]="vertrag()?.name ?? name()"
     />
     <app-eingabe
       [titel]="t('vertrag.betrag')"
@@ -146,6 +146,8 @@ export class Vertragsfelder {
 
   /** Was darin steht, füllt die Felder. */
   readonly vertrag = input<Vertrag>();
+  /** Vorschlag für einen neuen */
+  readonly name = input('');
 
   protected readonly id = `vertrag-${++anzahl}-`;
   protected readonly takte = Object.entries(TAKTE);

@@ -11,6 +11,7 @@ import io.github.damaurer.wuehlmaus.fakten.Fristen.Fristenliste;
 import io.github.damaurer.wuehlmaus.formulare.OffeneFormulare;
 import io.github.damaurer.wuehlmaus.kaeufe.Kaeufe;
 import io.github.damaurer.wuehlmaus.kontobewegungen.Kontobewegungen;
+import io.github.damaurer.wuehlmaus.mitteilungen.Mitteilungen;
 import io.github.damaurer.wuehlmaus.steuern.Steuermappen;
 import io.github.damaurer.wuehlmaus.steuern.Steuermappen.Kurzstand;
 import io.github.damaurer.wuehlmaus.vergleiche.Vergleiche;
@@ -45,11 +46,13 @@ class Ueberblick {
         STEUERMAPPE,
         /** Was Belege an Dingen im Haushalt nennen */
         KAEUFE,
+        /** Wer vom eigenen Umzug oder der neuen Bankverbindung noch nichts weiß */
+        UMZUG,
         ABHEFTEN
     }
 
     /**
-     * @param anzahl genau so viele zeigt der Bereich mit demselben Vorfilter
+     * @param anzahl genau so viele zeigt der Bereich mit demselben Vorfilter. Einen Umzug sieht nur die Person selbst
      * @param jahr nur bei der Steuermappe
      */
     record Bereich(Bereichsart art, long anzahl, @Nullable Integer jahr) {
@@ -69,6 +72,7 @@ class Ueberblick {
     private final Vergleiche vergleiche;
     private final Steuermappen steuermappen;
     private final Kaeufe kaeufe;
+    private final Mitteilungen mitteilungen;
     private final Abheften abheften;
     private final OffeneFormulare formulare;
 
@@ -80,6 +84,7 @@ class Ueberblick {
             Vergleiche vergleiche,
             Steuermappen steuermappen,
             Kaeufe kaeufe,
+            Mitteilungen mitteilungen,
             Abheften abheften,
             OffeneFormulare formulare) {
         this.formulare = formulare;
@@ -90,6 +95,7 @@ class Ueberblick {
         this.vergleiche = vergleiche;
         this.steuermappen = steuermappen;
         this.kaeufe = kaeufe;
+        this.mitteilungen = mitteilungen;
         this.abheften = abheften;
     }
 
@@ -124,6 +130,7 @@ class Ueberblick {
                                                 + vergleich.preise().size()),
                                 new Bereich(Bereichsart.STEUERMAPPE, steuern.anzahl(), steuern.jahr()),
                                 new Bereich(Bereichsart.KAEUFE, kaeufe.anzahl(ich, vorfilter)),
+                                new Bereich(Bereichsart.UMZUG, mitteilungen.offene(ich)),
                                 new Bereich(Bereichsart.ABHEFTEN, abheften.anzahl(ich, vorfilter)))
                         .filter(bereich -> bereich.anzahl() > 0)
                         .toList());

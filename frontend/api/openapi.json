@@ -877,7 +877,7 @@
         "tags" : [ "formular-controller" ]
       },
       "put" : {
-        "operationId" : "setze",
+        "operationId" : "setze_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "nummer",
@@ -3558,6 +3558,84 @@
         "tags" : [ "llm-controller" ]
       }
     },
+    "/api/mitteilungen" : {
+      "delete" : {
+        "operationId" : "beende",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "mitteilungen-controller" ]
+      },
+      "get" : {
+        "operationId" : "zeige_1",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Mitteilungsliste"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "mitteilungen-controller" ]
+      },
+      "put" : {
+        "operationId" : "setze",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Wechseleingabe"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "mitteilungen-controller" ]
+      }
+    },
+    "/api/mitteilungen/angaben" : {
+      "post" : {
+        "operationId" : "uebernimm",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "mitteilungen-controller" ]
+      }
+    },
+    "/api/mitteilungen/stand" : {
+      "put" : {
+        "operationId" : "setzeStand",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Standeingabe"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "mitteilungen-controller" ]
+      }
+    },
     "/api/neuigkeiten" : {
       "get" : {
         "operationId" : "liste_9",
@@ -4896,7 +4974,7 @@
     },
     "/api/steuermappe" : {
       "get" : {
-        "operationId" : "zeige_2",
+        "operationId" : "zeige_3",
         "parameters" : [ {
           "in" : "query",
           "name" : "jahr",
@@ -5094,7 +5172,7 @@
     },
     "/api/ueberblick" : {
       "get" : {
-        "operationId" : "zeige_1",
+        "operationId" : "zeige_2",
         "parameters" : [ {
           "in" : "query",
           "name" : "alle",
@@ -6719,7 +6797,7 @@
           },
           "art" : {
             "type" : "string",
-            "enum" : [ "FORMULARE", "RECHNUNGEN", "VERTRAEGE", "KONTEN", "REGELMAESSIG", "VERGLEICH", "STEUERMAPPE", "KAEUFE", "ABHEFTEN" ]
+            "enum" : [ "FORMULARE", "RECHNUNGEN", "VERTRAEGE", "KONTEN", "REGELMAESSIG", "VERGLEICH", "STEUERMAPPE", "KAEUFE", "UMZUG", "ABHEFTEN" ]
           },
           "jahr" : {
             "type" : "integer",
@@ -6820,7 +6898,7 @@
         "properties" : {
           "art" : {
             "type" : "string",
-            "enum" : [ "KONTO", "ANGABEN", "DOKUMENT", "VERTRAG", "VORLAGE", "SELBST", "UNTERSCHRIFT" ]
+            "enum" : [ "KONTO", "ANGABEN", "UMZUG", "DOKUMENT", "VERTRAG", "VORLAGE", "SELBST", "UNTERSCHRIFT" ]
           },
           "stelle" : {
             "$ref" : "#/components/schemas/Briefstelle"
@@ -8840,6 +8918,19 @@
         },
         "required" : [ "wunsch" ]
       },
+      "Kontenstand" : {
+        "type" : "object",
+        "properties" : {
+          "bis" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "von" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }
+      },
       "Konto" : {
         "type" : "object",
         "properties" : {
@@ -9105,6 +9196,93 @@
           }
         },
         "required" : [ "id", "name" ]
+      },
+      "Mitteilungsempfaenger" : {
+        "type" : "object",
+        "properties" : {
+          "am" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "dokument" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "gruende" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Mitteilungsgrund"
+            }
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "schluessel" : {
+            "type" : "string"
+          },
+          "sicher" : {
+            "type" : "boolean"
+          },
+          "stand" : {
+            "type" : "string",
+            "enum" : [ "OFFEN", "VERSCHICKT", "ERLEDIGT", "NICHT_NOETIG" ]
+          }
+        },
+        "required" : [ "gruende", "name", "schluessel", "sicher", "stand" ]
+      },
+      "Mitteilungsgrund" : {
+        "type" : "object",
+        "properties" : {
+          "art" : {
+            "type" : "string",
+            "enum" : [ "VERTRAG", "BEHOERDE", "VERSICHERUNG", "BANK", "ARBEITGEBER", "ZAHLUNG", "EINGANG", "KONTAKT" ]
+          },
+          "betrag" : {
+            "type" : "number"
+          },
+          "dokument" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "tag" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "titel" : {
+            "type" : "string"
+          },
+          "vermutlichBeendet" : {
+            "type" : "boolean"
+          },
+          "waehrung" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "art", "vermutlichBeendet" ]
+      },
+      "Mitteilungsliste" : {
+        "type" : "object",
+        "properties" : {
+          "angaben" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Wechselangabe"
+            }
+          },
+          "empfaenger" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Mitteilungsempfaenger"
+            }
+          },
+          "konten" : {
+            "$ref" : "#/components/schemas/Kontenstand"
+          },
+          "wechsel" : {
+            "$ref" : "#/components/schemas/Wechsel"
+          }
+        },
+        "required" : [ "angaben", "empfaenger" ]
       },
       "Nachfolgerwunsch" : {
         "type" : "object",
@@ -10656,6 +10834,19 @@
         },
         "required" : [ "gefunden", "gelesen", "gescheitert", "vonHand", "wartend" ]
       },
+      "Standeingabe" : {
+        "type" : "object",
+        "properties" : {
+          "empfaenger" : {
+            "type" : "string"
+          },
+          "stand" : {
+            "type" : "string",
+            "enum" : [ "OFFEN", "VERSCHICKT", "ERLEDIGT", "NICHT_NOETIG" ]
+          }
+        },
+        "required" : [ "empfaenger", "stand" ]
+      },
       "Stelle" : {
         "type" : "object",
         "properties" : {
@@ -11792,6 +11983,53 @@
           }
         },
         "required" : [ "id", "offen", "ordner" ]
+      },
+      "Wechsel" : {
+        "type" : "object",
+        "properties" : {
+          "anschrift" : {
+            "type" : "string"
+          },
+          "gueltigAb" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "iban" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "gueltigAb" ]
+      },
+      "Wechselangabe" : {
+        "type" : "object",
+        "properties" : {
+          "art" : {
+            "type" : "string",
+            "enum" : [ "ANSCHRIFT", "GEBURTSDATUM", "GEBURTSORT", "TELEFON", "EMAIL", "IBAN", "STEUER_ID", "STEUERNUMMER", "SOZIALVERSICHERUNGSNUMMER", "KRANKENVERSICHERTENNUMMER", "AUSWEISNUMMER" ]
+          },
+          "eingetragen" : {
+            "type" : "boolean"
+          },
+          "wert" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "art", "eingetragen", "wert" ]
+      },
+      "Wechseleingabe" : {
+        "type" : "object",
+        "properties" : {
+          "anschrift" : {
+            "type" : "string"
+          },
+          "gueltigAb" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "iban" : {
+            "type" : "string"
+          }
+        }
       },
       "Wertstelle" : {
         "type" : "object",

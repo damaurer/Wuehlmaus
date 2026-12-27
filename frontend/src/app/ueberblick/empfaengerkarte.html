@@ -1,0 +1,93 @@
+@let einer = empfaenger();
+<div>
+  <h3>
+    <bdi>{{ einer.name }}</bdi>
+  </h3>
+  @if (einer.am && einer.stand === 'VERSCHICKT') {
+    <span class="neben">{{ t('umzug.am.verschickt', { tag: texte.kalendertag(einer.am) }) }}</span>
+  } @else if (einer.am && einer.stand === 'ERLEDIGT') {
+    <span class="neben">{{ t('umzug.am.erledigt', { tag: texte.kalendertag(einer.am) }) }}</span>
+  }
+  <ul>
+    @for (eine of einer.gruende; track $index) {
+      <li>
+        @if (eine.dokument) {
+          <a [routerLink]="zuGrund(eine)">{{ grund(eine) }}</a>
+        } @else {
+          {{ grund(eine) }}
+        }
+      </li>
+    }
+  </ul>
+</div>
+@if (!einer.dokument && einer.stand === 'OFFEN') {
+  <p class="neben">{{ t('umzug.ohneDokument') }}</p>
+}
+<div class="knoepfe">
+  @if (einer.stand === 'OFFEN') {
+    @if (einer.dokument) {
+      <a
+        app-knopf
+        [routerLink]="['/dokumente', einer.dokument, 'schreiben', 'aenderung']"
+        [attr.aria-label]="t('umzug.schreiben.zu', { name: einer.name })"
+        >{{ t('umzug.schreiben') }}</a
+      >
+    } @else {
+      <a
+        app-knopf
+        routerLink="/ueberblick/vertraege/neu"
+        [queryParams]="{ name: einer.name }"
+        [attr.aria-label]="t('umzug.vertragAnlegen.zu', { name: einer.name })"
+        >{{ t('umzug.vertragAnlegen') }}</a
+      >
+    }
+    <button
+      type="button"
+      app-knopf
+      [disabled]="gesperrt()"
+      [attr.aria-label]="t('umzug.istVerschickt.zu', { name: einer.name })"
+      (click)="gewaehlt.emit('VERSCHICKT')"
+    >
+      {{ t('umzug.istVerschickt') }}
+    </button>
+  } @else if (einer.stand === 'VERSCHICKT' && einer.dokument) {
+    <a
+      app-knopf
+      [routerLink]="['/dokumente', einer.dokument, 'schreiben', 'aenderung']"
+      [attr.aria-label]="t('umzug.schreiben.ansehen.zu', { name: einer.name })"
+      >{{ t('umzug.schreiben.ansehen') }}</a
+    >
+  }
+  @if (einer.stand === 'OFFEN' || einer.stand === 'VERSCHICKT') {
+    <button
+      type="button"
+      app-knopf
+      [disabled]="gesperrt()"
+      [attr.aria-label]="t('umzug.istErledigt.zu', { name: einer.name })"
+      (click)="gewaehlt.emit('ERLEDIGT')"
+    >
+      {{ t('umzug.istErledigt') }}
+    </button>
+  }
+  @if (einer.stand === 'OFFEN') {
+    <button
+      type="button"
+      app-knopf
+      [disabled]="gesperrt()"
+      [attr.aria-label]="t('umzug.istNichtNoetig.zu', { name: einer.name })"
+      (click)="gewaehlt.emit('NICHT_NOETIG')"
+    >
+      {{ t('umzug.istNichtNoetig') }}
+    </button>
+  } @else {
+    <button
+      type="button"
+      app-knopf
+      [disabled]="gesperrt()"
+      [attr.aria-label]="t('umzug.istOffen.zu', { name: einer.name })"
+      (click)="gewaehlt.emit('OFFEN')"
+    >
+      {{ t('umzug.istOffen') }}
+    </button>
+  }
+</div>
