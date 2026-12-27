@@ -16,6 +16,7 @@ Liegen Sprachmodell und Speicherort im Heimnetz, bleiben Dokumente, Fragen und A
 | Websuche | der Suchtext, den du auf der Karte siehst und selbst abschickst |
 | E-Mail-Postfach | der Abruf |
 | „Senden erlauben“ | E-Mails, die du einzeln bestätigst |
+| Anmeldedienst außerhalb des Heimnetzes | wer sich wann anmeldet, keine Dokumente |
 | Knopf „Google Kalender“ bei einer Frist | Bezeichnung, Titel und Tag, erst beim Antippen und von deinem Gerät aus |
 
 Der Verwalter sieht unter „Einstellungen“, „Verbindungen nach außen“ alle erlaubten Ziele außerhalb des Heimnetzes. Wühlmaus sendet keine Nutzungsdaten und lädt keine Schriften oder Skripte von fremden Servern.

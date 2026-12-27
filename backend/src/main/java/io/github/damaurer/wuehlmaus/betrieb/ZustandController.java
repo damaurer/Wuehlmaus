@@ -14,6 +14,7 @@ import io.github.damaurer.wuehlmaus.modelle.Ersatzmodell;
 import io.github.damaurer.wuehlmaus.modelle.Llm;
 import io.github.damaurer.wuehlmaus.modelle.Weckdienst;
 import io.github.damaurer.wuehlmaus.modelle.Weckdienst.LlmPc;
+import io.github.damaurer.wuehlmaus.personen.Anbieter;
 import io.github.damaurer.wuehlmaus.personen.Angemeldet;
 import io.github.damaurer.wuehlmaus.personen.Person;
 import io.github.damaurer.wuehlmaus.sicherung.Sicherungen;
@@ -90,6 +91,7 @@ class ZustandController {
     private final Sicherungen sicherungen;
     private final Websuche websuche;
     private final Zugriffssperre sperre;
+    private final Anbieter anbieter;
 
     ZustandController(
             HealthEndpoint gesundheit,
@@ -108,7 +110,8 @@ class ZustandController {
             Auftraege auftraege,
             Sicherungen sicherungen,
             Websuche websuche,
-            Zugriffssperre sperre) {
+            Zugriffssperre sperre,
+            Anbieter anbieter) {
         this.gesundheit = gesundheit;
         this.zugaenge = zugaenge;
         this.dateiablage = dateiablage;
@@ -126,6 +129,7 @@ class ZustandController {
         this.sicherungen = sicherungen;
         this.websuche = websuche;
         this.sperre = sperre;
+        this.anbieter = anbieter;
     }
 
     @GetMapping("/zustand")
@@ -138,11 +142,14 @@ class ZustandController {
         Optional<Text> gescheitert = bereit ? Zugriff.alsDienst(auftraege::hinweis) : Optional.empty();
         Optional<Text> sicherung = bereit ? Zugriff.alsDienst(sicherungen::hinweis) : Optional.empty();
         LlmPc llmPc = weckdienst.schlaeft().orElse(null);
-        Optional<Text> vonAussen = person.rolle() == Person.Rolle.VERWALTER ? sperre.hinweis() : Optional.empty();
+        boolean verwalter = person.rolle() == Person.Rolle.VERWALTER;
+        Optional<Text> vonAussen = verwalter ? sperre.hinweis() : Optional.empty();
+        Optional<Text> anmeldedienst = verwalter ? anbieter.hinweis() : Optional.empty();
         return new Zustand(
                 bereit,
                 Stream.of(
                                 vonAussen,
+                                anmeldedienst,
                                 zugaenge.hinweis(),
                                 dateiablage.hinweis(),
                                 bestand.hinweis(),

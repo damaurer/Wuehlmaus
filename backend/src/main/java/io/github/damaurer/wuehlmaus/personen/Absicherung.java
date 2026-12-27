@@ -41,8 +41,15 @@ class Absicherung {
 
     @Bean
     SecurityFilterChain filterkette(
-            HttpSecurity http, Konten konten, @Qualifier("handlerExceptionResolver") HandlerExceptionResolver fehler) {
+            HttpSecurity http,
+            Konten konten,
+            Anbieter anbieter,
+            @Qualifier("handlerExceptionResolver") HandlerExceptionResolver fehler) {
         String[] rollen = Arrays.stream(Person.Rolle.values()).map(Enum::name).toArray(String[]::new);
+        // Ohne Anmeldedienst gibt es seine Adressen nicht, dann verhalten sie sich wie jede andere unbekannte.
+        String[] vomAnbieter = anbieter.einstellung().isPresent()
+                ? new String[] {"/api" + AnbieterController.BEGINN, "/api" + AnbieterController.ANTWORT}
+                : new String[0];
         return http.securityContext(kontext -> kontext.securityContextRepository(new Sitzungskontext(konten)))
                 .sessionManagement(sitzung -> sitzung.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .csrf(CsrfConfigurer::spa)
@@ -53,6 +60,8 @@ class Absicherung {
                         .requestMatchers("/api/anmeldung", "/api/anmeldung/ersteinrichtung")
                         .permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/zustand", "/api/llm/bedarf", "/actuator/health")
+                        .permitAll()
+                        .requestMatchers(vomAnbieter)
                         .permitAll()
                         .requestMatchers("/api/ich/passwort", "/api/ich/sprache")
                         .authenticated()

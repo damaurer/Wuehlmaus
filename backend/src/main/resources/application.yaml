@@ -74,6 +74,18 @@ wuehlmaus:
     frei-lassen: 2GB
     # So lange lässt sich ein unterbrochenes Hochladen fortsetzen.
     aufheben: 3d
+  # Anmelden über einen fremden Dienst mit OpenID Connect, etwa Keycloak, siehe docs/entwicklung.md. Alles leer: Es
+  # gibt nur Passwörter.
+  anbieter:
+    adresse: ''
+    kennung: ''
+    geheimnis: ''
+    # Steht auf dem Knopf. Leer: der Rechner aus der Adresse.
+    name: ''
+    # So wird die Wühlmaus im Browser aufgerufen.
+    eigene-adresse: ''
+    # So oft wird nachgesehen, ob der Dienst bereit ist.
+    nachsehen: 1m
   # Hierhin gehen Suchen, wenn der Verwalter Brave Search eingestellt hat.
   websuche:
     brave: https://api.search.brave.com/res/v1/web/search

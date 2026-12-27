@@ -2,6 +2,7 @@ import { Component, DOCUMENT, effect, inject, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet, TitleStrategy } from '@angular/router';
 import { distinctUntilChanged, filter, map, skip } from 'rxjs';
+import { Anbieterergebnis } from './anmeldung/anbieterergebnis';
 import { Anmeldung } from './anmeldung/anmeldung';
 import { Zugang } from './anmeldung/zugang';
 import { Knopf } from './bausteine/knopf';
@@ -44,6 +45,8 @@ export class App {
   protected readonly menue = menueAus(BEREICHE);
 
   constructor() {
+    // Liest seine Angabe aus der Adresse, bevor der Router sie auswertet.
+    inject(Anbieterergebnis);
     this.heimnetz.beobachte();
     this.aktualisierung.beobachte();
     inject(Installation).beobachte();

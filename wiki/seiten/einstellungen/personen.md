@@ -17,6 +17,7 @@ Der Verwalter tippt unter „Einstellungen“, „Personen“ auf „Person anle
 - **Rollen:** „Nutzer“ oder „Verwalter“. Ein zweiter Verwalter kann helfen, falls du dein Passwort vergisst.
 - **Rolle ändern:** Tippe bei der Person auf „Zum Verwalter machen“ oder „Verwalterrolle entziehen“. Vorher siehst du, was sich dadurch ändert. Es gilt sofort, auch auf Geräten, auf denen die Person angemeldet ist. Deine eigene Rolle kann nur ein anderer Verwalter ändern, deshalb bleibt immer einer übrig.
 - **Sperren** meldet eine Person überall ab. Ihre Dokumente bleiben.
+- **Anmeldedienst:** Wer schon Keycloak oder Ähnliches betreibt, kann sich [damit anmelden](/einstellungen/anmeldedienst).
 - **Name:** Trage Vor- und Nachnamen so ein, wie sie in Briefen stehen. Daran erkennt Wühlmaus, wem ein Dokument gehört.
 
 ## Drei Begriffe

@@ -8,11 +8,12 @@ import { Formular } from '../bausteine/formular';
 import { Knopf } from '../bausteine/knopf';
 import { Sprachwahl } from '../sprache/sprachwahl';
 import { type Angabe, Texte, angabe } from '../sprache/texte';
+import { Anmeldedienst } from './anmeldedienst';
 
 /** Abmelden, das eigene Passwort ändern und die Sprache wählen. */
 @Component({
   selector: 'app-mein-konto',
-  imports: [Eingabe, Formular, Knopf, RouterLink, Sprachwahl],
+  imports: [Anmeldedienst, Eingabe, Formular, Knopf, RouterLink, Sprachwahl],
   template: `
     <h2>{{ t('konto.titel') }}</h2>
     @if (anmeldung.person(); as person) {
@@ -58,6 +59,7 @@ import { type Angabe, Texte, angabe } from '../sprache/texte';
         <button type="submit" app-knopf>{{ t('konto.neuesPasswortSpeichern') }}</button>
       </form>
     }
+    <app-anmeldedienst />
     <app-sprachwahl />
   `,
   styleUrls: ['./abschnitt.css'],

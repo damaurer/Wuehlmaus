@@ -26,6 +26,8 @@ WUEHLMAUS_NETZE=100.64.0.0/10
 
 **`WUEHLMAUS_NAMEN`** nennt eigene Namen, unter denen du das Gerät im Browser aufrufst, zum Beispiel `wuehlmaus.example`. Ohne Eintrag gehen IP-Adressen, einfache Namen wie `nas` und Namen, die auf `.local`, `.lan`, `.home`, `.internal`, `.home.arpa`, `.localdomain` oder `.fritz.box` enden.
 
+Nutzt du einen [Anmeldedienst](/einstellungen/anmeldedienst), braucht Wühlmaus eine feste Adresse. Ein eigener Name dafür gehört auch hierher.
+
 **`WUEHLMAUS_IPV6=false`** brauchst du nur, wenn Docker beim Start das Netz `heimnetz` nicht anlegen kann und die Meldung „IPv6“ nennt.
 
 ## Docker verdeckt den Absender

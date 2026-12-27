@@ -1,0 +1,27 @@
+{
+  "realm": "haushalt",
+  "enabled": true,
+  "clients": [
+    {
+      "clientId": "wuehlmaus",
+      "secret": "nur-fuer-die-pruefung",
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["http://localhost:18080/api/anmeldung/anbieter/antwort"],
+      "attributes": { "pkce.code.challenge.method": "S256" }
+    }
+  ],
+  "users": [
+    {
+      "username": "erika",
+      "enabled": true,
+      "email": "erika@example.org",
+      "emailVerified": true,
+      "firstName": "Erika",
+      "lastName": "Beispiel",
+      "credentials": [{ "type": "password", "value": "nur-fuer-die-pruefung", "temporary": false }]
+    }
+  ]
+}

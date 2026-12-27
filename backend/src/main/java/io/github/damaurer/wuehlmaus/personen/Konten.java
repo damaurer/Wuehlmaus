@@ -306,7 +306,10 @@ public class Konten {
         });
     }
 
-    /** Meldet die Person überall ab. Sie erfährt bei der nächsten Anmeldung, wer es wann war. */
+    /**
+     * Meldet die Person überall ab und löst die Verknüpfung mit dem Anmeldedienst. Sie erfährt bei der nächsten Anmeldung, wer es
+     * wann war.
+     */
     @PreAuthorize(NUR_VERWALTER)
     public void setzePasswortZurueck(UUID ich, UUID id, @Nullable String passwort) {
         nichtSichSelbst(ich, id);
@@ -319,6 +322,7 @@ public class Konten {
                 throw new NichtGefunden();
             }
             sitzungen.beendeAlle(id);
+            Anbieteranmeldung.loese(jdbc, id);
             protokolliere(ich, "passwort_zurueckgesetzt", id);
             return null;
         });

@@ -29,6 +29,7 @@
         <twelvemonkeys.version>3.15.3</twelvemonkeys.version>
         <greenmail.version>2.1.5</greenmail.version>
         <springdoc.version>3.3.0</springdoc.version>
+        <oidc-sdk.version>11.39.1</oidc-sdk.version>
         <icu4j.version>79.1</icu4j.version>
         <spotless.version>3.12.0</spotless.version>
         <palantir-java-format.version>2.103.0</palantir-java-format.version>
@@ -82,6 +83,12 @@
             <groupId>com.squareup.okhttp3</groupId>
             <artifactId>okhttp</artifactId>
             <version>4.12.0</version>
+        </dependency>
+        <dependency>
+            <!-- Prüft Antworten und Tokens eines Anmeldedienstes (OpenID Connect) -->
+            <groupId>com.nimbusds</groupId>
+            <artifactId>oauth2-oidc-sdk</artifactId>
+            <version>${oidc-sdk.version}</version>
         </dependency>
         <dependency>
             <!-- Einzelne Module statt des Gesamtpakets, das auch Archive, Medien und Quelltext liest -->
