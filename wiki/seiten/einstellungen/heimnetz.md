@@ -28,6 +28,17 @@ WUEHLMAUS_NETZE=100.64.0.0/10
 
 **`WUEHLMAUS_IPV6=false`** brauchst du nur, wenn Docker beim Start das Netz `heimnetz` nicht anlegen kann und die Meldung „IPv6“ nennt.
 
+## HTTPS mit eigener Domain
+
+Damit sich Wühlmaus auf dem Handy als App installieren lässt und die Kamera geht, braucht sie HTTPS. Das übernimmt ein Reverse-Proxy im Heimnetz, zum Beispiel Nginx Proxy Manager oder Caddy, mit einem Zertifikat von Let's Encrypt über die DNS-Prüfung. Eine Portfreigabe ist dafür nicht nötig.
+
+```sh
+WUEHLMAUS_NAMEN=wuehlmaus.example
+WUEHLMAUS_PROXY=192.168.178.20
+```
+
+**`WUEHLMAUS_PROXY`** ist die Adresse, mit der der Proxy bei Wühlmaus ankommt, immer eine einzelne und kein Netz. Nur ihm glaubt Wühlmaus, von welchem Gerät eine Anfrage kommt. Läuft er in Docker auf demselben Gerät, gib ihm und dem Container `frontend` ein gemeinsames Netz und dem Proxy darin eine feste Adresse.
+
 ## Docker verdeckt den Absender
 
 Unter Windows und macOS, bei Docker ohne Root-Rechte und überall bei `localhost` sieht Wühlmaus statt des Absenders nur eine Adresse von Docker. Es kann dann nicht erkennen, ob jemand von außerhalb kommt, und lehnt ab. Diese Zeile lässt solche Zugriffe zu:
@@ -42,7 +53,7 @@ Trage sie nur ein, wenn dein Router keinen Zugriff aus dem Internet auf das Ger�
 
 1. Rufe Wühlmaus über die IPv4-Adresse des Geräts auf, nicht über einen Namen.
 2. Sieh mit `docker compose logs frontend` nach, welche Adresse abgelehnt wurde. Sie steht am Anfang der Zeile, der Status ist 444 oder 403.
-3. Berichtige oder entferne `WUEHLMAUS_NETZE` und `WUEHLMAUS_NAMEN` in der `.env` und starte neu. Ohne beide Zeilen gilt wieder die Voreinstellung.
+3. Berichtige oder entferne `WUEHLMAUS_NETZE`, `WUEHLMAUS_NAMEN` und `WUEHLMAUS_PROXY` in der `.env` und starte neu. Ohne diese Zeilen gilt wieder die Voreinstellung.
 
 ## Hinweis „Die Wühlmaus könnte aus dem Internet erreichbar sein“
 

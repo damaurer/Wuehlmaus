@@ -84,6 +84,7 @@ docker compose up --detach --wait
 | `WUEHLMAUS_SICHERUNG` | Ordner für die nächtliche Sicherung. Mehr: [Sicherung](/start/aktualisieren-sichern) | keiner |
 | `WUEHLMAUS_NETZE` | Weitere Netze, die hineindürfen. Mehr: [Zugriff im Heimnetz](/einstellungen/heimnetz) | nur das Heimnetz |
 | `WUEHLMAUS_NAMEN` | Eigene Namen, unter denen du das Gerät aufrufst. Mehr: [Zugriff im Heimnetz](/einstellungen/heimnetz) | keine |
+| `WUEHLMAUS_PROXY` | Adresse eines eigenen Proxys, der HTTPS übernimmt. Mehr: [Zugriff im Heimnetz](/einstellungen/heimnetz) | keiner |
 | `WUEHLMAUS_IPV6` | `false`, wenn das Gerät kein IPv6 hat. Mehr: [Zugriff im Heimnetz](/einstellungen/heimnetz) | an |
 
 ## Geplant

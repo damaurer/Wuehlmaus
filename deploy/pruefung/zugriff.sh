@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 
 export DATENBANK_PASSWORT=nur-fuer-die-pruefung
 export WUEHLMAUS_PORT=${PRUEF_PORT:-18081}
-export WUEHLMAUS_NETZE='' WUEHLMAUS_NAMEN=''
+export WUEHLMAUS_NETZE='' WUEHLMAUS_NAMEN='' WUEHLMAUS_PROXY=''
 unset WUEHLMAUS_IPV6
 rechner=wuehlmaus-pruefung
 ipv6=ja
@@ -137,8 +137,20 @@ fi
 [ "$(anzahl fremd)" -ge $gezaehlt ] || fehler 'Ein Neustart vergisst die abgelehnten Zugriffe.'
 echo 'Weitere Netze und Namen gelten, Tippfehler werden gemeldet und sperren niemanden aus.'
 
+# Der erfundene Rechner ist jetzt der Proxy. Das Protokoll zeigt, welche Adresse die App für den Absender hält.
+export WUEHLMAUS_NETZE='' WUEHLMAUS_NAMEN=wuehlmaus.example WUEHLMAUS_PROXY='192.168.77.2 192.168.77.0/24'
+starte
+name=(-H 'Host: wuehlmaus.example')
+erwarte 200 'Über den Proxy geht es aus dem Heimnetz nicht.' 192.168.77.2 192.168.77.1 "${name[@]}" -H 'X-Forwarded-For: 192.168.77.50'
+compose logs --no-log-prefix frontend | grep -q '^192.168.77.50 ' || fehler 'Über den Proxy ist das einzelne Gerät nicht zu erkennen.'
+erwarte 000 'Über den Proxy antwortet die App auch Geräten von außerhalb.' 192.168.77.2 192.168.77.1 "${name[@]}" -H 'X-Forwarded-For: 198.51.100.7'
+erwarte 000 'Hinter dem Proxy hilft eine gefälschte Kopfzeile.' 192.168.77.2 192.168.77.1 "${name[@]}" -H 'X-Forwarded-For: 192.168.77.50, 198.51.100.7'
+erwarte 000 'Am Proxy vorbei hilft eine gefälschte Kopfzeile.' 198.51.100.2 198.51.100.1 "${name[@]}" -H 'X-Forwarded-For: 192.168.77.50'
+[ "$(stand | grep '^ungueltig')" = 'ungueltig 192.168.77.0/24' ] || fehler 'Als Proxy gilt ein ganzes Netz.'
+echo 'Hinter dem eingetragenen Proxy gilt die Sperre für das einzelne Gerät, andere dürfen keinen Absender nennen.'
+
 if [ $ipv6 = ja ]; then
-  export WUEHLMAUS_NETZE='' WUEHLMAUS_NAMEN=''
+  export WUEHLMAUS_NETZE='' WUEHLMAUS_NAMEN='' WUEHLMAUS_PROXY=''
   starte
   warte_auf 'Nach dem Neustart geht es über IPv6 nicht mehr.' geht_ueber_ipv6
   # Der Anbieter vergibt ein neues Netz, das alte gehört danach jemand anderem.

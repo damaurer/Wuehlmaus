@@ -33,9 +33,15 @@ EOF
 
 name_gueltig() { printf '%s\n' "$1" | grep -qxE '(\*\.)?[a-z0-9]([a-z0-9.-]*[a-z0-9])?'; }
 
-# Setzt $netze, $namen, $docker_erlaubt und $ungueltig aus der .env.
+# Eine einzelne Adresse. Bei einem ganzen Netz dürfte jedes Gerät darin seine Herkunft selbst nennen.
+proxy_gueltig() {
+  case $1 in */* | 0.0.0.0 | ::) return 1 ;; esac
+  netz_gueltig "$1"
+}
+
+# Setzt $netze, $namen, $proxys, $docker_erlaubt und $ungueltig aus der .env.
 lies_einstellungen() {
-  netze='' namen='' docker_erlaubt=nein ungueltig=''
+  netze='' namen='' proxys='' docker_erlaubt=nein ungueltig=''
   set -f # Ein Stern ist hier kein Dateiname.
   for netz in $(echo "${WUEHLMAUS_NETZE:-}" | tr ',;' '  '); do
     if [ "$netz" = docker ]; then
@@ -52,6 +58,14 @@ lies_einstellungen() {
       namen="$namen $name"
     else
       ungueltig="$ungueltig$name
+"
+    fi
+  done
+  for proxy in $(echo "${WUEHLMAUS_PROXY:-}" | tr ',;' '  '); do
+    if proxy_gueltig "$proxy"; then
+      proxys="$proxys $proxy"
+    else
+      ungueltig="$ungueltig$proxy
 "
     fi
   done
@@ -92,6 +106,15 @@ regeln() {
   for name in '*.local' '*.lan' '*.home' '*.internal' '*.home.arpa' '*.localdomain' '*.fritz.box' $namen; do echo "$name"; done |
     sort -u | sed 's/.*/  & ja;/'
   echo '}'
+
+  # Der Proxy hängt die Adresse des Geräts hinten an X-Forwarded-For an. nginx nimmt nur diese letzte, was ein Gerät
+  # davor selbst einträgt, gilt nicht.
+  echo 'real_ip_header X-Forwarded-For;'
+  echo 'geo $realip_remote_addr $vom_proxy {'
+  echo '  default nein;'
+  for proxy in $(echo "$proxys" | tr ' ' '\n' | sort -u); do echo "  $proxy ja;"; done
+  echo '}'
+  for proxy in $(echo "$proxys" | tr ' ' '\n' | sort -u); do echo "set_real_ip_from $proxy;"; done
 }
 
 schreibe_regeln() { # Erfolg nur, wenn sich etwas geändert hat
