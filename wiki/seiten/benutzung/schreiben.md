@@ -11,7 +11,7 @@ Wühlmaus bereitet drei Arten von Briefen vor: Kündigung, Reklamation und Ände
 | Schreiben | Wo du es findest |
 | --- | --- |
 | Kündigung | Am Vertrag „Kündigung vorbereiten“ oder im Chat „Kündige den Stromvertrag“ |
-| Reklamation | Am Dokument unter „Schreiben“, „Reklamation vorbereiten“ |
+| Reklamation | Am Dokument unter „Schreiben“, „Reklamation vorbereiten“, oder unter „Überblick“, „Käufe und Garantien“ |
 | Neue Anschrift oder IBAN | Am Dokument unter „Schreiben“, „Änderung mitteilen“ |
 
 1. Links siehst du den Brief, wie er gedruckt aussieht. Daneben steht jede Angabe mit ihrer Herkunft.

@@ -52,11 +52,18 @@ Wühlmaus stellt Abrechnungen und Bescheide denen vom Vorjahr gegenüber. Was si
 
 „Alles als Paket“ lädt ein ZIP mit allen Belegen und einem Inhaltsverzeichnis herunter. Welche Belege steuerlich zählen, entscheidest du oder deine Steuerberatung.
 
+## Käufe und Garantien
+
+Aus Rechnungen, Quittungen und Kaufverträgen sammelt Wühlmaus, was du gekauft hast, und legt Garantieende, Anleitung und Garantiekarte dazu. Schreibe im Chat „Die Waschmaschine ist kaputt“, dann bekommst du alles auf einmal, dazu den Entwurf einer [Reklamation](/benutzung/schreiben).
+
+Ein Garantieende steht nur da, wenn ein Dokument es nennt oder du es unter „Angaben ändern“ einträgst. Steht dort nur eine Dauer, zählt Wühlmaus ab dem Kauf. Sonst heißt es „Garantieende unbekannt“. Die gesetzliche Gewährleistung rechnet es nicht aus.
+
+Ist nicht sicher, ob eine Anleitung oder Garantiekarte zu einem Kauf gehört, fragt Wühlmaus „Gehört das dazu?“. Fehlt ein Kauf, öffne den Beleg und nimm ihn dort unter „Kauf“ auf. Steht etwas zu Unrecht in der Liste, tippe auf „Kein Kauf“.
+
 ## Formulare und Notfallmappe
 
 Offene Formulare stehen ebenfalls im Überblick, siehe [Formulare](/benutzung/formulare). Die [Notfallmappe](/benutzung/notfallmappe) hat eine eigene Seite.
 
 ## Geplant
 
-- Käufe und Garantien
 - Umzug und neue Bankverbindung: eine Liste, wer es erfahren muss

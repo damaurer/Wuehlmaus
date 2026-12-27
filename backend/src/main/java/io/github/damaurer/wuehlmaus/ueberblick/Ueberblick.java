@@ -9,6 +9,7 @@ import io.github.damaurer.wuehlmaus.fakten.Fristen.Frist;
 import io.github.damaurer.wuehlmaus.fakten.Fristen.Fristart;
 import io.github.damaurer.wuehlmaus.fakten.Fristen.Fristenliste;
 import io.github.damaurer.wuehlmaus.formulare.OffeneFormulare;
+import io.github.damaurer.wuehlmaus.kaeufe.Kaeufe;
 import io.github.damaurer.wuehlmaus.kontobewegungen.Kontobewegungen;
 import io.github.damaurer.wuehlmaus.steuern.Steuermappen;
 import io.github.damaurer.wuehlmaus.steuern.Steuermappen.Kurzstand;
@@ -42,6 +43,8 @@ class Ueberblick {
         VERGLEICH,
         /** Belege und Vorschläge für die Steuererklärung */
         STEUERMAPPE,
+        /** Was Belege an Dingen im Haushalt nennen */
+        KAEUFE,
         ABHEFTEN
     }
 
@@ -65,6 +68,7 @@ class Ueberblick {
     private final Erwartungen erwartungen;
     private final Vergleiche vergleiche;
     private final Steuermappen steuermappen;
+    private final Kaeufe kaeufe;
     private final Abheften abheften;
     private final OffeneFormulare formulare;
 
@@ -75,6 +79,7 @@ class Ueberblick {
             Erwartungen erwartungen,
             Vergleiche vergleiche,
             Steuermappen steuermappen,
+            Kaeufe kaeufe,
             Abheften abheften,
             OffeneFormulare formulare) {
         this.formulare = formulare;
@@ -84,6 +89,7 @@ class Ueberblick {
         this.erwartungen = erwartungen;
         this.vergleiche = vergleiche;
         this.steuermappen = steuermappen;
+        this.kaeufe = kaeufe;
         this.abheften = abheften;
     }
 
@@ -117,6 +123,7 @@ class Ueberblick {
                                         vergleich.abrechnungen().size()
                                                 + vergleich.preise().size()),
                                 new Bereich(Bereichsart.STEUERMAPPE, steuern.anzahl(), steuern.jahr()),
+                                new Bereich(Bereichsart.KAEUFE, kaeufe.anzahl(ich, vorfilter)),
                                 new Bereich(Bereichsart.ABHEFTEN, abheften.anzahl(ich, vorfilter)))
                         .filter(bereich -> bereich.anzahl() > 0)
                         .toList());

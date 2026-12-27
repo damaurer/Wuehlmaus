@@ -17,10 +17,10 @@ Wühlmaus läuft und deckt den größten Teil des Plans ab, ist aber noch jung. 
 | Hochladen, überwachte Ordner, Postfächer | fertig, Outlook fehlt |
 | E-Mails beantworten und verschicken | fertig |
 | Papieroriginale, Etiketten, Abheften | fertig, Inventur und Verleihen fehlen |
-| Fristen, Rechnungen, Verträge, Steuermappe, Vorjahresvergleich | fertig |
+| Fristen, Rechnungen, Verträge, Steuermappe, Vorjahresvergleich, Käufe und Garantien | fertig |
 | Formulare, Unterschrift, Kündigungen und andere Schreiben | fertig |
 | Notfallmappe | als PDF fertig, automatische Kopien fehlen |
-| Käufe und Garantien, Hilfe beim Umzug | geplant |
+| Hilfe beim Umzug | geplant |
 | HTTPS im Heimnetz, Installation als Handy-App | geplant |
 | Kamera und Teilen-Menü am Handy | geplant, brauchen HTTPS |
 | Cloud-Speicher und FTP | geplant |

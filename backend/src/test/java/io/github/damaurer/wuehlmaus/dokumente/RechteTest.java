@@ -447,6 +447,29 @@ class RechteTest {
                                     .content("{\"tag\": \"" + ERWARTET + "\", \"entfallen\": false}")
                                     .with(csrf()))),
                     Map.entry(
+                            "GET /api/kaeufe",
+                            List.of(
+                                    geheim -> get("/api/kaeufe?alle=true"),
+                                    geheim -> get("/api/kaeufe?verantwortlich=true"),
+                                    geheim -> get("/api/kaeufe?besitzer=" + geheim.besitzerin()))),
+                    Map.entry(
+                            "GET /api/dokumente/{nummer}/kauf",
+                            List.of(geheim -> get("/api/dokumente/" + geheim.nummer() + "/kauf"))),
+                    Map.entry(
+                            "PUT /api/dokumente/{nummer}/kauf",
+                            List.of(geheim -> put("/api/dokumente/" + geheim.nummer() + "/kauf")
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"wunsch\": \"AUFNEHMEN\"}")
+                                    .with(csrf()))),
+                    Map.entry(
+                            "PUT /api/dokumente/{nummer}/kauf/unterlagen/{unterlage}",
+                            // Der Besitzerin sagt es, dass ein Beleg nicht zu sich selbst gehört.
+                            List.of(geheim -> put("/api/dokumente/" + geheim.nummer() + "/kauf/unterlagen/"
+                                            + geheim.nummer())
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"passt\": true}")
+                                    .with(csrf()))),
+                    Map.entry(
                             "GET /api/steuermappe",
                             List.of(
                                     geheim -> get("/api/steuermappe?alle=true"),
@@ -1037,6 +1060,10 @@ class RechteTest {
         daten.aendere(
                 "insert into erwartung (dokument_id, wunsch, rhythmus) values (?, 'erinnern', 'monat')", dokument);
         daten.aendere("insert into steuerbeleg (dokument_id, wunsch, jahr) values (?, 'aufnehmen', 2025)", dokument);
+        daten.aendere("insert into kauf (dokument_id, wunsch, name) values (?, 'aufnehmen', ?)", dokument, INHALT);
+        UUID beleg = daten.dokument(null, besitzerin);
+        daten.beschraenkeDokument(beleg, besitzerin);
+        daten.aendere("insert into kaufunterlage (kauf_id, dokument_id, passt) values (?, ?, true)", beleg, dokument);
         richteNotfallmappenEin();
         Zugriff.alsPerson(
                 besitzerin, () -> jdbc.sql("""
