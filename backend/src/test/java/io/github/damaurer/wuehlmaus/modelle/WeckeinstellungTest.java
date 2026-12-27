@@ -59,7 +59,7 @@ class WeckeinstellungTest {
         ", , 03:00, false"
     })
     void ruhezeit(LocalTime von, LocalTime bis, LocalTime jetzt, boolean ruht) {
-        assertThat(new Weckeinstellung(MAC, 3, null, null, von, bis).ruht(jetzt))
+        assertThat(new Weckeinstellung(MAC, 3, null, null, von, bis, null).ruht(jetzt))
                 .isEqualTo(ruht);
     }
 
@@ -79,16 +79,24 @@ class WeckeinstellungTest {
     })
     void passtNichtZusammen(int minuten, Integer ab, String taeglichUm, String von, String bis) {
         assertThatExceptionOfType(Abgelehnt.class)
-                .isThrownBy(() -> Weckeinstellungen.pruefe(new Weckangaben(MAC, minuten, ab, taeglichUm, von, bis)));
+                .isThrownBy(
+                        () -> Weckeinstellungen.pruefe(new Weckangaben(MAC, minuten, ab, taeglichUm, von, bis, null)));
     }
 
     @Test
     void ohneAufgabenUndRuhezeit() {
         assertThat(Weckeinstellungen.pruefe(nurFragen(MAC)))
-                .isEqualTo(new Weckeinstellung(MAC, 3, null, null, null, null));
+                .isEqualTo(new Weckeinstellung(MAC, 3, null, null, null, null, null));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 241})
+    void nachlaufHatGrenzen(int minuten) {
+        assertThatExceptionOfType(Abgelehnt.class)
+                .isThrownBy(() -> Weckeinstellungen.pruefe(new Weckangaben(MAC, 3, null, null, null, null, minuten)));
     }
 
     private static Weckangaben nurFragen(String mac) {
-        return new Weckangaben(mac, 3, null, null, null, null);
+        return new Weckangaben(mac, 3, null, null, null, null, null);
     }
 }

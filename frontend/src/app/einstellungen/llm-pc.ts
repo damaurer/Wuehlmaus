@@ -1,4 +1,6 @@
+import { HttpClient } from '@angular/common/http';
 import { Component, computed, effect, inject, linkedSignal, output, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 import { Aenderung, fehlertext, lies } from '../api/api';
 import type { components } from '../api/beschreibung';
 import { Eingabe } from '../bausteine/eingabe';
@@ -19,7 +21,23 @@ const VORSCHLAG = {
   taeglichUm: '18:00',
   ruheVon: '22:00',
   ruheBis: '07:00',
+  nachlaufMinuten: 15,
 };
+
+/** Was der PC bekommt, damit er nicht mitten in einer Antwort einschläft. Liegt in `public/llm-pc`. */
+const PROGRAMME = {
+  windows: {
+    datei: 'wuehlmaus-wachhalten.ps1',
+    befehl: 'powershell -ExecutionPolicy Bypass -File .\\wuehlmaus-wachhalten.ps1 -Einrichten',
+    vorspann: '\uFEFF', // Ohne das hält Windows PowerShell die Umlaute für etwas anderes.
+  },
+  linux: {
+    datei: 'wuehlmaus-wachhalten.sh',
+    befehl: 'sudo bash wuehlmaus-wachhalten.sh einrichten',
+    vorspann: '',
+  },
+};
+type System = keyof typeof PROGRAMME;
 
 /** Wie der PC mit dem LLM geweckt wird, nur für den Verwalter. */
 @Component({
@@ -32,6 +50,7 @@ export class LlmPc {
   private readonly texte = inject(Texte);
   protected readonly t = this.texte.t;
   private readonly aenderung = inject(Aenderung);
+  private readonly http = inject(HttpClient);
   protected readonly stand = lies('/api/llm/wecken');
 
   /** Das Wecken wurde eingestellt, entfernt oder probiert. */
@@ -42,6 +61,16 @@ export class LlmPc {
   protected readonly entfernen = signal(false);
   protected readonly meldung = signal<Angabe | undefined>(undefined);
 
+  protected readonly adresse = location.origin;
+  /** Unter dieser Adresse fände der PC nur sich selbst. */
+  protected readonly nurHier = /^(localhost|127\..*|\[::1\])$/.test(location.hostname);
+  protected readonly systeme = Object.keys(PROGRAMME) as System[];
+  protected readonly geladen = signal<System | undefined>(undefined);
+  protected readonly programm = computed(() => {
+    const system = this.geladen();
+    return system && PROGRAMME[system];
+  });
+
   protected readonly angaben = computed(() =>
     this.stand.hasValue() ? this.stand.value().angaben : undefined,
   );
@@ -50,13 +79,15 @@ export class LlmPc {
   );
   /** Was im Formular steht, bevor jemand etwas ändert. */
   protected readonly vorgabe = computed(() => {
-    const { taeglichUm, ruheVon, ruheBis, abDokumenten, ...fest } = this.angaben() ?? VORSCHLAG;
+    const { taeglichUm, ruheVon, ruheBis, abDokumenten, nachlaufMinuten, ...fest } =
+      this.angaben() ?? VORSCHLAG;
     return {
       ...fest,
       abDokumenten: abDokumenten ?? VORSCHLAG.abDokumenten,
       taeglichUm: taeglichUm ?? VORSCHLAG.taeglichUm,
       ruheVon: ruheVon ?? VORSCHLAG.ruheVon,
       ruheBis: ruheBis ?? VORSCHLAG.ruheBis,
+      nachlaufMinuten: nachlaufMinuten ?? VORSCHLAG.nachlaufMinuten,
     };
   });
   protected readonly aufgaben = linkedSignal(
@@ -104,6 +135,7 @@ export class LlmPc {
         taeglichUm: aufgaben ? werte['taeglichUm'] : undefined,
         ruheVon: ruhezeit ? werte['ruheVon'] : undefined,
         ruheBis: ruhezeit ? werte['ruheBis'] : undefined,
+        nachlaufMinuten: Number(werte['nachlaufMinuten']),
       },
     });
     this.fertig(angabe('llmPc.gespeichert'));
@@ -117,6 +149,35 @@ export class LlmPc {
       this.meldung.set(fehlertext(fehler));
     }
     this.stand.reload();
+  }
+
+  /** Holt erst das Programm: Mit dem neuen Schlüssel gilt der alte nicht mehr. */
+  protected async lade(system: System) {
+    this.meldung.set(undefined);
+    const { datei, vorspann } = PROGRAMME[system];
+    try {
+      const vorlage = await firstValueFrom(
+        this.http.get(`/llm-pc/${datei}`, { responseType: 'text' }),
+      );
+      const { schluessel } = await this.aenderung.sende('post', '/api/llm/wecken/programm', {});
+      const inhalt = vorlage
+        .replace('{{ADRESSE}}', this.adresse)
+        .replace('{{SCHLUESSEL}}', schluessel);
+      const adresse = URL.createObjectURL(new Blob([vorspann + inhalt]));
+      const verweis = document.createElement('a');
+      verweis.href = adresse;
+      verweis.download = datei;
+      verweis.click();
+      setTimeout(() => URL.revokeObjectURL(adresse), 60_000);
+      this.geladen.set(system);
+    } catch (fehler) {
+      this.meldung.set(fehlertext(fehler));
+    }
+    this.stand.reload();
+  }
+
+  protected zeitpunkt(zeit: string) {
+    return this.texte.zeitpunkt(zeit);
   }
 
   protected async entferne() {
@@ -177,6 +238,7 @@ export class LlmPc {
   private fertig(meldung: Angabe) {
     this.offen.set(false);
     this.entfernen.set(false);
+    this.geladen.set(undefined);
     this.meldung.set(meldung);
     this.stand.reload();
     this.geaendert.emit();

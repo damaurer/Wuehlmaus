@@ -15,6 +15,7 @@ public class Chatvorrang {
 
     private final AtomicInteger wartende = new AtomicInteger();
     private final List<Runnable> beiBeginn = new CopyOnWriteArrayList<>();
+    private final List<Runnable> beiEnde = new CopyOnWriteArrayList<>();
 
     /** Zu jedem Aufruf gehört genau einmal {@link #beende()}, sonst ruht die Arbeit bis zum Neustart. */
     public void beginne() {
@@ -23,6 +24,7 @@ public class Chatvorrang {
     }
 
     public void beende() {
+        beiEnde.forEach(Runnable::run);
         wartende.decrementAndGet();
     }
 
@@ -34,5 +36,10 @@ public class Chatvorrang {
     /** Läuft bei jeder Frage und darf nicht warten. Dann gilt der Vorrang schon. */
     void beiBeginn(Runnable reaktion) {
         beiBeginn.add(reaktion);
+    }
+
+    /** Läuft nach jeder Antwort und darf nicht warten. Der Vorrang gilt dann noch. */
+    public void beiEnde(Runnable reaktion) {
+        beiEnde.add(reaktion);
     }
 }

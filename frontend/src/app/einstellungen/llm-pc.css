@@ -17,7 +17,34 @@
   gap: 8px;
 }
 
-.versuch h3 {
+.programm,
+.programm [role='status'] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.programm [role='status']:empty {
+  display: none;
+}
+
+/* Bräche der Befehl nach einem Bindestrich um, tippte ihn jemand falsch ab. */
+.programm code span {
+  white-space: nowrap;
+}
+
+.programm code {
+  display: block;
+  padding: 10px 12px;
+  overflow-wrap: anywhere;
+  background: var(--farbe-flaeche);
+  border: 1px solid var(--farbe-linie);
+  border-radius: var(--rundung);
+}
+
+.versuch h3,
+.programm h3 {
   margin: 8px 0 0;
   font-size: 1rem;
 }

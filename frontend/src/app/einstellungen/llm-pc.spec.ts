@@ -11,6 +11,7 @@ describe('LlmPc', () => {
     taeglichUm: '18:00',
     ruheVon: '22:00',
     ruheBis: '07:00',
+    nachlaufMinuten: 15,
   };
   const leer = { moeglich: true, weckerDa: true };
   const versuch = {
@@ -77,7 +78,34 @@ describe('LlmPc', () => {
     expect(http.expectOne({ method: 'PUT', url: '/api/llm/wecken' }).request.body).toEqual({
       mac: angaben.mac,
       hoechstensMinuten: 3,
+      nachlaufMinuten: 15,
     });
+  });
+
+  it('gibt das Programm für den PC mit Adresse und Schlüssel aus', async () => {
+    const { seite, http, klicke, antworte } = await starte({ ...leer, angaben });
+    expect(seite.textContent).toContain('danach noch 15 Minuten');
+    const blob = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:probe');
+    const klick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockReturnValue();
+    // Unter localhost hülfe die Datei nicht, dort laufen aber die Tests.
+    seite.querySelectorAll<HTMLButtonElement>('.programm button').forEach((k) => {
+      expect(k.disabled).toBe(true);
+      k.disabled = false;
+    });
+    await klicke('Programm für Windows');
+    http
+      .expectOne('/llm-pc/wuehlmaus-wachhalten.ps1')
+      .flush("$Adresse = '{{ADRESSE}}'; $Schluessel = '{{SCHLUESSEL}}'");
+    const schluessel = await vi.waitFor(() => http.expectOne('/api/llm/wecken/programm'));
+    schluessel.flush({ schluessel: 'abc123' });
+    await antworte({ ...leer, angaben, programm: {} });
+    expect(await (blob.mock.calls[0][0] as Blob).text()).toContain(
+      `$Adresse = '${location.origin}'; $Schluessel = 'abc123'`,
+    );
+    expect(klick).toHaveBeenCalledOnce();
+    expect(seite.querySelector('code')?.textContent).toContain('-Einrichten');
+    expect(seite.textContent).toContain('Das Programm hat sich noch nicht gemeldet.');
+    vi.restoreAllMocks();
   });
 
   it('zeigt beim Test Schritt für Schritt, wie weit der PC ist', async () => {
@@ -101,7 +129,7 @@ describe('LlmPc', () => {
     const fertig = { ...wach, ergebnis: 'BEREIT', endeAm: '2026-01-02T10:01:12Z' };
     await antworte({ ...leer, angaben, letzter: fertig });
     expect(schritte().at(-1)).toBe('LLM bereit nach 72 Sekunden');
-    expect(seite.querySelector('.warnung')).toBeNull();
+    expect(seite.querySelector('.versuch .warnung')).toBeNull();
     await vi.advanceTimersByTimeAsync(5_000);
     http.expectNone('/api/llm/wecken');
   });
@@ -127,6 +155,6 @@ describe('LlmPc', () => {
       letzter: { ...versuch, ergebnis: 'BEREIT', schonWach: true, endeAm: versuch.beginn },
     });
     expect(schritte()[0]).toBe('Der PC war schon wach.');
-    expect(seite.querySelector('.warnung')?.textContent).toContain('teste noch einmal');
+    expect(seite.querySelector('.versuch .warnung')?.textContent).toContain('teste noch einmal');
   });
 });

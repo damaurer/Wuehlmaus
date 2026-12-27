@@ -58,6 +58,28 @@ jobs:
           cache: maven
       - run: ./mvnw --batch-mode --no-transfer-progress test -Dtest=NamenTest
 
+  llm-pc:
+    name: Programm für den LLM-PC unter ${{ matrix.system }}
+    strategy:
+      matrix:
+        system: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Windows
+        if: runner.os == 'Windows'
+        shell: powershell -ExecutionPolicy Bypass -File {0}
+        run: |
+          # Die Prüfung braucht als Skript für Windows PowerShell 5.1 ein BOM, im Repository steht keines.
+          $datei = 'deploy/pruefung/wachhalten.ps1'
+          $inhalt = [IO.File]::ReadAllText((Resolve-Path $datei))
+          [IO.File]::WriteAllText((Resolve-Path $datei), $inhalt, (New-Object Text.UTF8Encoding $true))
+          & $datei
+      - name: Linux
+        if: runner.os == 'Linux'
+        run: deploy/pruefung/wachhalten.sh
+
   frontend:
     name: Frontend
     runs-on: ubuntu-latest

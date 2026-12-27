@@ -29,7 +29,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
 /**
- * Lässt ohne Sitzung nur die Anmeldung und die Zustandsprüfung zu.
+ * Lässt ohne Sitzung nur die Anmeldung und die Zustandsprüfung zu. Dazu kommt das Programm auf dem LLM-PC, es weist
+ * sich mit einem eigenen Schlüssel aus.
  *
  * <p>Neue Adressen sind damit von selbst geschützt. Was nur der Verwalter darf, steht mit
  * {@code @PreAuthorize} an der Methode, die es tut.
@@ -51,7 +52,7 @@ class Absicherung {
                         .permitAll()
                         .requestMatchers("/api/anmeldung", "/api/anmeldung/ersteinrichtung")
                         .permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/zustand", "/actuator/health")
+                        .requestMatchers(HttpMethod.GET, "/api/zustand", "/api/llm/bedarf", "/actuator/health")
                         .permitAll()
                         .requestMatchers("/api/ich/passwort", "/api/ich/sprache")
                         .authenticated()

@@ -420,6 +420,110 @@ class WeckenTest {
                 {"adresse": "%s", "modell": "probe", "ausserhalbBestaetigt": false}""".formatted(pc.adresse()), 204);
     }
 
+    @Test
+    void derPcErfaehrtWieLangeErGebrauchtWird() throws Exception {
+        stelleEin("null", "null");
+        assertThat(uebersicht().has("programm")).isFalse();
+        String schluessel = gibProgrammAus();
+        assertThat(uebersicht().has("programm")).isTrue();
+        assertThat(uebersicht().path("programm").has("zuletzt")).isFalse();
+
+        uhr.stelle(1, "12:00");
+        assertThat(gebraucht(schluessel)).isFalse();
+        assertThat(uebersicht().path("programm").has("zuletzt")).isTrue();
+
+        // Eine Antwort läuft, egal wie lange.
+        pc.freigabe.drainPermits();
+        UUID gespraech = stelle("Was kostet der Nistkasten?");
+        assertThat(gebraucht(schluessel)).isTrue();
+        uhr.stelle(1, "14:00");
+        assertThat(gebraucht(schluessel)).isTrue();
+
+        // Danach gilt der Nachlauf, auch wenn das Programm das Ende der Antwort nicht mitbekam.
+        uhr.stelle(1, "15:00");
+        pc.freigabe.release(1_000_000);
+        fertig(gespraech);
+        warteBis(() -> !vorrang.gilt());
+        uhr.stelle(1, "15:14");
+        assertThat(gebraucht(schluessel)).isTrue();
+        uhr.stelle(1, "15:16");
+        assertThat(gebraucht(schluessel)).isFalse();
+    }
+
+    @Test
+    void wartendeDokumenteHaltenDenPcNurWachSolangeDasLlmAntwortet() throws Exception {
+        stelleEin("null", "null");
+        String schluessel = gibProgrammAus();
+        schlaeftEin();
+        legeAn(1);
+        uhr.stelle(1, "12:00");
+        assertThat(gebraucht(schluessel)).isFalse();
+        // Dieser Auftrag bleibt in Arbeit, ohne dass ihn jemand erledigt.
+        Zugriff.alsDienst(() -> jdbc.sql("""
+                        update auftrag set zustand = 'laeuft', sperre = uuidv7(), gesperrt_bis = now() + interval '1 hour'
+                         where braucht_llm
+                        """).update());
+        pc.schlaeft = false;
+        warteBis(llm::bereit);
+        assertThat(gebraucht(schluessel)).isTrue();
+        Zugriff.alsDienst(
+                () -> jdbc.sql("delete from auftrag where braucht_llm").update());
+        assertThat(gebraucht(schluessel)).isTrue();
+        uhr.stelle(1, "12:30");
+        assertThat(gebraucht(schluessel)).isFalse();
+    }
+
+    @Test
+    void nurDasZuletztAusgegebeneProgrammErfaehrtEtwas() throws Exception {
+        aendere(post("/api/llm/wecken/programm"), "", 404);
+        stelleEin("null", "null");
+        frageBedarf(null, 401);
+        String alt = gibProgrammAus();
+        String neu = gibProgrammAus();
+        frageBedarf(null, 401);
+        frageBedarf(alt, 401);
+        frageBedarf(neu, 200);
+        stelleEin("10", "\"18:00\"");
+        frageBedarf(neu, 200);
+        assertThat(uebersicht().path("angaben").path("nachlaufMinuten").asInt()).isEqualTo(15);
+        mockMvc.perform(post("/api/llm/wecken/programm")
+                        .with(angemeldet(erika, Person.Rolle.NUTZER))
+                        .with(csrf()))
+                .andExpect(status().isForbidden());
+
+        aendere(delete("/api/llm/wecken"), "", 204);
+        frageBedarf(neu, 401);
+    }
+
+    private String gibProgrammAus() throws Exception {
+        return json.readTree(mockMvc.perform(post("/api/llm/wecken/programm")
+                                .with(angemeldet(erika, Person.Rolle.VERWALTER))
+                                .with(csrf()))
+                        .andExpect(status().isOk())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsByteArray())
+                .path("schluessel")
+                .asString();
+    }
+
+    private boolean gebraucht(String schluessel) throws Exception {
+        return json.readTree(frageBedarf(schluessel, 200)).path("gebraucht").asBoolean();
+    }
+
+    /** Ohne Anmeldung, wie das Programm auf dem PC. */
+    private byte[] frageBedarf(String schluessel, int erwartet) throws Exception {
+        MockHttpServletRequestBuilder aufruf = get("/api/llm/bedarf");
+        if (schluessel != null) {
+            aufruf.header("X-Wuehlmaus-Schluessel", schluessel);
+        }
+        return mockMvc.perform(aufruf)
+                .andExpect(status().is(erwartet))
+                .andReturn()
+                .getResponse()
+                .getContentAsByteArray();
+    }
+
     private void stelleEin(String abDokumenten, String taeglichUm) throws Exception {
         aendere(put("/api/llm/wecken"), angaben(abDokumenten, taeglichUm), 204);
     }
