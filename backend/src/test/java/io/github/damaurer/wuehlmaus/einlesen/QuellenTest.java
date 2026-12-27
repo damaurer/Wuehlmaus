@@ -194,6 +194,11 @@ class QuellenTest {
         String name = "Freigabe " + marke;
         legeAn(new NeueQuelle(Quellenart.ORDNER, name, marke, Besitz.INHALT, null), 204);
         UUID dokument = warteAufDokument(name);
+        // Fehlt die Datei schon beim Lesen des Textes, gilt sie als vermisst, und der Ordner fällt nicht mehr auf.
+        warteBis(() -> assertThat(anzahl("""
+                        select count(*) from auftrag
+                         where art = 'text_gewinnen' and zustand = 'fertig' and angaben ->> 'dokument' = ?
+                        """, dokument.toString())).isOne());
 
         Files.move(ordner.resolve("a.txt"), eingehaengt.resolve(marke + ".txt"));
         warteBis(() -> assertThat(problem(name)).contains("ist leer, obwohl"));
