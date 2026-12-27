@@ -9,6 +9,7 @@ async function oeffne(page: Page, adresse: string) {
 }
 
 test('ein Dokument löschen, zurückholen und endgültig löschen', async ({ page }, { project }) => {
+  test.setTimeout(120_000); // Suchen lässt sich das Dokument erst, wenn die Arbeit davor in der Warteschlange fertig ist.
   const wort = `Gartenzwerg${project.name}${Date.now()}`;
   await oeffne(page, '/eingang');
   const auswahl = page.waitForEvent('filechooser');
