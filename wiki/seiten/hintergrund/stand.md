@@ -17,7 +17,7 @@ Wühlmaus läuft und deckt den größten Teil des Plans ab, ist aber noch jung. 
 | Hochladen, überwachte Ordner, Postfächer | fertig, Outlook fehlt |
 | E-Mails beantworten und verschicken | fertig |
 | Papieroriginale, Etiketten, Abheften | fertig, Inventur und Verleihen fehlen |
-| Fristen, Rechnungen, Verträge, Steuermappe, Vorjahresvergleich, Käufe und Garantien | fertig |
+| Kalender, Fristen, Rechnungen, Verträge, Steuermappe, Vorjahresvergleich, Käufe und Garantien | fertig |
 | Formulare, Unterschrift, Kündigungen und andere Schreiben | fertig |
 | Umzug und neue Bankverbindung: wer es erfahren muss | fertig |
 | Websuche | fertig, die eigene Suche ist noch nicht über Wochen erprobt |

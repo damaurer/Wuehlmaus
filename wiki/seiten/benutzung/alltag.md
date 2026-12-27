@@ -8,9 +8,17 @@ Unter „Überblick“ sammelt Wühlmaus, was sich aus deinen Dokumenten ergibt:
 
 Ein Bereich erscheint erst, wenn es etwas dazu gibt. Beträge und Fristen aus Briefen liest nur ein eigenes [Sprachmodell](/einstellungen/sprachmodell) aus, nicht das Ersatzmodell.
 
+## Kalender
+
+„Kalender“ oben im Überblick zeigt einen Monat mit Fristen, Zahlungen, Terminen wie einem Elternabend und dem Ende von Garantien. Tippe auf einen Tag, um nur ihn zu sehen. Vergangenes und Erledigtes bleibt stehen. Steht im Dokument gleich hinter dem Datum eine Uhrzeit, erscheint sie auch.
+
+Eigene Termine ohne Dokument lassen sich nicht eintragen. Welches Datum ein Termin ist, entscheiden feste Regeln, manches kann deshalb fehlen.
+
 ## Fristen
 
 Wühlmaus zeigt die Fristen des nächsten Jahres. Mit „In den Kalender“ bekommst du einen Termin samt Erinnerung, mit „Google Kalender“ einen Link für dessen App. „Erledigt“ hakt eine Frist für alle ab.
+
+Am Tag vorher und am Tag selbst erinnert dich Wühlmaus noch einmal, wenn du die App öffnest oder sie offen ist. Verpasst du eine Frist, sagt sie auch das. Solange die App geschlossen ist, kommt keine Erinnerung. Übernimm Wichtiges deshalb in deinen Handykalender.
 
 Bei Steuerbescheiden berechnet Wühlmaus das Ende der Einspruchsfrist und zeigt den Rechenweg. Wähle dafür unter „Einstellungen“ dein Bundesland. Das ist eine Hilfe und keine Rechtsauskunft. Prüfe wichtige Fristen immer am Dokument.
 

@@ -52,6 +52,30 @@ class FristenZeigenTest {
     }
 
     @Test
+    void fuehrtZumKalenderUndNenntTermine() {
+        assertThat(Deutsch.von(frage("Welche Termine habe ich demnächst?").text()))
+                .isEqualTo("In deinen Dokumenten habe ich für die nächste Zeit keinen Termin gefunden.");
+        UUID einladung = dokument("Einladung", "Antwort bis", heute.plusDays(3));
+        aendere(
+                "insert into fakt (dokument_id, seite, anfang, ende, art, bezeichnung, wert, vergleichswert, pruefung)"
+                        + " values (?, 1, 0, 1, 'datum', 'Elternabend', ?, ?, 'text')",
+                einladung,
+                heute.plusDays(5).toString(),
+                heute.plusDays(5).toString());
+
+        Ergebnis termine = frage("Welche Termine stehen an?");
+        assertThat(Deutsch.von(termine.text())).isEqualTo("""
+                        Ein Termin steht in deinen Dokumenten. Das ist der nächste:
+
+                        Dokument %d: „Einladung“, Elternabend: %s""".formatted(daten.nummer(einladung), heute.plusDays(5)));
+        assertThat(termine.sprung()).isEqualTo(Sprungziel.KALENDER);
+
+        Ergebnis kalender = frage("Zeig mir den Kalender");
+        assertThat(Deutsch.von(kalender.text())).startsWith("2 Fristen und Termine stehen in deinen Dokumenten.");
+        assertThat(kalender.sprung()).isEqualTo(Sprungziel.KALENDER);
+    }
+
+    @Test
     void nenntDieNaechstenUndFuehrtZumUeberblick() {
         assertThat(Deutsch.von(frage("Was steht an?").text()))
                 .isEqualTo("In deinen Dokumenten habe ich für die nächste Zeit keine Frist gefunden.");

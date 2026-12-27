@@ -1398,7 +1398,7 @@
     },
     "/api/dokumente/{nummer}/fristen/{angabe}/kalender" : {
       "get" : {
-        "operationId" : "kalender",
+        "operationId" : "kalender_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "nummer",
@@ -2914,7 +2914,7 @@
           "required" : false,
           "schema" : {
             "type" : [ "string", "null" ],
-            "enum" : [ "KUENDIGUNG", "ZAHLUNG", "EINSPRUCH", "SONSTIGE" ]
+            "enum" : [ "KUENDIGUNG", "ZAHLUNG", "EINSPRUCH", "TERMIN", "SONSTIGE" ]
           }
         }, {
           "in" : "query",
@@ -3488,6 +3488,68 @@
           }
         },
         "tags" : [ "kaeufe-controller" ]
+      }
+    },
+    "/api/kalender" : {
+      "get" : {
+        "operationId" : "kalender",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "von",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "bis",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "alle",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "in" : "query",
+          "name" : "verantwortlich",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "in" : "query",
+          "name" : "besitzer",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Frist"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "fristen-controller" ]
       }
     },
     "/api/kategorien" : {
@@ -8625,7 +8687,7 @@
           },
           "art" : {
             "type" : "string",
-            "enum" : [ "KUENDIGUNG", "ZAHLUNG", "EINSPRUCH", "SONSTIGE" ]
+            "enum" : [ "KUENDIGUNG", "ZAHLUNG", "EINSPRUCH", "TERMIN", "SONSTIGE" ]
           },
           "ausVertrag" : {
             "type" : "boolean"
@@ -8649,6 +8711,9 @@
           "tage" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "uhrzeit" : {
+            "type" : "string"
           }
         },
         "required" : [ "angabe", "art", "ausVertrag", "dokument", "tag", "tage" ]

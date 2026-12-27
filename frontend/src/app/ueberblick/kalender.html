@@ -1,0 +1,105 @@
+<app-seite [titel]="t('kalender.titel')" [breit]="true">
+  <p>{{ t('kalender.erklaerung') }}</p>
+  <app-personenwahl fuerMich="danach" [wer]="wer()" (gewaehlt)="waehle({ wer: $event })" />
+
+  <div class="kopf">
+    <h2 aria-live="polite">{{ texte.monat(monat()) }}</h2>
+    <button
+      type="button"
+      app-knopf
+      [attr.aria-label]="t('kalender.vorher')"
+      (click)="blaettere(-1)"
+    >
+      <app-symbol name="zurueck" />
+    </button>
+    <button
+      type="button"
+      app-knopf
+      [attr.aria-label]="t('kalender.naechster')"
+      (click)="blaettere(1)"
+    >
+      <app-symbol name="weiter" />
+    </button>
+    <button type="button" app-knopf (click)="waehle({ monat: null, tag: null })">
+      {{ t('kalender.heute') }}
+    </button>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        @for (wochentag of wochentage(); track $index) {
+          <th scope="col" [attr.aria-label]="wochentag.lang">{{ wochentag.kurz }}</th>
+        }
+      </tr>
+    </thead>
+    <tbody>
+      @for (woche of wochen(); track $index) {
+        <tr>
+          @for (einer of woche; track $index) {
+            <td>
+              @if (einer) {
+                @let inhalt = zelle(einer);
+                <button
+                  type="button"
+                  [attr.data-tag]="einer"
+                  [attr.aria-label]="
+                    t('kalender.tag', { tag: texte.kalendertag(einer), anzahl: inhalt.anzahl })
+                  "
+                  [attr.aria-pressed]="einer === tag()"
+                  [attr.aria-current]="einer === heute ? 'date' : null"
+                  [tabindex]="einer === erreichbar() ? 0 : -1"
+                  (click)="waehleTag(einer)"
+                  (keydown)="taste($event, einer)"
+                >
+                  <span class="zahl">{{ +einer.slice(8) }}</span>
+                  @for (zeile of inhalt.zeilen; track $index) {
+                    <span class="zeile {{ zeile.art }}" [class.erledigt]="zeile.erledigt"
+                      ><bdi>{{ zeile.text }}</bdi></span
+                    >
+                  }
+                  @if (inhalt.weitere) {
+                    <span class="weitere">{{
+                      t('kalender.weitere', { anzahl: inhalt.weitere })
+                    }}</span>
+                  }
+                </button>
+              }
+            </td>
+          }
+        </tr>
+      }
+    </tbody>
+  </table>
+
+  <section>
+    @if (tag(); as gewaehlt) {
+      <div class="kopf">
+        <h2>{{ texte.kalendertag(gewaehlt) }}</h2>
+        <button type="button" app-knopf (click)="waehle({ tag: null })">
+          {{ t('kalender.ganzerMonat') }}
+        </button>
+      </div>
+    }
+    <p role="status">{{ t(stand()) }}</p>
+    <div role="alert">
+      @if (fehler(); as grund) {
+        <p class="hinweis">{{ t(grund) }}</p>
+      }
+    </div>
+    <app-fristenliste [fristen]="gezeigteFristen()" (geaendert)="fristen.reload()" />
+    @if (gezeigteGarantien().length) {
+      <h3>{{ t('kalender.garantien') }}</h3>
+      <ul>
+        @for (garantie of gezeigteGarantien(); track garantie.beleg + garantie.tag) {
+          <li>
+            <strong>{{ texte.kalendertag(garantie.tag) }}</strong>
+            <a [routerLink]="['/dokumente', garantie.beleg]">{{
+              t('kalender.garantie', { name: garantie.name })
+            }}</a>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+</app-seite>

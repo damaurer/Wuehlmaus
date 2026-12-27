@@ -14,7 +14,10 @@
     <li>
       <p class="tag">
         <strong>{{ texte.kalendertag(frist.tag) }}</strong>
-        <span class="neben" [class.vorbei]="frist.tage < 0 && !frist.erledigt">{{
+        @if (frist.uhrzeit; as uhrzeit) {
+          <span>{{ t('frist.uhrzeit', { uhrzeit }) }}</span>
+        }
+        <span class="neben" [class.vorbei]="verpasst(frist)">{{
           frist.tage < 0
             ? t('frist.vorbei', { tage: -frist.tage })
             : t('frist.in', { tage: frist.tage })

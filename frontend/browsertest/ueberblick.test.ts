@@ -118,6 +118,22 @@ test('eine Rechnung steht mit Frist und Betrag im Überblick', async ({ page }, 
   await passtInDieBreite(page);
   await page.goto('/ueberblick');
 
+  // Der Kalender zeigt dieselbe Rechnung an ihrem Tag.
+  const [zahltag] = new Date(Date.now() + TAGE * 86_400_000).toISOString().split('T');
+  await page.getByRole('link', { name: 'Kalender', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Kalender', level: 1 })).toBeFocused();
+  await page.goto(`/ueberblick/kalender?monat=${zahltag.slice(0, 7)}`);
+  await expect(eintrag).toBeVisible();
+  const zelle = page.locator(`[data-tag="${zahltag}"]`);
+  await zelle.click();
+  await expect(zelle).toHaveAttribute('aria-pressed', 'true');
+  await expect(eintrag).toContainText('89,50');
+  await passtInDieBreite(page);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowUp');
+  await expect(zelle).toBeFocused();
+  await page.goto('/ueberblick');
+
   // Am PC stehen die Ablageorte schon im Menü.
   await expect(page.locator('main').getByRole('link', { name: 'Ablageorte' })).toBeVisible({
     visible: project.name === 'Handy',

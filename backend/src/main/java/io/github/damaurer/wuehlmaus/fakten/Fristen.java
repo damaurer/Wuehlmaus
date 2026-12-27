@@ -17,6 +17,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -71,6 +72,8 @@ public class Fristen {
         ZAHLUNG,
         /** Bis dahin lässt sich Einspruch gegen einen Steuerbescheid einlegen. Den Tag rechnet die App aus */
         EINSPRUCH,
+        /** An diesem Tag findet etwas statt. Zu tun ist bis dahin nichts, siehe {@link Terminregeln} */
+        TERMIN,
         SONSTIGE
     }
 
@@ -117,6 +120,7 @@ public class Fristen {
      * @param rechenweg nur bei {@link Fristart#EINSPRUCH}. Die Angabe ist dann das Bescheiddatum
      * @param ausVertrag ein ausgerechneter Kündigungstag, siehe {@link Fristenquelle}. Er steht so nicht im Dokument, die
      *     Angabe hat deshalb keine Fundstelle
+     * @param uhrzeit wie „19:30“. Fehlt, wenn keine gleich hinter dem Tag steht
      */
     public record Frist(
             LocalDate tag,
@@ -127,7 +131,8 @@ public class Fristen {
             @Nullable Faktangabe betrag,
             @Nullable Erledigung erledigt,
             @Nullable Rechenweg rechenweg,
-            boolean ausVertrag) {
+            boolean ausVertrag,
+            @Nullable String uhrzeit) {
 
         /** Worum es geht. */
         public Text was() {
@@ -268,6 +273,22 @@ public class Fristen {
         return offene(zwischen(ich, vorfilter, heute, bis, bis));
     }
 
+    /**
+     * Alle offenen von heute und morgen, dazu gerade vergangene. Ein Termin, der vorbei ist, fehlt, ebenso eine Frist,
+     * die beim Einlesen schon vorbei war.
+     */
+    List<Frist> faellige(UUID ich, Vorfilter vorfilter) {
+        LocalDate heute = LocalDate.now(uhr);
+        LocalDate morgen = heute.plusDays(1);
+        return offene(zwischen(ich, vorfilter, heute.minusDays(TAGE_DANACH), morgen, morgen)
+                .filter(frist -> frist.tage() >= 0 || frist.art() != Fristart.TERMIN && warVorherDa(frist)));
+    }
+
+    /** Alles, was an diesen Tagen im Kalender steht, auch Vergangenes und Erledigtes, das früheste zuerst. */
+    List<Frist> kalender(UUID ich, Vorfilter vorfilter, LocalDate von, LocalDate bis) {
+        return zwischen(ich, vorfilter, von, bis, bis).toList();
+    }
+
     /** Alle offenen, für mehrere Listen auf einmal, siehe {@link #nurArt}. */
     public List<Frist> alle(UUID ich, Vorfilter vorfilter) {
         return offene(imBlick(ich, vorfilter, null));
@@ -281,7 +302,7 @@ public class Fristen {
     Fristfund finde(UUID ich, long nummer, UUID angabe) {
         UUID dokument = dokumente.finde(ich, nummer).id();
         return Stream.concat(
-                        gelesene(ich, dokument).stream(),
+                        Stream.concat(gelesene(ich, dokument).stream(), ausDaten(fakten.daten(ich, dokument)).stream()),
                         Stream.concat(
                                 ausBescheiden(fakten.bescheiddaten(ich, Set.of(dokument)))
                                         .map(Berechnet::fund),
@@ -363,7 +384,9 @@ public class Fristen {
                     .sorted(Comparator.comparing(Frist::tag));
         }
         // Wer einen Kündigungstag übernommen hat, will ihn auch dann sehen, wenn er noch weit weg ist.
-        return zwischen(ich, vorfilter, heute.minusDays(TAGE_DANACH), heute.plusDays(TAGE_VORAUS), LocalDate.MAX);
+        return zwischen(ich, vorfilter, heute.minusDays(TAGE_DANACH), heute.plusDays(TAGE_VORAUS), LocalDate.MAX)
+                // Nach einem Termin ist nichts mehr nachzuholen.
+                .filter(frist -> frist.art() != Fristart.TERMIN || frist.tage() >= 0);
     }
 
     /** Sonst stünde nach dem ersten Einlesen jede alte Rechnung als offen da. */
@@ -396,9 +419,18 @@ public class Fristen {
                 .filter(frist -> !frist.tag().isBefore(von) && !frist.tag().isAfter(vertraegeBis))
                 .filter(frist -> !kuendigungen.contains(
                         new Stelle(frist.dokument().id(), frist.tag().toString())));
-        return Stream.of(gelesen.stream(), einsprueche, ausVertraegen)
+        // Mal liest das LLM denselben Tag als Frist, mal als Datum. Steht beides da, reicht die Frist.
+        Set<Stelle> fristtage = gelesen.stream()
+                .map(frist -> new Stelle(frist.dokument().id(), frist.tag().toString()))
+                .collect(toSet());
+        Stream<Frist> termine = ausDaten(fakten.daten(ich, vorfilter, von, bis)).stream()
+                .map(Fristfund::frist)
+                .filter(frist -> !fristtage.contains(
+                        new Stelle(frist.dokument().id(), frist.tag().toString())));
+        return Stream.of(gelesen.stream(), termine, einsprueche, ausVertraegen)
                 .flatMap(Function.identity())
-                .sorted(Comparator.comparing(Frist::tag));
+                .sorted(Comparator.comparing(Frist::tag)
+                        .thenComparing(Frist::uhrzeit, Comparator.nullsFirst(Comparator.naturalOrder())));
     }
 
     private Stream<Fristfund> ausVertraegen(UUID ich, Vorfilter vorfilter) {
@@ -424,7 +456,8 @@ public class Fristen {
                             null,
                             erledigt(merkmal, erledigt),
                             null,
-                            true));
+                            true,
+                            null));
         });
     }
 
@@ -536,7 +569,8 @@ public class Fristen {
                                         kalendertag,
                                         List.copyOf(zweifel),
                                         Einspruchsfrist.RECHTSSTAND),
-                                false)),
+                                false,
+                                null)),
                 rechnung.apply(letzter).ende()));
     }
 
@@ -577,6 +611,7 @@ public class Fristen {
 
         Map<UUID, List<Fund>> angaben = zuZahlungen(ich, jeStelle.values());
         Map<Erledigt, Erledigung> erledigt = erledigt(ids(funde));
+        Map<UUID, String> danach = fakten.danach(funde, Terminregeln.ZEICHEN_DANACH);
         LocalDate heute = LocalDate.now(uhr);
         List<Fristfund> fristen = new ArrayList<>();
         jeStelle.forEach((stelle, arten) -> arten.forEach((art, gleiche) -> {
@@ -605,10 +640,71 @@ public class Fristen {
                                 betrag == null ? null : betrag.angabe(),
                                 erledigt(merkmal, erledigt),
                                 null,
-                                false)));
+                                false,
+                                uhrzeit(gleiche, danach))));
             }
         }));
         return fristen;
+    }
+
+    private static @Nullable String uhrzeit(List<Fund> gleiche, Map<UUID, String> danach) {
+        return gleiche.stream()
+                .map(fund -> danach.getOrDefault(fund.angabe().id(), ""))
+                .flatMap(text -> Terminregeln.uhrzeit(text).stream())
+                .map(LocalTime::toString)
+                .findFirst()
+                .orElse(null);
+    }
+
+    /** Was davon ein Termin ist. Steht derselbe Tag mehrmals in einem Dokument, erscheint er einmal. */
+    private List<Fristfund> ausDaten(List<Fund> daten) {
+        List<Fund> kuenftige = daten.stream().filter(this::liegtNachDemDokument).toList();
+        Map<UUID, String> danach = fakten.danach(kuenftige, Terminregeln.ZEICHEN_DANACH);
+        Map<Stelle, List<Fund>> jeStelle = kuenftige.stream()
+                .filter(fund -> Terminregeln.istTermin(
+                        fund.angabe().bezeichnung(),
+                        danach.getOrDefault(fund.angabe().id(), "")))
+                .collect(groupingBy(
+                        fund -> new Stelle(fund.dokument().id(), fund.vergleichswert()), LinkedHashMap::new, toList()));
+        Map<Erledigt, Erledigung> erledigt = erledigt(ids(kuenftige));
+        LocalDate heute = LocalDate.now(uhr);
+        return jeStelle.entrySet().stream()
+                .map(eintrag -> {
+                    List<Fund> gleiche = eintrag.getValue();
+                    Fund fund = gleiche.getFirst();
+                    LocalDate tag = LocalDate.parse(eintrag.getKey().tag());
+                    Merkmal merkmal = new Merkmal(
+                            fund.dokument().id(),
+                            Fristart.TERMIN,
+                            gleiche.stream()
+                                    .map(einer -> einer.kennung().gelesen())
+                                    .distinct()
+                                    .sorted()
+                                    .toList());
+                    return new Fristfund(
+                            merkmal,
+                            new Frist(
+                                    tag,
+                                    (int) ChronoUnit.DAYS.between(heute, tag),
+                                    Fristart.TERMIN,
+                                    fund.dokument(),
+                                    fund.angabe(),
+                                    null,
+                                    erledigt(merkmal, erledigt),
+                                    null,
+                                    false,
+                                    uhrzeit(gleiche, danach)));
+                })
+                .toList();
+    }
+
+    /** Ein Brief lädt nicht zu etwas ein, das schon vorbei ist. Meist ist es dann der Tag des Briefs selbst. */
+    private boolean liegtNachDemDokument(Fund fund) {
+        Dokument dokument = fund.dokument();
+        LocalDate stand = dokument.datum() != null
+                ? dokument.datum()
+                : dokument.erstelltAm().atZone(uhr.getZone()).toLocalDate().minusDays(1);
+        return LocalDate.parse(fund.vergleichswert()).isAfter(stand);
     }
 
     private Map<UUID, List<Fund>> zuZahlungen(UUID ich, Collection<Map<Fristart, List<Fund>>> fristen) {

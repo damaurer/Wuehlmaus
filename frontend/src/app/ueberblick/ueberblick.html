@@ -1,4 +1,7 @@
 <app-seite [titel]="t('bereich.ueberblick')">
+  <a aktionen app-knopf routerLink="/ueberblick/kalender" [queryParams]="{ wer: wer() }">
+    <app-symbol name="ueberblick" />{{ t('kalender.titel') }}</a
+  >
   <app-personenwahl fuerMich="danach" [wer]="wer()" (gewaehlt)="waehlePerson($event)" />
 
   <section>

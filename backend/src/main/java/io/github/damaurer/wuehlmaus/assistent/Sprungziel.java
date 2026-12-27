@@ -13,6 +13,7 @@ enum Sprungziel {
     ABHEFTEN(Text.von("sprung.abheften"), "/eingang/abheften", null),
     UEBERBLICK(Text.von("sprung.ueberblick"), "/ueberblick", null),
     FRISTEN(Text.von("sprung.fristen"), "/ueberblick/fristen", null),
+    KALENDER(Text.von("sprung.kalender"), "/ueberblick/kalender", null),
     FORMULARE(Text.von("sprung.formulare"), "/ueberblick/formulare", null),
     RECHNUNGEN(Text.von("sprung.rechnungen"), "/ueberblick/rechnungen", null),
     VERTRAEGE(Text.von("sprung.vertraege"), "/ueberblick/vertraege", null),

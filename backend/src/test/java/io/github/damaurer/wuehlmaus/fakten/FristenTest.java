@@ -23,6 +23,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -60,6 +61,9 @@ class FristenTest {
 
     @Autowired
     private NeueFristen neue;
+
+    @Autowired
+    private FaelligeFristen faellige;
 
     @Autowired
     private Fristerledigung erledigung;
@@ -238,7 +242,7 @@ class FristenTest {
         String vorherMeine = text(erika, "/api/ueberblick");
         List<UUID> verborgene = List.of(dokument(erika, "Rechnung"), dokument(erika, "Vertrag"));
         frist(verborgene.getFirst(), "Zahlbar bis", heute.plusDays(1));
-        frist(verborgene.getLast(), "Kündigung bis", heute.plusDays(1));
+        frist(verborgene.getLast(), "Kündigung bis", heute.plusDays(2));
         assertThat(text(erika, "/api/ueberblick?alle=true")).isNotEqualTo(vorher);
 
         verborgene.forEach(dokument -> daten.beschraenkeDokument(dokument, max));
@@ -257,6 +261,8 @@ class FristenTest {
                 .isEqualTo(0);
         assertThat(meldung(erika, Instant.EPOCH)).isEmpty();
         assertThat(meldung(max, Instant.EPOCH)).isPresent();
+        assertThat(faellig(erika, Instant.EPOCH)).isEmpty();
+        assertThat(faellig(max, Instant.EPOCH)).isPresent();
     }
 
     @Test
@@ -284,6 +290,92 @@ class FristenTest {
                 dokument,
                 max);
         assertThat(meldung(max, danach)).isPresent();
+    }
+
+    @Test
+    void amVortagUndAmTagSelbstErinnertDieAppWieder() {
+        Instant vorgestern = uhr.instant().minus(Duration.ofDays(2));
+        frist(dokument(erika, "Brief"), "Heute", heute);
+        frist(dokument(erika, "Brief"), "Übermorgen", heute.plusDays(2));
+        fakt(dokument(erika, "Brief"), "datum", "Elternabend", heute.plusDays(1).toString());
+        UUID verpasst = dokument(erika, "Brief");
+        frist(verpasst, "Antwort bis", heute.minusDays(1));
+        frist(verpasst, "Schon gemeldet", heute.minusDays(3));
+        eingelesenVor(10, verpasst);
+        // War schon vorbei, als sie dazukam.
+        frist(dokument(erika, "Brief"), "Alt", heute.minusDays(1));
+
+        Meldung meldung = faellig(erika, vorgestern).orElseThrow();
+        assertThat(Deutsch.von(meldung.text()))
+                .isEqualTo("Heute steht etwas an. Morgen steht etwas an. Eine Frist ist vorbei und noch offen.");
+        assertThat(faellig(erika, meldung.bis())).isEmpty();
+        // Die beiden stehen nicht auch noch in der Meldung für die nächsten Tage.
+        assertThat(Deutsch.von(meldung(erika, vorgestern.minus(Duration.ofDays(9)))
+                        .orElseThrow()
+                        .text()))
+                .isEqualTo("Eine Frist endet in den nächsten 7 Tagen.");
+
+        frist(dokument(erika, "Brief"), "Eilt", heute);
+        assertThat(faellig(erika, meldung.bis()).orElseThrow().text().werte()).containsEntry("heute", 1L);
+        eigene(null).fristen().forEach(frist -> setzeErledigt(erika, frist, true));
+        assertThat(faellig(erika, vorgestern)).isEmpty();
+    }
+
+    @Test
+    void einTerminStehtMitUhrzeitImKalender() {
+        LocalDate tag = heute.plusDays(5);
+        UUID brief = dokument(erika, "Brief");
+        aendere("update seite set text = 'xx, um 19:30 Uhr im Raum 104' where dokument_id = ?", brief);
+        aendere("update dokument set datum = ? where id = ?", heute, brief);
+        fakt(brief, "betrag", "Platzhalter", "1.00");
+        fakt(brief, "datum", "Klassentreffen", tag.toString());
+        fakt(brief, "datum", "Schreiben vom", heute.toString());
+        fakt(brief, "datum", "Vertragsbeginn", tag.plusDays(1).toString());
+        fakt(brief, "datum", "Termin", heute.minusDays(2).toString());
+
+        Frist termin = eigene(null).fristen().getFirst();
+        assertThat(eigene(Fristart.TERMIN).anzahl()).isOne();
+        assertThat(eigene(null).anzahl()).isOne();
+        assertThat(termin)
+                .extracting(Frist::art, Frist::tag, Frist::uhrzeit)
+                .containsExactly(Fristart.TERMIN, tag, "19:30");
+        String datei = text(erika, kalender(termin));
+        String beginn = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'")
+                .withZone(ZoneOffset.UTC)
+                .format(tag.atTime(19, 30).atZone(uhr.getZone()));
+        assertThat(datei).contains("DTSTART:" + beginn, "TRIGGER:-PT24H");
+
+        setzeErledigt(erika, termin, true);
+        assertThat(eigene(null).anzahl()).isZero();
+        assertThat(tage(erika, heute, heute.plusDays(30))).containsExactly(tag.toString());
+
+        // Nennt das Dokument denselben Tag auch als Frist, steht er einmal da.
+        frist(brief, "Teilnahme", tag);
+        assertThat(eigene(null).fristen()).extracting(Frist::art).containsExactly(Fristart.SONSTIGE);
+    }
+
+    @Test
+    void derKalenderZeigtAuchVergangenesAberNurAusDemZeitraum() {
+        UUID brief = dokument(erika, "Brief");
+        LocalDate von = heute.minusDays(300);
+        frist(brief, "Davor", von.minusDays(1));
+        frist(brief, "Erster Tag", von);
+        frist(brief, "Letzter Tag", von.plusDays(30));
+        frist(brief, "Danach", von.plusDays(31));
+        assertThat(tage(erika, von, von.plusDays(30)))
+                .containsExactly(von.toString(), von.plusDays(30).toString());
+        daten.beschraenkeDokument(brief, max);
+        assertThat(tage(erika, von, von.plusDays(30))).isEmpty();
+        assertThat(api(erika, "/api/kalender?von=2026-01-01&bis=2026-12-31")).hasStatus(400);
+        assertThat(api(erika, "/api/kalender?von=2026-01-02&bis=2026-01-01")).hasStatus(400);
+    }
+
+    private List<String> tage(UUID wer, LocalDate von, LocalDate bis) {
+        return JsonPath.read(text(wer, "/api/kalender?von=" + von + "&bis=" + bis), "$[*].tag");
+    }
+
+    private Optional<Meldung> faellig(UUID wer, Instant seit) {
+        return Zugriff.alsPerson(wer, () -> faellige.meldung(wer, seit));
     }
 
     @Test

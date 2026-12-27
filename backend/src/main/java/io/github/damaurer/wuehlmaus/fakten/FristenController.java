@@ -3,6 +3,7 @@ package io.github.damaurer.wuehlmaus.fakten;
 import io.github.damaurer.wuehlmaus.api.Abgelehnt;
 import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.dokumente.Vorfilter;
+import io.github.damaurer.wuehlmaus.fakten.Fristen.Frist;
 import io.github.damaurer.wuehlmaus.fakten.Fristen.Fristart;
 import io.github.damaurer.wuehlmaus.fakten.Fristen.Fristenliste;
 import io.github.damaurer.wuehlmaus.personen.Angemeldet;
@@ -10,6 +11,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.ContentDisposition;
@@ -36,6 +38,8 @@ class FristenController {
 
     /** @param land fehlt, solange es niemand gewählt hat */
     record Wohnort(@Nullable Bundesland land) {}
+
+    private static final int KALENDER_HOECHSTENS_TAGE = 62;
 
     private final Fristen fristen;
     private final Fristerledigung erledigung;
@@ -78,6 +82,21 @@ class FristenController {
                 : neuSeit != null
                         ? Fristen.nurArt(fristen.neue(ich.id(), vorfilter, neuSeit), art)
                         : fristen.liste(ich.id(), vorfilter, art);
+    }
+
+    /** Alles, was von einem Tag bis zum anderen im Kalender steht, auch Vergangenes und Erledigtes. Vorfilter wie bei {@code /fristen}. */
+    @GetMapping("/kalender")
+    List<Frist> kalender(
+            @AuthenticationPrincipal Angemeldet ich,
+            @RequestParam LocalDate von,
+            @RequestParam LocalDate bis,
+            @RequestParam(defaultValue = "false") boolean alle,
+            @RequestParam(defaultValue = "false") boolean verantwortlich,
+            @RequestParam(required = false) @Nullable UUID besitzer) {
+        if (bis.isBefore(von) || bis.isAfter(von.plusDays(KALENDER_HOECHSTENS_TAGE))) {
+            throw new Abgelehnt(HttpStatus.BAD_REQUEST, Text.von("kalender.fehler.zeitraum"));
+        }
+        return fristen.kalender(ich.id(), Vorfilter.von(ich.id(), alle, verantwortlich, besitzer), von, bis);
     }
 
     @PutMapping("/dokumente/{nummer}/fristen/{angabe}/erledigt")

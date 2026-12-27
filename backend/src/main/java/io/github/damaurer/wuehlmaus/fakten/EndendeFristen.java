@@ -3,12 +3,14 @@ package io.github.damaurer.wuehlmaus.fakten;
 import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.dokumente.Vorfilter;
 import io.github.damaurer.wuehlmaus.fakten.Fristen.Frist;
+import io.github.damaurer.wuehlmaus.fakten.Fristen.Fristart;
 import io.github.damaurer.wuehlmaus.neuigkeiten.Neuigkeitenquelle;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
@@ -37,18 +39,27 @@ class EndendeFristen implements Neuigkeitenquelle {
     @Override
     public Optional<Meldung> meldung(UUID ich, Instant seit) {
         Instant jetzt = uhr.instant();
-        List<Frist> bald = fristen.bald(ich, Vorfilter.FUER_MICH, TAGE_VORHER);
+        // Für heute und morgen sind die FaelligeFristen da.
+        List<Frist> bald = fristen.bald(ich, Vorfilter.FUER_MICH, TAGE_VORHER).stream()
+                .filter(frist -> frist.tage() > 1)
+                .toList();
         LocalDate schonGemeldetBis = LocalDate.ofInstant(seit, uhr.getZone()).plusDays(TAGE_VORHER);
         List<Frist> frueher = bald.stream()
                 .filter(frist -> !frist.tag().isAfter(schonGemeldetBis))
                 .toList();
-        long anzahl = bald.size()
-                - frueher.size()
-                + fristen.neueAngaben(ich, frueher, seit).size();
-        return anzahl == 0
+        Set<UUID> neue = fristen.neueAngaben(ich, frueher, seit);
+        List<Frist> gemeldet = bald.stream()
+                .filter(frist ->
+                        !frueher.contains(frist) || neue.contains(frist.angabe().id()))
+                .toList();
+        long termine = gemeldet.stream()
+                .filter(frist -> frist.art() == Fristart.TERMIN)
+                .count();
+        long anzahl = gemeldet.size() - termine;
+        return gemeldet.isEmpty()
                 ? Optional.empty()
                 : Optional.of(new Meldung(
-                        Text.von("neuigkeit.frist", "anzahl", anzahl, "tage", TAGE_VORHER),
+                        Text.von("neuigkeit.frist", "anzahl", anzahl, "termine", termine, "tage", TAGE_VORHER),
                         "/ueberblick?wer=verantwortlich",
                         jetzt));
     }
