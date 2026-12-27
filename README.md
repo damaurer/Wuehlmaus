@@ -97,10 +97,3 @@ Wühlmaus ist quelloffen für nichtkommerzielle Nutzung: Du darfst den Code anse
 Weil die Lizenz kommerzielle Nutzung ausschließt, ist Wühlmaus kein Open Source im Sinne der Open Source Initiative. Mitgenutzte Bausteine anderer Projekte behalten ihre eigenen Lizenzen.
 
 Required Notice: Copyright 2026 damaurer (https://github.com/damaurer/Wuehlmaus)
-
-## Unterstützen
-
-<!-- TODO: Adresse der Kaffee-Seite eintragen, dann diese Zeile durch den Link ersetzen:
-[☕ Kauf mir einen Kaffee](ADRESSE)
--->
-☕ Hier kommt bald ein Link, über den du mir einen Kaffee ausgeben kannst.
