@@ -27,6 +27,8 @@ import io.github.damaurer.wuehlmaus.fakten.Faktenauskunft.Faktangabe;
 import io.github.damaurer.wuehlmaus.fakten.Faktenauskunft.Fund;
 import io.github.damaurer.wuehlmaus.fakten.Faktenauskunft.Kennung;
 import io.github.damaurer.wuehlmaus.suche.Suche.Marke;
+import io.github.damaurer.wuehlmaus.websuche.Websuche;
+import io.github.damaurer.wuehlmaus.websuche.Websuche.Websuchkarte;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Duration;
@@ -141,6 +143,7 @@ public class Gespraeche {
      * @param gesucht fehlt, wenn es nichts zu suchen gab, etwa nach einem Gruß
      * @param auftrag die App hat selbst geantwortet und nicht das LLM: auf einen Auftrag oder aus gespeicherten Fakten
      * @param aktion die Änderung, über die sie entscheidet
+     * @param websuche womit die Person im Web suchen kann. Von selbst geht nichts hinaus
      * @param sprung die Stelle der App, an der es weitergeht
      * @param fakten womit die App eine Frage selbst beantwortet hat. Sie kommen wie die Karten frisch aus der
      *     Datenbank
@@ -162,6 +165,7 @@ public class Gespraeche {
             @Nullable Gesucht gesucht,
             boolean auftrag,
             @Nullable Aktionskarte aktion,
+            @Nullable Websuchkarte websuche,
             @Nullable Sprung sprung,
             List<Faktantwort> fakten,
             List<Faktangabe> umgehaengte,
@@ -183,6 +187,7 @@ public class Gespraeche {
     private final Dokumente dokumente;
     private final Funktionskatalog funktionskatalog;
     private final Aktionen aktionen;
+    private final Websuche websuche;
     private final Sofortantwort sofortantwort;
     private final Faktenauskunft faktenauskunft;
     private final JsonMapper json;
@@ -195,6 +200,7 @@ public class Gespraeche {
             Dokumente dokumente,
             Funktionskatalog funktionskatalog,
             Aktionen aktionen,
+            Websuche websuche,
             Sofortantwort sofortantwort,
             Faktenauskunft faktenauskunft,
             JsonMapper json) {
@@ -205,6 +211,7 @@ public class Gespraeche {
         this.dokumente = dokumente;
         this.funktionskatalog = funktionskatalog;
         this.aktionen = aktionen;
+        this.websuche = websuche;
         this.sofortantwort = sofortantwort;
         this.faktenauskunft = faktenauskunft;
         this.json = json;
@@ -297,8 +304,11 @@ public class Gespraeche {
         List<Nachricht> nachrichten = gespraech.nachrichten();
         Nachricht antwort = nachrichten.getLast();
         Nachricht vorige = nachrichten.size() < 4 ? null : nachrichten.get(nachrichten.size() - 3);
+        String vorigeFrage =
+                vorige == null ? null : nachrichten.get(nachrichten.size() - 4).text();
         try {
-            Ergebnis ergebnis = funktionskatalog.nimmAn(ich, frage, vorige, zuletztGenannte(nachrichten));
+            Ergebnis ergebnis =
+                    funktionskatalog.nimmAn(Auftrag.aus(ich, frage, vorige, zuletztGenannte(nachrichten), vorigeFrage));
             if (ergebnis == null) {
                 return false;
             }
@@ -330,6 +340,9 @@ public class Gespraeche {
                 }
                 if (ergebnis.plan() != null) {
                     aktionen.plane(ich, antwort.id(), ergebnis.plan());
+                }
+                if (ergebnis.suchtext() != null) {
+                    websuche.schlageVor(ich, antwort.id(), ergebnis.suchtext());
                 }
             });
             lauf.beende(finde(ich, gespraech.id(), antwort.id()));
@@ -514,6 +527,7 @@ public class Gespraeche {
                 false,
                 null,
                 null,
+                null,
                 List.of(),
                 List.of(),
                 ergebnis.ersatzmodell());
@@ -556,6 +570,7 @@ public class Gespraeche {
                     fertig.unbelegt(),
                     fertig.gesucht(),
                     false,
+                    null,
                     null,
                     null,
                     List.of(),
@@ -608,6 +623,7 @@ public class Gespraeche {
                                 n.gesucht(),
                                 n.auftrag(),
                                 n.aktion(),
+                                n.websuche(),
                                 n.sprung(),
                                 n.fakten(),
                                 n.umgehaengte(),
@@ -633,12 +649,12 @@ public class Gespraeche {
         // Erst danach: Sonst fehlten einer Antwort, die gerade fertig wird, ihre Quellen.
         Map<UUID, List<Karte>> karten = karten(ich, gespraech);
         Map<UUID, List<Faktantwort>> fakten = fakten(ich, gespraech);
-        Map<UUID, Aktionskarte> zurAktion = aktionen.zu(
-                ich,
-                nachrichten.stream()
-                        .filter(Nachricht::auftrag)
-                        .map(Nachricht::id)
-                        .toList());
+        List<UUID> auftraege = nachrichten.stream()
+                .filter(Nachricht::auftrag)
+                .map(Nachricht::id)
+                .toList();
+        Map<UUID, Aktionskarte> zurAktion = aktionen.zu(ich, auftraege);
+        Map<UUID, Websuchkarte> zurWebsuche = websuche.zu(ich, auftraege);
         List<UUID> gezeigte = karten.values().stream()
                 .flatMap(List::stream)
                 .map(karte -> karte.dokument().id())
@@ -660,6 +676,7 @@ public class Gespraeche {
                         n.gesucht(),
                         n.auftrag(),
                         zurAktion.get(n.id()),
+                        zurWebsuche.get(n.id()),
                         n.sprung(),
                         fakten.getOrDefault(n.id(), List.of()),
                         umgehaengte.getOrDefault(n.id(), List.of()),
@@ -792,6 +809,7 @@ public class Gespraeche {
                         n.gesucht(),
                         n.auftrag(),
                         n.aktion(),
+                        n.websuche(),
                         n.sprung(),
                         n.fakten(),
                         umgehaengte,
@@ -883,6 +901,7 @@ public class Gespraeche {
                     zeile.getBoolean("auftrag"),
                     null,
                     null,
+                    null,
                     List.of(),
                     List.of(),
                     zeile.getBoolean("ersatzmodell"));
@@ -905,6 +924,7 @@ public class Gespraeche {
                         .toList(),
                 gesucht,
                 zeile.getBoolean("auftrag"),
+                null,
                 null,
                 Sprungziel.aus(zeile.getString("sprung"), zeile.getString("sprung_angaben"), json),
                 List.of(),

@@ -12,6 +12,7 @@ import { MeinKonto } from './mein-konto';
 import { Personen } from './personen';
 import { Sicherung } from './sicherung';
 import { Sprachmodell } from './sprachmodell';
+import { Websuche } from './websuche';
 import { Ziele } from './ziele';
 import { Texte } from '../sprache/texte';
 import { Bundeslandwahl } from '../ueberblick/bundeslandwahl';
@@ -29,6 +30,7 @@ import { Bundeslandwahl } from '../ueberblick/bundeslandwahl';
     Seite,
     Sicherung,
     Sprachmodell,
+    Websuche,
     Ziele,
   ],
   templateUrl: './einstellungen.html',

@@ -13,6 +13,7 @@ Liegen Sprachmodell und Speicherort im Heimnetz, bleiben Dokumente, Fragen und A
 | Wenn du das einrichtest | Geht das nach außen |
 | --- | --- |
 | Sprachmodell im Internet | deine Fragen und Textstellen aus Dokumenten |
+| Websuche | der Suchtext, den du auf der Karte siehst und selbst abschickst |
 | E-Mail-Postfach | der Abruf |
 | „Senden erlauben“ | E-Mails, die du einzeln bestätigst |
 | Knopf „Google Kalender“ bei einer Frist | Bezeichnung, Titel und Tag, erst beim Antippen und von deinem Gerät aus |

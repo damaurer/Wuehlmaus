@@ -275,6 +275,7 @@ class AbheftenImChatTest {
                 true,
                 null,
                 null,
+                null,
                 List.of(),
                 List.of(),
                 false);

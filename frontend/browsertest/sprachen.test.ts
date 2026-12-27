@@ -59,6 +59,16 @@ async function hinweisImMenue(page: Page, hinweis: string) {
   }
 }
 
+async function stelleWebsuche(page: Page, method: 'PUT' | 'DELETE') {
+  const cookies = await page.context().cookies();
+  const antwort = await page.request.fetch('/api/websuche', {
+    method,
+    data: { anbieter: 'SEARXNG', adresse: 'http://localhost:1', bestaetigt: false },
+    headers: { 'X-XSRF-TOKEN': cookies.find(({ name }) => name === 'XSRF-TOKEN')?.value ?? '' },
+  });
+  expect(antwort.status()).toBe(204);
+}
+
 async function seiteFuer(browser: Browser, locale: string, vorlage: Page) {
   const context = await browser.newContext({
     locale,
@@ -102,6 +112,29 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
       await istBenutzbar(page, code, richtung);
       await karte.getByRole('button').last().click();
       await expect(karte.getByRole('button')).toHaveCount(0);
+
+      // Hier antwortet nichts, gesucht wird also nicht wirklich.
+      await stelleWebsuche(page, 'PUT');
+      await page.route('**/api/websuche/karten/*/suche', (route) =>
+        route.fulfill({
+          json: [
+            {
+              titel: 'Grundstücksverkehrsgenehmigungszuständigkeit',
+              adresse: 'https://verwaltungsvorschriften.landesverwaltung.example/a',
+              auszug: 'Zuständig ist die Gemeinde.',
+            },
+          ],
+        }),
+      );
+      await page.locator('textarea').fill('Suche im Web nach Müllgebühren DE02120300000000202051');
+      await page.locator('main form button').last().click();
+      const websuche = page.locator('app-websuchkarte');
+      await websuche.locator('input[type=checkbox]').check();
+      await istBenutzbar(page, code, richtung);
+      await websuche.locator('button').click();
+      await expect(websuche.locator('li a')).toBeVisible();
+      await istBenutzbar(page, code, richtung);
+      await stelleWebsuche(page, 'DELETE');
 
       for (const adresse of ['/dokumente?wer=alle', '/dokumente?wer=alle&frage=Gebührenbescheid']) {
         await page.goto(adresse);
@@ -1144,7 +1177,13 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
       await expect(page.locator('app-sprachwahl app-ki-hinweis')).toHaveText(await hinweis(code));
       await istBenutzbar(page, code, richtung);
       // Jedes Formular einmal aufklappen.
-      for (const teil of ['app-mein-konto', 'app-personen', 'app-gruppen', 'app-sprachmodell']) {
+      for (const teil of [
+        'app-mein-konto',
+        'app-personen',
+        'app-gruppen',
+        'app-sprachmodell',
+        'app-websuche',
+      ]) {
         // Ist ein LLM eingestellt, steht hinter „Ändern“ noch „Entfernen“.
         const knopf =
           teil === 'app-sprachmodell'

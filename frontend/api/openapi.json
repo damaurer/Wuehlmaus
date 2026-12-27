@@ -3391,7 +3391,7 @@
     },
     "/api/kontobewegungen" : {
       "get" : {
-        "operationId" : "uebersicht_1",
+        "operationId" : "uebersicht_2",
         "parameters" : [ {
           "in" : "query",
           "name" : "alle",
@@ -3503,7 +3503,7 @@
     },
     "/api/llm" : {
       "delete" : {
-        "operationId" : "entferne",
+        "operationId" : "entferne_1",
         "responses" : {
           "204" : {
             "description" : "No Content"
@@ -3512,7 +3512,7 @@
         "tags" : [ "llm-controller" ]
       },
       "get" : {
-        "operationId" : "uebersicht",
+        "operationId" : "uebersicht_1",
         "responses" : {
           "200" : {
             "content" : {
@@ -3528,7 +3528,7 @@
         "tags" : [ "llm-controller" ]
       },
       "put" : {
-        "operationId" : "speichere",
+        "operationId" : "speichere_1",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -4004,7 +4004,7 @@
     },
     "/api/orte/{id}/entfernung" : {
       "post" : {
-        "operationId" : "entferne_2",
+        "operationId" : "entferne_3",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -4107,7 +4107,7 @@
     },
     "/api/papierkorb/{nummer}" : {
       "delete" : {
-        "operationId" : "entferne_4",
+        "operationId" : "entferne_5",
         "parameters" : [ {
           "in" : "path",
           "name" : "nummer",
@@ -4187,7 +4187,7 @@
     },
     "/api/papierregeln/{id}/entfernung" : {
       "post" : {
-        "operationId" : "entferne_1",
+        "operationId" : "entferne_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -4954,7 +4954,7 @@
     },
     "/api/stammdaten/{id}" : {
       "delete" : {
-        "operationId" : "entferne_3",
+        "operationId" : "entferne_4",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -5069,7 +5069,7 @@
     },
     "/api/suche" : {
       "get" : {
-        "operationId" : "suche_1",
+        "operationId" : "suche_2",
         "parameters" : [ {
           "in" : "query",
           "name" : "frage",
@@ -5882,7 +5882,7 @@
     },
     "/api/versand/{id}/suche" : {
       "post" : {
-        "operationId" : "suche",
+        "operationId" : "suche_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -6145,6 +6145,141 @@
           }
         },
         "tags" : [ "vorschlaege-controller" ]
+      }
+    },
+    "/api/websuche" : {
+      "delete" : {
+        "operationId" : "entferne",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "websuche-controller" ]
+      },
+      "get" : {
+        "operationId" : "uebersicht",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Websuchuebersicht"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "websuche-controller" ]
+      },
+      "put" : {
+        "operationId" : "speichere",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NeueWebsuche"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "websuche-controller" ]
+      }
+    },
+    "/api/websuche/karten/{id}/suche" : {
+      "post" : {
+        "operationId" : "suche",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Suchtext"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Webtreffer"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "websuche-controller" ]
+      }
+    },
+    "/api/websuche/probe" : {
+      "post" : {
+        "operationId" : "probiere",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Probesuche"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "websuche-controller" ]
+      }
+    },
+    "/api/websuche/pruefung" : {
+      "post" : {
+        "operationId" : "pruefe_1",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Suchtext"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Persoenliches"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "websuche-controller" ]
       }
     },
     "/api/ziele/ausserhalb" : {
@@ -9369,6 +9504,9 @@
               "$ref" : "#/components/schemas/Marke"
             }
           },
+          "websuche" : {
+            "$ref" : "#/components/schemas/Websuchkarte"
+          },
           "zustand" : {
             "type" : "string",
             "enum" : [ "LAEUFT", "FERTIG", "ABGEBROCHEN", "GESCHEITERT" ]
@@ -9531,6 +9669,25 @@
           }
         },
         "required" : [ "bild" ]
+      },
+      "NeueWebsuche" : {
+        "type" : "object",
+        "properties" : {
+          "adresse" : {
+            "type" : "string"
+          },
+          "anbieter" : {
+            "type" : "string",
+            "enum" : [ "SEARXNG", "BRAVE" ]
+          },
+          "bestaetigt" : {
+            "type" : "boolean"
+          },
+          "schluessel" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "anbieter", "bestaetigt" ]
       },
       "NeuerOrt" : {
         "type" : "object",
@@ -10021,6 +10178,23 @@
         },
         "required" : [ "bisher", "neu" ]
       },
+      "Persoenliches" : {
+        "type" : "object",
+        "properties" : {
+          "anfang" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "ende" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "was" : {
+            "$ref" : "#/components/schemas/Text"
+          }
+        },
+        "required" : [ "anfang", "ende", "was" ]
+      },
       "Personenangabe" : {
         "type" : "object",
         "properties" : {
@@ -10186,6 +10360,16 @@
           }
         },
         "required" : [ "abgelesen", "dokument", "jetzt", "name", "prozent", "quelle", "seit", "vorher" ]
+      },
+      "Probesuche" : {
+        "type" : "object",
+        "properties" : {
+          "treffer" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "treffer" ]
       },
       "Quelle" : {
         "type" : "object",
@@ -10922,6 +11106,22 @@
         },
         "required" : [ "nurWortlaut", "treffer" ]
       },
+      "Suchtext" : {
+        "type" : "object",
+        "properties" : {
+          "text" : {
+            "type" : "string"
+          },
+          "zugelassen" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "uniqueItems" : true
+          }
+        },
+        "required" : [ "text" ]
+      },
       "Summen" : {
         "type" : "object",
         "properties" : {
@@ -11439,6 +11639,28 @@
             "type" : "string"
           }
         }
+      },
+      "Verlaesslichkeit" : {
+        "type" : "object",
+        "properties" : {
+          "gescheitert" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "mitTreffern" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "ohneTreffer" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "suchen" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "gescheitert", "mitTreffern", "ohneTreffer", "suchen" ]
       },
       "Verlaufseintrag" : {
         "type" : "object",
@@ -11984,6 +12206,63 @@
         },
         "required" : [ "id", "offen", "ordner" ]
       },
+      "Websuchkarte" : {
+        "type" : "object",
+        "properties" : {
+          "gesuchtAm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "persoenliches" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Persoenliches"
+            }
+          },
+          "suchtext" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "persoenliches", "suchtext" ]
+      },
+      "Websuchuebersicht" : {
+        "type" : "object",
+        "properties" : {
+          "adresse" : {
+            "type" : "string"
+          },
+          "anbieter" : {
+            "type" : "string",
+            "enum" : [ "SEARXNG", "BRAVE" ]
+          },
+          "schluesselHinterlegt" : {
+            "type" : "boolean"
+          },
+          "verlaesslichkeit" : {
+            "$ref" : "#/components/schemas/Verlaesslichkeit"
+          }
+        },
+        "required" : [ "schluesselHinterlegt", "verlaesslichkeit" ]
+      },
+      "Webtreffer" : {
+        "type" : "object",
+        "properties" : {
+          "adresse" : {
+            "type" : "string"
+          },
+          "auszug" : {
+            "type" : "string"
+          },
+          "titel" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "adresse", "auszug", "titel" ]
+      },
       "Wechsel" : {
         "type" : "object",
         "properties" : {
@@ -12217,9 +12496,12 @@
             "items" : {
               "$ref" : "#/components/schemas/Text"
             }
+          },
+          "websuche" : {
+            "type" : "boolean"
           }
         },
-        "required" : [ "bereit", "hinweise" ]
+        "required" : [ "bereit", "hinweise", "websuche" ]
       }
     }
   }

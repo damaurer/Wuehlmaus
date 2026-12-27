@@ -8,6 +8,7 @@
     <app-personen id="personen" (geaendert)="offen.aktualisiere(); gruppen.aktualisiere()" />
     <app-gruppen #gruppen id="gruppen" />
     <app-sprachmodell id="llm" (geaendert)="ziele.aktualisiere(); offen.aktualisiere()" />
+    <app-websuche id="websuche" (geaendert)="ziele.aktualisiere()" />
     <app-sicherung id="sicherung" (geaendert)="offen.aktualisiere(); zustand.reload()" />
     <app-ziele #ziele />
   }

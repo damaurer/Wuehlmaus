@@ -1,0 +1,7 @@
+.adresse {
+  overflow-wrap: anywhere;
+}
+
+fieldset input {
+  flex: none;
+}

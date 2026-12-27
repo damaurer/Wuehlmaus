@@ -100,11 +100,12 @@ Danach führt dich der Einrichtungsassistent weiter: [Erste Schritte](/start/ers
 | `frontend` | Oberfläche im Browser, einziger offener Port im Heimnetz |
 | `backend` | Einlesen, Suche, Chat, Zugriff auf die Dateien |
 | `datenbank` | Suchindex, Eckdaten, Konten und Einstellungen |
-| `ausgang` | Einziger Weg nach außen, lässt nur eingestellte Ziele durch |
+| `ausgang` | Weg nach außen für die Anwendung, lässt nur eingestellte Ziele durch |
 | `abholer` | Holt und verschickt E-Mails, abschaltbar |
 | `modell` | Eingebautes Modell für die Suche nach Bedeutung |
 | `ersatzmodell` | Antwortet, wenn dein Sprachmodell fehlt |
 | `modell-laden` | Lädt beide Modelle beim ersten Start, danach schläft er |
 | `heimnetz-ipv6` | Kennt die IPv6-Netze des Geräts für die Zugriffssperre |
+| `websuche` | Eigene Suche im Web, läuft nur, wenn du die [Websuche](/einstellungen/websuche) einschaltest |
 
 Dieses Wiki gehört nicht zur Anwendung und ist in keinem Container enthalten.

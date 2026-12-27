@@ -65,6 +65,13 @@ class RechteTest {
             "GET /api/dokumente/{nummer}/formular/fassungen/{id}",
             "DELETE /api/dokumente/{nummer}/formular/fassungen/{id}",
             "GET /api/zustand",
+            "GET /api/websuche",
+            "PUT /api/websuche",
+            "DELETE /api/websuche",
+            "POST /api/websuche/probe",
+            // Vergleichen einen Suchtext mit Dokumenten, siehe SuchtextpruefungTest.
+            "POST /api/websuche/pruefung",
+            "POST /api/websuche/karten/{id}/suche",
             "GET /api/anmeldung",
             "POST /api/anmeldung",
             "DELETE /api/anmeldung",
@@ -935,11 +942,13 @@ class RechteTest {
                 });
     }
 
-    /** Solche Funktionen umgehen den Zeilenschutz und müssen die Rechte selbst prüfen. Das zeigen SucheTest, EinlesestandTest, GespraecheTest, NotizenImChatTest, PostfaecherTest und VerantwortlicheTest. Nur bundesland() liest nichts, was jemand nicht sehen dürfte. */
+    /** Solche Funktionen umgehen den Zeilenschutz und müssen die Rechte selbst prüfen. Das zeigen SucheTest, EinlesestandTest, GespraecheTest, NotizenImChatTest, PostfaecherTest, SuchtextpruefungTest und VerantwortlicheTest. Nur bundesland() liest nichts, was jemand nicht sehen dürfte. */
     @Test
     void funktionenOhneZeilenschutzSindAufgenommen() {
         Set<String> geprueft = Set.of(
                 "suche_wortlaut",
+                "namen_in_dokumenten",
+                "nummern_in_dokumenten",
                 "suche_bedeutung",
                 "einlesestand",
                 "merke_belege",

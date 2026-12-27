@@ -25,6 +25,7 @@ import { Hochladestand } from '../hochladen/hochladestand';
 import { Heimnetz } from '../rahmen/heimnetz';
 import { Aktionskarte } from './aktionskarte';
 import { Antworttext } from './antworttext';
+import { Websuchkarte } from './websuchkarte';
 import { type Karte, type Nachricht, verfolge } from './antwortstrom';
 import { type Angabe, Texte, angabe } from '../sprache/texte';
 
@@ -81,6 +82,7 @@ function mitFertigen(geladen: Gespraech, bisher: Gespraech | undefined): Gesprae
     Knopf,
     RouterLink,
     Seite,
+    Websuchkarte,
   ],
   templateUrl: './assistent.html',
   styleUrl: './assistent.css',
@@ -227,6 +229,11 @@ export class Assistent {
     return this.sende('Suche bei allen');
   }
 
+  /** Daraus wird nur eine Karte mit dem Suchtext. Ins Web geht erst etwas, wenn die Person dort sucht. */
+  protected sucheImWeb() {
+    return this.sende('Suche das im Web');
+  }
+
   /** @returns ob die Nachricht angekommen ist */
   private async sende(text: string) {
     if (!text || this.sendet() || this.laufend()) {
@@ -338,6 +345,16 @@ export class Assistent {
       antwort.beleglage === 'NICHTS_GEFUNDEN' &&
       antwort.gesucht !== undefined &&
       antwort.gesucht.umfang !== 'ALLE' &&
+      antwort === gespraech.nachrichten.at(-1)
+    );
+  }
+
+  /** Wenn die Dokumente die Frage nicht beantworten und der Verwalter die Websuche eingeschaltet hat. */
+  protected kannImWebSuchen(gespraech: Gespraech, antwort: Nachricht) {
+    return (
+      (antwort.beleglage === 'NICHTS_GEFUNDEN' || antwort.beleglage === 'OHNE_QUELLE') &&
+      this.zustand.hasValue() &&
+      this.zustand.value().websuche &&
       antwort === gespraech.nachrichten.at(-1)
     );
   }

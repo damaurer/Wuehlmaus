@@ -175,6 +175,9 @@
               @if (nachricht.aktion; as aktion) {
                 <app-aktionskarte [aktion]="aktion" (veraltet)="quelle.reload()" />
               }
+              @if (nachricht.websuche; as websuche) {
+                <app-websuchkarte [karte]="websuche" />
+              }
               @if (nachricht.sprung; as sprung) {
                 <a
                   app-knopf
@@ -198,6 +201,11 @@
                   (click)="sucheBeiAllen()"
                 >
                   {{ t('chat.beiAllenSuchen') }}
+                </button>
+              }
+              @if (kannImWebSuchen(offen, nachricht)) {
+                <button type="button" app-knopf [attr.aria-busy]="sendet()" (click)="sucheImWeb()">
+                  {{ t('chat.websuche.vorschlagen') }}
                 </button>
               }
               @if (auswahl.weitere.length) {

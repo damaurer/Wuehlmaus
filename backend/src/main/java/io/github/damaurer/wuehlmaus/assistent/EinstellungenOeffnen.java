@@ -92,6 +92,8 @@ class EinstellungenOeffnen implements Springen {
     private static final String POSTAUSGANG =
             "(?:(?:den|der|meinen|die|meine) )?(?:postausgang" + "|(?:gesendeten|verschickten|versendeten) e-?mails)";
 
+    private static final String WEBSUCHE = "(?:(?:die|eine) )?(?:websuche|internetsuche)";
+
     private static final String AENDERUNG =
             "(?:(?:das|es|alles)|(?:die|deine|meine) (?:letzten? )?änderung(?:en)?|die letzte aktion)";
 
@@ -356,6 +358,14 @@ class EinstellungenOeffnen implements Springen {
                     false),
             new Weg(
                     Auftrag.muster(
+                            ANFANG + "(?:richte?|schalte?|stelle?) (?:bitte )?" + WEBSUCHE + " (?:ein|an|aus|ab)",
+                            ANFANG + WEBSUCHE + " (?:einrichten|einstellen|einschalten|anschalten|ausschalten"
+                                    + "|abschalten|ändern)"),
+                    Text.von("chat.weg.websuche"),
+                    Sprungziel.WEBSUCHE,
+                    true),
+            new Weg(
+                    Auftrag.muster(
                             "einstellungen",
                             ANFANG + "(?:öffne|zeige?)(?: mir)?(?: bitte)? (?:die |deine )?einstellungen(?: an)?",
                             ANFANG + "(?:die )?einstellungen (?:öffnen|zeigen|anzeigen|ändern)",
@@ -442,7 +452,9 @@ class EinstellungenOeffnen implements Springen {
                 "Setze die Einrichtung fort",
                 "Mach jetzt eine Sicherung",
                 "Wann war die letzte Sicherung?",
-                "Wo kann ich die Sicherung einrichten?");
+                "Wo kann ich die Sicherung einrichten?",
+                "Wo kann ich die Websuche einrichten?",
+                "Schalte die Websuche aus");
     }
 
     @Override

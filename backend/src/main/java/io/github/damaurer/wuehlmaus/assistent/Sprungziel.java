@@ -45,6 +45,7 @@ enum Sprungziel {
     PERSONEN(Text.von("sprung.personen"), "/einstellungen", "personen"),
     GRUPPEN(Text.von("sprung.gruppen"), "/einstellungen", "gruppen"),
     LLM(Text.von("sprung.llm"), "/einstellungen", "llm"),
+    WEBSUCHE(Text.von("sprung.websuche"), "/einstellungen", "websuche"),
     EINRICHTUNG(Text.von("sprung.einrichtung"), "/einstellungen", "einrichtung"),
     SICHERUNG(Text.von("sprung.sicherung"), "/einstellungen", "sicherung");
 

@@ -74,6 +74,9 @@ wuehlmaus:
     frei-lassen: 2GB
     # So lange lässt sich ein unterbrochenes Hochladen fortsetzen.
     aufheben: 3d
+  # Hierhin gehen Suchen, wenn der Verwalter Brave Search eingestellt hat.
+  websuche:
+    brave: https://api.search.brave.com/res/v1/web/search
   # So lange darf es dauern, den Text aus einer Datei zu lesen.
   texte:
     hoechstdauer: 5m

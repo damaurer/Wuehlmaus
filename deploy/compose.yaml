@@ -1,6 +1,7 @@
 # Nur das Frontend ist im Heimnetz erreichbar. Nach außen kommt nur der Ausgang, und er lässt nur Ziele
 # durch, die in den Einstellungen stehen. Backend, Datenbank und eingebaute Modelle haben keinen eigenen
-# Weg hinaus. Einzige Ausnahme ist "modell-laden": Der Container holt beim ersten Start die Modelle.
+# Weg hinaus. Ausnahmen sind "modell-laden", das beim ersten Start die Modelle holt, und "websuche", falls ihr sie
+# einschaltet. Beide sehen weder Dokumente noch Datenbank.
 name: wuehlmaus
 
 x-absicherung: &absicherung
@@ -164,6 +165,28 @@ services:
       timeout: 3s
       retries: 10
       start_period: 30s
+
+  # Fragt mehrere Suchmaschinen und kennt nur den Suchtext. Läuft nur mit COMPOSE_PROFILES=websuche in der .env. Das
+  # Backend erreicht den Container wie jedes andere Ziel nur über den Ausgang, sobald der Verwalter ihn einstellt.
+  websuche:
+    <<: *absicherung
+    profiles: [websuche]
+    image: wuehlmaus-websuche
+    pull_policy: never # wird hier gebaut, nicht heruntergeladen
+    build: ./websuche
+    init: true
+    tmpfs:
+      - /tmp
+      - /var/cache/searxng:uid=977,gid=977
+      - /etc/searxng:uid=977,gid=977 # bleibt leer, sonst legte Docker ein Volume dafür an
+    networks:
+      - aussen
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '--spider', 'http://127.0.0.1:8080/healthz']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 60s
 
   # Rechnet die Vektoren für die Suche nach Bedeutung, nur mit dem Prozessor.
   modell:
