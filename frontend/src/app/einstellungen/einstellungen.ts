@@ -46,6 +46,11 @@ export class Einstellungen {
   protected readonly installation = inject(Installation);
   protected readonly zustand = lies('/api/zustand');
 
+  constructor() {
+    // Ist die Person inzwischen Verwalter, erscheinen hier die Abschnitte dafür.
+    void this.anmeldung.frischeAuf();
+  }
+
   protected readonly hinweise = computed(() =>
     this.zustand.hasValue() ? this.zustand.value().hinweise : [],
   );

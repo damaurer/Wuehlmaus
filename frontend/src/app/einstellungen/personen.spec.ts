@@ -33,7 +33,53 @@ describe('Personen', () => {
     const { seite } = await starte();
     const [eigenes, anderes] = [...seite.querySelectorAll('li')];
     expect(eigenes.querySelectorAll('button')).toHaveLength(0);
-    expect(anderes.querySelectorAll('button')).toHaveLength(2);
+    expect(anderes.querySelectorAll('button')).toHaveLength(3);
+  });
+
+  it('ändert die Rolle erst nach der Rückfrage', async () => {
+    const { ansicht, seite, http, klicke } = await starte();
+    await klicke('Max zum Verwalter machen');
+    const frage = seite.querySelector('.frage')!;
+    expect(frage.textContent).toContain('Auch dir kann Max die Rolle nehmen.');
+    expect(document.activeElement === frage || !seite.isConnected).toBe(true);
+    await klicke('Abbrechen');
+    expect(seite.querySelector('.frage')).toBeNull();
+
+    await klicke('Max zum Verwalter machen');
+    await klicke('Zum Verwalter machen');
+    const aufruf = http.expectOne({ method: 'PUT', url: '/api/personen/m/rolle' });
+    expect(aufruf.request.body).toEqual({ rolle: 'VERWALTER' });
+    aufruf.flush(null);
+    await vi.waitFor(() => {
+      ansicht.detectChanges();
+      http.expectOne('/api/personen').flush([erika, { ...max, rolle: 'VERWALTER' }]);
+    });
+    await ansicht.whenStable();
+    expect(seite.querySelector('[role=status]')?.textContent).toContain('Max ist jetzt Verwalter.');
+    expect(seite.querySelector('.frage')).toBeNull();
+
+    await klicke('Verwalterrolle entziehen: Max');
+    expect(seite.querySelector('.frage')?.textContent).toContain('auch auf angemeldeten Geräten');
+    await klicke('Verwalterrolle entziehen');
+    expect(http.expectOne('/api/personen/m/rolle').request.body).toEqual({ rolle: 'NUTZER' });
+  });
+
+  it('nennt den Grund, wenn sich die Rolle nicht ändern lässt', async () => {
+    const { ansicht, seite, http, klicke } = await starte();
+    await klicke('Max zum Verwalter machen');
+    await klicke('Zum Verwalter machen');
+    http
+      .expectOne('/api/personen/m/rolle')
+      .flush(
+        { text: { schluessel: 'konto.fehler.keinVerwalterMehr', werte: {} } },
+        { status: 403, statusText: 'Forbidden' },
+      );
+    await vi.waitFor(() => {
+      ansicht.detectChanges();
+      expect(seite.querySelector('[role=status]')?.textContent).toContain(
+        'Du bist inzwischen kein Verwalter mehr.',
+      );
+    });
   });
 
   it('sperrt und lädt die Liste neu', async () => {

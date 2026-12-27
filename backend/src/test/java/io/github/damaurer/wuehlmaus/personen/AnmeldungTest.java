@@ -1,6 +1,7 @@
 package io.github.damaurer.wuehlmaus.personen;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
@@ -14,9 +15,13 @@ import io.github.damaurer.wuehlmaus.Datenbankcontainer;
 import io.github.damaurer.wuehlmaus.api.Deutsch;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import jakarta.servlet.http.Cookie;
+import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -33,6 +38,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -72,6 +78,9 @@ class AnmeldungTest {
 
     @Autowired
     private PostgreSQLContainer datenbank;
+
+    @Autowired
+    private TransactionTemplate transaktion;
 
     private Cookie verwalter;
 
@@ -229,6 +238,67 @@ class AnmeldungTest {
     }
 
     @Test
+    void eineNeueRolleGiltSofortAuchInOffenenSitzungen() throws Exception {
+        UUID max = legeAn("Max", "NUTZER");
+        Cookie sitzung = eigenesPasswort("max");
+        rufe(sitzung, "GET", "/api/personen", null).andExpect(status().isForbidden());
+
+        setzeRolle(verwalter, max, "VERWALTER").andExpect(status().isNoContent());
+        rufe(sitzung, "GET", "/api/personen", null).andExpect(status().isOk());
+        rufe(sitzung, "GET", "/api/anmeldung", null)
+                .andExpect(jsonPath("$.person.rolle").value("VERWALTER"));
+
+        setzeRolle(verwalter, max, "NUTZER").andExpect(status().isNoContent());
+        rufe(sitzung, "GET", "/api/personen", null).andExpect(status().isForbidden());
+        setzeRolle(sitzung, id("erika"), "NUTZER").andExpect(status().isForbidden());
+        rufe(sitzung, "GET", "/api/anmeldung", null)
+                .andExpect(jsonPath("$.person.rolle").value("NUTZER"));
+    }
+
+    @Test
+    void neueRollenStehenImProtokoll() throws Exception {
+        UUID max = legeAn("Max", "NUTZER");
+        for (String rolle : List.of("VERWALTER", "VERWALTER", "NUTZER")) {
+            setzeRolle(verwalter, max, rolle).andExpect(status().isNoContent());
+        }
+
+        assertThat(Zugriff.alsPerson(
+                        max, () -> jdbc.sql("""
+                                        select person_id || ' ' || (vorher ->> 'rolle') || ' ' || (nachher ->> 'rolle')
+                                          from protokoll where art = 'rolle_geaendert' and betroffene_person_id = ?
+                                         order by zeit
+                                        """).param(max).query(String.class).list()))
+                .containsExactly(id("erika") + " nutzer verwalter", id("erika") + " verwalter nutzer");
+    }
+
+    @Test
+    void verwalterDieSichGleichzeitigEntmachtenLassenEinenUebrig() throws Exception {
+        UUID erika = id("erika");
+        UUID max = legeAn("Max", "VERWALTER");
+        Cookie sitzung = eigenesPasswort("max");
+        // Beide Anfragen gelten schon als die eines Verwalters und warten dann auf dieselbe Sperre.
+        for (String maxTut : List.of("rolle", "sperre")) {
+            try (var arbeiter = Executors.newFixedThreadPool(2)) {
+                List<Future<Integer>> antworten = new ArrayList<>();
+                Zugriff.alsDienst(() -> transaktion.execute(status -> {
+                    jdbc.sql("lock table person in share row exclusive mode").update();
+                    antworten.add(arbeiter.submit(() -> antwort(setzeRolle(verwalter, max, "NUTZER"))));
+                    antworten.add(arbeiter.submit(() -> antwort(
+                            rufe(sitzung, "PUT", "/api/personen/" + erika + "/" + maxTut, Map.of("rolle", "NUTZER")))));
+                    await().atMost(Duration.ofSeconds(20)).until(() -> wartendeAufPerson() == 2);
+                    return null;
+                }));
+                assertThat(List.of(antworten.get(0).get(), antworten.get(1).get()))
+                        .containsExactlyInAnyOrder(204, 403);
+            }
+            assertThat(verwalterMitZugang()).isEqualTo(1);
+            Zugriff.alsDienst(() -> jdbc.sql("update person set rolle = 'verwalter', aktiv = true")
+                    .update());
+            verwalter = sitzung(meldeAn("erika", PASSWORT));
+        }
+    }
+
+    @Test
     void nutzerVerwaltenKeineKonten() throws Exception {
         UUID max = legeAn("Max", "NUTZER");
         Cookie sitzung = eigenesPasswort("max");
@@ -240,12 +310,18 @@ class AnmeldungTest {
                     .andExpect(status().isForbidden());
         }
         rufe(sitzung, "DELETE", "/api/personen/" + max + "/sperre", null).andExpect(status().isForbidden());
+        for (UUID wen : List.of(max, id("erika"))) {
+            setzeRolle(sitzung, wen, "VERWALTER").andExpect(status().isForbidden());
+            setzeRolle(sitzung, wen, "NUTZER").andExpect(status().isForbidden());
+        }
+        assertThat(verwalterMitZugang()).isEqualTo(1);
     }
 
     @Test
     void verwalterSperrtSichNichtSelbstAus() throws Exception {
         UUID erika = id("erika");
         rufe(verwalter, "PUT", "/api/personen/" + erika + "/sperre", null).andExpect(status().isConflict());
+        setzeRolle(verwalter, erika, "NUTZER").andExpect(status().isConflict());
         rufe(verwalter, "PUT", "/api/personen/" + erika + "/passwort", Map.of("passwort", PASSWORT))
                 .andExpect(status().isConflict());
     }
@@ -271,7 +347,12 @@ class AnmeldungTest {
 
     @Test
     void ungueltigeAngabenWerdenErklaert() throws Exception {
-        legeAn("Max", "NUTZER");
+        UUID max = legeAn("Max", "NUTZER");
+        rufe(verwalter, "PUT", "/api/personen/" + max + "/rolle", Map.of())
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.text").value(Deutsch.lautet(containsString("Rolle"))));
+        setzeRolle(verwalter, max, "KOENIG").andExpect(status().isBadRequest());
+        setzeRolle(verwalter, UUID.randomUUID(), "NUTZER").andExpect(status().isNotFound());
         rufe(verwalter, "POST", "/api/personen", konto("MAX", "NUTZER"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.text").value(Deutsch.lautet(containsString("Anmeldename"))));
@@ -300,6 +381,26 @@ class AnmeldungTest {
         UUID max = legeAn("Max", "NUTZER");
         rufe(eigenesPasswort("max"), "GET", "/api/beispiel/ich", null)
                 .andExpect(content().string("wm_person " + max));
+    }
+
+    private ResultActions setzeRolle(Cookie sitzung, UUID person, String rolle) throws Exception {
+        return rufe(sitzung, "PUT", "/api/personen/" + person + "/rolle", Map.of("rolle", rolle));
+    }
+
+    private static int antwort(ResultActions antwort) {
+        return antwort.andReturn().getResponse().getStatus();
+    }
+
+    private int verwalterMitZugang() {
+        return Zugriff.alsDienst(() -> jdbc.sql("select count(*) from person where rolle = 'verwalter' and aktiv")
+                .query(Integer.class)
+                .single());
+    }
+
+    private int wartendeAufPerson() {
+        return jdbc.sql("select count(*) from pg_locks where relation = 'person'::regclass and not granted")
+                .query(Integer.class)
+                .single();
     }
 
     private void alterDerSitzungen(String alter) {

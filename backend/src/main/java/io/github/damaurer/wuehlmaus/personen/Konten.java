@@ -264,10 +264,7 @@ public class Konten {
         nichtSichSelbst(ich, id);
         alsDienst(() -> {
             sperreAenderungen();
-            // Zwei Verwalter, die sich gleichzeitig gegenseitig sperren, ließen sonst keinen übrig.
-            if (!finde(ich).aktiv()) {
-                throw new Abgelehnt(HttpStatus.FORBIDDEN, Text.von("konto.fehler.gesperrt"));
-            }
+            nochVerwalter(ich);
             setzeAktiv(ich, finde(id), false);
             sitzungen.beendeAlle(id);
             return null;
@@ -278,6 +275,33 @@ public class Konten {
     public void entsperre(UUID ich, UUID id) {
         alsDienst(() -> {
             setzeAktiv(ich, finde(id), true);
+            return null;
+        });
+    }
+
+    /** Wirkt sofort, auch auf angemeldeten Geräten: Jede Anfrage liest die Rolle neu, siehe {@link Sitzungen}. */
+    @PreAuthorize(NUR_VERWALTER)
+    public void setzeRolle(UUID ich, UUID id, Person.@Nullable Rolle rolle) {
+        if (rolle == null) {
+            throw new Abgelehnt(HttpStatus.BAD_REQUEST, Text.von("konto.fehler.rolleFehlt"));
+        }
+        nichtSichSelbst(ich, id);
+        alsDienst(() -> {
+            sperreAenderungen();
+            nochVerwalter(ich);
+            Person.Rolle bisher = finde(id).rolle();
+            if (bisher != rolle) {
+                jdbc.sql("update person set rolle = ? where id = ?")
+                        .params(inDatenbank(rolle), id)
+                        .update();
+                jdbc.sql("""
+                                insert into protokoll (person_id, art, betroffene_person_id, vorher, nachher)
+                                values (?, 'rolle_geaendert', ?,
+                                        jsonb_build_object('rolle', ?::text), jsonb_build_object('rolle', ?::text))
+                                """)
+                        .params(ich, id, inDatenbank(bisher), inDatenbank(rolle))
+                        .update();
+            }
             return null;
         });
     }
@@ -334,6 +358,24 @@ public class Konten {
                     .update();
             protokolliere(ich, aktiv ? "konto_entsperrt" : "konto_gesperrt", person.id());
         }
+    }
+
+    /**
+     * Erst nach {@link #sperreAenderungen}. Zwei Verwalter, die sich gleichzeitig gegenseitig sperren oder die Rolle
+     * nehmen, ließen sonst keinen übrig.
+     */
+    private void nochVerwalter(UUID ich) {
+        Person person = finde(ich);
+        if (!person.aktiv()) {
+            throw new Abgelehnt(HttpStatus.FORBIDDEN, Text.von("konto.fehler.gesperrt"));
+        }
+        if (person.rolle() != Person.Rolle.VERWALTER) {
+            throw new Abgelehnt(HttpStatus.FORBIDDEN, Text.von("konto.fehler.keinVerwalterMehr"));
+        }
+    }
+
+    private static String inDatenbank(Person.Rolle rolle) {
+        return rolle.name().toLowerCase(Locale.ROOT);
     }
 
     private Person finde(UUID id) {

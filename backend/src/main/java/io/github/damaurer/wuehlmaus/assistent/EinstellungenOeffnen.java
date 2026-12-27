@@ -31,6 +31,8 @@ class EinstellungenOeffnen implements Springen {
     /** Ein Wort danach darf der Name der Person sein, „Konto bei der Bank“ ist etwas anderes. */
     private static final String FUER = "(?: (?:für|von) (?:mein\\w* )?[\\p{L}-]+)?";
 
+    private static final String ROLLE = "(?:die (?:rolle (?:als )?(?:verwalter|admin)|verwalterrolle))(?: weg)?";
+
     private static final String ABLAGE =
             "(?:(?:den|die) )?(?:ablage|dateiablage|speicherort)(?: (?:der|meiner|für die) (?:dokumente|dateien))?";
 
@@ -122,6 +124,13 @@ class EinstellungenOeffnen implements Springen {
                             ANFANG + KONTO + FUER + " (?:anlegen|einrichten|erstellen|sperren|entfernen|löschen)",
                             ANFANG + "setze? (?:bitte )?das passwort (?:von|für) [\\p{L}-]+ zurück",
                             ANFANG + "das passwort (?:von|für) [\\p{L}-]+ zurücksetzen",
+                            ANFANG
+                                    + "(?:mach(?:e)?|ernenne) (?:bitte )?[\\p{L}-]+ (?:zum|zur) (?:verwalter(?:in)?|admin)",
+                            ANFANG + "[\\p{L}-]+ (?:zum|zur) (?:verwalter(?:in)?|admin) (?:machen|ernennen)",
+                            ANFANG + "(?:nimm|entziehe?|gib) (?:bitte )?[\\p{L}-]+ " + ROLLE,
+                            ANFANG + "[\\p{L}-]+ " + ROLLE + " (?:nehmen|wegnehmen|entziehen|geben)",
+                            ANFANG + "ändere (?:bitte )?die rolle (?:von|für) [\\p{L}-]+",
+                            ANFANG + "die rolle (?:von|für) [\\p{L}-]+ ändern",
                             ANFANG + "personen verwalten"),
                     Text.von("chat.weg.konten"),
                     Sprungziel.PERSONEN,
@@ -422,6 +431,9 @@ class EinstellungenOeffnen implements Springen {
                 "Lege ein Konto für Lina an",
                 "Lösche das Konto von Max",
                 "Setze das Passwort von Max zurück",
+                "Mach Max zum Verwalter",
+                "Nimm Max die Verwalterrolle",
+                "Wie kann ich die Rolle von Max ändern?",
                 "Lege eine Gruppe für die Kinder an",
                 "Erstelle eine neue Gruppe",
                 "Lösche die Gruppe Eltern",

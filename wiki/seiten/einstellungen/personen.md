@@ -14,7 +14,8 @@ Lege Konten nur für Menschen an, die alles sehen dürfen, was nicht eingeschrä
 
 Der Verwalter tippt unter „Einstellungen“, „Personen“ auf „Person anlegen“. Er vergibt ein vorläufiges Passwort mit mindestens zehn Zeichen, und die Person legt beim ersten Anmelden ein eigenes fest.
 
-- **Rollen:** „Nutzer“ oder „Verwalter“. Ein zweiter Verwalter kann helfen, falls du dein Passwort vergisst. Nachträglich ändern lässt sich die Rolle noch nicht.
+- **Rollen:** „Nutzer“ oder „Verwalter“. Ein zweiter Verwalter kann helfen, falls du dein Passwort vergisst.
+- **Rolle ändern:** Tippe bei der Person auf „Zum Verwalter machen“ oder „Verwalterrolle entziehen“. Vorher siehst du, was sich dadurch ändert. Es gilt sofort, auch auf Geräten, auf denen die Person angemeldet ist. Deine eigene Rolle kann nur ein anderer Verwalter ändern, deshalb bleibt immer einer übrig.
 - **Sperren** meldet eine Person überall ab. Ihre Dokumente bleiben.
 - **Name:** Trage Vor- und Nachnamen so ein, wie sie in Briefen stehen. Daran erkennt Wühlmaus, wem ein Dokument gehört.
 

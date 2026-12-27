@@ -160,6 +160,8 @@ class FunktionskatalogTest {
     @ParameterizedTest
     @CsvSource(textBlock = """
             Lege ein Konto für Lina an,       PERSONEN
+            Mach Max zum Verwalter,           PERSONEN
+            Nimm Max die Verwalterrolle weg,  PERSONEN
             Lege eine Gruppe für die Kinder an, GRUPPEN
             Füge Max zur Gruppe Eltern hinzu, GRUPPEN
             Wo kann ich das LLM einstellen?,  LLM
