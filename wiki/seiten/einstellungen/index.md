@@ -21,6 +21,7 @@ Das meiste stellst du in der App ein. Ordner, Port und Netzwerk stehen dagegen i
 | [Personen](/einstellungen/personen) | Konten anlegen, sperren, Passwort zurücksetzen | nur der erste Verwalter | Verwalter |
 | [Gruppen](/einstellungen/personen#gruppen) | Fasst Personen zusammen, etwa „Eltern“ | keine | Verwalter |
 | [LLM](/einstellungen/sprachmodell) | Adresse, Modellname und Schlüssel deines Sprachmodells | leer, dann arbeitet das Ersatzmodell | Verwalter |
+| [Websuche](/einstellungen/websuche) | Womit der Assistent auf Wunsch im Web nachschlägt | aus | Verwalter |
 | [Sicherung](/start/aktualisieren-sichern) | Bestätigt den Ordner und startet eine Sicherung | nicht eingerichtet | Verwalter |
 | Verbindungen nach außen | Zeigt, welche Ziele außerhalb des Heimnetzes erlaubt sind | keine | Verwalter |
 
@@ -71,6 +72,7 @@ docker compose up --detach --wait
 | `WUEHLMAUS_BESTAND_RECHTE` | `rw` erlaubt das Umsortieren des Bestands. Mehr: [Bestand umsortieren](/einstellungen/speicherort#bestand-umsortieren) | nur lesen |
 | `WUEHLMAUS_QUELLEN` | Ordner, in den andere Programme schreiben, wird nur gelesen. Mehr: [Quellen](/einstellungen/quellen) | keiner |
 | `WUEHLMAUS_ABHOLER` | `0` schaltet Postfächer für den ganzen Haushalt ab. Mehr: [Quellen](/einstellungen/quellen#postfacher) | an |
+| `COMPOSE_PROFILES` | `websuche` startet die eigene Suche. Mehr: [Websuche](/einstellungen/websuche) | aus |
 | `WUEHLMAUS_SICHERUNG` | Ordner für die nächtliche Sicherung. Mehr: [Sicherung](/start/aktualisieren-sichern) | keiner |
 | `WUEHLMAUS_NETZE` | Weitere Netze, die hineindürfen. Mehr: [Zugriff im Heimnetz](/einstellungen/heimnetz) | nur das Heimnetz |
 | `WUEHLMAUS_NAMEN` | Eigene Namen, unter denen du das Gerät aufrufst. Mehr: [Zugriff im Heimnetz](/einstellungen/heimnetz) | keine |
@@ -80,7 +82,7 @@ docker compose up --detach --wait
 
 Diese Einstellungen gibt es noch nicht:
 
-- [LLM-PC einschalten](/einstellungen/llm-pc) und [Websuche](/einstellungen/websuche)
+- [LLM-PC einschalten](/einstellungen/llm-pc)
 - Cloud-Speicher und FTP-Server als Quelle oder Speicherort
 - Anmeldung bei E-Mail-Anbietern über deren Seite (OAuth), etwa für Outlook
 - HTTPS

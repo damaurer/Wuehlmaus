@@ -38,6 +38,7 @@ Du bekommst die Information selbst, das passende Dokument zum Öffnen und den Or
 - Viele Funktionen der App auch über den Chat erreichen
 
 **Im Alltag helfen**
+- Auf Wunsch im Web nachschlagen, erst wenn du den Suchtext gesehen und abgeschickt hast
 - An Fristen erinnern und einen Überblick über Verträge und Rechnungen geben
 - Formulare mit den aktuellsten Daten vorausfüllen, Kündigungen vorbereiten und E-Mails beantworten
 - Eine Steuermappe und eine Notfallmappe zusammenstellen
@@ -48,7 +49,7 @@ Du bekommst die Information selbst, das passende Dokument zum Öffnen und den Or
 - Dokumente und Ordner bei Bedarf auf einzelne Personen oder Gruppen beschränken
 - Zuständige für Ordner und Dokumenttypen festlegen
 
-**Geplant** sind unter anderem HTTPS, Kamera und Teilen-Menü am Handy, Cloudspeicher und eine Websuche.
+**Geplant** sind unter anderem HTTPS, Kamera und Teilen-Menü am Handy und Cloudspeicher.
 
 ## Passende Aktenschränke
 

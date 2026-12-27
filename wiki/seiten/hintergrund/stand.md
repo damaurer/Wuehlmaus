@@ -20,11 +20,12 @@ Wühlmaus läuft und deckt den größten Teil des Plans ab, ist aber noch jung. 
 | Fristen, Rechnungen, Verträge, Steuermappe, Vorjahresvergleich, Käufe und Garantien | fertig |
 | Formulare, Unterschrift, Kündigungen und andere Schreiben | fertig |
 | Umzug und neue Bankverbindung: wer es erfahren muss | fertig |
+| Websuche | fertig, die eigene Suche ist noch nicht über Wochen erprobt |
 | Notfallmappe | als PDF fertig, automatische Kopien fehlen |
 | HTTPS im Heimnetz, Installation als Handy-App | geplant |
 | Kamera und Teilen-Menü am Handy | geplant, brauchen HTTPS |
 | Cloud-Speicher und FTP | geplant |
-| LLM-PC einschalten, Websuche | geplant |
+| LLM-PC einschalten | geplant |
 | Weitere Sprachen | geplant |
 
 „Fertig“ heißt: gebaut und mit erfundenen Dokumenten automatisch getestet.

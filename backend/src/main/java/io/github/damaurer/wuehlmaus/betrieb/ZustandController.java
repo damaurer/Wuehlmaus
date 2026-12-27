@@ -15,6 +15,7 @@ import io.github.damaurer.wuehlmaus.modelle.Llm;
 import io.github.damaurer.wuehlmaus.personen.Angemeldet;
 import io.github.damaurer.wuehlmaus.personen.Person;
 import io.github.damaurer.wuehlmaus.sicherung.Sicherungen;
+import io.github.damaurer.wuehlmaus.websuche.Websuche;
 import io.github.damaurer.wuehlmaus.zugaenge.Ausgang;
 import io.github.damaurer.wuehlmaus.zugaenge.Zugaenge;
 import java.time.Instant;
@@ -40,12 +41,14 @@ class ZustandController {
      *
      * @param ersatzmodell steht nur da, solange das Ersatzmodell antwortet
      * @param ersatzbetrieb steht nur da, solange kein eingestelltes LLM zu gebrauchen ist
+     * @param websuche ob sie eingerichtet ist
      */
     record Zustand(
             boolean bereit,
             List<Text> hinweise,
             @Nullable Text ersatzmodell,
-            @Nullable Ersatzstand ersatzbetrieb) {}
+            @Nullable Ersatzstand ersatzbetrieb,
+            boolean websuche) {}
 
     /**
      * Was ohne das LLM liegen bleibt. Gezählt sind Dokumente, die die Person sehen darf.
@@ -80,6 +83,7 @@ class ZustandController {
     private final Wartende wartende;
     private final Auftraege auftraege;
     private final Sicherungen sicherungen;
+    private final Websuche websuche;
     private final Zugriffssperre sperre;
 
     ZustandController(
@@ -97,6 +101,7 @@ class ZustandController {
             Wartende wartende,
             Auftraege auftraege,
             Sicherungen sicherungen,
+            Websuche websuche,
             Zugriffssperre sperre) {
         this.gesundheit = gesundheit;
         this.zugaenge = zugaenge;
@@ -112,6 +117,7 @@ class ZustandController {
         this.wartende = wartende;
         this.auftraege = auftraege;
         this.sicherungen = sicherungen;
+        this.websuche = websuche;
         this.sperre = sperre;
     }
 
@@ -119,7 +125,7 @@ class ZustandController {
     Zustand zustand(@AuthenticationPrincipal @Nullable Angemeldet person) {
         boolean bereit = Status.UP.equals(gesundheit.health().getStatus());
         if (person == null) {
-            return new Zustand(bereit, List.of(), null, null);
+            return new Zustand(bereit, List.of(), null, null, false);
         }
         // Ohne Datenbank ist nichts bereit, dann ließe sich auch nicht nach Aufträgen und Sicherungen fragen.
         Optional<Text> gescheitert = bereit ? Zugriff.alsDienst(auftraege::hinweis) : Optional.empty();
@@ -143,7 +149,8 @@ class ZustandController {
                         .flatMap(Optional::stream)
                         .toList(),
                 ersatzmodell.aktiv().orElse(null),
-                bereit ? ersatzstand(person.id()) : null);
+                bereit ? ersatzstand(person.id()) : null,
+                bereit && websuche.eingerichtet());
     }
 
     /** Während das LLM nur geprüft wird, steht noch nicht fest, ob es fehlt. */

@@ -4,6 +4,7 @@ import io.github.damaurer.wuehlmaus.aktionen.Plan;
 import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.assistent.Chatfunktion.Aendern;
 import io.github.damaurer.wuehlmaus.assistent.Chatfunktion.Lesen;
+import io.github.damaurer.wuehlmaus.assistent.Chatfunktion.Nachschlagen;
 import io.github.damaurer.wuehlmaus.assistent.Chatfunktion.Springen;
 import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Faktantwort;
 import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Nachricht;
@@ -46,6 +47,7 @@ class Funktionskatalog {
      *
      * @param gezeigt erscheinen als Karten
      * @param genannt alle, von denen im Text oder im Plan etwas steht
+     * @param suchtext für eine Karte, mit der die Person im Web suchen kann
      */
     record Ergebnis(
             Text text,
@@ -53,7 +55,18 @@ class Funktionskatalog {
             List<Dokument> genannt,
             @Nullable Plan<?> plan,
             @Nullable Sprungziel sprung,
-            @Nullable Sprungangaben angaben) {
+            @Nullable Sprungangaben angaben,
+            @Nullable String suchtext) {
+
+        private Ergebnis(
+                Text text,
+                List<Dokument> gezeigt,
+                List<Dokument> genannt,
+                @Nullable Plan<?> plan,
+                @Nullable Sprungziel sprung,
+                @Nullable Sprungangaben angaben) {
+            this(text, gezeigt, genannt, plan, sprung, angaben, null);
+        }
 
         private static Ergebnis nurText(Text text) {
             return new Ergebnis(text, List.of(), List.of(), null, null, null);
@@ -79,7 +92,11 @@ class Funktionskatalog {
      */
     @Nullable
     Ergebnis nimmAn(UUID ich, String nachricht, @Nullable Nachricht vorige, List<Faktantwort> genannte) {
-        Auftrag auftrag = Auftrag.aus(ich, nachricht, vorige, genannte);
+        return nimmAn(Auftrag.aus(ich, nachricht, vorige, genannte));
+    }
+
+    @Nullable
+    Ergebnis nimmAn(Auftrag auftrag) {
         Map<Chatfunktion, Ergebnis> treffer = new LinkedHashMap<>();
         for (Chatfunktion funktion : funktionen) {
             Ergebnis ergebnis = frage(funktion, auftrag);
@@ -129,6 +146,19 @@ class Funktionskatalog {
                                 vorbereitung.plan(),
                                 null,
                                 null);
+            }
+            case Nachschlagen nachschlagen -> {
+                var vorschlag = nachschlagen.schlageVor(auftrag);
+                yield vorschlag == null
+                        ? null
+                        : new Ergebnis(
+                                vorschlag.text(),
+                                List.of(),
+                                vorschlag.genannt(),
+                                null,
+                                vorschlag.sprung(),
+                                null,
+                                vorschlag.suchtext());
             }
             case Springen springen -> {
                 var hinweis = springen.zeigeWeg(auftrag);

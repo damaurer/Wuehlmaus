@@ -11,6 +11,7 @@ const AUFTRAEGE = [
   '„Wo sind die Einstellungen?“',
   '„Benenne Dokument 12 in Mietvertrag um“',
   'Suche bei allen',
+  'Suche das im Web',
   'Dazu habe ich nichts gefunden.',
 ];
 /** Namen von Tasten, Klassen des Browsers und Ähnliches. */

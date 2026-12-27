@@ -13,6 +13,7 @@ export WUEHLMAUS_NETZE=docker WUEHLMAUS_NAMEN= # Hier geht alles über localhost
 export WUEHLMAUS_SICHERUNG= # noch keine, auch wenn die .env eine nennt
 export WUEHLMAUS_ARCHIV= # zuerst in der Dateiablage
 export WUEHLMAUS_ABHOLER=1
+export COMPOSE_PROFILES=websuche
 eigene_ablage=$(mktemp -d)
 sicherung=$(mktemp -d)
 archiv=$(mktemp -d)
@@ -311,6 +312,20 @@ echo 'Vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Sc
 [ "$(ueber_ausgang host.docker.internal "$WUEHLMAUS_PORT")" = 2 ] ||
   fehler 'Ein entferntes Ziel bleibt über den Ausgang erreichbar.'
 echo 'Das Backend erreicht nur eingestellte Ziele, Änderungen gelten ohne Neustart.'
+
+[ "$(ueber_ausgang websuche 8080)" = 2 ] || fehler 'Der Ausgang lässt zur Websuche durch, bevor sie eingestellt ist.'
+[ "$(sende PUT /api/websuche '{"anbieter": "SEARXNG", "adresse": "http://websuche:8080", "bestaetigt": false}')" = 204 ] ||
+  fehler 'Die eigene Websuche lässt sich nicht ohne Bestätigung einstellen.'
+# Hier erreicht der Container womöglich keine Suchmaschine. Dann muss das Backend genau das melden.
+probesuche=$(angemeldet -X POST -H "X-XSRF-TOKEN: $(awk '$6 == "XSRF-TOKEN" { print $7 }' "$cookies")" \
+  "$adresse/api/websuche/probe")
+enthaelt -E '"treffer":|"websuche.stoerung.suchmaschinen"' <<<"$probesuche" ||
+  fehler "SearXNG antwortet nicht wie erwartet: $probesuche"
+[ "$(sende DELETE /api/websuche '')" = 204 ] || fehler 'Die Websuche lässt sich nicht ausschalten.'
+[ "$(ueber_ausgang websuche 8080)" = 2 ] || fehler 'Ausgeschaltet bleibt die Websuche erreichbar.'
+echo 'Die eigene Websuche läuft in einem Container ohne Zugang zu Dokumenten und ist nur erreichbar, solange sie eingestellt ist.'
+echo "Suche nach „Wikipedia“ über SearXNG: $probesuche"
+
 warte_auf_hinweise '"hinweise":\[\]' 'Nach dem Entfernen des LLM bleibt der Hinweis stehen.'
 compose exec -T backend bash -c 'echo "Stadtwerke Musterstadt. Rechnung über Strom vom 14.03.2025, zu zahlen sind 84,20 EUR." >ablage/Eingang/Strom.txt'
 for _ in {1..300}; do
@@ -385,7 +400,7 @@ if grep -E 'geheim-(eins|zwei|drei|vier|fuenf)' <<<"$protokoll"; then fehler 'Im
 if grep -qF -e "$code" -e "$frueher" <<<"$protokoll"; then fehler 'Der Einrichtungscode steht im Protokoll.'; fi
 echo 'Fehlerantworten sind einheitlich, das Protokoll enthält keine Inhalte.'
 
-for dienst in datenbank backend ausgang abholer modell ersatzmodell modell-laden heimnetz-ipv6 frontend; do
+for dienst in datenbank backend ausgang abholer websuche modell ersatzmodell modell-laden heimnetz-ipv6 frontend; do
   container=$(compose ps --quiet "$dienst")
   ports=$(docker port "$container")
   netze=$(docker inspect --format '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}} {{end}}' "$container")
@@ -399,7 +414,7 @@ for dienst in datenbank backend ausgang abholer modell ersatzmodell modell-laden
       ausgang) erlaubt='wuehlmaus-pruefung_ausgang wuehlmaus-pruefung_aussen ' ;;
       abholer) erlaubt='wuehlmaus-pruefung_abholung ' ;;
       modell | ersatzmodell) erlaubt='wuehlmaus-pruefung_modell ' ;;
-      modell-laden) erlaubt='wuehlmaus-pruefung_aussen ' ;;
+      modell-laden | websuche) erlaubt='wuehlmaus-pruefung_aussen ' ;;
       heimnetz-ipv6) erlaubt='none ' ;;
     esac
     [ "$netze" = "$erlaubt" ] || fehler "$dienst hängt in anderen Netzen: $netze"
@@ -426,7 +441,7 @@ warte_auf_ruhe() {
 }
 # Das Ersatzmodell ordnet noch ein, was die Browsertests hochgeladen haben. Was sich nach der Sicherung ändert, fehlt darin.
 warte_auf_hintergrund() {
-  for _ in {1..480}; do
+  for _ in {1..900}; do # auf langsamen Rechnern über 8 Minuten
     offen=$(sql "SELECT count(*) FROM auftrag WHERE zustand IN ('bereit', 'laeuft') AND fruehestens_am <= now()
              AND (NOT braucht_llm OR art = 'dokument_einordnen')")
     if [ "$offen" = 0 ]; then return; fi

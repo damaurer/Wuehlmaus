@@ -37,7 +37,7 @@ updates:
         update-types: [minor, patch]
 
   - package-ecosystem: docker
-    directories: [/backend, /frontend, /deploy/datenbank, /deploy/modell]
+    directories: [/backend, /frontend, /deploy/datenbank, /deploy/modell, /deploy/websuche]
     target-branch: develop
     schedule:
       interval: weekly

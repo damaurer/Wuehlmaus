@@ -64,9 +64,9 @@ Solange die Wühlmaus nur über HTTP läuft, gehen auch Passwörter unverschlüs
 
 - `--build` baut die Images aus dem aktuellen Stand des Repositorys. Ohne die Angabe startet Docker vorhandene Images unverändert.
 - `docker compose build --pull --no-cache` holt vor dem Start auch Korrekturen für die Pakete in den Images. Sonst nimmt Docker dafür den Stand vom ersten Bauen.
-- Es laufen neun Container: Datenbank, dann Backend, dann Frontend, und daneben der Ausgang, der Abholer für [Postfächer](#postfächer-verbinden), das eingebaute Modell für die Suche, das Ersatzmodell, der Container, der beide Modelle lädt, und einer, der die IPv6-Netze des Geräts kennt. Das Backend wartet auf die Datenbank, das Frontend auf das Backend.
+- Es laufen neun Container, mit der [Websuche](#websuche-einschalten) zehn: Datenbank, dann Backend, dann Frontend, und daneben der Ausgang, der Abholer für [Postfächer](#postfächer-verbinden), das eingebaute Modell für die Suche, das Ersatzmodell, der Container, der beide Modelle lädt, und einer, der die IPv6-Netze des Geräts kennt. Das Backend wartet auf die Datenbank, das Frontend auf das Backend.
 - Beim ersten Start lädt die Wühlmaus rund 4 GB aus dem Internet, 0,6 GB für das [eingebaute Modell](#eingebautes-modell) und 3,3 GB für das [Ersatzmodell](#ersatzmodell). Sie läuft währenddessen schon.
-- Nur das Frontend veröffentlicht einen Port. Es leitet `/api` an das Backend weiter. Nach außen kommen nur der Ausgang und einmalig der Container `modell-laden`, siehe [Verbindungen nach außen](#verbindungen-nach-außen).
+- Nur das Frontend veröffentlicht einen Port. Es leitet `/api` an das Backend weiter. Nach außen kommen nur der Ausgang, einmalig der Container `modell-laden` und, falls eingeschaltet, `websuche`, siehe [Verbindungen nach außen](#verbindungen-nach-außen).
 - Die Daten liegen im Volume `wuehlmaus_datenbank`. `docker compose down` lässt es stehen, `docker compose down --volumes` löscht es samt Inhalt.
 - Das Datenbank-Passwort gilt ab dem ersten Start. Wird es später nur in der `.env` geändert, kann sich das Backend nicht mehr anmelden.
 - Unter Windows laufen die Befehle in Git Bash.
@@ -280,6 +280,15 @@ Ist kein LLM eingestellt oder das eingestellte nicht zu gebrauchen, antwortet im
 - **Nachprüfen:** Ist das LLM zurück, sieht es diese Dokumente noch einmal an. Hält es einen anderen Ordner für richtig, schlägt es ihn vor. Verschoben wird erst, wenn jemand zustimmt.
 - **Erkennbar:** Im Chat und unter „Einstellungen“ steht „Ersatzmodell aktiv“, und jede seiner Antworten nennt es.
 
+### Websuche einschalten
+
+Ohne diese Schritte ist die [Websuche](#websuche) aus.
+
+1. In der `.env` die Zeile `COMPOSE_PROFILES=websuche` eintragen und `docker compose up --build --detach --wait` ausführen. Das startet SearXNG als eigenen Container. Er braucht rund 100 MB Arbeitsspeicher und veröffentlicht keinen Port.
+2. Unter „Einstellungen“, „Websuche“ die vorgeschlagene Adresse `http://websuche:8080` speichern und „Suche ausprobieren“ antippen.
+
+Wer schon ein SearXNG im Heimnetz hat, trägt nur dessen Adresse ein. In seiner `settings.yml` muss unter `search`, `formats` auch `json` stehen. Statt SearXNG geht Brave Search mit einem Schlüssel von <https://api-dashboard.search.brave.com>, dann ist kein Container nötig.
+
 ### Passwort des Verwalters vergessen
 
 Das Passwort einer Person setzt der Verwalter unter „Einstellungen“ zurück. Kommt kein Verwalter mehr hinein, geht es auf dem Gerät, auf dem die Wühlmaus läuft. Führe im Ordner `deploy` aus, während sie läuft:
@@ -414,6 +423,7 @@ Jedes Paket direkt unter `io.github.damaurer.wuehlmaus` ist ein Modul. Wofür es
 | `notfall`          | [Notfallmappe](#notfallmappe): Konten, Versicherungen, Vollmachten und Verträge einer Person sammeln, sagen, wo die Originale liegen, und als PDF für Angehörige ausgeben                                                                                                                                                                 |
 | `mitteilungen`     | [Umzug und neue Bankverbindung](#umzug-und-neue-bankverbindung): wer es erfahren muss und warum, und wer schon Bescheid weiß                                                                                                                                                                                                              |
 | `stammdaten`       | [Meine Angaben](#meine-angaben): Anschrift, Geburtsdatum und Nummern je Person mit Verlauf, Vorschläge aus Dokumenten                                                                                                                                                                                                                     |
+| `websuche`         | [Websuche](#websuche): Suchdienst einstellen, Suchtext auf Persönliches prüfen und erst nach dem Tippen der Person suchen                                                                                                                                                                                                                 |
 | `ueberblick`       | Der [Überblick](#überblick): die nächsten Fristen und die Bereiche, in denen etwas offen ist                                                                                                                                                                                                                                              |
 | `assistent`        | Gespräche mit dem Assistenten und die Antworten des LLM                                                                                                                                                                                                                                                                                   |
 | `einrichtung`      | Schritte nach dem ersten Konto und was davon offen ist                                                                                                                                                                                                                                                                                    |
@@ -655,7 +665,7 @@ Das Backend hat keinen eigenen Weg nach außen. Jede Verbindung geht über den C
 - **Anzeige:** Ziele, die außerhalb liegen dürfen, erscheinen von selbst unter „Einstellungen“ im Abschnitt „Verbindungen nach außen“.
 - **Übergabe:** Das Backend schreibt die Ziele in eine Datei im Volume `ziele`, der Ausgang liest sie bei jeder Verbindung. Er schützt vor Bibliotheken und Servern, die ungefragt andere Ziele ansprechen, nicht vor jemandem, der das Backend selbst übernommen hat.
 - **Mailserver:** Jede Person darf ihre Postfächer ohne den Verwalter verbinden, er sieht unter „Verbindungen nach außen“ nur die Server. Mit ihnen spricht der Container `abholer`, und auch er hat kein Internet, siehe [Postfächer](#postfächer). SMTP-Server kommen dazu, sobald jemand das Senden erlaubt.
-- **Einzige Ausnahme** ist `modell-laden`. Der Container lädt das eingebaute Modell am Ausgang vorbei, sieht aber weder Dokumente noch Datenbank und teilt mit Backend und Modell kein Netz.
+- **Zwei Ausnahmen:** `modell-laden` lädt das eingebaute Modell am Ausgang vorbei, `websuche` fragt die Suchmaschinen. Beide sehen weder Dokumente noch Datenbank und teilen mit Backend und Modell kein Netz. `websuche` läuft nur mit `COMPOSE_PROFILES=websuche`, das Backend erreicht den Container nur über den Ausgang und nur, wenn der Verwalter ihn eingestellt hat.
 - **Eingebautes Modell:** Backend und Modell teilen ein eigenes Netz ohne Internet. `EingebautesModell` verbindet deshalb direkt.
 - **Frontend:** nginx muss im Heimnetz erreichbar sein und lässt sich deshalb nicht ganz abschotten. Es bekommt von außerhalb des Geräts keine Antworten.
 - **Keine Telemetrie:** Kein Baustein meldet Nutzungsdaten an seinen Hersteller. Neue Bausteine werden darauf geprüft.
@@ -1813,14 +1823,15 @@ Aus dem Chat ändert sich nur etwas über eine Bestätigungskarte. `Aktionen` sp
 
 So gut wie alles, was die App kann, soll auch per Nachricht gehen. Der `Funktionskatalog` prüft jede Nachricht, bevor die App in Dokumenten sucht. Passt eine `Chatfunktion`, antwortet die App selbst, sonst wird daraus eine Frage an die Dokumente:
 
-| Art        | Darf                                                               | Beispiele                                                                                                                                                                                                                                                                                                                                                                                              |
-| ---------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `Lesen`    | Text und Dokumente zeigen                                          | `DokumentZeigen`, `EinlesestandZeigen`, `QuellenZeigen`, `NeuesZeigen`, `SichtbarkeitZeigen`, `PapierortZeigen`, `AbzuheftendesZeigen`, `FristenZeigen`, `ZahlungZeigen`, `AusgabenZeigen`, `VertraegeZeigen`, `FehlendesZeigen`, `VergleicheZeigen`, `SteuermappeZeigen`, `KaeufeZeigen`, `NotfallmappeZeigen`, `UmzugZeigen`, `AngabenZeigen`, `FormularZeigen`, `FormulareZeigen`, `FormularSenden` |
-| `Aendern`  | nur eine [Bestätigungskarte](#änderungen-aus-dem-chat) vorbereiten | `Umbenennen`, `VerschiebenImChat`, `NotizAnlegen`, `NotizBearbeiten`, `ZuruecklegenImChat`, `AngabePruefen`, `NummerUmhaengen`, `BeschraenkenImChat`, `AbheftenImChat`, `BezahltImChat`, `BelegImChat`, `KaufImChat`, `QuelleSchalten`, `AngabeEintragen`, `FormularAendern`                                                                                                                           |
-| `Springen` | nur an eine Stelle der App führen (`Sprungziel`)                   | `EinstellungenOeffnen`, `SchreibenVorbereiten`                                                                                                                                                                                                                                                                                                                                                         |
+| Art            | Darf                                                               | Beispiele                                                                                                                                                                                                                                                                                                                                                                                              |
+| -------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Lesen`        | Text und Dokumente zeigen                                          | `DokumentZeigen`, `EinlesestandZeigen`, `QuellenZeigen`, `NeuesZeigen`, `SichtbarkeitZeigen`, `PapierortZeigen`, `AbzuheftendesZeigen`, `FristenZeigen`, `ZahlungZeigen`, `AusgabenZeigen`, `VertraegeZeigen`, `FehlendesZeigen`, `VergleicheZeigen`, `SteuermappeZeigen`, `KaeufeZeigen`, `NotfallmappeZeigen`, `UmzugZeigen`, `AngabenZeigen`, `FormularZeigen`, `FormulareZeigen`, `FormularSenden` |
+| `Aendern`      | nur eine [Bestätigungskarte](#änderungen-aus-dem-chat) vorbereiten | `Umbenennen`, `VerschiebenImChat`, `NotizAnlegen`, `NotizBearbeiten`, `ZuruecklegenImChat`, `AngabePruefen`, `NummerUmhaengen`, `BeschraenkenImChat`, `AbheftenImChat`, `BezahltImChat`, `BelegImChat`, `KaufImChat`, `QuelleSchalten`, `AngabeEintragen`, `FormularAendern`                                                                                                                           |
+| `Springen`     | nur an eine Stelle der App führen (`Sprungziel`)                   | `EinstellungenOeffnen`, `SchreibenVorbereiten`                                                                                                                                                                                                                                                                                                                                                         |
+| `Nachschlagen` | nur eine [Karte mit dem Suchtext](#websuche) vorbereiten           | `ImWebSuchen`                                                                                                                                                                                                                                                                                                                                                                                          |
 
 - **Nur als Sprung** gibt es alles Heikle: Zugangsdaten, Konten und Gruppen, Verantwortliche, Wechsel der Ablage, Sicherung zurückspielen. Endgültiges Löschen gibt es im Chat gar nicht, nur den Weg in den [Papierkorb](#papierkorb).
-- **Neue Funktion:** eine Bean im Modul `assistent`, die `Lesen`, `Aendern` oder `Springen` umsetzt. Mehr ist nicht nötig. Was sie sagt, ist ein `Text`. `FunktionskatalogTest` prüft von selbst, dass ihre `beispiele()` genau sie meinen und dass sie keine Frage des Testsatzes für sich hält. Was sie tut, steht wie sonst im Modul, dem es gehört.
+- **Neue Funktion:** eine Bean im Modul `assistent`, die `Lesen`, `Aendern`, `Springen` oder `Nachschlagen` umsetzt. Mehr ist nicht nötig. Was sie sagt, ist ein `Text`. `FunktionskatalogTest` prüft von selbst, dass ihre `beispiele()` genau sie meinen und dass sie keine Frage des Testsatzes für sich hält. Was sie tut, steht wie sonst im Modul, dem es gehört.
 - **Feste Regeln, kein LLM:** Welche Funktion gemeint ist, folgt allein aus der Nachricht der Person. Das LLM bekommt keine Funktionen angeboten, seine Antwort ist nur Text. Deshalb kann ein Dokument mit eingebauten Anweisungen nichts auslösen, auch wenn das LLM sie befolgt (`AnweisungenInDokumentenTest`).
 - **Im Zweifel eine Frage:** Eine Funktion meldet sich nur, wenn sie sicher gemeint ist. „Zeig mir den Mietvertrag“ bleibt eine Suche, „Öffne den Mietvertrag“ zeigt das Dokument mit diesem Titel.
 - **Vorrang:** „Merke dir: Der Müll wird verschoben“ klingt nach zwei Funktionen. Eine mit `gehtVor()` bekommt solche Nachrichten allein, bisher nur `NotizAnlegen`.
@@ -1895,6 +1906,39 @@ So gut wie alles, was die App kann, soll auch per Nachricht gehen. Der `Funktion
 - **Gekennzeichnet:** `nachricht.ersatzmodell`, dazu der Hinweis aus `GET /api/zustand`, solange es einspringt.
 
 Gemessen ist das in [messungen/ersatzmodell.md](messungen/ersatzmodell.md).
+
+## Websuche
+
+Im Chat lässt sich etwas im Web nachschlagen, sobald der Verwalter die [Websuche einschaltet](#websuche-einschalten). **Ohne Tippen der Person verlässt keine Anfrage das Haus.** Das Modul `websuche` sucht nur in `Websuche.suche`, und die ruft nur der Knopf auf der Karte auf. Auch Einstellen und Anzeigen suchen nichts, „Suche ausprobieren“ fragt nach „Wikipedia“.
+
+1. **Vorschlag** (`ImWebSuchen`): Er entsteht aus einer Nachricht wie „Suche im Web nach Wohngeld“ oder aus dem Knopf „Im Web suchen“ unter einer Antwort ohne Fund. Daraus wird nur eine Karte (Tabelle `websuche`).
+2. **Suchtext:** Er kommt aus der Nachricht der Person oder aus ihrer Frage davor. Nennt sie ein Dokument, kommen nur dessen Art und Kategorie hinzu, nie Titel, Absender oder Text. Das LLM schreibt nicht mit und erfährt auch die Treffer nicht. Eingebaute Anweisungen in Dokumenten oder Webseiten erreichen es so nicht.
+3. **Prüfung** (`Suchtextpruefung`): Die Karte zeigt den genauen, änderbaren Text und markiert, was persönlich aussieht. Jede Stelle muss die Person eigens erlauben. Das Backend prüft beim Suchen noch einmal und lehnt sonst mit 409 ab.
+4. **Suchen** (`Suchdienst`): über den [Ausgang](#verbindungen-nach-außen), ohne Cookies und ohne Weiterleitungen. Treffer stehen getrennt unter „Aus dem Web, nicht aus deinen Dokumenten“ und werden nirgends gespeichert. Nach dem Neuladen sucht man noch einmal.
+
+**Was auffällt**, mit festen Regeln und ohne LLM:
+
+- Namen aller Konten und Namen, die in Dokumenten als Person stehen (`namen_in_dokumenten`)
+- Anschriften, E-Mail-Adressen, vollständige Daten, Kennzeichen und Nummern ab fünf Ziffern, an ihrer Form
+- alles, was als [Fakt](#fakten) gespeichert ist (`Faktenabgleich`), und kurze Nummern aus Dokumenten (`nummern_in_dokumenten`)
+
+Dazu gehört:
+
+- **Nur sichtbare Dokumente** zählen. Ein Hinweis verriete sonst, was in fremden steht.
+- **Im Zweifel fällt etwas auf,** auch einmal eine Firma, die in einem Brief allein in der Zeile steht. Orte allein, Jahre und Beträge fallen nicht auf.
+- **Grenzen:** Einen Namen, der in keinem Dokument als Person erkennbar ist, und ein umschriebenes Anliegen („Kündigung wegen Krankheit“) kennt keine Regel. Deshalb zeigt die Karte immer den ganzen Text.
+- **Testbestand:** `SuchtextpruefungTest` prüft alle Namen, Anschriften und Nummern des [Testsatzes](#testdokumente). Eine neue Regel bekommt dort ein Beispiel, auch eines, das nicht auffallen soll.
+- **Tempo:** Mit 20.000 Dokumenten dauert die Prüfung auf dem Entwicklungsrechner je nach Text 0,01 bis 0,7 Sekunden.
+- **Verlässlichkeit:** Suchmaschinen lehnen SearXNG manchmal ab. Unter „Einstellungen“ steht deshalb, wie viele Suchen der letzten 30 Tage Treffer brachten, ohne Suchtext und ohne Person (`websuche_ergebnis`). Über mehrere Wochen im echten Betrieb ist das noch nicht geprüft. Taugt es nicht, bleibt Brave Search.
+- **SearXNG** (`deploy/websuche/`) steht auf einer festen Version, Dependabot schlägt neue vor. Ein eigener Schlüssel entsteht bei jedem Start. Wikipedia, Wikidata und OpenStreetMap fragt es nicht direkt: Sie verlangen eine Kontaktadresse, und die ginge mit jeder Suche hinaus.
+- **Neuer Suchdienst:** ein Wert in `Websucheinstellung.Anbieter`, sein Aufruf in `Suchdienst` und ein Ziel in `Websuchspeicher`.
+
+| Adresse unter `/api`               | Zweck                                                                   |
+| ---------------------------------- | ----------------------------------------------------------------------- |
+| `GET`, `PUT`, `DELETE /websuche`   | Einstellung ansehen, ändern, ausschalten, nur für den Verwalter         |
+| `POST /websuche/probe`             | „Wikipedia“ suchen, nur für den Verwalter                               |
+| `POST /websuche/pruefung`          | Was in einem Text persönlich aussieht                                   |
+| `POST /websuche/karten/{id}/suche` | Suchen. Mit dem Text und den erlaubten Stellen, gibt die Treffer zurück |
 
 ## Testdokumente
 

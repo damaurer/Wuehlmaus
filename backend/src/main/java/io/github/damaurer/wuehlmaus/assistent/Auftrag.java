@@ -18,9 +18,15 @@ import org.jspecify.annotations.Nullable;
  *     ihr Text darf nie einen Auftrag ergeben
  * @param genannte die Angaben, die die App zuletzt selbst genannt hat, auch wenn sie danach nachgefragt oder eine
  *     Karte gezeigt hat
+ * @param vorigeFrage die Nachricht der Person vor {@code vorige}
  */
 record Auftrag(
-        UUID ich, String text, String wortlaut, @Nullable Nachricht vorige, List<Faktantwort> genannte) {
+        UUID ich,
+        String text,
+        String wortlaut,
+        @Nullable Nachricht vorige,
+        List<Faktantwort> genannte,
+        @Nullable String vorigeFrage) {
 
     /** „Wie kann ich ein Dokument umbenennen?“ ist eine Frage. */
     static final String KEINE_FRAGE =
@@ -31,7 +37,16 @@ record Auftrag(
             "(?:(?:hallo|bitte|kannst du|könntest du|würdest du|ich möchte|ich will)(?: bitte)?[ ,]+)*";
 
     static Auftrag aus(UUID ich, String nachricht, @Nullable Nachricht vorige, List<Faktantwort> genannte) {
-        return new Auftrag(ich, einzeilig(nachricht), nachricht.strip(), vorige, genannte);
+        return aus(ich, nachricht, vorige, genannte, null);
+    }
+
+    static Auftrag aus(
+            UUID ich,
+            String nachricht,
+            @Nullable Nachricht vorige,
+            List<Faktantwort> genannte,
+            @Nullable String vorigeFrage) {
+        return new Auftrag(ich, einzeilig(nachricht), nachricht.strip(), vorige, genannte, vorigeFrage);
     }
 
     static String einzeilig(String nachricht) {
