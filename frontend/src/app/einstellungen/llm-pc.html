@@ -173,9 +173,11 @@
         <div role="status">
           @if (programm(); as programm) {
             <p>{{ t('llmPc.programm.geladen', { datei: programm.datei }) }}</p>
-            <p>
-              <code dir="ltr">{{ programm.befehl }}</code>
-            </p>
+            <code dir="ltr">
+              @for (teil of programm.befehl.split(' '); track $index) {
+                <span>{{ teil }}</span>{{ ' ' }}
+              }
+            </code>
             @if (geladen() === 'windows') {
               <p>{{ t('llmPc.programm.alsAdministrator') }}</p>
             }
