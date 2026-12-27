@@ -113,6 +113,14 @@ public class Auftraege {
                         """).param(art).query(Boolean.class).single();
     }
 
+    /** Wie viele Dokumente gerade Arbeit für das LLM haben. Arbeit ohne Dokument zählt je Auftrag. */
+    public long wartenAufDasLlm() {
+        return jdbc.sql("""
+                        select count(distinct coalesce(angaben ->> 'dokument', id::text)) from auftrag
+                         where braucht_llm and zustand = 'bereit' and fruehestens_am <= now()
+                        """).query(Long.class).single();
+    }
+
     /** Sagt, dass Aufträge endgültig gescheitert sind, ohne Inhalte daraus. */
     public Optional<Text> hinweis() {
         long anzahl = jdbc.sql("select count(*) from auftrag where zustand = 'gescheitert'")

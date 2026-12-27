@@ -107,5 +107,6 @@ Danach führt dich der Einrichtungsassistent weiter: [Erste Schritte](/start/ers
 | `modell-laden` | Lädt beide Modelle beim ersten Start, danach schläft er |
 | `heimnetz-ipv6` | Kennt die IPv6-Netze des Geräts für die Zugriffssperre |
 | `websuche` | Eigene Suche im Web, läuft nur, wenn du die [Websuche](/einstellungen/websuche) einschaltest |
+| `wecker` | Weckt den [LLM-PC](/einstellungen/llm-pc), läuft nur, wenn du ihn einschaltest |
 
 Dieses Wiki gehört nicht zur Anwendung und ist in keinem Container enthalten.

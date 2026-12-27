@@ -55,7 +55,7 @@ export default defineConfig({
           { text: 'Speicherort', link: '/einstellungen/speicherort' },
           { text: 'Quellen', link: '/einstellungen/quellen' },
           { text: 'Personen und Zugriff', link: '/einstellungen/personen' },
-          { text: 'LLM-PC einschalten (geplant)', link: '/einstellungen/llm-pc' },
+          { text: 'LLM-PC einschalten', link: '/einstellungen/llm-pc' },
           { text: 'Websuche', link: '/einstellungen/websuche' },
         ],
       },

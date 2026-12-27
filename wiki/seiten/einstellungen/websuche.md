@@ -19,6 +19,8 @@ Der Assistent kann auf Wunsch im Web nachschlagen, etwa die Öffnungszeiten eine
    COMPOSE_PROFILES=websuche
    ```
 
+   Steht dort schon `wecker` für den [LLM-PC](/einstellungen/llm-pc), schreibe `COMPOSE_PROFILES=websuche,wecker`.
+
 2. Starte neu:
 
    ```sh

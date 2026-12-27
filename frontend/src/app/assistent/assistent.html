@@ -107,7 +107,20 @@
                   }
                 </section>
               }
-              @if (nachricht.zustand === 'LAEUFT') {
+              @if (nachricht.zustand === 'LAEUFT' && wecken(); as stand) {
+                <section class="wecken" [attr.aria-label]="t('chat.wecken.titel')">
+                  <p class="wecken-titel">{{ t('chat.wecken.titel') }}</p>
+                  <progress [attr.aria-label]="t('chat.wecken.titel')"></progress>
+                  <p>
+                    {{ t(stand.kurzMoeglich ? 'chat.wecken.textMitErsatz' : 'chat.wecken.text') }}
+                  </p>
+                  @if (stand.kurzMoeglich) {
+                    <button type="button" app-knopf (click)="antworteKurz()">
+                      {{ t('chat.wecken.kurz') }}
+                    </button>
+                  }
+                </section>
+              } @else if (nachricht.zustand === 'LAEUFT') {
                 <p dir="auto" lang="de">
                   <app-antworttext
                     [text]="entsteht() || '…'"
@@ -261,6 +274,8 @@
 
       @if (ersatzmodell(); as aktiv) {
         <p class="ersatz neben" role="status">{{ t(aktiv) }}</p>
+      } @else if (pcSchlaeft() && !laufend()) {
+        <p class="ersatz neben" role="status">{{ t('chat.wecken.schlaeft') }}</p>
       }
       @if (!fehlt()) {
         <form (submit)="$event.preventDefault(); frage(feld)">

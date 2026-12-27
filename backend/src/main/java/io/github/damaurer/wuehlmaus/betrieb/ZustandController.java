@@ -12,6 +12,8 @@ import io.github.damaurer.wuehlmaus.modelle.EingebautesModell;
 import io.github.damaurer.wuehlmaus.modelle.Ersatzbetrieb;
 import io.github.damaurer.wuehlmaus.modelle.Ersatzmodell;
 import io.github.damaurer.wuehlmaus.modelle.Llm;
+import io.github.damaurer.wuehlmaus.modelle.Weckdienst;
+import io.github.damaurer.wuehlmaus.modelle.Weckdienst.LlmPc;
 import io.github.damaurer.wuehlmaus.personen.Angemeldet;
 import io.github.damaurer.wuehlmaus.personen.Person;
 import io.github.damaurer.wuehlmaus.sicherung.Sicherungen;
@@ -60,6 +62,7 @@ class ZustandController {
      * @param einordnen warten auf ihren Ordner
      * @param auslesen warten darauf, dass das LLM Beträge und Fristen ausliest
      * @param nachpruefen hat das Ersatzmodell eingeordnet, das LLM prüft es noch nach
+     * @param llmPc steht da, wenn das LLM nur schläft und geweckt wird, sobald es gebraucht wird
      */
     record Ersatzstand(
             @Nullable Instant fehltSeit,
@@ -67,7 +70,8 @@ class ZustandController {
             boolean uebernommen,
             long einordnen,
             long auslesen,
-            long nachpruefen) {}
+            long nachpruefen,
+            @Nullable LlmPc llmPc) {}
 
     private final HealthEndpoint gesundheit;
     private final Zugaenge zugaenge;
@@ -80,6 +84,7 @@ class ZustandController {
     private final EingebautesModell eingebautesModell;
     private final Ersatzmodell ersatzmodell;
     private final Ersatzbetrieb ersatzbetrieb;
+    private final Weckdienst weckdienst;
     private final Wartende wartende;
     private final Auftraege auftraege;
     private final Sicherungen sicherungen;
@@ -98,6 +103,7 @@ class ZustandController {
             EingebautesModell eingebautesModell,
             Ersatzmodell ersatzmodell,
             Ersatzbetrieb ersatzbetrieb,
+            Weckdienst weckdienst,
             Wartende wartende,
             Auftraege auftraege,
             Sicherungen sicherungen,
@@ -114,6 +120,7 @@ class ZustandController {
         this.eingebautesModell = eingebautesModell;
         this.ersatzmodell = ersatzmodell;
         this.ersatzbetrieb = ersatzbetrieb;
+        this.weckdienst = weckdienst;
         this.wartende = wartende;
         this.auftraege = auftraege;
         this.sicherungen = sicherungen;
@@ -130,6 +137,7 @@ class ZustandController {
         // Ohne Datenbank ist nichts bereit, dann ließe sich auch nicht nach Aufträgen und Sicherungen fragen.
         Optional<Text> gescheitert = bereit ? Zugriff.alsDienst(auftraege::hinweis) : Optional.empty();
         Optional<Text> sicherung = bereit ? Zugriff.alsDienst(sicherungen::hinweis) : Optional.empty();
+        LlmPc llmPc = weckdienst.schlaeft().orElse(null);
         Optional<Text> vonAussen = person.rolle() == Person.Rolle.VERWALTER ? sperre.hinweis() : Optional.empty();
         return new Zustand(
                 bereit,
@@ -141,22 +149,23 @@ class ZustandController {
                                 eingang.hinweis(),
                                 ordner.hinweis(),
                                 ausgang.hinweis(),
-                                llm.hinweis(),
+                                llm.hinweis().filter(hinweis -> llmPc == null),
+                                weckdienst.hinweis(),
                                 eingebautesModell.hinweis(),
                                 ersatzmodell.hinweis(),
                                 sicherung,
                                 gescheitert)
                         .flatMap(Optional::stream)
                         .toList(),
-                ersatzmodell.aktiv().orElse(null),
-                bereit ? ersatzstand(person.id()) : null,
+                ersatzmodell.aktiv().filter(aktiv -> llmPc == null).orElse(null),
+                bereit ? ersatzstand(person.id(), llmPc) : null,
                 bereit && websuche.eingerichtet());
     }
 
     /** Während das LLM nur geprüft wird, steht noch nicht fest, ob es fehlt. */
-    private @Nullable Ersatzstand ersatzstand(UUID ich) {
+    private @Nullable Ersatzstand ersatzstand(UUID ich, @Nullable LlmPc llmPc) {
         Optional<Instant> fehltSeit = ersatzbetrieb.fehltSeit();
-        if (llm.bereit() || llm.eingestellt() && fehltSeit.isEmpty()) {
+        if (llm.bereit() || llm.eingestellt() && fehltSeit.isEmpty() && llmPc == null) {
             return null;
         }
         Map<String, Long> anzahl = Zugriff.alsDienst(() -> wartende.aufDasLlm(ich));
@@ -166,6 +175,7 @@ class ZustandController {
                 ersatzbetrieb.ersatzBereit(),
                 anzahl.getOrDefault("dokument_einordnen", 0L),
                 anzahl.getOrDefault("fakten_auslesen", 0L),
-                anzahl.getOrDefault("einordnung_nachpruefen", 0L));
+                anzahl.getOrDefault("einordnung_nachpruefen", 0L),
+                llmPc);
     }
 }

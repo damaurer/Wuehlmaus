@@ -36,12 +36,14 @@ export class Ersatzbetrieb {
     if (!stand) {
       return [];
     }
-    const { fehltSeit, uebernimmtAb, uebernommen, einordnen, auslesen, nachpruefen } = stand;
-    const saetze = [
-      fehltSeit
-        ? angabe('ersatzbetrieb.fehltSeit', { zeit: this.texte.zeitpunkt(fehltSeit) })
-        : angabe('ersatzbetrieb.ohneLlm'),
-    ];
+    const { fehltSeit, uebernimmtAb, uebernommen, einordnen, auslesen, nachpruefen, llmPc } = stand;
+    const saetze = llmPc
+      ? this.schlaeft(llmPc)
+      : [
+          fehltSeit
+            ? angabe('ersatzbetrieb.fehltSeit', { zeit: this.texte.zeitpunkt(fehltSeit) })
+            : angabe('ersatzbetrieb.ohneLlm'),
+        ];
     if (einordnen) {
       saetze.push(
         uebernommen
@@ -56,7 +58,7 @@ export class Ersatzbetrieb {
     }
     if (nachpruefen) {
       saetze.push(
-        fehltSeit
+        fehltSeit || llmPc
           ? angabe('ersatzbetrieb.nachpruefen', { anzahl: nachpruefen })
           : angabe('ersatzbetrieb.nachpruefenOhneLlm', { anzahl: nachpruefen }),
       );
@@ -66,4 +68,16 @@ export class Ersatzbetrieb {
     }
     return saetze;
   });
+
+  private schlaeft({ faehrtHoch, weckenAb, taeglichUm }: components['schemas']['LlmPc']): Angabe[] {
+    if (faehrtHoch) {
+      return [angabe('ersatzbetrieb.pcFaehrtHoch')];
+    }
+    return [
+      angabe('ersatzbetrieb.pcSchlaeft'),
+      weckenAb && taeglichUm
+        ? angabe('ersatzbetrieb.wecktAb', { anzahl: weckenAb, uhrzeit: taeglichUm })
+        : angabe('ersatzbetrieb.wecktNurFrage'),
+    ];
+  }
 }

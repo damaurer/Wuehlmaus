@@ -26,7 +26,7 @@ import { Heimnetz } from '../rahmen/heimnetz';
 import { Aktionskarte } from './aktionskarte';
 import { Antworttext } from './antworttext';
 import { Websuchkarte } from './websuchkarte';
-import { type Karte, type Nachricht, verfolge } from './antwortstrom';
+import { type Karte, type Nachricht, type Weckstand, verfolge } from './antwortstrom';
 import { type Angabe, Texte, angabe } from '../sprache/texte';
 
 type Gespraech = components['schemas']['Gespraech'];
@@ -114,6 +114,11 @@ export class Assistent {
   protected readonly ersatzmodell = computed(() =>
     this.zustand.hasValue() ? this.zustand.value().ersatzmodell : undefined,
   );
+  /** Er schläft nur, eine Frage weckt ihn. */
+  protected readonly pcSchlaeft = computed(() => {
+    const llmPc = this.zustand.hasValue() ? this.zustand.value().ersatzbetrieb?.llmPc : undefined;
+    return llmPc !== undefined && !llmPc.faehrtHoch;
+  });
   protected readonly fehlt = computed(() => {
     const fehler = this.quelle.error();
     return fehler instanceof HttpErrorResponse && (fehler.status === 404 || fehler.status === 400);
@@ -146,6 +151,8 @@ export class Assistent {
     { equal: (a, b) => a?.nachricht === b?.nachricht },
   );
   protected readonly entsteht = signal('');
+  /** Steht nur da, solange die Antwort auf den LLM-PC wartet. */
+  protected readonly wecken = signal<Weckstand | undefined>(undefined);
 
   /** Am Handy ist die Liste erst auf Wunsch zu sehen. */
   protected readonly listeOffen = signal(false);
@@ -171,11 +178,16 @@ export class Assistent {
     effect((beimEnde) => {
       const laufend = this.laufend();
       this.entsteht.set('');
+      this.wecken.set(undefined);
       if (laufend) {
         this.meldung.set(angabe('chat.antwortet'));
         beimEnde(
           verfolge(laufend.gespraech, laufend.nachricht, {
             karten: (karten) => this.zeige(laufend.nachricht, karten),
+            wecken: (stand) => {
+              this.wecken.set(stand.beginn ? stand : undefined);
+              this.meldung.set(angabe(stand.beginn ? 'chat.wecken.titel' : 'chat.antwortet'));
+            },
             text: (neu, ab) => this.entsteht.update((bisher) => bisher.slice(0, ab) + neu),
             ende: (nachricht) => this.uebernimm(nachricht),
             gestoert: () => {
@@ -191,6 +203,7 @@ export class Assistent {
     afterRenderEffect(() => {
       const gespraech = this.gespraech();
       this.entsteht();
+      this.wecken();
       if (gespraech && (this.folgt || this.gezeigt !== gespraech.id)) {
         const frage = this.eintraege().at(gespraech.nachrichten.length - 2);
         if (frage && gespraech.nachrichten.at(-1)?.fakten.length) {
@@ -272,6 +285,18 @@ export class Assistent {
     if (laufend) {
       await this.versuche(() =>
         this.aenderung.sende('post', '/api/gespraeche/{id}/antworten/{nachricht}/abbruch', {
+          pfad: { id: laufend.gespraech, nachricht: laufend.nachricht },
+        }),
+      );
+    }
+  }
+
+  /** Nicht länger auf den LLM-PC warten. */
+  protected async antworteKurz() {
+    const laufend = this.laufend();
+    if (laufend) {
+      await this.versuche(() =>
+        this.aenderung.sende('post', '/api/gespraeche/{id}/antworten/{nachricht}/kurz', {
           pfad: { id: laufend.gespraech, nachricht: laufend.nachricht },
         }),
       );

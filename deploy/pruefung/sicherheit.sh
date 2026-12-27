@@ -89,7 +89,7 @@ pruefe_quellen() {
 
 pruefe_images() {
   local images image
-  images=$(DATENBANK_PASSWORT=egal COMPOSE_PROFILES=websuche docker compose -f deploy/compose.yaml config --images | sort -u)
+  images=$(DATENBANK_PASSWORT=egal COMPOSE_PROFILES=websuche,wecker docker compose -f deploy/compose.yaml config --images | sort -u)
   for image in $images; do
     pruefe_luecken "$image" image "$image"
   done

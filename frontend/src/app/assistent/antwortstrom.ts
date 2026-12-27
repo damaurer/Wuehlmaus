@@ -4,11 +4,21 @@ export type Nachricht = components['schemas']['Nachricht'];
 
 export type Karte = components['schemas']['Karte'];
 
+/** Ob die Antwort darauf wartet, dass der LLM-PC hochfährt. Dann steht `beginn` da. */
+export interface Weckstand {
+  beginn?: string;
+  bis?: string;
+  /** Das Ersatzmodell könnte gleich antworten. */
+  kurzMoeglich: boolean;
+}
+
 const NEUER_VERSUCH = 3_000;
 
 interface Empfaenger {
   /** Die gefundenen Dokumente, noch vor dem ersten Text. */
   karten(karten: Karte[]): void;
+  /** Der LLM-PC fährt hoch, oder das ist vorbei. */
+  wecken(stand: Weckstand): void;
   /** Neuer Text. `ab` sagt, wie viele Zeichen der Antwort davor stehen. */
   text(neu: string, ab: number): void;
   /** Die fertige Nachricht. Danach kommt nichts mehr. */
@@ -30,6 +40,9 @@ export function verfolge(gespraech: string, nachricht: string, empfaenger: Empfa
     quelle = new EventSource(`/api/gespraeche/${gespraech}/antworten/${nachricht}?ngsw-bypass`);
     quelle.addEventListener('karten', (ereignis) =>
       empfaenger.karten(JSON.parse(ereignis.data) as Karte[]),
+    );
+    quelle.addEventListener('wecken', (ereignis) =>
+      empfaenger.wecken(JSON.parse(ereignis.data) as Weckstand),
     );
     quelle.addEventListener('text', (ereignis) => {
       const { ab, text } = JSON.parse(ereignis.data) as { ab: number; text: string };

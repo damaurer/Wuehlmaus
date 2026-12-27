@@ -94,6 +94,9 @@ class EinstellungenOeffnen implements Springen {
 
     private static final String WEBSUCHE = "(?:(?:die|eine) )?(?:websuche|internetsuche)";
 
+    private static final String LLM_PC =
+            "(?:(?:den|das|dass der) )?(?:(?:llm-?|ki-?|modell-?)(?: )?(?:pc|computer|rechner)|wake[- ]on[- ]lan)";
+
     private static final String AENDERUNG =
             "(?:(?:das|es|alles)|(?:die|deine|meine) (?:letzten? )?änderung(?:en)?|die letzte aktion)";
 
@@ -366,6 +369,15 @@ class EinstellungenOeffnen implements Springen {
                     true),
             new Weg(
                     Auftrag.muster(
+                            ANFANG + "(?:weck(?:e|en)?|schalte|starte|richte) (?:bitte )?" + LLM_PC
+                                    + "(?: (?:ein|an|auf))?",
+                            ANFANG + LLM_PC
+                                    + "(?: automatisch)? (?:(?:auf)?wecken|einschalten|anschalten|starten|einrichten)"),
+                    Text.von("chat.weg.llmPc"),
+                    Sprungziel.LLM_PC,
+                    true),
+            new Weg(
+                    Auftrag.muster(
                             "einstellungen",
                             ANFANG + "(?:öffne|zeige?)(?: mir)?(?: bitte)? (?:die |deine )?einstellungen(?: an)?",
                             ANFANG + "(?:die )?einstellungen (?:öffnen|zeigen|anzeigen|ändern)",
@@ -454,7 +466,9 @@ class EinstellungenOeffnen implements Springen {
                 "Wann war die letzte Sicherung?",
                 "Wo kann ich die Sicherung einrichten?",
                 "Wo kann ich die Websuche einrichten?",
-                "Schalte die Websuche aus");
+                "Schalte die Websuche aus",
+                "Wo kann ich den LLM-PC einrichten?",
+                "Wecke den LLM-PC");
     }
 
     @Override

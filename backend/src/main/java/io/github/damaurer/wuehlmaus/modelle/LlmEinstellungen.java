@@ -48,7 +48,9 @@ public class LlmEinstellungen {
     record Angaben(String adresse, String modell, boolean schluesselHinterlegt, boolean ausserhalbBestaetigt) {}
 
     private final Speicher speicher;
+    private final Weckspeicher weckspeicher;
     private final Llm llm;
+    private final Weckdienst weckdienst;
     private final Zugaenge zugaenge;
     private final Ausgang ausgang;
     private final JdbcClient jdbc;
@@ -56,13 +58,17 @@ public class LlmEinstellungen {
 
     LlmEinstellungen(
             Speicher speicher,
+            Weckspeicher weckspeicher,
             Llm llm,
+            Weckdienst weckdienst,
             Zugaenge zugaenge,
             Ausgang ausgang,
             JdbcClient jdbc,
             TransactionTemplate transaktion) {
         this.speicher = speicher;
+        this.weckspeicher = weckspeicher;
         this.llm = llm;
+        this.weckdienst = weckdienst;
         this.zugaenge = zugaenge;
         this.ausgang = ausgang;
         this.jdbc = jdbc;
@@ -135,6 +141,9 @@ public class LlmEinstellungen {
             }
             Einstellung neu = new Einstellung(ziel, name, zugang, lage != Lage.HEIMNETZ, null);
             speicher.schreibe(neu);
+            if (neu.ausserhalbBestaetigt()) {
+                weckspeicher.loesche(); // Dorthin reicht das Wecksignal nicht.
+            }
             protokolliere(ich, "llm_eingestellt", neu);
         });
     }
@@ -144,6 +153,7 @@ public class LlmEinstellungen {
         aendere(() -> {
             Einstellung bisher = speicher.lies().orElseThrow(NichtGefunden::new);
             speicher.loesche();
+            weckspeicher.loesche();
             if (bisher.zugang() != null) {
                 zugaenge.loesche(bisher.zugang());
             }
@@ -165,6 +175,7 @@ public class LlmEinstellungen {
         }));
         ausgang.aktualisiere();
         llm.neuEingestellt();
+        weckdienst.neuEingestellt();
     }
 
     private UUID hinterlege(@Nullable UUID zugang, Geheimnis geheimnis) {

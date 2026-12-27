@@ -1,7 +1,7 @@
 # Nur das Frontend ist im Heimnetz erreichbar. Nach außen kommt nur der Ausgang, und er lässt nur Ziele
 # durch, die in den Einstellungen stehen. Backend, Datenbank und eingebaute Modelle haben keinen eigenen
-# Weg hinaus. Ausnahmen sind "modell-laden", das beim ersten Start die Modelle holt, und "websuche", falls ihr sie
-# einschaltet. Beide sehen weder Dokumente noch Datenbank.
+# Weg hinaus. Ausnahmen sind "modell-laden", das beim ersten Start die Modelle holt, und "websuche" und "wecker", falls
+# ihr sie einschaltet. Alle drei sehen weder Dokumente noch Datenbank.
 name: wuehlmaus
 
 x-absicherung: &absicherung
@@ -70,6 +70,7 @@ services:
       WUEHLMAUS_ERSATZMODELL_ADRESSE: http://ersatzmodell:8080/v1
       WUEHLMAUS_ABHOLER_ADRESSE: abholer:1143
       WUEHLMAUS_ABHOLER_AN: ${WUEHLMAUS_ABHOLER:-1}
+      WUEHLMAUS_WECKEN_WECKER: /opt/wuehlmaus/wecker/wecker
     volumes:
       # Bewusst kein Volume wie die Datenbank: Der Schlüssel gehört nicht in deren Sicherung.
       - ${WUEHLMAUS_SCHLUESSEL:-./schluessel}:/opt/wuehlmaus/schluessel:ro
@@ -86,6 +87,7 @@ services:
       - ${WUEHLMAUS_SICHERUNG:-sicherung}:/opt/wuehlmaus/sicherung
       - ziele:/opt/wuehlmaus/ziele
       - zugriff:/opt/wuehlmaus/zugriff:ro
+      - wecker:/opt/wuehlmaus/wecker:ro
     tmpfs:
       - /tmp
     networks:
@@ -187,6 +189,34 @@ services:
       timeout: 3s
       retries: 10
       start_period: 60s
+
+  # Schickt das Signal, das den PC mit dem LLM einschaltet (Wake-on-LAN). Läuft nur mit COMPOSE_PROFILES=wecker in der
+  # .env. Das Signal ist ein Rundruf, und den lässt Docker nur am Netz des Geräts selbst hinaus. Dafür öffnet der
+  # Container keinen Port: Das Backend erreicht ihn über einen Socket im gemeinsamen Volume.
+  wecker:
+    <<: *absicherung
+    profiles: [wecker]
+    image: wuehlmaus-backend # wie beim Ausgang
+    pull_policy: never
+    entrypoint:
+      - java
+      - -Xmx32m
+      - -XX:+UseSerialGC
+      - -cp
+      - wuehlmaus.jar
+      - io.github.damaurer.wuehlmaus.modelle.Wecker
+    command: [/opt/wuehlmaus/wecker/wecker]
+    volumes:
+      - wecker:/opt/wuehlmaus/wecker
+    tmpfs:
+      - /tmp
+    network_mode: host
+    healthcheck:
+      test: ['CMD', 'test', '-S', /opt/wuehlmaus/wecker/wecker]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
 
   # Rechnet die Vektoren für die Suche nach Bedeutung, nur mit dem Prozessor.
   modell:
@@ -376,4 +406,5 @@ volumes:
   sicherung: # bleibt leer, solange WUEHLMAUS_SICHERUNG einen Ordner nennt
   ziele:
   zugriff: # woher Zugriffe erlaubt sind und wie viele abgelehnt wurden
+  wecker: # nur der Socket, über den das Backend mit ihm spricht
   modelle: # lädt sich neu, braucht keine Sicherung

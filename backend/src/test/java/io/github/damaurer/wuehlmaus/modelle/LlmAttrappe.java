@@ -46,6 +46,8 @@ public final class LlmAttrappe implements AutoCloseable {
     public volatile String modell = "probe";
     public volatile String schluessel;
     public volatile int fehlerBeimAntworten;
+    /** Antwortet auf gar nichts, wie ein PC im Ruhezustand. */
+    public volatile boolean schlaeft;
     /** Schickt jeden Aufruf mit 307 an diese Adresse weiter. */
     volatile URI weiterleitung;
 
@@ -116,6 +118,9 @@ public final class LlmAttrappe implements AutoCloseable {
 
     private void antworte(HttpExchange aufruf) throws IOException {
         try (aufruf) {
+            if (schlaeft) {
+                return; // Schließt die Verbindung ohne ein Wort.
+            }
             String anmeldung = aufruf.getRequestHeaders().getFirst("Authorization");
             anmeldungen.add(String.valueOf(anmeldung));
             if (schluessel != null && !("Bearer " + schluessel).equals(anmeldung)) {

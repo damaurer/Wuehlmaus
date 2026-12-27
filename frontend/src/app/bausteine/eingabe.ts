@@ -69,6 +69,8 @@ export class Eingabe {
   readonly passwort = input(false);
   /** Ein Tag mit dem Kalender des Geräts, der Wert ist `2026-12-31`. */
   readonly datum = input(false);
+  /** Der Wert ist `18:00`. */
+  readonly uhrzeit = input(false);
   /** Eine ganze Zahl ab 0. */
   readonly zahl = input(false);
   /** Sagt dem Passwortmanager, was hier hineingehört. */
@@ -90,11 +92,13 @@ export class Eingabe {
   protected readonly art = computed(() =>
     this.datum()
       ? 'date'
-      : this.zahl()
-        ? 'number'
-        : this.passwort() && !this.sichtbar()
-          ? 'password'
-          : 'text',
+      : this.uhrzeit()
+        ? 'time'
+        : this.zahl()
+          ? 'number'
+          : this.passwort() && !this.sichtbar()
+            ? 'password'
+            : 'text',
   );
 
   /** Ersetzt auch, was die Person schon getippt hat. */

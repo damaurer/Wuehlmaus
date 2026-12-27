@@ -1,6 +1,7 @@
 package io.github.damaurer.wuehlmaus.assistent;
 
 import io.github.damaurer.wuehlmaus.assistent.Antwortlauf.Stand;
+import io.github.damaurer.wuehlmaus.assistent.Antwortlauf.Weckstand;
 import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Gespraech;
 import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Gespraechszeile;
 import io.github.damaurer.wuehlmaus.personen.Angemeldet;
@@ -83,9 +84,17 @@ class GespraecheController {
         gespraeche.brichAb(ich.id(), id, nachricht);
     }
 
+    /** Nicht länger warten, bis der PC mit dem LLM hochgefahren ist. */
+    @PostMapping("/{id}/antworten/{nachricht}/kurz")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void antworteKurz(@AuthenticationPrincipal Angemeldet ich, @PathVariable UUID id, @PathVariable UUID nachricht) {
+        gespraeche.antworteKurz(ich.id(), id, nachricht);
+    }
+
     /**
      * Die Antwort als Server-Sent Events, immer von Anfang an: erst {@code karten} mit den
      * gefundenen Dokumenten, dann {@code text}, so oft es neuen gibt, am Schluss {@code ende} mit der ganzen Nachricht.
+     * Muss die Antwort auf den PC mit dem LLM warten, kommt vorher {@code wecken}, und noch einmal, wenn das vorbei ist.
      */
     @GetMapping(path = "/{id}/antworten/{nachricht}", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     void verfolge(
@@ -101,18 +110,23 @@ class GespraecheController {
         try {
             boolean mitKarten = false;
             int ab = 0;
+            Weckstand wecken = Weckstand.NICHT;
             Stand stand;
             sende(antwort, ":\n\n");
             do {
-                stand = zuschauer.warte(mitKarten, ab);
+                stand = zuschauer.warte(mitKarten, ab, wecken);
                 if (stand.karten() != null) {
                     sende(antwort, "karten", stand.karten());
                     mitKarten = true;
                 }
+                if (stand.wecken() != null) {
+                    sende(antwort, "wecken", stand.wecken());
+                    wecken = stand.wecken();
+                }
                 if (!stand.neu().isEmpty()) {
                     sende(antwort, "text", new Textteil(ab, stand.neu()));
                     ab += stand.neu().length();
-                } else if (stand.karten() == null && stand.ende() == null) {
+                } else if (stand.karten() == null && stand.wecken() == null && stand.ende() == null) {
                     sende(antwort, ":\n\n");
                 }
             } while (stand.ende() == null);

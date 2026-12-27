@@ -115,6 +115,16 @@ wuehlmaus:
     nachsehen: 30s
     # So lange misst der Verbindungstest höchstens die Textlänge.
     textlaenge-messen: 3m
+  # Schaltet den PC mit dem LLM per Wake-on-LAN ein, wenn der Verwalter das eingestellt hat.
+  wecken:
+    # Der Socket des Containers „Wecker“. Leer: Das Backend schickt das Signal selbst.
+    wecker: ''
+    # So oft wird geprüft, ob genug Arbeit wartet.
+    nachsehen: 1m
+    # Wacht er nicht auf, kommt frühestens nach dieser Pause der nächste Versuch.
+    pause: 30m
+    # So oft wird nach dem Signal geprüft, ob das LLM antwortet.
+    abfragen: 3s
   # Rechnet die Vektoren für die Suche nach Bedeutung. Ohne Adresse gibt es nur die nach dem Wortlaut.
   eingebautes-modell:
     adresse: ''
