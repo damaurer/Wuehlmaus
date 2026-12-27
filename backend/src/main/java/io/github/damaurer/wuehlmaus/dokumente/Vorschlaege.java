@@ -250,6 +250,11 @@ public class Vorschlaege implements Auftragsart {
         return NAME;
     }
 
+    @Override
+    public Text bezeichnung() {
+        return Text.von("auftrag.art.vorschlaegeAnnehmen");
+    }
+
     /** Bis dahin zählen abgelaufene schon überall als angenommen, siehe {@link Einordnungen}. */
     @Override
     public Optional<LocalTime> taeglichUm() {

@@ -28,6 +28,13 @@ Das meiste stellst du in der App ein. Ordner, Port und Netzwerk stehen dagegen i
 
 Darunter stehen der Zustand von Wühlmaus mit allen Hinweisen und die Lizenzen der verwendeten Bausteine.
 
+### Gescheiterte Aufgaben
+
+Klappt etwas im Hintergrund auch nach fünf Versuchen nicht, steht beim Zustand ein Hinweis. Verwalter kommen von dort zur Liste „Gescheiterte Aufgaben“. Sie nennt die Aufgabe, den Zeitpunkt und die Ursache, aber kein Dokument, weil auch Verwalter nicht jedes sehen dürfen.
+
+- **Wiederholen:** Behebe zuerst die Ursache, schalte zum Beispiel die NAS wieder ein. Die Aufgabe bleibt in der Liste, bis sie gelingt. Sind mehrere derselben Art gescheitert, kannst du alle auf einmal wiederholen.
+- **Verwerfen:** Die Aufgabe verschwindet aus der Liste und läuft nicht mehr von selbst. Dokumente und Dateien bleiben unverändert.
+
 ## In der App: Quellen
 
 Mehr dazu: [Quellen](/einstellungen/quellen)

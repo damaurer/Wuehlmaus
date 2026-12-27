@@ -9,6 +9,7 @@ import io.github.damaurer.wuehlmaus.ablage.Dateiquelle;
 import io.github.damaurer.wuehlmaus.ablage.Eintrag;
 import io.github.damaurer.wuehlmaus.ablage.Pruefsumme;
 import io.github.damaurer.wuehlmaus.ablage.Quellenordner;
+import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.auftraege.Auftrag;
 import io.github.damaurer.wuehlmaus.auftraege.Auftragsart;
 import io.github.damaurer.wuehlmaus.dokumente.AusgegebeneMappen;
@@ -78,6 +79,11 @@ class Dateiaufnahme implements Auftragsart {
     @Override
     public String name() {
         return NAME;
+    }
+
+    @Override
+    public Text bezeichnung() {
+        return Text.von("auftrag.art.dateiAufnehmen");
     }
 
     /** Auch sehr große Dateien müssen einmal ganz gelesen werden. */

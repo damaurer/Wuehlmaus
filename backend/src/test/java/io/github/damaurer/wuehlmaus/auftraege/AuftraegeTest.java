@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import io.github.damaurer.wuehlmaus.Datenbankcontainer;
 import io.github.damaurer.wuehlmaus.api.Deutsch;
 import io.github.damaurer.wuehlmaus.api.NichtGefunden;
+import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.auftraege.Auftragsart.Abschluss;
 import io.github.damaurer.wuehlmaus.auftraege.Warteschlange.Uebernommen;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
@@ -47,6 +48,11 @@ class AuftraegeTest {
 
     private record Probe(String name, boolean brauchtLlm, boolean machtPlatz, Duration hoechstdauer)
             implements Auftragsart {
+
+        @Override
+        public Text bezeichnung() {
+            return Text.von("auftrag.art.unbekannt");
+        }
 
         @Override
         public Abschluss fuehreAus(Auftrag auftrag) throws Exception {

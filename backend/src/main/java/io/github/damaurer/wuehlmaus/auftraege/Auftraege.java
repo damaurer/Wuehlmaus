@@ -55,34 +55,38 @@ public class Auftraege {
     }
 
     /** Gibt einem gescheiterten Auftrag wieder alle Versuche, etwa nachdem die Ursache behoben ist. */
-    public void versucheErneut(UUID id) {
+    void versucheErneut(UUID id) {
         int geaendert = jdbc.sql("""
-                        update auftrag set zustand = 'bereit', versuche = 0, fruehestens_am = now(), beendet_am = null
-                         where id = ? and zustand = 'gescheitert'
+                        update auftrag set zustand = 'bereit', versuche = 0, fruehestens_am = now(), beendet_am = null,
+                               wiederholt_am = now()
+                         where id = ? and zustand = 'gescheitert' and verworfen_am is null
                         """).param(id).update();
         if (geaendert == 0) {
             throw new NichtGefunden();
         }
     }
 
-    /** Wie {@link #versucheErneut(UUID)}, für alle gescheiterten Aufträge einer Art. */
+    /**
+     * Wie {@link #versucheErneut(UUID)}, für alle gescheiterten Aufträge einer Art und ohne dass es jemand angestoßen
+     * hat. Verworfene bleiben, wie sie sind.
+     */
     public void versucheAlleErneut(String art) {
         jdbc.sql("""
                         update auftrag set zustand = 'bereit', versuche = 0, fruehestens_am = now(), beendet_am = null
-                         where art = ? and zustand = 'gescheitert'
+                         where art = ? and zustand = 'gescheitert' and verworfen_am is null
                         """).param(art).update();
     }
 
     /**
      * Wie {@link #versucheErneut(UUID)}, für gescheiterte Aufträge zu einer bestimmten Sache. Sie kommen
-     * vor allem an die Reihe, was von selbst läuft, denn jemand wartet darauf.
+     * vor allem an die Reihe, was von selbst läuft, denn jemand wartet darauf. Auch verworfene laufen dann wieder.
      *
      * @return wie viele es waren
      */
     public int versucheErneut(String art, String angabe, String wert) {
         return jdbc.sql("""
                         update auftrag set zustand = 'bereit', versuche = 0, fruehestens_am = now(), beendet_am = null,
-                               vorrang = least(vorrang, ?)
+                               verworfen_am = null, vorrang = least(vorrang, ?)
                          where art = ? and zustand = 'gescheitert' and angaben ->> ? = ?
                         """)
                 .params(NeuerAuftrag.NORMALER_VORRANG, art, angabe, wert)
@@ -129,9 +133,9 @@ public class Auftraege {
                         """).query(Boolean.class).single();
     }
 
-    /** Sagt, dass Aufträge endgültig gescheitert sind, ohne Inhalte daraus. */
+    /** Sagt, dass Aufträge endgültig gescheitert und nicht verworfen sind, ohne Inhalte daraus. */
     public Optional<Text> hinweis() {
-        long anzahl = jdbc.sql("select count(*) from auftrag where zustand = 'gescheitert'")
+        long anzahl = jdbc.sql("select count(*) from auftrag where zustand = 'gescheitert' and verworfen_am is null")
                 .query(Long.class)
                 .single();
         return anzahl == 0 ? Optional.empty() : Optional.of(Text.von("zustand.auftraegeGescheitert", "anzahl", anzahl));

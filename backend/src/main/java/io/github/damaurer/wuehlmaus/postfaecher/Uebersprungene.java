@@ -211,6 +211,11 @@ class Uebersprungene implements Auftragsart {
     }
 
     @Override
+    public Text bezeichnung() {
+        return Text.von("auftrag.art.uebersprungeneVergessen");
+    }
+
+    @Override
     public Optional<LocalTime> taeglichUm() {
         return Optional.of(LocalTime.of(3, 50));
     }

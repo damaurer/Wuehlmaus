@@ -65,6 +65,11 @@ class RechteTest {
             "GET /api/dokumente/{nummer}/formular/fassungen/{id}",
             "DELETE /api/dokumente/{nummer}/formular/fassungen/{id}",
             "GET /api/zustand",
+            // Nur für den Verwalter. Dass sie keine Dokumente nennen, zeigt GescheiterteAuftraegeTest.
+            "GET /api/auftraege/gescheitert",
+            "POST /api/auftraege/gescheitert/versuch",
+            "POST /api/auftraege/gescheitert/{id}/versuch",
+            "DELETE /api/auftraege/gescheitert/{id}",
             "GET /api/llm/bedarf",
             "GET /api/llm/wecken",
             "PUT /api/llm/wecken",

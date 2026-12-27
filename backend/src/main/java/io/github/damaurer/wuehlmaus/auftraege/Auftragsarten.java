@@ -1,5 +1,6 @@
 package io.github.damaurer.wuehlmaus.auftraege;
 
+import io.github.damaurer.wuehlmaus.api.Text;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
@@ -41,6 +42,12 @@ class Auftragsarten implements SmartInitializingSingleton {
             throw new IllegalArgumentException("Unbekannte Auftragsart: " + name);
         }
         return art;
+    }
+
+    /** Auch für Arten, die es nicht mehr gibt. */
+    Text bezeichnung(String name) {
+        Auftragsart art = arten.get(name);
+        return art == null ? Text.von("auftrag.art.unbekannt") : art.bezeichnung();
     }
 
     /** Namen der Arten, die während einer Frage im Chat ruhen. */

@@ -1,4 +1,5 @@
 import { Component, computed, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import type { Schluessel } from '../../sprachen/sprachen';
 import { Anmeldung } from '../anmeldung/anmeldung';
 import { lies } from '../api/api';
@@ -29,6 +30,7 @@ import { Bundeslandwahl } from '../ueberblick/bundeslandwahl';
     MeinKonto,
     OffenePunkte,
     Personen,
+    RouterLink,
     Seite,
     Sicherung,
     Sprachmodell,

@@ -4,6 +4,7 @@ import io.github.damaurer.wuehlmaus.ablage.AblageNichtErreichbar;
 import io.github.damaurer.wuehlmaus.ablage.Ablagepfad;
 import io.github.damaurer.wuehlmaus.ablage.Bestandsordner;
 import io.github.damaurer.wuehlmaus.ablage.Dateiquelle;
+import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.auftraege.Auftraege;
 import io.github.damaurer.wuehlmaus.auftraege.Auftrag;
 import io.github.damaurer.wuehlmaus.auftraege.Auftragsart;
@@ -66,6 +67,11 @@ class Durchsicht implements Auftragsart {
     @Override
     public String name() {
         return NAME;
+    }
+
+    @Override
+    public Text bezeichnung() {
+        return Text.von("auftrag.art.bestandDurchsehen");
     }
 
     @Override

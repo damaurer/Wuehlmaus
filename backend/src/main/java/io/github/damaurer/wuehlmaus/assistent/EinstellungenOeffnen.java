@@ -97,6 +97,9 @@ class EinstellungenOeffnen implements Springen {
     private static final String LLM_PC =
             "(?:(?:den|das|dass der) )?(?:(?:llm-?|ki-?|modell-?)(?: )?(?:pc|computer|rechner)|wake[- ]on[- ]lan)";
 
+    private static final String AUFGABEN =
+            "(?:(?:die|alle) )?(?:gescheiterten?|fehlgeschlagenen?) (?:hintergrund)?(?:aufgaben?|aufträge?)";
+
     private static final String AENDERUNG =
             "(?:(?:das|es|alles)|(?:die|deine|meine) (?:letzten? )?änderung(?:en)?|die letzte aktion)";
 
@@ -378,6 +381,20 @@ class EinstellungenOeffnen implements Springen {
                     true),
             new Weg(
                     Auftrag.muster(
+                            "welche (?:hintergrund)?(?:aufgaben|aufträge) sind (?:im hintergrund )?"
+                                    + "(?:gescheitert|fehlgeschlagen)",
+                            "(?:ist|sind) (?:im hintergrund )?(?:etwas|aufgaben|aufträge) (?:im hintergrund )?"
+                                    + "(?:gescheitert|fehlgeschlagen)",
+                            "was ist im hintergrund (?:gescheitert|fehlgeschlagen|schiefgegangen)",
+                            ANFANG + "(?:öffne|zeige?|wiederhole?|starte|verwirf)(?: mir)?(?: bitte)? " + AUFGABEN
+                                    + "(?: (?:an|noch einmal|neu|erneut))?",
+                            ANFANG + AUFGABEN
+                                    + " (?:noch einmal |neu |erneut )?(?:öffnen|zeigen|ansehen|wiederholen|starten|verwerfen)"),
+                    Text.von("chat.weg.gescheiterteAufgaben"),
+                    Sprungziel.GESCHEITERTE_AUFGABEN,
+                    true),
+            new Weg(
+                    Auftrag.muster(
                             "einstellungen",
                             ANFANG + "(?:öffne|zeige?)(?: mir)?(?: bitte)? (?:die |deine )?einstellungen(?: an)?",
                             ANFANG + "(?:die )?einstellungen (?:öffnen|zeigen|anzeigen|ändern)",
@@ -468,7 +485,10 @@ class EinstellungenOeffnen implements Springen {
                 "Wo kann ich die Websuche einrichten?",
                 "Schalte die Websuche aus",
                 "Wo kann ich den LLM-PC einrichten?",
-                "Wecke den LLM-PC");
+                "Wecke den LLM-PC",
+                "Zeig mir die gescheiterten Aufgaben",
+                "Was ist im Hintergrund gescheitert?",
+                "Wiederhole die gescheiterten Aufträge");
     }
 
     @Override

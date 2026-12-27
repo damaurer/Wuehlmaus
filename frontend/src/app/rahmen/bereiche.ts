@@ -245,6 +245,11 @@ export const BEREICHE: readonly Bereich[] = [
         title: 'unterschrift.titel' satisfies Schluessel,
         loadComponent: () => import('../einstellungen/unterschrift').then((m) => m.Unterschrift),
       },
+      {
+        path: 'aufgaben',
+        title: 'auftrag.titel' satisfies Schluessel,
+        loadComponent: () => import('../einstellungen/aufgaben').then((m) => m.Aufgaben),
+      },
     ],
   },
 ];

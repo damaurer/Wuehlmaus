@@ -1,0 +1,153 @@
+<app-seite [titel]="t('auftrag.titel')">
+  <a aktionen app-knopf routerLink="/einstellungen">{{ t('auftrag.zuDenEinstellungen') }}</a>
+
+  <p>{{ t('auftrag.erklaerung') }}</p>
+  <p class="neben">{{ t('auftrag.ohneDokument') }}</p>
+
+  <div #meldung class="meldung" tabindex="-1">
+    <p role="status">
+      @if (ergebnis(); as text) {
+        <strong>{{ t(text) }}</strong>
+      }
+      @if (liste.hasValue()) {
+        @if (!liste.value().gesamt) {
+          {{ t('auftrag.keine') }}
+        }
+      } @else if (liste.isLoading()) {
+        {{ t('suche.wirdGeladen') }}
+      }
+    </p>
+    <div role="alert">
+      @if (fehler() ?? (liste.error() ? fehlertext(liste.error()) : undefined); as text) {
+        <p class="hinweis">{{ t(text) }}</p>
+      }
+    </div>
+  </div>
+
+  @if (liste.hasValue() && liste.value().gesamt) {
+    @if (mehrfache().length) {
+      <section>
+        <h2>{{ t('auftrag.nachArt') }}</h2>
+        <ul class="arten">
+          @for (gruppe of mehrfache(); track gruppe.art) {
+            <li>
+              <span>{{
+                t('auftrag.jeArt', { bezeichnung: gruppe.bezeichnung, anzahl: gruppe.anzahl })
+              }}</span>
+              <button
+                type="button"
+                app-knopf
+                [disabled]="laeuft()"
+                [attr.aria-label]="
+                  t('auftrag.alleWiederholenWas', {
+                    bezeichnung: gruppe.bezeichnung,
+                    anzahl: gruppe.anzahl,
+                  })
+                "
+                (click)="wiederholeAlle(gruppe)"
+              >
+                {{ t('auftrag.alleWiederholen', { anzahl: gruppe.anzahl }) }}
+              </button>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+
+    <section>
+      <h2>{{ t('auftrag.liste') }}</h2>
+      <ul>
+        @for (eintrag of liste.value().eintraege; track eintrag.id) {
+          <li>
+            <h3>{{ t(eintrag.bezeichnung) }}</h3>
+            <p>
+              @if (eintrag.lage === 'GESCHEITERT') {
+                {{ t(eintrag.ursache) }}
+              } @else {
+                {{ t(stand(eintrag)) }}
+              }
+            </p>
+            <p class="neben">
+              @if (eintrag.lage === 'GESCHEITERT') {
+                {{ t(stand(eintrag)) }}
+              } @else {
+                {{ t('auftrag.letzterFehler', { ursache: eintrag.ursache }) }}
+              }
+            </p>
+            <details>
+              <summary>{{ t('auftrag.fehlersuche') }}</summary>
+              <p class="neben">
+                {{ t('auftrag.kennung') }} <code dir="ltr">{{ eintrag.id }}</code>
+              </p>
+              @if (eintrag.fehlerklassen) {
+                <p class="neben">
+                  {{ t('auftrag.fehlerklassen') }}
+                  <code dir="ltr">{{ eintrag.fehlerklassen }}</code>
+                </p>
+              }
+            </details>
+            @if (gefragt() === eintrag.id && eintrag.lage === 'GESCHEITERT') {
+              <div
+                #rueckfrage
+                class="frage"
+                tabindex="-1"
+                role="group"
+                [attr.aria-label]="t('auftrag.verwerfen')"
+              >
+                <p>
+                  <strong>{{ t('auftrag.verwerfenFrage') }}</strong>
+                </p>
+                <p>{{ t('auftrag.verwerfenFolge') }}</p>
+                <div class="knoepfe">
+                  <button type="button" app-knopf [disabled]="laeuft()" (click)="verwirf(eintrag)">
+                    {{ t('auftrag.verwerfen') }}
+                  </button>
+                  <button type="button" app-knopf (click)="brichAb()">
+                    {{ t('allgemein.abbrechen') }}
+                  </button>
+                </div>
+              </div>
+            } @else if (eintrag.lage === 'GESCHEITERT') {
+              @let was = { bezeichnung: eintrag.bezeichnung, zeitpunkt: zeitpunkt(eintrag.seit) };
+              <div class="knoepfe">
+                <button
+                  type="button"
+                  app-knopf
+                  [disabled]="laeuft()"
+                  [attr.aria-label]="t('auftrag.wiederholenWas', was)"
+                  (click)="wiederhole(eintrag)"
+                >
+                  {{ t('auftrag.wiederholen') }}
+                </button>
+                <button
+                  type="button"
+                  app-knopf
+                  [attr.aria-label]="t('auftrag.verwerfenWas', was)"
+                  (click)="frage(eintrag.id)"
+                >
+                  {{ t('auftrag.verwerfen') }}
+                </button>
+              </div>
+            }
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
+  @if (teile() > 1) {
+    <nav [attr.aria-label]="t('allgemein.teileDerListe')">
+      @if (teil() > 1) {
+        <button type="button" app-knopf (click)="blaettere(-1)">
+          {{ t('allgemein.neuere') }}
+        </button>
+      }
+      <span>{{ t('allgemein.teilVon', { teil: teil(), teile: teile() }) }}</span>
+      @if (teil() < teile()) {
+        <button type="button" app-knopf (click)="blaettere(1)">
+          {{ t('allgemein.aeltere') }}
+        </button>
+      }
+    </nav>
+  }
+</app-seite>

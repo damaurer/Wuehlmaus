@@ -33,16 +33,19 @@ class Warteschlange {
     private final JdbcClient jdbc;
     private final JsonMapper json;
     private final TransactionTemplate transaktion;
+    private final Fehlerursachen ursachen;
     private final long sperrdauerMillis;
 
     Warteschlange(
             JdbcClient jdbc,
             JsonMapper json,
             PlatformTransactionManager transaktionen,
+            Fehlerursachen ursachen,
             @Value("${wuehlmaus.auftraege.sperrdauer}") Duration sperrdauer) {
         this.jdbc = jdbc;
         this.json = json;
         this.transaktion = new TransactionTemplate(transaktionen);
+        this.ursachen = ursachen;
         this.sperrdauerMillis = sperrdauer.toMillis();
     }
 
@@ -95,7 +98,7 @@ class Warteschlange {
      */
     boolean schliesseAb(Uebernommen arbeit, Abschluss abschluss, boolean taeglich) {
         return transaktion.execute(status -> {
-            if (beende(arbeit, "fertig", null) == 0) {
+            if (beende(arbeit) == 0) {
                 return false;
             }
             if (taeglich) {
@@ -111,21 +114,24 @@ class Warteschlange {
 
     /** Nach dem letzten Versuch ist Schluss, sonst geht es nach einer wachsenden Pause weiter. */
     void vermerkeFehler(Uebernommen arbeit, Throwable fehler) {
-        String text = text(fehler);
-        if (letzterVersuch(arbeit)) {
-            beende(arbeit, "gescheitert", text);
-            return;
-        }
+        boolean gescheitert = letzterVersuch(arbeit);
         jdbc.sql("""
-                        update auftrag set zustand = 'bereit', sperre = null, gesperrt_bis = null, letzter_fehler = ?,
-                               fruehestens_am = now() + ? * interval '1 second'
-                         where id = ? and sperre = ?
+                        update auftrag set zustand = :zustand, sperre = null, gesperrt_bis = null,
+                               letzter_fehler = :fehler, ursache = :ursache, fehlerklassen = :klassen,
+                               beendet_am = case when :gescheitert then now() end,
+                               fruehestens_am = now() + :pause * interval '1 second'
+                         where id = :id and sperre = :sperre
                         """)
-                .params(
-                        text,
-                        pause(arbeit.auftrag().versuch()).toSeconds(),
-                        arbeit.auftrag().id(),
-                        arbeit.sperre())
+                .param("zustand", gescheitert ? "gescheitert" : "bereit")
+                .param("gescheitert", gescheitert)
+                .param("fehler", text(fehler))
+                .param("ursache", ursachen.zu(fehler).gespeichert())
+                .param("klassen", Fehlerursachen.klassen(fehler))
+                .param(
+                        "pause",
+                        gescheitert ? 0 : pause(arbeit.auftrag().versuch()).toSeconds())
+                .param("id", arbeit.auftrag().id())
+                .param("sperre", arbeit.sperre())
                 .update();
     }
 
@@ -147,9 +153,13 @@ class Warteschlange {
     int beendeAbgebrochene() {
         return jdbc.sql("""
                         update auftrag set zustand = 'gescheitert', sperre = null, gesperrt_bis = null, beendet_am = now(),
-                               letzter_fehler = 'Das Backend wurde jedes Mal mittendrin beendet.'
-                         where zustand = 'laeuft' and gesperrt_bis < now() and versuche >= ?
-                        """).param(VERSUCHE).update();
+                               letzter_fehler = 'Das Backend wurde jedes Mal mittendrin beendet.', ursache = :ursache,
+                               fehlerklassen = null
+                         where zustand = 'laeuft' and gesperrt_bis < now() and versuche >= :versuche
+                        """)
+                .param("ursache", Fehlerursache.ABGEBROCHEN.gespeichert())
+                .param("versuche", VERSUCHE)
+                .update();
     }
 
     int loescheFertige(Duration aelterAls) {
@@ -168,17 +178,11 @@ class Warteschlange {
         return Duration.ofMinutes(1L << 2 * (versuch - 1));
     }
 
-    private int beende(Uebernommen arbeit, String zustand, String fehler) {
+    private int beende(Uebernommen arbeit) {
         return jdbc.sql("""
-                        update auftrag set zustand = :zustand, sperre = null, gesperrt_bis = null, beendet_am = now(),
-                               letzter_fehler = coalesce(:fehler::text, letzter_fehler)
-                         where id = :id and sperre = :sperre
-                        """)
-                .param("zustand", zustand)
-                .param("fehler", fehler)
-                .param("id", arbeit.auftrag().id())
-                .param("sperre", arbeit.sperre())
-                .update();
+                        update auftrag set zustand = 'fertig', sperre = null, gesperrt_bis = null, beendet_am = now()
+                         where id = ? and sperre = ?
+                        """).params(arbeit.auftrag().id(), arbeit.sperre()).update();
     }
 
     private static String text(Throwable fehler) {

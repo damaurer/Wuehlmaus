@@ -1,5 +1,6 @@
 package io.github.damaurer.wuehlmaus.auftraege;
 
+import io.github.damaurer.wuehlmaus.api.Text;
 import java.time.Duration;
 import java.time.LocalTime;
 import java.util.Optional;
@@ -26,6 +27,9 @@ public interface Auftragsart {
 
     /** Steht in der Datenbank und darf sich deshalb nicht mehr ändern. */
     String name();
+
+    /** Was die Arbeit tut, in Worten für die Oberfläche und ohne Inhalte. */
+    Text bezeichnung();
 
     /**
      * Läuft mit {@code Zugriff.alsDienst} und ohne Transaktion. Eine Ausnahme heißt: später noch

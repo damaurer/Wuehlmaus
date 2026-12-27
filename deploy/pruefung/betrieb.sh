@@ -300,8 +300,12 @@ echo 'Ohne Dateiablage läuft die Anwendung mit einem Hinweis weiter.'
 sql "UPDATE dokument SET beschraenkt_selbst = true
        WHERE id = (SELECT dokument_id FROM datei WHERE pfad = 'Verträge/Müller.txt')"
 verborgen=$(sql "SELECT nummer FROM dokument WHERE beschraenkt_selbst")
+# Echte brauchen bis zum endgültigen Scheitern anderthalb Stunden. Das Dokument gibt es nicht, der Auftrag gelingt deshalb.
+sql "INSERT INTO auftrag (art, angaben, vorrang, braucht_llm, zustand, versuche, fruehestens_am, beendet_am, letzter_fehler, ursache)
+       SELECT 'abschnitte_bilden', jsonb_build_object('dokument', gen_random_uuid()), 100, false, 'gescheitert', 5, now(), now(),
+              'java.io.IOException: Verträge/Geheim.pdf', 'kein_platz' FROM generate_series(1, 4)"
 (cd ../frontend && WUEHLMAUS_ADRESSE=$adresse WUEHLMAUS_VERBORGEN=$verborgen npm run test:browser) ||
-  fehler 'Im Browser verhalten sich Assistent, Dokumente, der Papierkorb, der Eingang, die Neuigkeiten, die Verantwortlichen, das Abheften, die Etiketten, das Hochladen, der Stand des Einlesens, die Quellen, die Sprachen oder der Zugriff nicht wie erwartet.'
+  fehler 'Im Browser verhalten sich Assistent, Dokumente, der Papierkorb, der Eingang, die Neuigkeiten, die Verantwortlichen, das Abheften, die Etiketten, das Hochladen, der Stand des Einlesens, die gescheiterten Aufgaben, die Quellen, die Sprachen oder der Zugriff nicht wie erwartet.'
 echo 'Im Browser antwortet der Assistent Wort für Wort und nennt gespeicherte Nummern auch ohne LLM. Dokumente lassen sich suchen, öffnen, herunterladen und zurücklegen und unlesbare ergänzen, Vorschläge für ihren Ordner bestätigen und ändern, auch in Handybreite. Gelöschtes lässt sich zurückholen oder endgültig entfernen. Papier gilt erst als abgeheftet, wenn jemand es bestätigt. Etiketten für Ordner lassen sich drucken und scannen und verraten ohne Anmeldung nichts. Überwachte Ordner lassen sich hinzufügen und abschalten. Hochgeladene Dateien kommen an, auch nach einem Abriss der Verbindung. Wer sich um ein neues Dokument kümmert, erfährt das beim Öffnen der App genau einmal, und für Ordner lässt sich festlegen, wer das ist. Zwei Personen nutzen zugleich zwei Sprachen. Ein beschränktes Dokument gibt es für andere nicht.'
 [ "$(bestand_stand)" = "$bestand_vorher" ] || fehler 'Das Einlesen hat den Bestand verändert.'
 echo 'Vorhandene Dokumente werden samt Text und Vorschaubild eingelesen, auch Scans und Fotos, ihr Ordner bleibt unverändert.'

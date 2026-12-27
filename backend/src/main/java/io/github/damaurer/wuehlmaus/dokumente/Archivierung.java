@@ -3,6 +3,7 @@ package io.github.damaurer.wuehlmaus.dokumente;
 import io.github.damaurer.wuehlmaus.ablage.Ablagepfad;
 import io.github.damaurer.wuehlmaus.ablage.Dateiablage;
 import io.github.damaurer.wuehlmaus.ablage.Pruefsumme;
+import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.auftraege.Auftraege;
 import io.github.damaurer.wuehlmaus.auftraege.Auftrag;
 import io.github.damaurer.wuehlmaus.auftraege.Auftragsart;
@@ -133,6 +134,11 @@ public class Archivierung implements Auftragsart {
     @Override
     public String name() {
         return NAME;
+    }
+
+    @Override
+    public Text bezeichnung() {
+        return Text.von("auftrag.art.dokumentAblegen");
     }
 
     /** Die Datei wird dabei zweimal ganz gelesen. */

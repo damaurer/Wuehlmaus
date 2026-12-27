@@ -1,5 +1,6 @@
 package io.github.damaurer.wuehlmaus.suche;
 
+import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.auftraege.Auftraege;
 import io.github.damaurer.wuehlmaus.auftraege.Auftrag;
 import io.github.damaurer.wuehlmaus.auftraege.Auftragsart;
@@ -45,6 +46,11 @@ class Abschnittsbildung implements Auftragsart {
     @Override
     public String name() {
         return NAME;
+    }
+
+    @Override
+    public Text bezeichnung() {
+        return Text.von("auftrag.art.abschnitteBilden");
     }
 
     /** Speichert Schritt für Schritt. Nach einem Abbruch geht es bei den Seiten weiter, die noch fehlen. */

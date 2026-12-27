@@ -1173,6 +1173,43 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
         await page.unrouteAll();
       }
 
+      const aufgabe = {
+        bezeichnung: { schluessel: 'auftrag.art.hochladungenAufraeumen', werte: {} },
+        ursache: { schluessel: 'auftrag.ursache.keinRecht', werte: {} },
+        fehlerklassen: 'UncheckedIOException, AccessDeniedException',
+        seit,
+        versuche: 5,
+      };
+      await page.route('**/api/auftraege/gescheitert?*', (route) =>
+        route.fulfill({
+          json: {
+            gesamt: 60,
+            arten: [{ art: 'x', bezeichnung: aufgabe.bezeichnung, anzahl: 1200 }],
+            eintraege: [
+              { ...aufgabe, id: '01a2b636-1615-70b6-a4a5-99e571d25630', lage: 'GESCHEITERT' },
+              { ...aufgabe, id: '01a2b636-1615-70b6-a4a5-99e571d25631', lage: 'GESCHEITERT' },
+              {
+                ...aufgabe,
+                id: '01a2b636-1615-70b6-a4a5-99e571d25632',
+                lage: 'PAUSE',
+                naechster: '2026-12-26T10:16:00Z',
+              },
+              ...['WARTET', 'WARTET_AUF_LLM', 'LAEUFT'].map((lage) => ({
+                ...aufgabe,
+                id: lage,
+                lage,
+              })),
+            ],
+          },
+        }),
+      );
+      await page.goto('/einstellungen/aufgaben');
+      await page.locator('main summary').first().click();
+      await page.locator('main li .knoepfe button').nth(1).click();
+      await expect(page.locator('main .frage')).toBeVisible();
+      await istBenutzbar(page, code, richtung);
+      await page.unrouteAll();
+
       await page.route('**/api/llm/wecken', (route) =>
         route.fulfill({
           json: {
