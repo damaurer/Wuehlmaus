@@ -324,6 +324,7 @@ enthaelt -E '"treffer":|"websuche.stoerung.suchmaschinen"' <<<"$probesuche" ||
 [ "$(sende DELETE /api/websuche '')" = 204 ] || fehler 'Die Websuche lässt sich nicht ausschalten.'
 [ "$(ueber_ausgang websuche 8080)" = 2 ] || fehler 'Ausgeschaltet bleibt die Websuche erreichbar.'
 echo 'Die eigene Websuche läuft in einem Container ohne Zugang zu Dokumenten und ist nur erreichbar, solange sie eingestellt ist.'
+echo "Suche nach „Wikipedia“ über SearXNG: $probesuche"
 
 warte_auf_hinweise '"hinweise":\[\]' 'Nach dem Entfernen des LLM bleibt der Hinweis stehen.'
 compose exec -T backend bash -c 'echo "Stadtwerke Musterstadt. Rechnung über Strom vom 14.03.2025, zu zahlen sind 84,20 EUR." >ablage/Eingang/Strom.txt'
@@ -440,7 +441,7 @@ warte_auf_ruhe() {
 }
 # Das Ersatzmodell ordnet noch ein, was die Browsertests hochgeladen haben. Was sich nach der Sicherung ändert, fehlt darin.
 warte_auf_hintergrund() {
-  for _ in {1..480}; do
+  for _ in {1..900}; do # auf langsamen Rechnern über 8 Minuten
     offen=$(sql "SELECT count(*) FROM auftrag WHERE zustand IN ('bereit', 'laeuft') AND fruehestens_am <= now()
              AND (NOT braucht_llm OR art = 'dokument_einordnen')")
     if [ "$offen" = 0 ]; then return; fi

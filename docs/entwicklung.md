@@ -1930,7 +1930,7 @@ Dazu gehört:
 - **Testbestand:** `SuchtextpruefungTest` prüft alle Namen, Anschriften und Nummern des [Testsatzes](#testdokumente). Eine neue Regel bekommt dort ein Beispiel, auch eines, das nicht auffallen soll.
 - **Tempo:** Mit 20.000 Dokumenten dauert die Prüfung auf dem Entwicklungsrechner je nach Text 0,01 bis 0,7 Sekunden.
 - **Verlässlichkeit:** Suchmaschinen lehnen SearXNG manchmal ab. Unter „Einstellungen“ steht deshalb, wie viele Suchen der letzten 30 Tage Treffer brachten, ohne Suchtext und ohne Person (`websuche_ergebnis`). Über mehrere Wochen im echten Betrieb ist das noch nicht geprüft. Taugt es nicht, bleibt Brave Search.
-- **SearXNG** (`deploy/websuche/`) steht auf einer festen Version, Dependabot schlägt neue vor. Ein eigener Schlüssel entsteht bei jedem Start.
+- **SearXNG** (`deploy/websuche/`) steht auf einer festen Version, Dependabot schlägt neue vor. Ein eigener Schlüssel entsteht bei jedem Start. Wikipedia, Wikidata und OpenStreetMap fragt es nicht direkt: Sie verlangen eine Kontaktadresse, und die ginge mit jeder Suche hinaus.
 - **Neuer Suchdienst:** ein Wert in `Websucheinstellung.Anbieter`, sein Aufruf in `Suchdienst` und ein Ziel in `Websuchspeicher`.
 
 | Adresse unter `/api`               | Zweck                                                                   |
