@@ -77,6 +77,13 @@ export class Texte {
   readonly kalendertag = (datum: string) =>
     this.datum({ ...TAG, timeZone: 'UTC' }).format(new Date(datum));
 
+  /** Ein Monat wie „2026-12“. */
+  readonly monat = (monat: string) =>
+    this.datum({ month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${monat}-01`));
+
+  readonly wochentag = (datum: string, laenge: 'short' | 'long') =>
+    this.datum({ weekday: laenge, timeZone: 'UTC' }).format(new Date(datum));
+
   /** Ein Tag, der jedes Jahr wiederkommt. */
   readonly jahrestag = (monat: number, tag: number) =>
     this.datum({ day: 'numeric', month: 'long', timeZone: 'UTC' }).format(

@@ -224,6 +224,9 @@ class RechteTest {
     private static final int JAHR = 1923;
 
     /** An diesem Tag wäre das nächste Dokument zu erwarten gewesen. Ohne den 29. bis 31., sonst wäre es nicht genau ein Monat. */
+    private static final String DEMNAECHST =
+            "von=" + LocalDate.now().minusDays(1) + "&bis=" + LocalDate.now().plusDays(14);
+
     private static final LocalDate ERWARTET = LocalDate.now().minusMonths(1).withDayOfMonth(5);
 
     /** Das geheime Dokument samt Besitzerin. Vor dem Anlegen stehen hier Werte, die es nicht gibt. */
@@ -394,6 +397,11 @@ class RechteTest {
                                     .contentType(MediaType.APPLICATION_JSON)
                                     .content("{\"aktiv\": false}")
                                     .with(csrf()))),
+                    Map.entry(
+                            "GET /api/kalender",
+                            List.of(
+                                    geheim -> get("/api/kalender?alle=true&" + DEMNAECHST),
+                                    geheim -> get("/api/kalender?verantwortlich=true&" + DEMNAECHST))),
                     Map.entry(
                             "GET /api/fristen",
                             List.of(

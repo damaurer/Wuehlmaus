@@ -58,6 +58,23 @@ class FristenZeigen implements Lesen {
                     Sprungziel.UEBERBLICK),
             new Wunsch(
                     Auftrag.muster(
+                            ZEIGE + "(?:(?:den|meinen|unseren) )?kalender(?: an)?",
+                            Auftrag.BITTE + "(?:(?:den|meinen|unseren) )?kalender (?:öffnen|zeigen|anzeigen)",
+                            "was steht" + BALD + " (?:im|in meinem|in unserem) kalender",
+                            "wo (?:ist|finde ich) (?:der|den|mein|meinen) kalender"),
+                    null,
+                    Text.von("chat.fristen.nichts"),
+                    Sprungziel.KALENDER),
+            new Wunsch(
+                    Auftrag.muster(
+                            "welche termine (?:stehen|habe ich|haben wir|gibt es|sind)" + BALD + "(?: an)?",
+                            "(?:gibt es|habe ich|haben wir)" + BALD + " termine" + BALD,
+                            ZEIGE + "(?:(?:die|meine|alle) )?(?:nächsten )?termine(?: an)?"),
+                    Fristart.TERMIN,
+                    Text.von("chat.fristen.keinTermin"),
+                    Sprungziel.KALENDER),
+            new Wunsch(
+                    Auftrag.muster(
                             "welche rechnungen (?:sind|werden)" + BALD + " (?:offen|fällig|zu bezahlen|zu zahlen)",
                             "welche rechnungen (?:muss|müssen) (?:ich|wir)" + BALD
                                     + " (?:bezahlen|zahlen|begleichen|überweisen)",
@@ -94,6 +111,8 @@ class FristenZeigen implements Lesen {
                 "Habe ich noch offene Fristen?",
                 "Öffne den Überblick",
                 "Zeig mir die nächsten Fristen",
+                "Zeig mir den Kalender",
+                "Welche Termine stehen an?",
                 "Welche Rechnungen sind noch offen?",
                 "Welche Rechnungen muss ich noch bezahlen?",
                 "Zeig mir die offenen Rechnungen",
@@ -119,7 +138,9 @@ class FristenZeigen implements Lesen {
         Text text = Text.von(
                 "chat.fristen.liste",
                 "art",
-                wunsch.art() == null ? Fristart.SONSTIGE.name() : wunsch.art().name(),
+                wunsch.art() != null
+                        ? wunsch.art().name()
+                        : wunsch.ziel() == Sprungziel.KALENDER ? "KALENDER" : Fristart.SONSTIGE.name(),
                 "anzahl",
                 liste.anzahl(),
                 "gezeigt",
@@ -161,6 +182,8 @@ class FristenZeigen implements Lesen {
                 frist.was(),
                 "wert",
                 frist.angabe().wert(),
+                "uhrzeit",
+                frist.uhrzeit() == null ? "keine" : frist.uhrzeit(),
                 "vorbei",
                 Boolean.toString(frist.tage() < 0));
     }

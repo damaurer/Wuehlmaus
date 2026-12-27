@@ -133,6 +133,7 @@ describe('Überblick', () => {
         'BezahlenIn den KalenderGoogle Kalender Bezahlt',
     ]);
     expect(links()).toEqual([
+      '/ueberblick/kalender',
       '/dokumente/8?seite=2&stelle=10-20',
       '/dokumente/7?seite=2&stelle=10-20',
       '/ueberblick/rechnungen/7',
@@ -222,6 +223,7 @@ describe('Überblick', () => {
       ],
     });
     expect(links()).toEqual([
+      '/ueberblick/kalender?wer=verantwortlich',
       '/ueberblick/vertraege?wer=verantwortlich',
       '/eingang/abheften',
       '/ueberblick/notfallmappe',
@@ -235,7 +237,12 @@ describe('Überblick', () => {
     await beantworte('/api/ueberblick', leer);
     expect(text('[role=status]')).toEqual(['Hier steht gerade nichts an.', '']);
     // Notfallmappe und Umzug stehen immer da. Den Weg zu den Ablageorten braucht es nur am Handy.
-    expect(links()).toEqual(['/ueberblick/notfallmappe', '/ueberblick/umzug', '/ablageorte']);
+    expect(links()).toEqual([
+      '/ueberblick/kalender',
+      '/ueberblick/notfallmappe',
+      '/ueberblick/umzug',
+      '/ablageorte',
+    ]);
 
     [...seite().querySelectorAll('button')]
       .find((k) => k.textContent?.includes('aus allen Dokumenten'))!

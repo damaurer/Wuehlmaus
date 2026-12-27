@@ -7,11 +7,14 @@ import { Knopf } from '../bausteine/knopf';
 import { Symbolbild } from '../bausteine/symbol';
 import { Texte } from '../sprache/texte';
 
+/** So oft fragt die App nach, während sie offen ist. */
+const MINUTEN = 15;
+
 type Neuigkeit = components['schemas']['Neuigkeit'];
 
 /**
- * Was seit dem letzten Besuch dazukam, je Bereich eine Zeile. Gefragt wird beim Öffnen der App und bei jeder
- * Rückkehr zu ihr, nicht zwischendurch. Eine Zeile bleibt, bis die Person sie antippt oder schließt.
+ * Was seit dem letzten Besuch dazukam, je Bereich eine Zeile. Gefragt wird beim Öffnen der App, bei jeder
+ * Rückkehr zu ihr und ab und zu, solange sie offen ist. Eine Zeile bleibt, bis die Person sie antippt oder schließt.
  */
 @Component({
   selector: 'app-neuigkeiten',
@@ -65,7 +68,12 @@ export class Neuigkeiten {
       }
     };
     dokument.addEventListener('visibilitychange', frageNach);
-    inject(DestroyRef).onDestroy(() => dokument.removeEventListener('visibilitychange', frageNach));
+    // Bleibt die App über Nacht offen, erscheint morgens trotzdem, was heute ansteht.
+    const wecker = setInterval(frageNach, MINUTEN * 60_000);
+    inject(DestroyRef).onDestroy(() => {
+      clearInterval(wecker);
+      dokument.removeEventListener('visibilitychange', frageNach);
+    });
   }
 
   protected erledige(neuigkeit: Neuigkeit) {

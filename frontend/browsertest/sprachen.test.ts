@@ -428,6 +428,15 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
       await page.route('**/api/kontobewegungen/vorschlaege?*', (route) =>
         route.fulfill({ json: [{ rechnung: { nummer: 1, titel: 'Reifenwechsel' }, buchung }] }),
       );
+      const termin = { ...frist('TERMIN', 4), uhrzeit: '19:30' };
+      await page.route('**/api/kalender?*', (route) =>
+        route.fulfill({
+          json: [...fristen.fristen, termin].map((eine) => ({ ...eine, tag: '2026-03-10' })),
+        }),
+      );
+      await page.goto('/ueberblick/kalender?wer=alle&monat=2026-03&tag=2026-03-10');
+      await expect(page.locator('app-fristenliste > ul > li')).toHaveCount(4);
+      await istBenutzbar(page, code, richtung);
       for (const adresse of ['', '/fristen', '/rechnungen']) {
         await page.goto(`/ueberblick${adresse}?wer=alle`);
         await expect(page.locator('app-fristenliste > ul > li')).toHaveCount(3);

@@ -9,6 +9,9 @@ import { type Angabe, Texte, angabe } from '../sprache/texte';
 import { Einspruch } from './einspruch';
 import { googleKalender } from './google-kalender';
 
+/** So lange stehen auch offene Rechnungen in ihrer Liste. */
+const VERPASST_TAGE = 90;
+
 export type Frist = components['schemas']['Frist'];
 
 /**
@@ -43,6 +46,11 @@ export class Fristenliste {
   protected wem({ dokument }: Frist) {
     const wer = besitzerVon(dokument, this.texte);
     return dokument.absender ? `${dokument.absender} · ${wer}` : wer;
+  }
+
+  /** Was schon lange her ist, fällt nicht mehr auf, und nach einem Termin gibt es nichts nachzuholen. */
+  protected verpasst({ tage, art, erledigt }: Frist) {
+    return tage < 0 && tage >= -VERPASST_TAGE && art !== 'TERMIN' && !erledigt;
   }
 
   protected was({ angabe, rechenweg, ausVertrag }: Frist) {

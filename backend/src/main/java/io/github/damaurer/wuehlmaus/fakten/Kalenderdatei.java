@@ -6,8 +6,10 @@ import io.github.damaurer.wuehlmaus.fakten.Fristen.Fristfund;
 import io.github.damaurer.wuehlmaus.fakten.Fristen.Merkmal;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.Objects;
@@ -67,8 +69,8 @@ class Kalenderdatei {
                         // Nach einer Berichtigung soll der Kalender den Eintrag ändern statt behalten.
                         "SEQUENCE:" + jetzt.getEpochSecond() / 60,
                         "DTSTAMP:" + ZEITPUNKT.format(jetzt),
-                        "DTSTART;VALUE=DATE:" + TAG.format(tag),
-                        "DTEND;VALUE=DATE:" + TAG.format(tag.plusDays(1)),
+                        beginn(frist, tag),
+                        ende(frist, tag),
                         "SUMMARY:" + text(titel(frist)),
                         "DESCRIPTION:" + text(beschreibung),
                         "URL:" + link,
@@ -82,6 +84,30 @@ class Kalenderdatei {
                         "END:VCALENDAR")
                 .map(Kalenderdatei::umbrochen)
                 .collect(Collectors.joining("\r\n", "", "\r\n"));
+    }
+
+    private String beginn(Frist frist, LocalDate tag) {
+        return hatUhrzeit(frist)
+                ? "DTSTART:" + ZEITPUNKT.format(zeitpunkt(frist, tag))
+                : "DTSTART;VALUE=DATE:" + TAG.format(tag);
+    }
+
+    /** Wie lange ein Termin dauert, steht selten dabei. */
+    private String ende(Frist frist, LocalDate tag) {
+        return hatUhrzeit(frist)
+                ? "DTEND:" + ZEITPUNKT.format(zeitpunkt(frist, tag).plus(Duration.ofHours(1)))
+                : "DTEND;VALUE=DATE:" + TAG.format(tag.plusDays(1));
+    }
+
+    private Instant zeitpunkt(Frist frist, LocalDate tag) {
+        return tag.atTime(LocalTime.parse(Objects.requireNonNull(frist.uhrzeit())))
+                .atZone(uhr.getZone())
+                .toInstant();
+    }
+
+    /** Eine Frist gilt für den ganzen Tag, auch wenn eine Uhrzeit dabeisteht. */
+    private static boolean hatUhrzeit(Frist frist) {
+        return frist.art() == Fristart.TERMIN && frist.uhrzeit() != null;
     }
 
     private static LocalDate kalendertag(Frist frist) {
@@ -111,8 +137,17 @@ class Kalenderdatei {
         if (frist.rechenweg() != null) {
             return "PT" + UHRZEIT + "H";
         }
+        if (hatUhrzeit(frist)) {
+            return frist.tage() > 1 ? "-PT24H" : "-PT2H";
+        }
         int tage = Math.clamp(
-                frist.tage() - 1L, 0, frist.art() == Fristart.KUENDIGUNG ? TAGE_VOR_KUENDIGUNG : TAGE_VORHER);
+                frist.tage() - 1L,
+                0,
+                switch (frist.art()) {
+                    case KUENDIGUNG -> TAGE_VOR_KUENDIGUNG;
+                    case TERMIN -> 1;
+                    default -> TAGE_VORHER;
+                });
         return tage == 0 ? "PT" + UHRZEIT + "H" : "-PT" + (tage * 24 - UHRZEIT) + "H";
     }
 

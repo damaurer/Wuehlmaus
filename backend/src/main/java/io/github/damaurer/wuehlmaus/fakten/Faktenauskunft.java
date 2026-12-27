@@ -16,6 +16,7 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -219,6 +220,56 @@ public class Faktenauskunft {
         return zuDokumenten(zeilen, dokumente.finde(ich, ids, vorfilter)).stream()
                 .map(Sichtbar::fund)
                 .toList();
+    }
+
+    /** Jedes genaue Datum in dieser Zeit, das keine Frist ist. Was davon ein Termin ist, sagen die {@link Terminregeln}. */
+    List<Fund> daten(UUID ich, Vorfilter vorfilter, LocalDate von, LocalDate bis) {
+        List<Zeile> zeilen = jdbc.sql(ABFRAGE + """
+                         where g.art = 'datum' and length(g.vergleichswert) = 10
+                           and g.vergleichswert collate "C" between :von and :bis
+                         order by g.vergleichswert collate "C", d.nummer, g.seite, g.anfang, g.id
+                        """)
+                .param("von", von.toString())
+                .param("bis", bis.toString())
+                .query(Faktenauskunft::lies)
+                .list();
+        List<UUID> ids = zeilen.stream()
+                .map(zeile -> zeile.kennung().dokument())
+                .distinct()
+                .toList();
+        return zuDokumenten(zeilen, dokumente.finde(ich, ids, vorfilter)).stream()
+                .map(Sichtbar::fund)
+                .toList();
+    }
+
+    /** Jedes genaue Datum in diesem Dokument, das keine Frist ist. */
+    List<Fund> daten(UUID ich, UUID dokument) {
+        List<Zeile> zeilen = jdbc.sql(ABFRAGE + """
+                         where g.dokument_id = :dokument and g.art = 'datum' and length(g.vergleichswert) = 10
+                         order by g.seite, g.anfang, g.id
+                        """)
+                .param("dokument", dokument)
+                .query(Faktenauskunft::lies)
+                .list();
+        return sichtbare(ich, zeilen).stream().map(Sichtbar::fund).toList();
+    }
+
+    /** Der Text gleich hinter diesen Angaben, je Id. */
+    Map<UUID, String> danach(Collection<Fund> funde, int zeichen) {
+        Map<UUID, String> ergebnis = new HashMap<>();
+        if (!funde.isEmpty()) {
+            jdbc.sql("""
+                            select f.id, substr(s.text, f.ende + 1, :zeichen) as danach
+                              from fakt f join seite s on s.dokument_id = f.dokument_id and s.nr = f.seite
+                             where f.id = any (:ids)
+                            """)
+                    .param("zeichen", zeichen)
+                    .param("ids", funde.stream().map(fund -> fund.angabe().id()).toArray(UUID[]::new))
+                    .query(satz -> {
+                        ergebnis.put(satz.getObject("id", UUID.class), satz.getString("danach"));
+                    });
+        }
+        return ergebnis;
     }
 
     /** Bescheiddaten aus Dokumenten, in denen mindestens eines in dieser Zeit liegt. */

@@ -119,6 +119,11 @@ export const BEREICHE: readonly Bereich[] = [
         loadComponent: () => import('../ueberblick/fristen').then((m) => m.Fristen),
       },
       {
+        path: 'kalender',
+        title: 'kalender.titel' satisfies Schluessel,
+        loadComponent: () => import('../ueberblick/kalender').then((m) => m.Kalender),
+      },
+      {
         path: 'formulare',
         title: 'formulare.titel' satisfies Schluessel,
         loadComponent: () => import('../ueberblick/formulare').then((m) => m.Formulare),

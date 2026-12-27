@@ -1267,13 +1267,14 @@ Legt jemand ein Dokument in einen anderen Ordner, entsteht daraus eine Regel, zu
 
 ## Neuigkeiten
 
-Wer die App öffnet oder zu ihr zurückkehrt, sieht oben je Bereich höchstens eine Zeile, zum Beispiel „5 neue Dokumente seit deinem letzten Besuch, 1 davon unsicher.“ Antippen führt zur Liste. Mitteilungen über das Internet gibt es nicht.
+Wer die App öffnet oder zu ihr zurückkehrt, sieht oben je Bereich höchstens eine Zeile, zum Beispiel „5 neue Dokumente seit deinem letzten Besuch, 1 davon unsicher.“ Antippen führt zur Liste. Solange die App offen ist, fragt sie alle 15 Minuten nach. Mitteilungen über das Internet gibt es nicht.
 
 | Quelle                   | Zählt                                                                                              | Führt zu                                      |
 | ------------------------ | -------------------------------------------------------------------------------------------------- | --------------------------------------------- |
 | `NeueDokumente`          | Dokumente, die dazukamen und um die sich die Person [kümmert](#verantwortliche)                    | `/dokumente?neuSeit=…`                        |
 | `EndendeVorschlaege`     | offene [Vorschläge](#vorschläge), die in höchstens zwei Tagen als angenommen gelten                | `/eingang`                                    |
-| `EndendeFristen`         | [Fristen](#überblick), die in höchstens sieben Tagen enden, jede einmal                            | `/ueberblick?wer=verantwortlich`              |
+| `FaelligeFristen`        | [Fristen](#überblick) und Termine von heute und morgen, dazu gerade verpasste Fristen              | `/ueberblick/fristen?wer=verantwortlich`      |
+| `EndendeFristen`         | [Fristen](#überblick) und Termine in zwei bis sieben Tagen, jeder einmal                           | `/ueberblick?wer=verantwortlich`              |
 | `FehlendeDokumente`      | [regelmäßige Dokumente](#regelmäßige-dokumente), die ausgeblieben sind, jedes einmal               | `/ueberblick/regelmaessig?wer=verantwortlich` |
 | `NeueKontoexporte`       | [Kontoexporte](#kontobewegungen), bei denen noch niemand die Spalten zugeordnet hat                | `/ueberblick/konten?wer=verantwortlich`       |
 | `NeueFristen`            | neue [Fristen](#überblick), die später als in sieben Tagen enden                                   | `/ueberblick/fristen?neuSeit=…`               |
@@ -1340,17 +1341,28 @@ Der Bereich zeigt, was als Nächstes ansteht: die nächsten fünf Fristen und da
 - **Google Kalender:** Dessen App für Android öffnet Kalenderdateien nach mehreren Berichten nicht. Der zweite Knopf ist deshalb ein Link auf `calendar.google.com`, den die App von Google übernimmt. Er enthält Bezeichnung, Titel und Tag, beim Einspruch auch das Ende der Frist, sonst nichts, und geht erst beim Antippen vom Gerät der Person aus hinaus. Eine Erinnerung lässt sich darin nicht vorgeben. Beides steht über der Liste.
 - **Betrag:** Er steht nur dabei, wenn das Dokument genau einen Tag zum Zahlen und genau einen passenden Betrag nennt. Bei Raten oder Skonto fehlt er. Gutschriften und Rechnungen über null Euro erscheinen nicht.
 - **Vorfilter:** Am Anfang stehen die eigenen und gemeinsamen Dokumente. „Für mich“ zeigt, worum sich die Person [kümmert](#verantwortliche), „Alle“ alles, was sie sehen darf. Gezählt wird immer im Namen der Person, verborgene Dokumente verändern keine Zahl.
-- **Hinweis an Verantwortliche:** `EndendeFristen` meldet sich in den [Neuigkeiten](#neuigkeiten), sobald eine Frist in höchstens sieben Tagen endet. Was später endet, schlägt `NeueFristen` gleich für den Kalender vor, sobald es gelesen ist.
+- **Hinweis an Verantwortliche:** `EndendeFristen` meldet sich in den [Neuigkeiten](#neuigkeiten), sobald eine Frist in höchstens sieben Tagen endet. Am Vortag und am Tag selbst meldet sich `FaelligeFristen` jeden Tag wieder, bis sie erledigt ist, und danach noch einmal. Was schon beim Einlesen vorbei war, zählt dabei nicht. Was später endet, schlägt `NeueFristen` gleich für den Kalender vor, sobald es gelesen ist.
 - **Neuer Bereich:** ein Wert in `Ueberblick.Bereichsart` mit seiner Anzahl und ein Eintrag in `app/ueberblick/ueberblick.ts`. Die Anzahl muss mit demselben Vorfilter genau das zählen, was der Bereich zeigt.
 
 | Adresse unter `/api`                                | Zweck                                                                                                                                       |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /kalender`                                     | Alles zwischen `von` und `bis`, höchstens 62 Tage, auch Vergangenes und Erledigtes                                                          |
 | `GET /ueberblick`                                   | Die nächsten Fristen und die Bereiche mit Inhalt                                                                                            |
 | `GET /fristen`                                      | Höchstens 200 offene Fristen, mit `art` nur die einer Art, mit `erledigt` die erledigten, mit `neuSeit` nur, was `NeueFristen` gemeldet hat |
 | `PUT /dokumente/{nummer}/fristen/{angabe}/erledigt` | Als erledigt kennzeichnen oder wieder öffnen                                                                                                |
 | `GET /dokumente/{nummer}/fristen/{angabe}/kalender` | Die Kalenderdatei                                                                                                                           |
 | `PUT /dokumente/{nummer}/bereitstellung`            | Der Tag, an dem ein Bescheid zum Abruf bereitstand, leer nimmt ihn zurück                                                                   |
 | `GET /bundesland`, `PUT /bundesland`                | Das Bundesland für die Feiertage                                                                                                            |
+
+### Kalender
+
+Der Kalender unter `/ueberblick/kalender` zeigt einen Monat mit allem, was in den Dokumenten einen Tag hat, und darunter dieselben Einträge als Liste. Eigene Termine ohne Dokument gibt es nicht.
+
+- **Termine** sind eine eigene `Fristart`. Sie stehen in den Dokumenten als Fakt `datum`, und die meisten Daten sind keiner. `Terminregeln` entscheidet mit festen Mustern: Das Datum heißt wie ein Termin („Ablesung“, „Elternabend“), oder gleich dahinter steht eine Uhrzeit. Was nach Geld oder Vertrag klingt, zählt nie, ebenso ein Tag, der nicht nach dem Datum des Dokuments liegt.
+- **Uhrzeit:** Sie kommt aus dem Text gleich hinter dem Datum. Bei „zwischen 8 und 11 Uhr“ zählt der Anfang. Im Handykalender dauert ein Termin mit Uhrzeit eine Stunde und erinnert einen Tag vorher.
+- **Vorbei:** Ein vergangener Termin fehlt in den Listen, denn es ist nichts nachzuholen. Im Kalender bleiben Vergangenes und Erledigtes stehen.
+- **Garantien** holt die Oberfläche aus `GET /kaeufe` ([Käufe und Garantien](#käufe-und-garantien)) nach. Bei vielen Belegen dauert das länger, der Kalender wartet nicht darauf.
+- **Bedienung:** Mit der Tabulatortaste ist ein Tag erreichbar, zu den anderen führen die Pfeiltasten. Monat und Tag stehen in der Adresse.
 
 ### Einspruchsfrist
 
