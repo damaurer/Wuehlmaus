@@ -9,7 +9,7 @@ export WUEHLMAUS_PORT=${PRUEF_PORT:-18080}
 WUEHLMAUS_SCHLUESSEL=$(mktemp -d)
 export WUEHLMAUS_SCHLUESSEL
 export WUEHLMAUS_ABLAGE=ablage # das Volume, auch wenn die .env einen echten Ordner nennt
-export WUEHLMAUS_NETZE=docker WUEHLMAUS_NAMEN= # Hier geht alles über localhost. Wer sonst hineinkommt, prüft zugriff.sh.
+export WUEHLMAUS_NETZE=docker WUEHLMAUS_NAMEN= WUEHLMAUS_PROXY= # Hier geht alles über localhost. Wer sonst hineinkommt, prüft zugriff.sh.
 export WUEHLMAUS_SICHERUNG= # noch keine, auch wenn die .env eine nennt
 export WUEHLMAUS_ARCHIV= # zuerst in der Dateiablage
 export WUEHLMAUS_ABHOLER=1

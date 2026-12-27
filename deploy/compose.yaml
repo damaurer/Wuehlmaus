@@ -347,6 +347,7 @@ services:
     environment:
       WUEHLMAUS_NETZE: ${WUEHLMAUS_NETZE:-}
       WUEHLMAUS_NAMEN: ${WUEHLMAUS_NAMEN:-}
+      WUEHLMAUS_PROXY: ${WUEHLMAUS_PROXY:-}
     volumes:
       - zugriff:/opt/wuehlmaus/zugriff
     tmpfs:
