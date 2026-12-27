@@ -23,6 +23,8 @@ class PersonenController {
 
     record NeuesKonto(String name, String anmeldename, String passwort, Person.Rolle rolle) {}
 
+    record NeueRolle(Person.Rolle rolle) {}
+
     record NeuesPasswort(String passwort) {}
 
     private final Konten konten;
@@ -57,6 +59,12 @@ class PersonenController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void entsperre(@AuthenticationPrincipal Angemeldet ich, @PathVariable UUID id) {
         konten.entsperre(ich.id(), id);
+    }
+
+    @PutMapping("/{id}/rolle")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void setzeRolle(@AuthenticationPrincipal Angemeldet ich, @PathVariable UUID id, @RequestBody NeueRolle neu) {
+        konten.setzeRolle(ich.id(), id, neu.rolle());
     }
 
     @PutMapping("/{id}/passwort")

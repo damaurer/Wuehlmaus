@@ -1,4 +1,12 @@
-import { Component, inject, output, signal } from '@angular/core';
+import {
+  Component,
+  type ElementRef,
+  afterRenderEffect,
+  inject,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import type { Schluessel } from '../../sprachen/sprachen';
 import { Aenderung, fehlertext, lies } from '../api/api';
 import type { components } from '../api/beschreibung';
@@ -14,6 +22,36 @@ type Konto = components['schemas']['Konto'];
 const ROLLEN: Record<Konto['rolle'], [Schluessel, Schluessel]> = {
   VERWALTER: ['personen.verwalter', 'personen.verwalterGesperrt'],
   NUTZER: ['personen.nutzer', 'personen.nutzerGesperrt'],
+};
+
+/** Der Wechsel zur jeweils anderen Rolle, mit dem, was die Rückfrage dazu sagt. */
+const WECHSEL: Record<
+  Konto['rolle'],
+  {
+    neu: Konto['rolle'];
+    knopf: Schluessel;
+    wen: Schluessel;
+    frage: Schluessel;
+    folgen: Schluessel[];
+    fertig: Schluessel;
+  }
+> = {
+  VERWALTER: {
+    neu: 'NUTZER',
+    knopf: 'personen.zumNutzer',
+    wen: 'personen.zumNutzerWen',
+    frage: 'personen.zumNutzerFrage',
+    folgen: ['personen.zumNutzerFolge'],
+    fertig: 'personen.istNutzer',
+  },
+  NUTZER: {
+    neu: 'VERWALTER',
+    knopf: 'personen.zumVerwalter',
+    wen: 'personen.zumVerwalterWen',
+    frage: 'personen.zumVerwalterFrage',
+    folgen: ['personen.zumVerwalterFolge', 'personen.zumVerwalterZugriff'],
+    fertig: 'personen.istVerwalter',
+  },
 };
 
 /** Konten verwalten, nur für den Verwalter. */
@@ -37,8 +75,53 @@ export class Personen {
   protected readonly offen = signal('');
   protected readonly meldung = signal<Angabe | undefined>(undefined);
 
+  /** Id der Person, bei der die Rückfrage zur Rolle steht. */
+  protected readonly gefragt = signal('');
+  protected readonly laeuft = signal(false);
+  private readonly status = viewChild.required<ElementRef<HTMLElement>>('status');
+  private readonly rueckfrage = viewChild<ElementRef<HTMLElement>>('rueckfrage');
+
+  constructor() {
+    // Der angetippte Knopf ist dann weg.
+    afterRenderEffect(() => this.rueckfrage()?.nativeElement.focus());
+  }
+
+  protected rolle(konto: Konto) {
+    return WECHSEL[konto.rolle];
+  }
+
+  protected frage(id: string) {
+    this.meldung.set(undefined);
+    this.offen.set('');
+    this.gefragt.set(id);
+  }
+
+  protected brichAb() {
+    this.gefragt.set('');
+    this.status().nativeElement.focus({ preventScroll: true });
+  }
+
+  protected async aendereRolle(konto: Konto) {
+    const { neu, fertig } = this.rolle(konto);
+    this.laeuft.set(true);
+    try {
+      await this.aenderung.sende('put', '/api/personen/{id}/rolle', {
+        pfad: { id: konto.id },
+        inhalt: { rolle: neu },
+      });
+      this.fertig(angabe(fertig, { name: konto.name }));
+    } catch (fehler) {
+      this.gefragt.set('');
+      this.meldung.set(fehlertext(fehler));
+    } finally {
+      this.laeuft.set(false);
+      setTimeout(() => this.status().nativeElement.focus());
+    }
+  }
+
   protected oeffne(formular: string) {
     this.meldung.set(undefined);
+    this.gefragt.set('');
     this.offen.update((bisher) => (bisher === formular ? '' : formular));
   }
 
@@ -78,6 +161,7 @@ export class Personen {
 
   private fertig(meldung: Angabe) {
     this.offen.set('');
+    this.gefragt.set('');
     this.meldung.set(meldung);
     this.konten.reload();
     this.geaendert.emit();

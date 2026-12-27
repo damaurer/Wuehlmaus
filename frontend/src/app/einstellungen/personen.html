@@ -2,7 +2,7 @@
 <p class="neben">
   {{ t('personen.erklaerung') }}
 </p>
-<p role="status" [class.hinweis]="meldung()">{{ t(meldung()) }}</p>
+<p #status role="status" tabindex="-1" [class.hinweis]="meldung()">{{ t(meldung()) }}</p>
 @if (konten.error()) {
   <p>{{ t('personen.nichtGeladen') }}</p>
 }
@@ -43,6 +43,40 @@
             >
               {{ t('personen.passwortZuruecksetzen') }}
             </button>
+            @if (gefragt() !== konto.id) {
+              <button
+                type="button"
+                app-knopf
+                [attr.aria-label]="t(rolle(konto).wen, { name: konto.name })"
+                (click)="frage(konto.id)"
+              >
+                {{ t(rolle(konto).knopf) }}
+              </button>
+            }
+          </div>
+        }
+        @if (gefragt() === konto.id) {
+          <div
+            #rueckfrage
+            class="frage"
+            tabindex="-1"
+            role="group"
+            [attr.aria-label]="t(rolle(konto).wen, { name: konto.name })"
+          >
+            <p>
+              <strong>{{ t(rolle(konto).frage, { name: konto.name }) }}</strong>
+            </p>
+            @for (folge of rolle(konto).folgen; track folge) {
+              <p>{{ t(folge, { name: konto.name }) }}</p>
+            }
+            <div class="knoepfe">
+              <button type="button" app-knopf [disabled]="laeuft()" (click)="aendereRolle(konto)">
+                {{ t(rolle(konto).knopf) }}
+              </button>
+              <button type="button" app-knopf (click)="brichAb()">
+                {{ t('allgemein.abbrechen') }}
+              </button>
+            </div>
           </div>
         }
         @if (offen() === konto.id) {

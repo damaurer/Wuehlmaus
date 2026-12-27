@@ -4519,6 +4519,36 @@
         "tags" : [ "personen-controller" ]
       }
     },
+    "/api/personen/{id}/rolle" : {
+      "put" : {
+        "operationId" : "setzeRolle",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NeueRolle"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "personen-controller" ]
+      }
+    },
     "/api/personen/{id}/sperre" : {
       "delete" : {
         "operationId" : "entsperre",
@@ -9983,6 +10013,16 @@
           }
         },
         "required" : [ "art", "besitz", "name" ]
+      },
+      "NeueRolle" : {
+        "type" : "object",
+        "properties" : {
+          "rolle" : {
+            "type" : "string",
+            "enum" : [ "VERWALTER", "NUTZER" ]
+          }
+        },
+        "required" : [ "rolle" ]
       },
       "NeueUnterschrift" : {
         "type" : "object",

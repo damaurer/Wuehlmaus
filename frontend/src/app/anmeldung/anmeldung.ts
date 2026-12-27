@@ -17,6 +17,8 @@ export class Anmeldung {
   /** Vor der Anmeldung gewählt. Hat das Konto noch keine eigene Sprache, bekommt es diese. */
   private vorabGewaehlt?: string;
 
+  private auffrischung?: Promise<Stand>;
+
   private readonly stand = signal<Stand | undefined>(undefined);
   private readonly gestoertIntern = signal(false);
   /** Das Backend hat geantwortet, aber nicht mit dem Stand. */
@@ -55,6 +57,30 @@ export class Anmeldung {
     } catch (fehler) {
       // Ohne Verbindung meldet sich das Heimnetz, dann steht der Hinweis schon da.
       this.gestoertIntern.set(!(fehler instanceof HttpErrorResponse && fehler.status === 0));
+    }
+  }
+
+  /** Ein anderer Verwalter kann die Rolle geändert haben, während die App offen ist. */
+  async frischeAuf() {
+    const bisher = this.person();
+    if (!bisher) {
+      return;
+    }
+    this.auffrischung ??= firstValueFrom(this.http.get<Stand>('/api/anmeldung'));
+    try {
+      const { person } = await this.auffrischung;
+      const { rolle, passwortVorlaeufig } = person ?? bisher;
+      this.stand.update((stand) =>
+        stand?.person?.id === person?.id &&
+        stand?.person &&
+        (stand.person.rolle !== rolle || stand.person.passwortVorlaeufig !== passwortVorlaeufig)
+          ? { ...stand, person: { ...stand.person, rolle, passwortVorlaeufig } }
+          : stand,
+      );
+    } catch {
+      // Dann bleibt es beim bisherigen Stand, das Backend prüft die Rolle ohnehin selbst.
+    } finally {
+      this.auffrischung = undefined;
     }
   }
 
@@ -127,7 +153,7 @@ export class Anmeldung {
   }
 }
 
-/** Zeigt die Anmeldung, sobald das Backend die Sitzung nicht mehr kennt. */
+/** Zeigt die Anmeldung, sobald das Backend die Sitzung nicht mehr kennt, und nur noch, was die Rolle erlaubt. */
 export const sitzungBeobachten: HttpInterceptorFn = (anfrage, weiter) => {
   const anmeldung = inject(Anmeldung);
   return weiter(anfrage).pipe(
@@ -135,6 +161,8 @@ export const sitzungBeobachten: HttpInterceptorFn = (anfrage, weiter) => {
       error: (fehler: unknown) => {
         if (fehler instanceof HttpErrorResponse && fehler.status === 401) {
           anmeldung.beendet();
+        } else if (fehler instanceof HttpErrorResponse && fehler.status === 403) {
+          void anmeldung.frischeAuf();
         }
       },
     }),

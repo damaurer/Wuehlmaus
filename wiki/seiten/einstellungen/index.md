@@ -18,7 +18,7 @@ Das meiste stellst du in der App ein. Ordner, Port und Netzwerk stehen dagegen i
 | [Meine Unterschrift](/benutzung/formulare#unterschrift) | Wird in deine Formulare und Schreiben eingesetzt | keine | jede Person für sich |
 | Bundesland | Welche Feiertage bei Einspruchsfristen zählen | nicht gewählt | gilt für alle |
 | Einrichtung | Öffnet den [Einrichtungsassistenten](/start/erste-schritte) wieder | – | Verwalter |
-| [Personen](/einstellungen/personen) | Konten anlegen, sperren, Passwort zurücksetzen | nur der erste Verwalter | Verwalter |
+| [Personen](/einstellungen/personen) | Konten anlegen, sperren, Rolle ändern, Passwort zurücksetzen | nur der erste Verwalter | Verwalter |
 | [Gruppen](/einstellungen/personen#gruppen) | Fasst Personen zusammen, etwa „Eltern“ | keine | Verwalter |
 | [LLM](/einstellungen/sprachmodell) | Adresse, Modellname und Schlüssel deines Sprachmodells | leer, dann arbeitet das Ersatzmodell | Verwalter |
 | [LLM-PC einschalten](/einstellungen/llm-pc) | Weckt den PC mit deinem Sprachmodell, wenn er gebraucht wird, und hält ihn so lange wach | aus | Verwalter |
