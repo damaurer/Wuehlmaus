@@ -78,6 +78,7 @@ public class Llm implements SmartLifecycle {
     private @Nullable Verbindung verbindung;
     private boolean erreichbar;
     private @Nullable Text problem;
+    private boolean schweigt;
     private @Nullable Lauf lauf;
 
     Llm(
@@ -165,6 +166,16 @@ public class Llm implements SmartLifecycle {
         return stand().zustand() != Zustand.NICHT_EINGESTELLT;
     }
 
+    /** Vom Server kommt gar nichts. Der Rechner ist also wohl aus oder schläft. */
+    synchronized boolean schweigt() {
+        return problem != null && schweigt;
+    }
+
+    /** Fragt den Server jetzt und wartet darauf, höchstens wenige Sekunden. */
+    void pruefeJetzt() {
+        pruefe();
+    }
+
     /** Aufrufen, wenn es nicht geantwortet hat. Dann ist schneller bekannt, ob es ausgefallen ist. */
     public void pruefeGleich() {
         anstoss.release();
@@ -210,6 +221,7 @@ public class Llm implements SmartLifecycle {
         verbindung = null;
         erreichbar = false;
         problem = null;
+        schweigt = false;
         anstoss.release();
     }
 
@@ -279,6 +291,7 @@ public class Llm implements SmartLifecycle {
             return;
         }
         Text neu = null;
+        boolean stumm = false;
         try {
             ziel.modelle();
         } catch (RuntimeException e) {
@@ -286,9 +299,10 @@ public class Llm implements SmartLifecycle {
             // Die Liste der Modelle bieten nicht alle Server an, geantwortet hat er trotzdem.
             if (status != 400 && status != 404 && status != 405) {
                 neu = Stoerung.text(e, ziel.adresse());
+                stumm = Stoerung.schweigt(e);
             }
         }
-        vermerke(geprueft, neu);
+        vermerke(geprueft, neu, stumm);
     }
 
     /** @return {@code null}, wenn es nichts zu prüfen gibt */
@@ -318,7 +332,7 @@ public class Llm implements SmartLifecycle {
         return ziel;
     }
 
-    private synchronized void vermerke(int geprueft, @Nullable Text neu) {
+    private synchronized void vermerke(int geprueft, @Nullable Text neu, boolean stumm) {
         if (geprueft != fassung || thread == null) {
             return;
         }
@@ -329,6 +343,7 @@ public class Llm implements SmartLifecycle {
             LOG.info("Das LLM ist wieder erreichbar");
         }
         problem = neu;
+        schweigt = stumm;
         erreichbar = neu == null;
         Test bisher = einstellung.test();
         if (zurueck && lauf == null && (bisher == null || !bisher.bestanden())) {

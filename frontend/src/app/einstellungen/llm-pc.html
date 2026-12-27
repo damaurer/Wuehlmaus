@@ -1,0 +1,163 @@
+<h2>{{ t('llmPc.titel') }}</h2>
+<p class="neben">{{ t('llmPc.erklaerung') }}</p>
+<p role="status" [class.hinweis]="meldung()">{{ t(meldung()) }}</p>
+@if (stand.error()) {
+  <p>{{ t('llmPc.nichtGeladen') }}</p>
+}
+@if (stand.hasValue()) {
+  @let da = stand.value();
+  @if (!da.moeglich) {
+    <p>{{ t('llmPc.erstLlm') }}</p>
+  } @else {
+    @if (!da.weckerDa) {
+      <p class="warnung">{{ t('llmPc.ohneWecker') }}</p>
+    }
+    @if (angaben(); as angaben) {
+      <div class="angaben">
+        <p class="name">{{ t('llmPc.bei', { mac: angaben.mac.toUpperCase() }) }}</p>
+        <p class="neben">{{ t('llmPc.beiFragen', { minuten: angaben.hoechstensMinuten }) }}</p>
+        <p class="neben">
+          {{
+            angaben.abDokumenten && angaben.taeglichUm
+              ? t('llmPc.beiAufgaben', {
+                  anzahl: angaben.abDokumenten,
+                  uhrzeit: angaben.taeglichUm,
+                })
+              : t('llmPc.nurFragen')
+          }}
+        </p>
+        @if (angaben.abDokumenten && angaben.ruheVon && angaben.ruheBis) {
+          <p class="neben">
+            {{ t('llmPc.ruhe', { von: angaben.ruheVon, bis: angaben.ruheBis }) }}
+          </p>
+        }
+      </div>
+      @if (da.letzter; as letzter) {
+        <div class="versuch" role="status">
+          <h3>{{ t('llmPc.versuch') }}</h3>
+          <p class="neben">{{ versuchAm(letzter) }}</p>
+          <ul class="liste" [attr.aria-label]="t('llmPc.versuch')">
+            @for (schritt of schritte(letzter); track schritt.schluessel) {
+              <li>{{ t(schritt) }}</li>
+            }
+          </ul>
+          @if (folgerung(letzter); as satz) {
+            <p class="warnung">{{ t(satz) }}</p>
+          }
+          @if (letzter.ergebnis !== 'BEREIT' && letzter.ergebnis !== 'LAEUFT') {
+            <p class="neben">{{ t('llmPc.pause') }}</p>
+          }
+        </div>
+      }
+    } @else {
+      <p>{{ t('llmPc.aus') }}</p>
+    }
+
+    @if (angaben()) {
+      <p class="neben">{{ t('llmPc.testHinweis') }}</p>
+    }
+    <div class="knoepfe">
+      @if (angaben()) {
+        <button type="button" app-knopf [disabled]="laeuft()" (click)="teste()">
+          {{ t('llmPc.testen') }}
+        </button>
+      }
+      <button type="button" app-knopf [attr.aria-expanded]="offen()" (click)="oeffne()">
+        {{ t(angaben() ? 'llmPc.aendern' : 'llmPc.einrichten') }}
+      </button>
+      @if (angaben()) {
+        <button
+          type="button"
+          app-knopf
+          [attr.aria-expanded]="entfernen()"
+          (click)="entfernen.set(!entfernen())"
+        >
+          {{ t('llmPc.entfernen') }}
+        </button>
+      }
+    </div>
+    @if (entfernen()) {
+      <p>{{ t('llmPc.entfernenFolge') }}</p>
+      <button type="button" app-knopf (click)="entferne()">{{ t('llmPc.entfernenJa') }}</button>
+    }
+    @if (offen()) {
+      <form [app-formular]="speichere">
+        <app-eingabe
+          [titel]="t('llmPc.mac')"
+          feld="mac"
+          [wert]="vorgabe().mac"
+          [technisch]="true"
+          [hoechstens]="40"
+          [hilfe]="t('llmPc.macHilfe', { beispiel })"
+        />
+        <app-eingabe
+          [titel]="t('llmPc.minuten')"
+          feld="hoechstensMinuten"
+          [zahl]="true"
+          [wert]="'' + vorgabe().hoechstensMinuten"
+          [hilfe]="t('llmPc.minutenHilfe')"
+        />
+        <label>
+          <input
+            type="checkbox"
+            [checked]="aufgaben()"
+            (change)="aufgaben.set($any($event.target).checked)"
+          />
+          {{ t('llmPc.aufgaben') }}
+        </label>
+        @if (aufgaben()) {
+          <app-eingabe
+            [titel]="t('llmPc.abDokumenten')"
+            feld="abDokumenten"
+            [zahl]="true"
+            [wert]="'' + vorgabe().abDokumenten"
+          />
+          <app-eingabe
+            [titel]="t('llmPc.taeglichUm')"
+            feld="taeglichUm"
+            [uhrzeit]="true"
+            [wert]="vorgabe().taeglichUm"
+            [hilfe]="t('llmPc.taeglichUmHilfe')"
+          />
+          <label>
+            <input
+              type="checkbox"
+              [checked]="ruhezeit()"
+              (change)="ruhezeit.set($any($event.target).checked)"
+            />
+            {{ t('llmPc.ruhezeit') }}
+          </label>
+          @if (ruhezeit()) {
+            <div class="paar">
+              <app-eingabe
+                [titel]="t('llmPc.ruheVon')"
+                feld="ruheVon"
+                [uhrzeit]="true"
+                [wert]="vorgabe().ruheVon"
+              />
+              <app-eingabe
+                [titel]="t('llmPc.ruheBis')"
+                feld="ruheBis"
+                [uhrzeit]="true"
+                [wert]="vorgabe().ruheBis"
+              />
+            </div>
+          }
+        }
+        <button type="submit" app-knopf>{{ t('allgemein.speichern') }}</button>
+      </form>
+    }
+    <details>
+      <summary>{{ t('llmPc.anleitung') }}</summary>
+      <ol>
+        <li>{{ t('llmPc.anleitung.kabel') }}</li>
+        <li>{{ t('llmPc.anleitung.bios') }}</li>
+        <li>{{ t('llmPc.anleitung.windows') }}</li>
+        <li>{{ t('llmPc.anleitung.linux') }}</li>
+        <li>{{ t('llmPc.anleitung.llm') }}</li>
+        <li>{{ t('llmPc.anleitung.schlafen') }}</li>
+      </ol>
+      <p>{{ t('llmPc.anleitung.mehr') }}</p>
+    </details>
+  }
+}

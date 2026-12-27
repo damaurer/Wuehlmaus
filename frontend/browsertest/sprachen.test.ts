@@ -1173,6 +1173,31 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
         await page.unrouteAll();
       }
 
+      await page.route('**/api/llm/wecken', (route) =>
+        route.fulfill({
+          json: {
+            moeglich: true,
+            weckerDa: false,
+            angaben: {
+              mac: '3c:7c:3f:12:a4:9e',
+              hoechstensMinuten: 3,
+              abDokumenten: 10,
+              taeglichUm: '18:00',
+              ruheVon: '22:00',
+              ruheBis: '07:00',
+            },
+            letzter: {
+              anlass: 'AUFGABEN',
+              ergebnis: 'OHNE_LLM',
+              beginn: '2026-12-27T10:00:00Z',
+              bis: '2026-12-27T10:03:00Z',
+              schonWach: false,
+              wachAm: '2026-12-27T10:00:41Z',
+              endeAm: '2026-12-27T10:03:00Z',
+            },
+          },
+        }),
+      );
       await page.goto('/einstellungen');
       await expect(page.locator('app-sprachwahl app-ki-hinweis')).toHaveText(await hinweis(code));
       await istBenutzbar(page, code, richtung);
@@ -1182,17 +1207,20 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
         'app-personen',
         'app-gruppen',
         'app-sprachmodell',
+        'app-llm-pc',
         'app-websuche',
       ]) {
-        // Ist ein LLM eingestellt, steht hinter „Ändern“ noch „Entfernen“.
+        // Ist etwas eingestellt, steht hinter „Ändern“ noch „Entfernen“.
         const knopf =
-          teil === 'app-sprachmodell'
+          teil === 'app-sprachmodell' || teil === 'app-llm-pc'
             ? page.locator(`${teil} button[aria-expanded]`).first()
             : page.locator(`${teil} button:not([type=submit])`).last();
         await knopf.click();
         await expect(page.locator(`${teil} form`)).toBeVisible();
       }
+      await page.locator('app-llm-pc summary').click();
       await istBenutzbar(page, code, richtung);
+      await page.unrouteAll();
 
       await page.locator('app-offene-punkte button').click();
       const schritte = page.locator('app-einrichtung nav button');

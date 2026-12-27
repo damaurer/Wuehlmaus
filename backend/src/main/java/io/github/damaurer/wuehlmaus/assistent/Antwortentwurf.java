@@ -17,6 +17,8 @@ import io.github.damaurer.wuehlmaus.fakten.Faktenauskunft.Fund;
 import io.github.damaurer.wuehlmaus.fakten.Faktenauskunft.Gesucht;
 import io.github.damaurer.wuehlmaus.modelle.Llm;
 import io.github.damaurer.wuehlmaus.modelle.LlmNichtBereit;
+import io.github.damaurer.wuehlmaus.modelle.Weckdienst;
+import io.github.damaurer.wuehlmaus.modelle.Weckdienst.Weckruf;
 import io.github.damaurer.wuehlmaus.postfaecher.Posteingang.Empfangen;
 import io.github.damaurer.wuehlmaus.stammdaten.AktuelleAngaben;
 import io.github.damaurer.wuehlmaus.stammdaten.AktuelleAngaben.AktuelleAngabe;
@@ -34,6 +36,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -64,7 +67,7 @@ class Antwortentwurf {
     /**
      * @param text der ganze Entwurf samt Anrede und Gruß, erst wenn er fertig ist
      * @param ergaenzungen Sätze darin, die nicht allein aus dem Auftrag stammen
-     * @param hinweis warum es keinen gibt oder was darin fehlt
+     * @param hinweis warum es keinen gibt, was darin fehlt oder worauf er noch wartet
      */
     record Entwurf(
             Entwurfszustand zustand,
@@ -119,6 +122,7 @@ class Antwortentwurf {
     private static final JsonMapper JSON = new JsonMapper();
 
     private final Llm llm;
+    private final Weckdienst weckdienst;
     private final Chatvorrang vorrang;
     private final Faktenauskunft fakten;
     private final AktuelleAngaben angaben;
@@ -131,6 +135,7 @@ class Antwortentwurf {
 
     Antwortentwurf(
             Llm llm,
+            Weckdienst weckdienst,
             Chatvorrang vorrang,
             Faktenauskunft fakten,
             AktuelleAngaben angaben,
@@ -138,6 +143,7 @@ class Antwortentwurf {
             JdbcClient jdbc,
             @Value("${wuehlmaus.zeitzone}") ZoneId zeitzone) {
         this.llm = llm;
+        this.weckdienst = weckdienst;
         this.vorrang = vorrang;
         this.fakten = fakten;
         this.angaben = angaben;
@@ -148,7 +154,7 @@ class Antwortentwurf {
 
     /** Warum gerade kein Entwurf entstehen kann. Leer, wenn es geht. */
     Optional<Text> hindernis() {
-        if (llm.bereit()) {
+        if (llm.bereit() || weckdienst.kannWecken()) {
             return Optional.empty();
         }
         return Optional.of(
@@ -164,10 +170,16 @@ class Antwortentwurf {
             return gescheitert(hindernis);
         }
         Vorhaben vorhaben = bereiteVor(ich, email, auftrag);
-        Entwurf laeuft = new Entwurf(Entwurfszustand.LAEUFT, "", List.of(), null);
+        Weckruf ruf = llm.bereit() ? null : weckdienst.weckeFuerFrage().orElse(null);
+        Entwurf laeuft = new Entwurf(
+                Entwurfszustand.LAEUFT, "", List.of(), ruf == null ? null : Text.von("antwort.entwurf.pcFaehrtHoch"));
+        Duration hoechstens =
+                ruf == null ? DAUER_HOECHSTENS : DAUER_HOECHSTENS.plus(Duration.between(ruf.beginn(), ruf.bis()));
         Thread arbeit = Thread.ofVirtual().name("antwortentwurf").unstarted(() -> {
             Thread selbst = Thread.currentThread();
-            Entwurf ergebnis = schreibe(vorhaben);
+            Entwurf ergebnis = ruf == null || aufgewacht(ruf)
+                    ? schreibe(vorhaben)
+                    : gescheitert(Text.von("antwort.entwurf.pcNichtAufgewacht"));
             laeufe.computeIfPresent(
                     ich, (id, lauf) -> lauf.thread() == selbst ? new Lauf(lauf.email(), selbst, ergebnis) : lauf);
         });
@@ -178,7 +190,7 @@ class Antwortentwurf {
         arbeit.start();
         Thread.ofVirtual().name("antwortentwurf-frist").start(() -> {
             try {
-                if (!arbeit.join(DAUER_HOECHSTENS)) {
+                if (!arbeit.join(hoechstens)) {
                     arbeit.interrupt();
                 }
             } catch (InterruptedException e) {
@@ -186,6 +198,18 @@ class Antwortentwurf {
             }
         });
         return laeuft;
+    }
+
+    /** Wartet, bis das LLM antwortet oder feststeht, dass es das nicht tut. */
+    private static boolean aufgewacht(Weckruf ruf) {
+        try {
+            return ruf.bereit().get();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        } catch (ExecutionException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     /** Leer auch nach einem Neustart. */

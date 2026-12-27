@@ -16,6 +16,8 @@ Bei jedem Dokument steht, wo die Datei liegt und, soweit bekannt, wo das Papiero
 - **Nicht belegt:** Nummern, Beträge und Daten vergleicht Wühlmaus mit den Textstellen. Was dort nicht steht, ist markiert.
 - **Nichts gefunden:** Dann sagt Wühlmaus das und bietet an, bei allen Personen oder [im Web](/einstellungen/websuche) zu suchen.
 
+Schläft der [PC mit dem Sprachmodell](/einstellungen/llm-pc), weckt ihn deine Frage. Die gefundenen Dokumente siehst du sofort, die Antwort kommt, sobald er hochgefahren ist. Mit „Jetzt kurz antworten“ springt das [Ersatzmodell](/einstellungen/sprachmodell#eingebautes-ersatzmodell) ein.
+
 Fragen nach IBAN, Steuernummer, Kundennummer und Ähnlichem beantwortet Wühlmaus sofort aus gespeicherten Eckdaten. Stammt eine Nummer von einem Scan, vergleiche sie mit dem Bildausschnitt daneben und tippe auf „Bestätigen“ oder „Berichtigen“.
 
 ## Wessen Dokumente durchsucht werden

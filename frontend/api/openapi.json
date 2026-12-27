@@ -3026,6 +3026,34 @@
         "tags" : [ "gespraeche-controller" ]
       }
     },
+    "/api/gespraeche/{id}/antworten/{nachricht}/kurz" : {
+      "post" : {
+        "operationId" : "antworteKurz",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "nachricht",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "gespraeche-controller" ]
+      }
+    },
     "/api/gespraeche/{id}/fragen" : {
       "post" : {
         "operationId" : "frage",
@@ -3391,7 +3419,7 @@
     },
     "/api/kontobewegungen" : {
       "get" : {
-        "operationId" : "uebersicht_2",
+        "operationId" : "uebersicht_3",
         "parameters" : [ {
           "in" : "query",
           "name" : "alle",
@@ -3549,13 +3577,70 @@
     },
     "/api/llm/test" : {
       "post" : {
-        "operationId" : "teste",
+        "operationId" : "teste_1",
         "responses" : {
           "204" : {
             "description" : "No Content"
           }
         },
         "tags" : [ "llm-controller" ]
+      }
+    },
+    "/api/llm/wecken" : {
+      "delete" : {
+        "operationId" : "entferne_2",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "weck-controller" ]
+      },
+      "get" : {
+        "operationId" : "uebersicht_2",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Weckuebersicht"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "weck-controller" ]
+      },
+      "put" : {
+        "operationId" : "speichere_2",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Weckangaben"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "weck-controller" ]
+      }
+    },
+    "/api/llm/wecken/test" : {
+      "post" : {
+        "operationId" : "teste",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "weck-controller" ]
       }
     },
     "/api/mitteilungen" : {
@@ -4004,7 +4089,7 @@
     },
     "/api/orte/{id}/entfernung" : {
       "post" : {
-        "operationId" : "entferne_3",
+        "operationId" : "entferne_4",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -4107,7 +4192,7 @@
     },
     "/api/papierkorb/{nummer}" : {
       "delete" : {
-        "operationId" : "entferne_5",
+        "operationId" : "entferne_6",
         "parameters" : [ {
           "in" : "path",
           "name" : "nummer",
@@ -4187,7 +4272,7 @@
     },
     "/api/papierregeln/{id}/entfernung" : {
       "post" : {
-        "operationId" : "entferne_2",
+        "operationId" : "entferne_3",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -4954,7 +5039,7 @@
     },
     "/api/stammdaten/{id}" : {
       "delete" : {
-        "operationId" : "entferne_4",
+        "operationId" : "entferne_5",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -7687,6 +7772,9 @@
             "type" : "string",
             "format" : "date-time"
           },
+          "llmPc" : {
+            "$ref" : "#/components/schemas/LlmPc"
+          },
           "nachpruefen" : {
             "type" : "integer",
             "format" : "int64"
@@ -9256,6 +9344,22 @@
           }
         },
         "required" : [ "anzahl", "einheit", "termine" ]
+      },
+      "LlmPc" : {
+        "type" : "object",
+        "properties" : {
+          "faehrtHoch" : {
+            "type" : "boolean"
+          },
+          "taeglichUm" : {
+            "type" : "string"
+          },
+          "weckenAb" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "faehrtHoch" ]
       },
       "Mappenansicht" : {
         "type" : "object",
@@ -11963,6 +12067,39 @@
         },
         "required" : [ "dokumente" ]
       },
+      "Versuch" : {
+        "type" : "object",
+        "properties" : {
+          "anlass" : {
+            "type" : "string",
+            "enum" : [ "FRAGE", "AUFGABEN", "TEST" ]
+          },
+          "beginn" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "bis" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "endeAm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "ergebnis" : {
+            "type" : "string",
+            "enum" : [ "LAEUFT", "BEREIT", "KEINE_ANTWORT", "OHNE_LLM", "OHNE_WECKER", "OHNE_NETZ" ]
+          },
+          "schonWach" : {
+            "type" : "boolean"
+          },
+          "wachAm" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "anlass", "beginn", "bis", "ergebnis", "schonWach" ]
+      },
       "Vertrag" : {
         "type" : "object",
         "properties" : {
@@ -12309,6 +12446,50 @@
             "type" : "string"
           }
         }
+      },
+      "Weckangaben" : {
+        "type" : "object",
+        "properties" : {
+          "abDokumenten" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hoechstensMinuten" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "mac" : {
+            "type" : "string"
+          },
+          "ruheBis" : {
+            "type" : "string"
+          },
+          "ruheVon" : {
+            "type" : "string"
+          },
+          "taeglichUm" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "hoechstensMinuten", "mac" ]
+      },
+      "Weckuebersicht" : {
+        "type" : "object",
+        "properties" : {
+          "angaben" : {
+            "$ref" : "#/components/schemas/Weckangaben"
+          },
+          "letzter" : {
+            "$ref" : "#/components/schemas/Versuch"
+          },
+          "moeglich" : {
+            "type" : "boolean"
+          },
+          "weckerDa" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "moeglich", "weckerDa" ]
       },
       "Wertstelle" : {
         "type" : "object",

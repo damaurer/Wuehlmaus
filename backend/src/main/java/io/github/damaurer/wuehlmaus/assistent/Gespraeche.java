@@ -13,6 +13,7 @@ import io.github.damaurer.wuehlmaus.api.Abgelehnt;
 import io.github.damaurer.wuehlmaus.api.NichtGefunden;
 import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.assistent.Antwortlauf.Stand;
+import io.github.damaurer.wuehlmaus.assistent.Antwortlauf.Weckstand;
 import io.github.damaurer.wuehlmaus.assistent.Funktionskatalog.Ergebnis;
 import io.github.damaurer.wuehlmaus.assistent.Grundlagen.Grundlage;
 import io.github.damaurer.wuehlmaus.assistent.Grundlagen.Lesestoff;
@@ -425,8 +426,8 @@ public class Gespraeche {
     /** Was eine Antwort bisher ergeben hat. Das Warten übernimmt der Aufrufer mit dem Ergebnis. */
     interface Zuschauer {
 
-        /** Wartet auf Karten und auf Neues nach den ersten {@code ab} Zeichen, höchstens für die Dauer des Takts. */
-        Stand warte(boolean mitKarten, int ab) throws InterruptedException;
+        /** Wie {@link Antwortlauf#warte}, höchstens für die Dauer des Takts. */
+        Stand warte(boolean mitKarten, int ab, Weckstand bekannt) throws InterruptedException;
     }
 
     /** Sieht einer Antwort zu, egal ob sie noch entsteht oder schon fertig ist. */
@@ -434,8 +435,14 @@ public class Gespraeche {
         // Zuerst der Lauf: Endet er danach, steht das Ergebnis noch in ihm.
         Optional<Antwortlauf> lauf = antworten.zu(nachricht);
         Nachricht bisher = finde(ich, gespraech, nachricht);
-        return lauf.<Zuschauer>map(l -> (mitKarten, ab) -> l.warte(mitKarten, ab, takt))
-                .orElse((mitKarten, ab) -> new Stand(null, "", bisher));
+        return lauf.<Zuschauer>map(l -> (mitKarten, ab, bekannt) -> l.warte(mitKarten, ab, bekannt, takt))
+                .orElse((mitKarten, ab, bekannt) -> new Stand(null, "", null, bisher));
+    }
+
+    /** Wartet die Antwort gerade auf den PC mit dem LLM, übernimmt das Ersatzmodell sie. Sonst geschieht nichts. */
+    public void antworteKurz(UUID ich, UUID gespraech, UUID nachricht) {
+        finde(ich, gespraech, nachricht);
+        antworten.zu(nachricht).ifPresent(Antwortlauf::antworteKurz);
     }
 
     /** Behält, was schon da ist. Ist die Antwort schon fertig, geschieht nichts. */

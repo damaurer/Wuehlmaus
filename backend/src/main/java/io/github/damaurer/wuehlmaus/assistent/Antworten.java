@@ -1,6 +1,7 @@
 package io.github.damaurer.wuehlmaus.assistent;
 
 import io.github.damaurer.wuehlmaus.api.Text;
+import io.github.damaurer.wuehlmaus.assistent.Antwortlauf.Weckstand;
 import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Nachricht;
 import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Zustand;
 import io.github.damaurer.wuehlmaus.assistent.Grundlagen.Grundlage;
@@ -9,6 +10,8 @@ import io.github.damaurer.wuehlmaus.auftraege.Chatvorrang;
 import io.github.damaurer.wuehlmaus.modelle.Ersatzmodell;
 import io.github.damaurer.wuehlmaus.modelle.Llm;
 import io.github.damaurer.wuehlmaus.modelle.LlmNichtBereit;
+import io.github.damaurer.wuehlmaus.modelle.Weckdienst;
+import io.github.damaurer.wuehlmaus.modelle.Weckdienst.Weckruf;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -58,6 +61,7 @@ class Antworten implements SmartLifecycle {
 
     private static final Text UNVOLLSTAENDIG = Text.von("chat.hinweis.unvollstaendig");
     private static final Text KEINE_ANTWORT = Text.von("chat.hinweis.keineAntwort");
+    private static final Text NICHT_AUFGEWACHT = Text.von("chat.hinweis.pcNichtAufgewacht");
     private static final Text BEENDET = Text.von("chat.hinweis.beendet");
 
     private static final String ANWEISUNG = """
@@ -102,14 +106,21 @@ class Antworten implements SmartLifecycle {
 
     private final Llm llm;
     private final Ersatzmodell ersatzmodell;
+    private final Weckdienst weckdienst;
     private final Funktionskatalog funktionskatalog;
     private final Chatvorrang vorrang;
     private final Map<UUID, Antwortlauf> laeufe = new ConcurrentHashMap<>();
     private volatile boolean laeuft;
 
-    Antworten(Llm llm, Ersatzmodell ersatzmodell, Funktionskatalog funktionskatalog, Chatvorrang vorrang) {
+    Antworten(
+            Llm llm,
+            Ersatzmodell ersatzmodell,
+            Weckdienst weckdienst,
+            Funktionskatalog funktionskatalog,
+            Chatvorrang vorrang) {
         this.llm = llm;
         this.ersatzmodell = ersatzmodell;
+        this.weckdienst = weckdienst;
         this.funktionskatalog = funktionskatalog;
         this.vorrang = vorrang;
     }
@@ -152,8 +163,10 @@ class Antworten implements SmartLifecycle {
             lauf.brichAb(BEENDET);
         }
         Ergebnis ergebnis = mitLlm(lauf, grundlage.llm());
-        // Hat das LLM schon etwas geschrieben, bleibt es dabei: Mitten in einer Antwort wechselt das Modell nie.
-        if (ergebnis.zustand() == Zustand.GESCHEITERT && ergebnis.text().isEmpty() && ersatzmodell.bereit()) {
+        if (ohneText(ergebnis)) {
+            ergebnis = nachDemWecken(lauf, grundlage.llm()).orElse(ergebnis);
+        }
+        if (ohneText(ergebnis) && ersatzmodell.bereit()) {
             ergebnis = mitErsatzmodell(lauf, grundlage.ersatz()).orElse(ergebnis);
         }
         try {
@@ -161,6 +174,43 @@ class Antworten implements SmartLifecycle {
         } finally {
             vergiss(lauf);
         }
+    }
+
+    /** Hat das LLM schon etwas geschrieben, bleibt es dabei: Mitten in einer Antwort wechselt das Modell nie. */
+    private static boolean ohneText(Ergebnis ergebnis) {
+        return ergebnis.zustand() == Zustand.GESCHEITERT && ergebnis.text().isEmpty();
+    }
+
+    /**
+     * Schläft der PC mit dem LLM, weckt ihn die Frage und wartet, bis das LLM antwortet, es zu lange dauert oder die
+     * Person nicht mehr warten will.
+     *
+     * @return leer, wenn Wecken nichts geändert hätte
+     */
+    private Optional<Ergebnis> nachDemWecken(Antwortlauf lauf, Lesestoff lesestoff) {
+        Weckruf ruf = weckdienst.weckeFuerFrage().orElse(null);
+        if (ruf == null) {
+            return Optional.empty();
+        }
+        lauf.zeige(new Weckstand(ruf.beginn(), ruf.bis(), ersatzmodell.bereit()));
+        vorrang.beende(); // Solange er hochfährt, rechnet niemand für den Chat.
+        try {
+            CompletableFuture.anyOf(ruf.bereit(), lauf.abbruch(), lauf.kurz()).join();
+        } finally {
+            vorrang.beginne();
+            lauf.zeige(Weckstand.NICHT);
+        }
+        if (!lauf.abgebrochen() && ruf.bereit().getNow(false)) {
+            return Optional.of(mitLlm(lauf, lesestoff));
+        }
+        return Optional.of(new Ergebnis(
+                "",
+                null,
+                lauf.abgebrochen() ? Zustand.ABGEBROCHEN : Zustand.GESCHEITERT,
+                lauf.abgebrochen() ? lauf.grund() : NICHT_AUFGEWACHT,
+                false,
+                lesestoff.vorlage(),
+                lesestoff.bekannt()));
     }
 
     private Ergebnis mitLlm(Antwortlauf lauf, Lesestoff lesestoff) {
@@ -192,9 +242,9 @@ class Antworten implements SmartLifecycle {
                 lauf.text().strip(), null, zustand, hinweis, false, lesestoff.vorlage(), lesestoff.bekannt());
     }
 
-    /** Ein Rechner, der mitten in einer Anfrage ausgeht, meldet sich nicht ab. Das merkt nur, wer nachsieht. */
+    /** Ein Rechner, der mitten in einer Anfrage ausgeht oder einschläft, meldet sich nicht ab. Das merkt nur, wer nachsieht. */
     private void pruefeAusfall(Antwortlauf lauf) {
-        if (lauf.text().isEmpty() && !llm.bereit() && ersatzmodell.bereit()) {
+        if (lauf.text().isEmpty() && !llm.bereit() && (ersatzmodell.bereit() || weckdienst.eingerichtet())) {
             throw new Ausgefallen();
         }
     }

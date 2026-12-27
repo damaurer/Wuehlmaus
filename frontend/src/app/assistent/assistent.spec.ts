@@ -635,4 +635,40 @@ describe('Assistent', () => {
     expect(text('.ersatz')).toEqual([]);
     expect(text('li .neben')).toContain('Diese Antwort kommt vom Ersatzmodell.');
   });
+
+  it('wartet auf den LLM-PC und bietet so lange eine kurze Antwort an', async () => {
+    await oeffne('/assistent?gespraech=g1');
+    await beantworte('GET', '/api/gespraeche/g1', gespraech);
+    const [strom] = Strom.alle;
+    strom.schicke('wecken', { beginn: am, bis: '2026-01-02T10:03:00Z', kurzMoeglich: true });
+    await zeichne();
+    expect(text('.wecken-titel')).toEqual(['LLM-PC fährt hoch']);
+    expect(text('form > [role=status]')).toEqual(['LLM-PC fährt hoch']);
+    knopf('Jetzt kurz antworten')!.click();
+    await beantworte('POST', '/api/gespraeche/g1/antworten/a1/kurz', null, 204);
+
+    strom.schicke('wecken', { kurzMoeglich: false });
+    await zeichne();
+    expect(text('.wecken-titel')).toEqual([]);
+    expect(text('li > p:not(.wer, .hinweis, .neben)')).toEqual(['Hallo', '…']);
+  });
+
+  it('bietet ohne Ersatzmodell keine kurze Antwort an', async () => {
+    await oeffne('/assistent?gespraech=g1');
+    await beantworte('GET', '/api/gespraeche/g1', gespraech);
+    Strom.alle[0].schicke('wecken', { beginn: am, bis: am, kurzMoeglich: false });
+    await zeichne();
+    expect(text('.wecken-titel')).toHaveLength(1);
+    expect(knopf('Jetzt kurz antworten')).toBeUndefined();
+  });
+
+  it('sagt vor der Frage, dass sie den schlafenden PC weckt', async () => {
+    await oeffne('/assistent');
+    await beantworte('GET', '/api/zustand', {
+      bereit: true,
+      hinweise: [],
+      ersatzbetrieb: { llmPc: { faehrtHoch: false } },
+    });
+    expect(text('.ersatz')[0]).toContain('Deine nächste Frage weckt ihn');
+  });
 });

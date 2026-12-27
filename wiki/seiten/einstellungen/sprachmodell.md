@@ -37,6 +37,8 @@ OLLAMA_CONTEXT_LENGTH=8192
 
 Ollama schneidet zu lange Texte ab, ohne es zu melden. Stelle die Kontextlänge deshalb auf jeden Fall ein.
 
+Läuft der Server auf einem eigenen PC, muss der nicht dauernd an sein. Wühlmaus kann ihn [bei Bedarf einschalten](/einstellungen/llm-pc).
+
 ## Der Verbindungstest
 
 Er prüft vier Dinge und sagt bei jedem, ob es geht: ob das Modell antwortet, ein festes Format einhält, Funktionen aufruft und wie lange Texte es wirklich ganz liest. Ohne Grafikkarte kann das einige Minuten dauern. Mit „Verbindung testen“ wiederholst du ihn.

@@ -102,6 +102,11 @@ public class Ausgang implements SmartInitializingSingleton, DisposableBean {
         return fehler.getMessage() != null && fehler.getMessage().contains("SOCKS: Host unreachable");
     }
 
+    /** Der Fehler heißt, dass es den Rechner gibt, aber dort nichts lauscht. */
+    public static boolean abgewiesen(Throwable fehler) {
+        return fehler.getMessage() != null && fehler.getMessage().contains("Connection refused");
+    }
+
     /** Übernimmt die eingestellten Ziele. Nach jeder Änderung aufrufen, wenn die Transaktion zu Ende ist. */
     public synchronized void aktualisiere() {
         List<Ziel> neu = Zugriff.alsDienst(() ->

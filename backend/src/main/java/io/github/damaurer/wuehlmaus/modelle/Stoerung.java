@@ -30,6 +30,15 @@ final class Stoerung {
         return fehler instanceof OpenAIIoException;
     }
 
+    /**
+     * So sieht es aus, wenn der Rechner schläft: Niemand meldet sich, oder sein Name ist unbekannt. Weist jemand die
+     * Verbindung ab, ist er wach, und nur das LLM läuft nicht.
+     */
+    static boolean schweigt(Throwable fehler) {
+        return ohneAntwort(fehler)
+                && !steckt(fehler, f -> Ausgang.abgelehnt(f) || Ausgang.abgewiesen(f) || f instanceof SSLException);
+    }
+
     static Text text(Throwable fehler, URI adresse) {
         if (status(fehler).isPresent()) {
             return zuStatus(status(fehler).getAsInt());

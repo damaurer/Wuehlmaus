@@ -8,6 +8,7 @@ import { Ersatzbetrieb } from '../dokumente/ersatzbetrieb';
 import { OffenePunkte } from '../einrichtung/offene-punkte';
 import { Installation } from '../rahmen/installation';
 import { Gruppen } from './gruppen';
+import { LlmPc } from './llm-pc';
 import { MeinKonto } from './mein-konto';
 import { Personen } from './personen';
 import { Sicherung } from './sicherung';
@@ -24,6 +25,7 @@ import { Bundeslandwahl } from '../ueberblick/bundeslandwahl';
     Ersatzbetrieb,
     Gruppen,
     Knopf,
+    LlmPc,
     MeinKonto,
     OffenePunkte,
     Personen,

@@ -21,6 +21,7 @@ public class Ersatzbetrieb implements LlmBereitschaft {
     private final Llm llm;
     private final Ersatzmodell ersatzmodell;
     private final Ausfall ausfall;
+    private final Weckdienst weckdienst;
     private final Clock uhr;
     private final Duration wartezeit;
 
@@ -28,11 +29,13 @@ public class Ersatzbetrieb implements LlmBereitschaft {
             Llm llm,
             Ersatzmodell ersatzmodell,
             Ausfall ausfall,
+            Weckdienst weckdienst,
             Clock uhr,
             @Value("${wuehlmaus.ersatzmodell.wartezeit}") Duration wartezeit) {
         this.llm = llm;
         this.ersatzmodell = ersatzmodell;
         this.ausfall = ausfall;
+        this.weckdienst = weckdienst;
         this.uhr = uhr;
         this.wartezeit = wartezeit;
     }
@@ -93,13 +96,16 @@ public class Ersatzbetrieb implements LlmBereitschaft {
         };
     }
 
-    /** Seit wann das eingestellte LLM fehlt. Leer, wenn es da ist oder keines eingestellt ist. */
+    /**
+     * Seit wann das eingestellte LLM fehlt. Leer, wenn es da ist, keines eingestellt ist oder sein Rechner nur
+     * schläft und für wartende Arbeit geweckt wird.
+     */
     public Optional<Instant> fehltSeit() {
-        return ausfall.seit();
+        return weckdienst.wecktFuerAufgaben() ? weckdienst.vergebensSeit() : ausfall.seit();
     }
 
     /** Ab wann das Ersatzmodell übernimmt, sofern es bereit ist. Leer, wenn nichts fehlt. */
     public Optional<Instant> uebernimmtAb() {
-        return ausfall.seit().map(seit -> seit.plus(wartezeit));
+        return fehltSeit().map(seit -> seit.plus(wartezeit));
     }
 }

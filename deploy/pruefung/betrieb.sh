@@ -13,7 +13,7 @@ export WUEHLMAUS_NETZE=docker WUEHLMAUS_NAMEN= # Hier geht alles über localhost
 export WUEHLMAUS_SICHERUNG= # noch keine, auch wenn die .env eine nennt
 export WUEHLMAUS_ARCHIV= # zuerst in der Dateiablage
 export WUEHLMAUS_ABHOLER=1
-export COMPOSE_PROFILES=websuche
+export COMPOSE_PROFILES=websuche,wecker
 eigene_ablage=$(mktemp -d)
 sicherung=$(mktemp -d)
 archiv=$(mktemp -d)
@@ -81,8 +81,9 @@ leere_archiv() {
 }
 mailserver=wuehlmaus-pruefung-mailserver
 zertifikat=$(mktemp -d) # für den Mailserver
+llm_pc=wuehlmaus-pruefung-llm-pc
 raeume_auf() {
-  docker rm --force --volumes "$mailserver"
+  docker rm --force --volumes "$mailserver" "$llm_pc" "$llm_pc-karte"
   compose down --volumes
 } >/dev/null 2>&1
 trap 'raeume_auf; leere_sicherung; leere_archiv; rm -rf "$archiv" "$zertifikat" "$sicherung" "$WUEHLMAUS_SCHLUESSEL" "$WUEHLMAUS_BESTAND" "$WUEHLMAUS_QUELLEN" "$cookies" "$eigene_ablage"' EXIT
@@ -326,6 +327,49 @@ enthaelt -E '"treffer":|"websuche.stoerung.suchmaschinen"' <<<"$probesuche" ||
 echo 'Die eigene Websuche läuft in einem Container ohne Zugang zu Dokumenten und ist nur erreichbar, solange sie eingestellt ist.'
 echo "Suche nach „Wikipedia“ über SearXNG: $probesuche"
 
+# Ein PC, der nur angeht, wenn das Wecksignal wirklich im Netz des Geräts ankommt. Ihn einschalten muss hier das Skript.
+schlafender_pc() { # Name, Netz, Angaben
+  docker run --detach --name "$1" --network "$2" --volume "$PWD/pruefung/schlafender-pc.py:/pc.py:ro" --user 0 \
+    --entrypoint python3 wuehlmaus-websuche /pc.py "${@:3}" >/dev/null
+}
+wecken_stand() { angemeldet -f "$adresse/api/llm/wecken"; }
+mac=3c:7c:3f:12:a4:9e
+schlafender_pc "$llm_pc" wuehlmaus-pruefung_aussen llm
+[ "$(sende PUT /api/llm "$(llm "http://$llm_pc:8080")")" = 204 ] || fehler 'Das LLM auf dem PC lässt sich nicht einstellen.'
+for _ in {1..60}; do
+  if angemeldet -f "$adresse/api/llm" | enthaelt '"zustand":"BEREIT"'; then break; fi
+  sleep 1
+done
+wecken_stand | enthaelt '"weckerDa":true' || fehler 'Das Backend erreicht den Wecker nicht.'
+[ "$(sende PUT /api/llm/wecken "{\"mac\": \"$mac\", \"hoechstensMinuten\": 3}")" = 204 ] ||
+  fehler 'Das Wecken lässt sich nicht einstellen.'
+docker stop --time 1 "$llm_pc" >/dev/null
+warte_auf_hinweise '"llmPc":\{"faehrtHoch":false' 'Dass der PC schläft, fällt nicht auf.' 60
+schlafender_pc "$llm_pc-karte" host netzwerkkarte "$mac"
+for _ in {1..30}; do
+  if docker logs "$llm_pc-karte" | enthaelt 'hört zu'; then break; fi
+  sleep 1
+done
+[ "$(sende POST /api/gespraeche '{"text": "Was steht im erfundenen Vertrag über die Müllabfuhr?"}')" = 200 ] ||
+  fehler 'Eine Frage an den schlafenden PC wird nicht angenommen.'
+timeout 60 docker wait "$llm_pc-karte" >/dev/null || fehler "Das Wecksignal kommt nicht an: $(wecken_stand)"
+docker start "$llm_pc" >/dev/null
+antwort_vom_pc() { sql "SELECT count(*) FROM nachricht WHERE text LIKE 'Vom geweckten PC.%' AND NOT ersatzmodell"; }
+for _ in {1..90}; do
+  [ "$(antwort_vom_pc)" = 0 ] || break
+  sleep 1
+done
+[ "$(antwort_vom_pc)" = 1 ] || fehler "Der geweckte PC beantwortet die Frage nicht: $(wecken_stand)"
+wecken_stand | enthaelt '"ergebnis":"BEREIT"' || fehler "Der Versuch gilt nicht als gelungen: $(wecken_stand)"
+[ "$(sende DELETE /api/llm '')" = 204 ] || fehler 'Das LLM auf dem PC lässt sich nicht entfernen.'
+docker rm --force "$llm_pc" "$llm_pc-karte" >/dev/null
+[ "$(docker inspect --format '{{range .Mounts}}{{.Name}} {{end}}' "$(compose ps --quiet wecker)")" = 'wuehlmaus-pruefung_wecker ' ] ||
+  fehler 'Der Wecker sieht mehr als den Ordner für seinen Socket.'
+if compose exec -T wecker bash -c 'getent hosts datenbank || getent hosts backend' >/dev/null; then
+  fehler 'Der Wecker findet Datenbank oder Backend.'
+fi
+echo 'Eine Frage im Chat weckt einen schlafenden PC über das Netz des Geräts, und er beantwortet sie. Der Wecker sieht weder Dokumente noch Datenbank.'
+
 warte_auf_hinweise '"hinweise":\[\]' 'Nach dem Entfernen des LLM bleibt der Hinweis stehen.'
 compose exec -T backend bash -c 'echo "Stadtwerke Musterstadt. Rechnung über Strom vom 14.03.2025, zu zahlen sind 84,20 EUR." >ablage/Eingang/Strom.txt'
 for _ in {1..300}; do
@@ -400,7 +444,7 @@ if grep -E 'geheim-(eins|zwei|drei|vier|fuenf)' <<<"$protokoll"; then fehler 'Im
 if grep -qF -e "$code" -e "$frueher" <<<"$protokoll"; then fehler 'Der Einrichtungscode steht im Protokoll.'; fi
 echo 'Fehlerantworten sind einheitlich, das Protokoll enthält keine Inhalte.'
 
-for dienst in datenbank backend ausgang abholer websuche modell ersatzmodell modell-laden heimnetz-ipv6 frontend; do
+for dienst in datenbank backend ausgang abholer websuche wecker modell ersatzmodell modell-laden heimnetz-ipv6 frontend; do
   container=$(compose ps --quiet "$dienst")
   ports=$(docker port "$container")
   netze=$(docker inspect --format '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}} {{end}}' "$container")
@@ -416,6 +460,7 @@ for dienst in datenbank backend ausgang abholer websuche modell ersatzmodell mod
       modell | ersatzmodell) erlaubt='wuehlmaus-pruefung_modell ' ;;
       modell-laden | websuche) erlaubt='wuehlmaus-pruefung_aussen ' ;;
       heimnetz-ipv6) erlaubt='none ' ;;
+      wecker) erlaubt='host ' ;;
     esac
     [ "$netze" = "$erlaubt" ] || fehler "$dienst hängt in anderen Netzen: $netze"
   fi
