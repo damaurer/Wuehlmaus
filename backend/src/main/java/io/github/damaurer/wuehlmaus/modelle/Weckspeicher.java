@@ -2,6 +2,7 @@ package io.github.damaurer.wuehlmaus.modelle;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -14,6 +15,7 @@ class Weckspeicher {
 
     private static final String EINSTELLUNG = "llm_wecken";
     private static final String VERLAUF = "llm_wecken_verlauf";
+    private static final String PROGRAMM = "llm_wecken_programm";
 
     enum Anlass {
         FRAGE,
@@ -66,6 +68,9 @@ class Weckspeicher {
         static final Verlauf LEER = new Verlauf(null, null, null);
     }
 
+    /** @param kennung Prüfsumme des Schlüssels, mit dem sich das Programm auf dem PC meldet */
+    private record Programm(String kennung) {}
+
     private final JdbcClient jdbc;
     private final JsonMapper json;
 
@@ -84,7 +89,7 @@ class Weckspeicher {
 
     /** Was mit der bisherigen Einstellung geschah, gilt für die neue nicht. */
     void schreibe(Weckeinstellung einstellung) {
-        loesche();
+        loesche(EINSTELLUNG, VERLAUF);
         jdbc.sql("insert into einstellung (schluessel, wert) values (?, ?::jsonb)")
                 .params(EINSTELLUNG, json.writeValueAsString(einstellung))
                 .update();
@@ -92,18 +97,35 @@ class Weckspeicher {
 
     /** Ohne Einstellung geschieht nichts: Sie wurde gerade entfernt. */
     void schreibe(Verlauf verlauf) {
+        ergaenze(VERLAUF, verlauf);
+    }
+
+    Optional<String> programm() {
+        return lies(PROGRAMM, Programm.class).map(Programm::kennung);
+    }
+
+    /** Das bisherige Programm wird damit abgewiesen. Ohne Einstellung geschieht nichts. */
+    void schreibeProgramm(String kennung) {
+        ergaenze(PROGRAMM, new Programm(kennung));
+    }
+
+    void loesche() {
+        loesche(EINSTELLUNG, VERLAUF, PROGRAMM);
+    }
+
+    private void ergaenze(String schluessel, Object wert) {
         jdbc.sql("""
                         insert into einstellung (schluessel, wert)
                         select ?, ?::jsonb where exists (select from einstellung where schluessel = ?)
                         on conflict (schluessel) do update set wert = excluded.wert
                         """)
-                .params(VERLAUF, json.writeValueAsString(verlauf), EINSTELLUNG)
+                .params(schluessel, json.writeValueAsString(wert), EINSTELLUNG)
                 .update();
     }
 
-    void loesche() {
-        jdbc.sql("delete from einstellung where schluessel in (?, ?)")
-                .params(EINSTELLUNG, VERLAUF)
+    private void loesche(String... schluessel) {
+        jdbc.sql("delete from einstellung where schluessel in (:schluessel)")
+                .param("schluessel", List.of(schluessel))
                 .update();
     }
 

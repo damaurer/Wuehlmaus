@@ -17,7 +17,21 @@
   gap: 8px;
 }
 
-.versuch h3 {
+.programm {
+  width: 100%;
+}
+
+.programm code {
+  display: block;
+  padding: 10px 12px;
+  overflow-wrap: anywhere;
+  background: var(--farbe-flaeche);
+  border: 1px solid var(--farbe-linie);
+  border-radius: var(--rundung);
+}
+
+.versuch h3,
+.programm h3 {
   margin: 8px 0 0;
   font-size: 1rem;
 }

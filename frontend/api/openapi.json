@@ -3575,6 +3575,32 @@
         "tags" : [ "llm-controller" ]
       }
     },
+    "/api/llm/bedarf" : {
+      "get" : {
+        "operationId" : "bedarf",
+        "parameters" : [ {
+          "in" : "header",
+          "name" : "X-Wuehlmaus-Schluessel",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Bedarf"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "bedarf-controller" ]
+      }
+    },
     "/api/llm/test" : {
       "post" : {
         "operationId" : "teste_1",
@@ -3627,6 +3653,24 @@
         "responses" : {
           "204" : {
             "description" : "No Content"
+          }
+        },
+        "tags" : [ "weck-controller" ]
+      }
+    },
+    "/api/llm/wecken/programm" : {
+      "post" : {
+        "operationId" : "gibProgrammAus",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Programmzugang"
+                }
+              }
+            },
+            "description" : "OK"
           }
         },
         "tags" : [ "weck-controller" ]
@@ -6890,6 +6934,15 @@
           }
         },
         "required" : [ "nummer" ]
+      },
+      "Bedarf" : {
+        "type" : "object",
+        "properties" : {
+          "gebraucht" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "gebraucht" ]
       },
       "Befund" : {
         "type" : "object",
@@ -10475,6 +10528,24 @@
         },
         "required" : [ "treffer" ]
       },
+      "Programm" : {
+        "type" : "object",
+        "properties" : {
+          "zuletzt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "Programmzugang" : {
+        "type" : "object",
+        "properties" : {
+          "schluessel" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "schluessel" ]
+      },
       "Quelle" : {
         "type" : "object",
         "properties" : {
@@ -12461,6 +12532,10 @@
           "mac" : {
             "type" : "string"
           },
+          "nachlaufMinuten" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "ruheBis" : {
             "type" : "string"
           },
@@ -12484,6 +12559,9 @@
           },
           "moeglich" : {
             "type" : "boolean"
+          },
+          "programm" : {
+            "$ref" : "#/components/schemas/Programm"
           },
           "weckerDa" : {
             "type" : "boolean"

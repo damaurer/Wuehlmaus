@@ -14,6 +14,7 @@ import org.jspecify.annotations.Nullable;
  *     soll, dann fehlt auch {@code taeglichUm}
  * @param taeglichUm dann weckt ihn schon ein einziges wartendes Dokument, damit keines ewig wartet
  * @param ruheVon Beginn der Zeit, in der ihn nur Fragen wecken. Fehlt zusammen mit {@code ruheBis}
+ * @param nachlaufMinuten so lange hält ihn das Programm auf dem PC danach wach. Fehlt in älteren Einstellungen
  */
 record Weckeinstellung(
         String mac,
@@ -21,10 +22,17 @@ record Weckeinstellung(
         @Nullable Integer abDokumenten,
         @Nullable LocalTime taeglichUm,
         @Nullable LocalTime ruheVon,
-        @Nullable LocalTime ruheBis) {
+        @Nullable LocalTime ruheBis,
+        @Nullable Integer nachlaufMinuten) {
+
+    private static final int NACHLAUF = 15;
 
     Duration hoechstens() {
         return Duration.ofMinutes(hoechstensMinuten);
+    }
+
+    Duration nachlauf() {
+        return Duration.ofMinutes(nachlaufMinuten == null ? NACHLAUF : nachlaufMinuten);
     }
 
     /** Ob ihn auch wartende Arbeit weckt und nicht nur jemand im Chat. */

@@ -1185,7 +1185,9 @@ for (const { code, richtung = 'ltr' } of PROBESPRACHEN) {
               taeglichUm: '18:00',
               ruheVon: '22:00',
               ruheBis: '07:00',
+              nachlaufMinuten: 15,
             },
+            programm: { zuletzt: '2026-12-27T10:03:00Z' },
             letzter: {
               anlass: 'AUFGABEN',
               ergebnis: 'OHNE_LLM',

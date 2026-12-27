@@ -106,6 +106,10 @@ test('der LLM-PC lässt sich einrichten, testen und mit einer Frage wecken', asy
   schlaeft = false;
   await expect(bereich(page)).toContainText(/LLM bereit nach \d+ Sekunde/, { timeout: 15_000 });
 
+  // Unter 127.0.0.1 fände das Programm auf dem PC nur sich selbst.
+  await expect(bereich(page)).toContainText('Diese Adresse gilt nur auf diesem Gerät.');
+  await expect(bereich(page).getByRole('button', { name: 'Programm für Windows' })).toBeDisabled();
+
   schlaeft = true;
   await page.goto('/assistent');
   const frage = page.getByRole('textbox', { name: 'Nachricht an den Assistenten' });

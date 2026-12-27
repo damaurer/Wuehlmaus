@@ -21,7 +21,7 @@ Das meiste stellst du in der App ein. Ordner, Port und Netzwerk stehen dagegen i
 | [Personen](/einstellungen/personen) | Konten anlegen, sperren, Passwort zurücksetzen | nur der erste Verwalter | Verwalter |
 | [Gruppen](/einstellungen/personen#gruppen) | Fasst Personen zusammen, etwa „Eltern“ | keine | Verwalter |
 | [LLM](/einstellungen/sprachmodell) | Adresse, Modellname und Schlüssel deines Sprachmodells | leer, dann arbeitet das Ersatzmodell | Verwalter |
-| [LLM-PC einschalten](/einstellungen/llm-pc) | Weckt den PC mit deinem Sprachmodell, wenn er gebraucht wird | aus | Verwalter |
+| [LLM-PC einschalten](/einstellungen/llm-pc) | Weckt den PC mit deinem Sprachmodell, wenn er gebraucht wird, und hält ihn so lange wach | aus | Verwalter |
 | [Websuche](/einstellungen/websuche) | Womit der Assistent auf Wunsch im Web nachschlägt | aus | Verwalter |
 | [Sicherung](/start/aktualisieren-sichern) | Bestätigt den Ordner und startet eine Sicherung | nicht eingerichtet | Verwalter |
 | Verbindungen nach außen | Zeigt, welche Ziele außerhalb des Heimnetzes erlaubt sind | keine | Verwalter |

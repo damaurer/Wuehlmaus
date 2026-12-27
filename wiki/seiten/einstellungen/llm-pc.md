@@ -4,7 +4,7 @@ stand: fertig
 
 # LLM-PC einschalten
 
-Läuft dein Sprachmodell auf einem eigenen PC, muss der nicht dauernd an sein. Wühlmaus weckt ihn über das Netzwerk (Wake-on-LAN), sobald sie ihn braucht. Schlafen geht er von selbst, nach der Zeit, die du am PC einstellst.
+Läuft dein Sprachmodell auf einem eigenen PC, muss der nicht dauernd an sein. Wühlmaus weckt ihn über das Netzwerk (Wake-on-LAN), sobald sie ihn braucht. Schlafen geht er von selbst wieder, und ein [kleines Programm](#wieder-schlafen-lassen) sorgt dafür, dass das nicht mitten in einer Antwort passiert.
 
 ::: info Noch nicht mit jedem PC erprobt
 Das Wecken ist gebaut und mit einem simulierten PC getestet. Ob dein PC mitmacht, hängt von BIOS und Netzwerkkarte ab. Das zeigt dir „Jetzt testen“.
@@ -35,12 +35,7 @@ Das Wecken ist gebaut und mit einem simulierten PC getestet. Ob dein PC mitmacht
 1. Öffne im Geräte-Manager unter „Netzwerkadapter“ die Netzwerkkarte.
 2. Erlaube unter „Energieverwaltung“, dass sie den Computer aufweckt, und zwar nur mit einem Magic Packet.
 3. Schalte in den Energieoptionen den Schnellstart aus, sonst wacht ein heruntergefahrener PC oft nicht auf.
-4. Windows schläft nach dem Wecken manchmal schon nach zwei Minuten wieder ein. Diese Befehle in einem Terminal als Administrator verlängern das auf 30 Minuten:
-
-   ```sh
-   powercfg /setacvalueindex scheme_current sub_sleep UNATTENDSLEEP 1800
-   powercfg /setactive scheme_current
-   ```
+4. Stelle dort auch ein, nach wie vielen Minuten der PC in den Energiesparmodus geht, zum Beispiel 15.
 
 **In Linux:** `ethtool -s eth0 wol g` schaltet das Wecken ein, statt `eth0` mit dem Namen deiner Netzwerkkarte. Bei vielen Karten gilt das nur bis zum nächsten Start. Dauerhaft geht es in den Netzwerkeinstellungen deiner Distribution.
 
@@ -71,10 +66,66 @@ Das Wecken ist gebaut und mit einem simulierten PC getestet. Ob dein PC mitmacht
 | --- | --- | --- |
 | MAC-Adresse der Netzwerkkarte | Kennung des PCs, zum Beispiel `3C:7C:3F:12:A4:9E` | – |
 | Höchstens warten | Danach antwortet das Ersatzmodell | 3 Minuten |
+| Danach wach halten | So lange bleibt er nach der letzten Arbeit noch an, damit eine Nachfrage gleich beantwortet wird. Gilt nur mit dem [Programm auf dem PC](#wieder-schlafen-lassen) | 15 Minuten |
 | Auch für wartende Dokumente wecken | Ab so vielen, sonst einmal am Tag | 10 Dokumente, 18:00 Uhr |
 | Ruhezeit | Dann wecken nur Fragen im Chat | 22:00 bis 07:00 Uhr |
 
 Die MAC-Adresse steht in der Geräteliste deines Routers. In Windows zeigt sie `ipconfig /all` als „Physische Adresse“ der Verbindung über Kabel.
+
+## Wieder schlafen lassen
+
+Dein PC schläft nach seinem Energiesparplan ein. Der achtet auf Maus und Tastatur, aber nicht darauf, ob das Sprachmodell gerade rechnet. Ohne weiteres Zutun kann der PC also mitten in einer Antwort einschlafen. Windows tut das nach dem Wecken manchmal schon nach zwei Minuten.
+
+Dagegen hilft ein kleines Programm auf dem PC. Es fragt Wühlmaus alle fünf Sekunden, ob das Sprachmodell gebraucht wird, und hält den PC so lange wach. Dazu zählen laufende Antworten und wartende Dokumente.
+
+### Programm einrichten
+
+1. Öffne Wühlmaus unter ihrer Adresse im Heimnetz, nicht unter `localhost`. Diese Adresse kommt in das Programm.
+2. Lade unter „Einstellungen“, „LLM-PC einschalten“ das Programm für Windows oder Linux herunter und bring es auf den PC. Am einfachsten öffnest du Wühlmaus gleich dort.
+3. Führe im Ordner mit der Datei diesen Befehl aus.
+
+   Windows, in einem Terminal als Administrator:
+
+   ```sh
+   powershell -ExecutionPolicy Bypass -File .\wuehlmaus-wachhalten.ps1 -Einrichten
+   ```
+
+   Linux mit systemd:
+
+   ```sh
+   sudo bash wuehlmaus-wachhalten.sh einrichten
+   ```
+
+4. Nach ein paar Sekunden steht in Wühlmaus nach dem Neuladen, wann sich das Programm zuletzt gemeldet hat.
+
+Es startet künftig mit dem PC, auch wenn sich niemand anmeldet. Mit `-Entfernen` unter Windows und `entfernen` unter Linux wirst du es wieder los.
+
+### Was es tut
+
+- **Windows:** Es verhindert nur das Einschlafen. Schlafen legt den PC weiterhin Windows, nach deinem Energiesparplan. Sitzt jemand am PC, bleibt er also wach wie sonst auch.
+- **Linux:** Es legt den PC selbst schlafen, sobald das Sprachmodell nicht mehr gebraucht wird und systemd meldet, dass niemand daran arbeitet. Angemeldete Personen zählen als Arbeit, auch über SSH. Richte es deshalb nicht auf einem Gerät ein, das noch andere Dienste anbietet. Manche Oberflächen melden nie, dass niemand da ist. Dann bleibt der PC wach.
+- **Nach dem Aufwachen** bleibt der PC mindestens fünf Minuten an.
+- **Antwortet Wühlmaus nicht,** endet das Wachhalten nach fünf Minuten. Unter Linux legt das Programm den PC dann auch nicht schlafen.
+- **Von Hand** kannst du den PC unter Windows jederzeit in den Energiesparmodus schicken. Unter Linux lehnt er das ab, solange das Sprachmodell gebraucht wird.
+
+::: info Fünf Sekunden Lücke
+Beginnt eine Frage genau in dem Moment, in dem der PC ohnehin einschläft, kommt das Programm vielleicht zu spät. Dann weckt Wühlmaus ihn wieder.
+:::
+
+### Was das Programm erfährt
+
+Nur, ob der PC wach bleiben soll. Es weist sich mit einem eigenen Schlüssel aus, mit dem sonst nichts geht. Lädst du es noch einmal herunter, gilt der alte Schlüssel nicht mehr.
+
+### Ohne das Programm
+
+Stelle im Energiesparplan eine lange Zeit ein, zum Beispiel eine Stunde. Für das Einschlafen nach dem Wecken hat Windows eine eigene, versteckte Einstellung. Diese Befehle in einem Terminal als Administrator setzen sie auf 60 Minuten:
+
+```sh
+powercfg /setacvalueindex scheme_current sub_sleep UNATTENDSLEEP 3600
+powercfg /setactive scheme_current
+```
+
+Hat der PC sehr viele Dokumente zu lesen, reicht auch das vielleicht nicht. Dann schläft er zwischendurch ein, und Wühlmaus weckt ihn beim nächsten Anlass.
 
 ## Wenn der PC nicht aufwacht
 

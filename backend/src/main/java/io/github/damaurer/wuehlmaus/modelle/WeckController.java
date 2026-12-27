@@ -19,6 +19,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/llm/wecken")
 class WeckController {
 
+    /** @param schluessel kommt in das Programm für den PC */
+    record Programmzugang(String schluessel) {}
+
     private final Weckeinstellungen einstellungen;
 
     WeckController(Weckeinstellungen einstellungen) {
@@ -46,5 +49,10 @@ class WeckController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void teste() {
         einstellungen.teste();
+    }
+
+    @PostMapping("/programm")
+    Programmzugang gibProgrammAus(@AuthenticationPrincipal Angemeldet ich) {
+        return new Programmzugang(einstellungen.gibProgrammAus(ich.id()));
     }
 }

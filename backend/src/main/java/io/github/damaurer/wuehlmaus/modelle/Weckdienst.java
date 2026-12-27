@@ -26,7 +26,8 @@ import org.springframework.stereotype.Component;
  * Schaltet den PC mit dem LLM ein, wenn er schläft: sofort für eine Frage im Chat, für wartende Arbeit erst, wenn
  * genug zusammengekommen ist. Wacht er nicht auf, kommt der nächste Versuch erst nach einer Pause.
  *
- * <p>Ob er schläft, sagt {@link Llm#schweigt}. Ausschalten kann die App ihn nicht, das macht er selbst.
+ * <p>Ob er schläft, sagt {@link Llm#schweigt}. Ausschalten kann die App ihn nicht, das macht er selbst. Wann er wach
+ * bleiben soll, sagt ihm {@link Wachhalten}.
  */
 @Component
 public class Weckdienst implements SmartLifecycle {
@@ -129,6 +130,10 @@ public class Weckdienst implements SmartLifecycle {
         LocalTime taeglichUm = einstellung.taeglichUm();
         return Optional.of(
                 new LlmPc(faehrtHoch, einstellung.abDokumenten(), taeglichUm == null ? null : taeglichUm.toString()));
+    }
+
+    synchronized boolean faehrtHoch() {
+        return lauf != null;
     }
 
     /** Was das Wecken verhindert, obwohl es eingestellt ist. */

@@ -73,7 +73,7 @@ pruefe_liste wuehlmaus.jar "$arbeit/jar" \
   io/github/damaurer/wuehlmaus/WuehlmausAnwendung.class
 
 oberflaeche='(main|styles|chunk)-[A-Za-z0-9_-]{8}\.(js|css)|media/ibm-plex-sans-[a-z-]+-[A-Z0-9]{8}\.woff2'
-oberflaeche+='|manifest\.webmanifest|logo\.svg|symbole/app-[a-z0-9-]+\.png'
+oberflaeche+='|manifest\.webmanifest|logo\.svg|symbole/app-[a-z0-9-]+\.png|llm-pc/wuehlmaus-wachhalten\.(ps1|sh)'
 oberflaeche+='|ngsw\.json|(ngsw|safety)-worker\.js|worker-basic\.min\.js|3rdpartylicenses\.txt'
 
 # index.html liegt schon im Basis-Image und wird überschrieben, deshalb zählt hier das Hauptskript.

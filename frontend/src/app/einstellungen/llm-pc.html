@@ -97,6 +97,13 @@
           [wert]="'' + vorgabe().hoechstensMinuten"
           [hilfe]="t('llmPc.minutenHilfe')"
         />
+        <app-eingabe
+          [titel]="t('llmPc.nachlauf')"
+          feld="nachlaufMinuten"
+          [zahl]="true"
+          [wert]="'' + vorgabe().nachlaufMinuten"
+          [hilfe]="t('llmPc.nachlaufHilfe')"
+        />
         <label>
           <input
             type="checkbox"
@@ -146,6 +153,46 @@
         }
         <button type="submit" app-knopf>{{ t('allgemein.speichern') }}</button>
       </form>
+    }
+    @if (angaben()) {
+      <section class="programm" aria-labelledby="llm-pc-programm">
+        <h3 id="llm-pc-programm">{{ t('llmPc.programm') }}</h3>
+        <p>{{ t('llmPc.programm.erklaerung', { minuten: vorgabe().nachlaufMinuten }) }}</p>
+        @if (nurHier) {
+          <p class="warnung">{{ t('llmPc.programm.lokal', { adresse }) }}</p>
+        } @else {
+          <p class="neben">{{ t('llmPc.programm.adresse', { adresse }) }}</p>
+        }
+        <div class="knoepfe">
+          @for (system of systeme; track system) {
+            <button type="button" app-knopf [disabled]="nurHier" (click)="lade(system)">
+              {{ t(system === 'windows' ? 'llmPc.programm.windows' : 'llmPc.programm.linux') }}
+            </button>
+          }
+        </div>
+        <div role="status">
+          @if (programm(); as programm) {
+            <p>{{ t('llmPc.programm.geladen', { datei: programm.datei }) }}</p>
+            <p>
+              <code dir="ltr">{{ programm.befehl }}</code>
+            </p>
+            @if (geladen() === 'windows') {
+              <p>{{ t('llmPc.programm.alsAdministrator') }}</p>
+            }
+            <p>{{ t('llmPc.programm.dann') }}</p>
+          }
+        </div>
+        @if (da.programm; as programm) {
+          <p class="neben">
+            {{
+              programm.zuletzt
+                ? t('llmPc.programm.zuletzt', { zeitpunkt: zeitpunkt(programm.zuletzt) })
+                : t('llmPc.programm.nieGemeldet')
+            }}
+          </p>
+          <p class="neben">{{ t('llmPc.programm.nurEines') }}</p>
+        }
+      </section>
     }
     <details>
       <summary>{{ t('llmPc.anleitung') }}</summary>

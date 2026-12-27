@@ -296,6 +296,7 @@ Läuft das LLM auf einem eigenen PC, darf der schlafen. Die Wühlmaus [weckt ihn
 1. In der `.env` die Zeile `COMPOSE_PROFILES=wecker` eintragen, mit der Websuche zusammen `COMPOSE_PROFILES=websuche,wecker`, und `docker compose up --build --detach --wait` ausführen.
 2. Den PC vorbereiten. Was in BIOS, Netzwerkkarte und Energieoptionen einzustellen ist, steht in der App und ausführlich im [Wiki](../wiki/seiten/einstellungen/llm-pc.md).
 3. Unter „Einstellungen“, „LLM-PC einschalten“ die MAC-Adresse der Netzwerkkarte eintragen, den PC in den Energiesparmodus schicken und „Jetzt testen“ antippen.
+4. Dort das Programm für Windows oder Linux herunterladen und auf dem PC einrichten. Es [hält ihn wach](#llm-pc-wach-halten), solange das LLM rechnet.
 
 ### Passwort des Verwalters vergessen
 
@@ -1789,7 +1790,7 @@ Das LLM benutzt nur, wer sich von der Klasse `Llm` im Modul `modelle` mit `model
 
 ## LLM-PC wecken
 
-`Weckdienst` im Modul `modelle` schaltet den PC mit dem LLM ein, wenn er schläft. Ausschalten kann die Wühlmaus ihn nicht. Eingestellt wird das unter „Einstellungen“, gespeichert ist es in der Tabelle `einstellung`.
+`Weckdienst` im Modul `modelle` schaltet den PC mit dem LLM ein, wenn er schläft. Ausschalten kann die Wühlmaus ihn nicht, sie sagt ihm nur, [wann er wach bleiben soll](#llm-pc-wach-halten). Eingestellt wird das unter „Einstellungen“, gespeichert ist es in der Tabelle `einstellung`.
 
 - **Schläft er?** `Llm.schweigt()` gilt, wenn vom Rechner gar nichts kommt. Weist er die Verbindung ab oder antwortet er mit einem Fehler, ist er wach. Dann hilft Wecken nicht.
 - **Eine Frage im Chat** weckt ihn sofort, auch in der Ruhezeit. `Antworten` wartet dann, bis das LLM bereit ist, die eingestellte Zeit um ist, die Person abbricht oder „Jetzt kurz antworten“ tippt. In den beiden mittleren Fällen antwortet das [Ersatzmodell](#wenn-das-ersatzmodell-antwortet). Hintergrundarbeit läuft so lange weiter. Auch ein Entwurf für eine E-Mail weckt ihn.
@@ -1810,8 +1811,22 @@ Das Signal schickt der Container `wecker`. Er besteht nur aus der Klasse `Wecker
 | ---------------------------------- | -------------------------------------------------------------------------- |
 | `GET`, `PUT`, `DELETE /llm/wecken` | Einstellung samt letztem Versuch ansehen, ändern, entfernen, nur Verwalter |
 | `POST /llm/wecken/test`            | Einen Versuch beginnen, nur Verwalter. Wie weit er ist, steht bei `GET`    |
+| `POST /llm/wecken/programm`        | Neuer Schlüssel für das Programm auf dem PC, nur Verwalter                 |
+| `GET /llm/bedarf`                  | Ob der PC wach bleiben soll, nur mit diesem Schlüssel                      |
 
 **Testen:** `WeckenTest` schickt echte Wecksignale über den echten Wecker an einen simulierten PC und stellt die Uhr. `betrieb.sh` macht dasselbe mit den Containern über das Netz des Geräts. Mit einem echten PC, der schläft, ist es noch nicht ausprobiert.
+
+### LLM-PC wach halten
+
+Ein PC schläft nach seinem Energiesparplan ein, und dafür zählt nicht, dass sein LLM rechnet. Deshalb gibt es ein kleines Programm für den PC: `frontend/public/llm-pc/`, für Windows ein Skript für PowerShell 5.1, für Linux eines für Bash und systemd. Es fragt alle fünf Sekunden `GET /api/llm/bedarf`.
+
+- **Gebraucht** wird der PC laut `Wachhalten`, solange jemand auf eine Antwort wartet, der PC hochfährt oder das LLM bereit ist und Aufträge dafür hat. Dazu kommt der eingestellte Nachlauf. Antwortet das LLM nicht, halten wartende Aufträge den PC nicht wach, sonst bliebe er das für immer.
+- **Windows:** Das Programm meldet nur Bedarf an (`SetThreadExecutionState`). Einschlafen lässt den PC weiterhin Windows, das weiß selbst am besten, ob jemand daran sitzt. Seit Windows 11 schläft er sofort ein, wenn der Bedarf endet und die Leerlaufzeit schon um ist. Deshalb rechnet das Backend den Nachlauf ein.
+- **Linux:** Das Programm sperrt den Ruhezustand mit `systemd-inhibit` und ruft danach selbst `systemctl suspend` auf, aber nur, wenn `IdleHint` von systemd sagt, dass niemand da ist.
+- **Ausweis:** Das Programm hat kein Konto. Sein Schlüssel öffnet nur diese eine Adresse, gespeichert ist nur seine Prüfsumme. Die App setzt Adresse und Schlüssel beim Herunterladen ein. Wer es noch einmal herunterlädt, macht den alten Schlüssel ungültig.
+- **Protokoll:** nginx schreibt diese Anfragen nicht mit, es wären 17.000 am Tag.
+
+**Testen:** `deploy/pruefung/wachhalten.ps1` und `wachhalten.sh` richten das Programm unter echtem Windows und Linux ein und sehen beim Betriebssystem nach, ob es wach bleibt. Einschlafen können die Rechner bei GitHub nicht.
 
 ## Assistent
 

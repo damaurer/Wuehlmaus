@@ -343,6 +343,13 @@ done
 wecken_stand | enthaelt '"weckerDa":true' || fehler 'Das Backend erreicht den Wecker nicht.'
 [ "$(sende PUT /api/llm/wecken "{\"mac\": \"$mac\", \"hoechstensMinuten\": 3}")" = 204 ] ||
   fehler 'Das Wecken lässt sich nicht einstellen.'
+# Das Programm auf dem PC hat kein Konto, nur seinen Schlüssel.
+schluessel=$(angemeldet -X POST -H "X-XSRF-TOKEN: $(awk '$6 == "XSRF-TOKEN" { print $7 }' "$cookies")" \
+  "$adresse/api/llm/wecken/programm" | sed -n 's/.*"schluessel":"\([0-9a-f]*\)".*/\1/p')
+bedarf() { curl -sS --header "X-Wuehlmaus-Schluessel: $1" "$adresse/api/llm/bedarf"; }
+bedarf "$schluessel" | enthaelt '"gebraucht":true' || fehler 'Der LLM-PC erfährt nicht, ob er gebraucht wird.'
+if bedarf falsch | enthaelt gebraucht; then fehler 'Ohne Schlüssel ist zu erfahren, ob jemand das LLM benutzt.'; fi
+curl -fsS "$adresse/llm-pc/wuehlmaus-wachhalten.ps1" | enthaelt '{{SCHLUESSEL}}' || fehler 'Das Programm für den LLM-PC fehlt.'
 docker stop --time 1 "$llm_pc" >/dev/null
 warte_auf_hinweise '"llmPc":\{"faehrtHoch":false' 'Dass der PC schläft, fällt nicht auf.' 60
 schlafender_pc "$llm_pc-karte" host netzwerkkarte "$mac"

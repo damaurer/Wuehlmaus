@@ -121,6 +121,14 @@ public class Auftraege {
                         """).query(Long.class).single();
     }
 
+    /** Ob gerade ein Auftrag für das LLM läuft oder an der Reihe ist. */
+    public boolean arbeitFuerDasLlm() {
+        return jdbc.sql("""
+                        select exists (select from auftrag where braucht_llm
+                           and (zustand = 'laeuft' or zustand = 'bereit' and fruehestens_am <= now()))
+                        """).query(Boolean.class).single();
+    }
+
     /** Sagt, dass Aufträge endgültig gescheitert sind, ohne Inhalte daraus. */
     public Optional<Text> hinweis() {
         long anzahl = jdbc.sql("select count(*) from auftrag where zustand = 'gescheitert'")

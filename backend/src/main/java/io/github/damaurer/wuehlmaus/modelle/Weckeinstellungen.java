@@ -5,6 +5,7 @@ import io.github.damaurer.wuehlmaus.api.NichtGefunden;
 import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import io.github.damaurer.wuehlmaus.modelle.Weckspeicher.Versuch;
+import java.time.Instant;
 import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
 import java.util.Locale;
@@ -25,24 +26,31 @@ class Weckeinstellungen {
     private static final Pattern TRENNER = Pattern.compile("[:.\\-\\s]");
     private static final Pattern ZWOELF_ZIFFERN = Pattern.compile("[0-9a-f]{12}");
     private static final int MINUTEN_HOECHSTENS = 15;
+    private static final int NACHLAUF_HOECHSTENS = 240;
     private static final int DOKUMENTE_HOECHSTENS = 10_000;
 
     /**
      * @param moeglich es ist ein LLM im Heimnetz eingestellt, nur das lässt sich wecken
      * @param weckerDa der Container „Wecker“ antwortet
      * @param letzter der letzte Versuch, auch einer, der noch läuft
+     * @param programm fehlt, solange niemand das Programm für den PC heruntergeladen hat
      */
     record Weckuebersicht(
             boolean moeglich,
             boolean weckerDa,
             @Nullable Weckangaben angaben,
-            @Nullable Versuch letzter) {}
+            @Nullable Versuch letzter,
+            @Nullable Programm programm) {}
+
+    /** @param zuletzt da hat es sich gemeldet. Fehlt, wenn es das seit dem Start des Backends nicht tat */
+    record Programm(@Nullable Instant zuletzt) {}
 
     /**
      * Uhrzeiten wie 18:00.
      *
      * @param abDokumenten fehlt zusammen mit {@code taeglichUm}, wenn wartende Arbeit nicht wecken soll
      * @param ruheVon fehlt zusammen mit {@code ruheBis}, wenn es keine Ruhezeit gibt
+     * @param nachlaufMinuten beim Speichern freiwillig
      */
     record Weckangaben(
             String mac,
@@ -50,11 +58,13 @@ class Weckeinstellungen {
             @Nullable Integer abDokumenten,
             @Nullable String taeglichUm,
             @Nullable String ruheVon,
-            @Nullable String ruheBis) {}
+            @Nullable String ruheBis,
+            @Nullable Integer nachlaufMinuten) {}
 
     private final Weckspeicher speicher;
     private final Speicher llm;
     private final Weckdienst weckdienst;
+    private final Wachhalten wachhalten;
     private final Wecksignal signal;
     private final JdbcClient jdbc;
     private final TransactionTemplate transaktion;
@@ -63,12 +73,14 @@ class Weckeinstellungen {
             Weckspeicher speicher,
             Speicher llm,
             Weckdienst weckdienst,
+            Wachhalten wachhalten,
             Wecksignal signal,
             JdbcClient jdbc,
             TransactionTemplate transaktion) {
         this.speicher = speicher;
         this.llm = llm;
         this.weckdienst = weckdienst;
+        this.wachhalten = wachhalten;
         this.signal = signal;
         this.jdbc = jdbc;
         this.transaktion = transaktion;
@@ -82,7 +94,8 @@ class Weckeinstellungen {
                 Zugriff.alsDienst(speicher::lies)
                         .map(Weckeinstellungen::angaben)
                         .orElse(null),
-                weckdienst.letzter());
+                weckdienst.letzter(),
+                Zugriff.alsDienst(speicher::programm).isEmpty() ? null : new Programm(wachhalten.gemeldet()));
     }
 
     /** Ob der Container läuft, spielt beim Speichern keine Rolle, das zeigt der Test. */
@@ -105,6 +118,21 @@ class Weckeinstellungen {
             speicher.loesche();
             protokolliere(ich, "wecken_entfernt");
         });
+    }
+
+    /** @return womit sich das Programm auf dem PC meldet, danach nirgends mehr nachzulesen. Ein früheres gilt nicht mehr */
+    @PreAuthorize(NUR_VERWALTER)
+    String gibProgrammAus(UUID ich) {
+        String schluessel = Wachhalten.neuerSchluessel();
+        Zugriff.alsDienst(() -> transaktion.execute(status -> {
+            llm.sperre();
+            speicher.lies().orElseThrow(NichtGefunden::new);
+            speicher.schreibeProgramm(Wachhalten.kennung(schluessel));
+            protokolliere(ich, "wecken_programm");
+            return null;
+        }));
+        wachhalten.neuesProgramm();
+        return schluessel;
     }
 
     /** Beginnt einen Versuch. Wie weit er ist, steht in {@link #uebersicht()}. */
@@ -141,6 +169,10 @@ class Weckeinstellungen {
         if (ab != null && (ab < 1 || ab > DOKUMENTE_HOECHSTENS)) {
             throw passtNicht(Text.von("llmPc.fehler.dokumente", "hoechstens", DOKUMENTE_HOECHSTENS));
         }
+        Integer nachlauf = angaben.nachlaufMinuten();
+        if (nachlauf != null && (nachlauf < 1 || nachlauf > NACHLAUF_HOECHSTENS)) {
+            throw passtNicht(Text.von("llmPc.fehler.nachlauf", "hoechstens", NACHLAUF_HOECHSTENS));
+        }
         LocalTime taeglichUm = uhrzeit(angaben.taeglichUm());
         LocalTime ruheVon = uhrzeit(angaben.ruheVon());
         LocalTime ruheBis = uhrzeit(angaben.ruheBis());
@@ -150,7 +182,8 @@ class Weckeinstellungen {
         if ((ruheVon == null) != (ruheBis == null) || ruheVon != null && ruheVon.equals(ruheBis)) {
             throw passtNicht(Text.von("llmPc.fehler.ruhezeit"));
         }
-        Weckeinstellung neu = new Weckeinstellung(mac, angaben.hoechstensMinuten(), ab, taeglichUm, ruheVon, ruheBis);
+        Weckeinstellung neu =
+                new Weckeinstellung(mac, angaben.hoechstensMinuten(), ab, taeglichUm, ruheVon, ruheBis, nachlauf);
         if (taeglichUm != null && neu.ruht(taeglichUm)) {
             throw passtNicht(Text.von("llmPc.fehler.terminInRuhezeit"));
         }
@@ -188,7 +221,8 @@ class Weckeinstellungen {
                 e.abDokumenten(),
                 text(e.taeglichUm()),
                 text(e.ruheVon()),
-                text(e.ruheBis()));
+                text(e.ruheBis()),
+                (int) e.nachlauf().toMinutes());
     }
 
     private static @Nullable String text(@Nullable LocalTime zeit) {
