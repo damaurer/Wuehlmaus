@@ -21,6 +21,8 @@ import io.github.damaurer.wuehlmaus.formulare.Unterschriften;
 import io.github.damaurer.wuehlmaus.formulare.Unterschriften.Unterschriftslage;
 import io.github.damaurer.wuehlmaus.formulare.Unterschriftsverwendung;
 import io.github.damaurer.wuehlmaus.formulare.Unterschriftsverwendung.Zweck;
+import io.github.damaurer.wuehlmaus.mitteilungen.Angabenwechsel;
+import io.github.damaurer.wuehlmaus.mitteilungen.Angabenwechsel.Wechsel;
 import io.github.damaurer.wuehlmaus.schreiben.Briefbogen.Brief;
 import io.github.damaurer.wuehlmaus.schreiben.Briefherkunft.Art;
 import io.github.damaurer.wuehlmaus.schreiben.Formvorgaben.Formvorgabe;
@@ -41,12 +43,14 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -137,6 +141,7 @@ class Schreibenansichten {
     private final Schreibeneintraege eintraege;
     private final Unterschriften unterschriften;
     private final Unterschriftsverwendung verwendung;
+    private final Angabenwechsel wechsel;
     private final Fassungen fassungen;
     private final Fassungsversand versand;
     private final Clock uhr;
@@ -153,6 +158,7 @@ class Schreibenansichten {
             Schreibeneintraege eintraege,
             Unterschriften unterschriften,
             Unterschriftsverwendung verwendung,
+            Angabenwechsel wechsel,
             Fassungen fassungen,
             Fassungsversand versand,
             Clock uhr) {
@@ -167,6 +173,7 @@ class Schreibenansichten {
         this.eintraege = eintraege;
         this.unterschriften = unterschriften;
         this.verwendung = verwendung;
+        this.wechsel = wechsel;
         this.fassungen = fassungen;
         this.versand = versand;
         this.uhr = uhr;
@@ -322,23 +329,29 @@ class Schreibenansichten {
         Set<Brieffeld> felder = Brieffeld.fuer(art);
         List<Fund> vertragsangaben = vertragsangaben(ich, anlass.dokumente());
         AktuelleAngabe anschrift = aktuelle.zu(ich, Stammdatenart.ANSCHRIFT);
+        // Zieht die Person gerade um, stehen die neuen Werte dort und erst ab dem Stichtag in „Meine Angaben“.
+        Wechsel neu = art == Schreibenart.AENDERUNG ? wechsel.zu(ich).orElse(null) : null;
         List<Briefangabe> angaben = new ArrayList<>();
         for (Brieffeld feld : felder) {
             Map<Brieffeld, String> bisher = werteAus(angaben);
             Briefangabe angabe = switch (feld) {
                 case NAME -> Briefangabe.von(feld, name(ich), Briefherkunft.von(Art.KONTO));
-                case ANSCHRIFT -> anschrift(feld, anschrift);
+                case ANSCHRIFT ->
+                    neu != null && neu.anschrift() != null && !neu.gueltigAb().isAfter(LocalDate.now(uhr))
+                            ? ausUmzug(feld, neu.anschrift())
+                            : anschrift(feld, anschrift);
                 case EMPFAENGER -> empfaenger(ich, anlass);
                 case DATUM ->
                     Briefangabe.von(feld, Schreibeneintraege.TAG.format(LocalDate.now(uhr)), Briefherkunft.heute());
-                case VERTRAGSNUMMER -> nummer(feld, Feld.NUMMER, vertragsangaben);
-                case KUNDENNUMMER -> nummer(feld, Feld.KUNDE, vertragsangaben);
+                case VERTRAGSNUMMER -> nummer(feld, Feld.NUMMER, vertragsangaben, art);
+                case KUNDENNUMMER -> nummer(feld, Feld.KUNDE, vertragsangaben, art);
                 case RECHNUNGSNUMMER -> rechnungsnummer(ich, dokument);
                 case TERMIN -> termin(anlass);
                 case ANLIEGEN -> Briefangabe.leer(feld, null);
-                case NEUE_ANSCHRIFT -> anschrift(feld, anschrift);
-                case NEUE_IBAN -> neueIban(ich);
-                case GUELTIG_AB -> gueltigAb(anschrift);
+                case NEUE_ANSCHRIFT -> neu == null ? anschrift(feld, anschrift) : ausUmzug(feld, neu.anschrift());
+                case NEUE_IBAN -> neu == null ? neueIban(ich) : ausUmzug(feld, neu.iban());
+                case GUELTIG_AB ->
+                    neu == null ? gueltigAb(anschrift) : ausUmzug(feld, Schreibeneintraege.TAG.format(neu.gueltigAb()));
                 case BETREFF ->
                     Briefangabe.von(
                             feld, Brieftexte.betreff(art, anlass.worum(), bisher), Briefherkunft.von(Art.VORLAGE));
@@ -411,12 +424,19 @@ class Schreibenansichten {
             Text hinweis = anschrift.hinweistext();
             return Briefangabe.leer(feld, hinweis == null ? Text.von("schreiben.hinweis.ohneAnschrift") : hinweis);
         }
+        return Briefangabe.von(feld, zweizeilig(gilt.wert()), herkunft(gilt), pruefhinweis(anschrift));
+    }
+
+    /** „Ahornweg 7, 12345 Musterstadt“ steht im Brief in zwei Zeilen. */
+    private static String zweizeilig(String anschrift) {
+        return anschrift.strip().replaceAll("\\s*\\R\\s*", "\n").replaceFirst(", ?(?=(?:D ?- ?)?\\d{5} )", "\n");
+    }
+
+    private static Briefangabe ausUmzug(Brieffeld feld, @Nullable String wert) {
         return Briefangabe.von(
                 feld,
-                // „Ahornweg 7, 12345 Musterstadt“ steht im Brief in zwei Zeilen.
-                gilt.wert().strip().replaceAll("\\s*\\R\\s*", "\n").replaceFirst(", ?(?=(?:D ?- ?)?\\d{5} )", "\n"),
-                herkunft(gilt),
-                pruefhinweis(anschrift));
+                wert == null || feld.form() != Brieffeld.Form.ABSATZ ? wert : zweizeilig(wert),
+                Briefherkunft.von(Art.UMZUG));
     }
 
     private static Briefherkunft herkunft(Angabenwert wert) {
@@ -485,12 +505,26 @@ class Schreibenansichten {
                 .toList();
     }
 
-    private static Briefangabe nummer(Brieffeld feld, Feld welche, List<Fund> vertragsangaben) {
-        return vertragsangaben.stream()
+    private static Briefangabe nummer(Brieffeld feld, Feld welche, List<Fund> vertragsangaben, Schreibenart art) {
+        Map<String, Fund> nummern = new LinkedHashMap<>();
+        vertragsangaben.stream()
                 .filter(fund -> Vertragsangabe.aus(fund.vergleichswert()).feld() == welche)
-                .findFirst()
-                .map(fund -> aus(feld, fund.angabe(), Briefherkunft.aus(fund)))
-                .orElseGet(() -> Briefangabe.leer(feld, null));
+                .forEach(fund -> nummern.putIfAbsent(fund.vergleichswert(), fund));
+        if (nummern.isEmpty()) {
+            return Briefangabe.leer(feld, null);
+        }
+        Fund erster = nummern.values().iterator().next();
+        Briefangabe angabe = aus(feld, erster.angabe(), Briefherkunft.aus(erster));
+        // Nur eine Änderung betrifft alle Verträge bei dieser Firma, eine Kündigung den einen.
+        return art != Schreibenart.AENDERUNG || nummern.size() == 1
+                ? angabe
+                : Briefangabe.von(
+                        feld,
+                        nummern.values().stream()
+                                .map(fund -> fund.angabe().wert().strip().replaceAll("\\s+", " "))
+                                .collect(Collectors.joining(", ")),
+                        Briefherkunft.aus(erster),
+                        Text.von("schreiben.hinweis.mehrereNummern"));
     }
 
     private Briefangabe rechnungsnummer(UUID ich, Dokument dokument) {

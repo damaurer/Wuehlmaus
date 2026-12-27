@@ -1,0 +1,177 @@
+<app-seite [titel]="t('umzug.titel')">
+  <p>{{ t('umzug.erklaerung') }}</p>
+  <p>{{ t('umzug.einzeln') }}</p>
+  <p #gemeldet role="status" tabindex="-1">{{ t(meldung()) }}</p>
+  <div role="alert">
+    @if (fehler(); as grund) {
+      <p class="hinweis">{{ t(grund) }}</p>
+    }
+    @if (liste.error(); as grund) {
+      <p class="hinweis">{{ t(fehlertext(grund)) }}</p>
+    }
+  </div>
+  <p role="status">{{ liste.isLoading() && !liste.hasValue() ? t('suche.wirdGeladen') : '' }}</p>
+
+  @if (liste.hasValue()) {
+    @let wechsel = liste.value().wechsel;
+    <section>
+      <h2>{{ t('umzug.was') }}</h2>
+      @if (!wechsel || bearbeitet()) {
+        <p class="neben">
+          {{ wechsel ? t('umzug.aendern.warnung') : t('umzug.nurDeins') }}
+        </p>
+        <app-umzugsangaben [wechsel]="wechsel" (gespeichert)="gespeichert()" />
+        @if (wechsel) {
+          <button type="button" app-knopf (click)="bearbeitet.set(false)">
+            {{ t('allgemein.abbrechen') }}
+          </button>
+        }
+      } @else {
+        <dl>
+          @for (neue of liste.value().angaben; track neue.art) {
+            <div>
+              <dt>{{ t(arten[neue.art]) }}</dt>
+              <dd>
+                <bdi>{{ neue.wert }}</bdi>
+              </dd>
+            </div>
+          }
+        </dl>
+        <p>{{ t('umzug.gilt', { tag: texte.kalendertag(wechsel.gueltigAb) }) }}</p>
+        <button type="button" app-knopf (click)="bearbeitet.set(true)">
+          {{ t('umzug.aendern') }}
+        </button>
+      }
+    </section>
+
+    @if (wechsel) {
+      @let tag = texte.kalendertag(wechsel.gueltigAb);
+      <section>
+        <h2>{{ t('umzug.offen') }}</h2>
+        <p role="status">{{ t('umzug.stand', { offen: offene().length }) }}</p>
+        <ul>
+          @for (einer of offene(); track einer.schluessel) {
+            <li>
+              <app-empfaengerkarte
+                [empfaenger]="einer"
+                [gesperrt]="laeuft()"
+                (gewaehlt)="setze(einer, $event)"
+              />
+            </li>
+          }
+        </ul>
+        @if (liste.value().konten; as konten) {
+          @if (konten.von && konten.bis) {
+            <p class="neben">
+              {{
+                t('umzug.konten.stand', {
+                  von: texte.kalendertag(konten.von),
+                  bis: texte.kalendertag(konten.bis),
+                })
+              }}
+            </p>
+          }
+        } @else {
+          <p class="hinweis">{{ t('umzug.konten.keine') }}</p>
+          <a routerLink="/eingang">{{ t('umzug.konten.hochladen') }}</a>
+        }
+        <p class="neben">{{ t('umzug.woher') }}</p>
+      </section>
+
+      @if (vermutete().length) {
+        <section>
+          <h2>{{ t('umzug.vielleicht') }}</h2>
+          <p class="neben">{{ t('umzug.vielleicht.hilfe') }}</p>
+          <ul>
+            @for (einer of vermutete(); track einer.schluessel) {
+              <li>
+                <app-empfaengerkarte
+                  [empfaenger]="einer"
+                  [gesperrt]="laeuft()"
+                  (gewaehlt)="setze(einer, $event)"
+                />
+              </li>
+            }
+          </ul>
+        </section>
+      }
+      @if (verschickte().length) {
+        <section>
+          <h2>{{ t('umzug.verschickt') }}</h2>
+          <p class="neben">{{ t('umzug.verschickt.hilfe') }}</p>
+          <ul>
+            @for (einer of verschickte(); track einer.schluessel) {
+              <li>
+                <app-empfaengerkarte
+                  [empfaenger]="einer"
+                  [gesperrt]="laeuft()"
+                  (gewaehlt)="setze(einer, $event)"
+                />
+              </li>
+            }
+          </ul>
+        </section>
+      }
+      @if (erledigte().length) {
+        <section>
+          <h2>{{ t('umzug.erledigt') }}</h2>
+          <ul>
+            @for (einer of erledigte(); track einer.schluessel) {
+              <li>
+                <app-empfaengerkarte
+                  [empfaenger]="einer"
+                  [gesperrt]="laeuft()"
+                  (gewaehlt)="setze(einer, $event)"
+                />
+              </li>
+            }
+          </ul>
+        </section>
+      }
+      @if (unnoetige().length) {
+        <section>
+          <h2>{{ t('umzug.nichtNoetig') }}</h2>
+          <ul>
+            @for (einer of unnoetige(); track einer.schluessel) {
+              <li>
+                <app-empfaengerkarte
+                  [empfaenger]="einer"
+                  [gesperrt]="laeuft()"
+                  (gewaehlt)="setze(einer, $event)"
+                />
+              </li>
+            }
+          </ul>
+        </section>
+      }
+
+      <section>
+        <h2>{{ t('umzug.angaben') }}</h2>
+        @if (eingetragen()) {
+          <p>{{ t('umzug.angaben.drin') }}</p>
+        } @else {
+          <p>{{ t('umzug.angaben.vorschlag', { tag }) }}</p>
+          <button type="button" app-knopf [disabled]="laeuft()" (click)="uebernimm()">
+            {{ t('umzug.angaben.uebernehmen', { tag }) }}
+          </button>
+        }
+        <a routerLink="/einstellungen/angaben">{{ t('stammdaten.titel') }}</a>
+      </section>
+
+      <button
+        type="button"
+        app-knopf
+        [attr.aria-expanded]="beendenOffen()"
+        (click)="beendenOffen.set(!beendenOffen())"
+      >
+        {{ t('umzug.beenden') }}
+      </button>
+      @if (beendenOffen()) {
+        <p class="hinweis">{{ t('umzug.beenden.wirklich') }}</p>
+        <button type="button" app-knopf [disabled]="laeuft()" (click)="beende()">
+          {{ t('umzug.beenden.ja') }}
+        </button>
+      }
+    }
+  }
+</app-seite>

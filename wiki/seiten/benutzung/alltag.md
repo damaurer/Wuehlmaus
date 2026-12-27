@@ -1,5 +1,5 @@
 ---
-stand: teilweise
+stand: fertig
 ---
 
 # Überblick im Alltag
@@ -60,10 +60,10 @@ Ein Garantieende steht nur da, wenn ein Dokument es nennt oder du es unter „An
 
 Ist nicht sicher, ob eine Anleitung oder Garantiekarte zu einem Kauf gehört, fragt Wühlmaus „Gehört das dazu?“. Fehlt ein Kauf, öffne den Beleg und nimm ihn dort unter „Kauf“ auf. Steht etwas zu Unrecht in der Liste, tippe auf „Kein Kauf“.
 
+## Umzug und neue Bankverbindung
+
+Trage ein, was sich ab wann ändert. Wühlmaus zeigt dir dann, wer es erfahren muss, bereitet für jeden ein eigenes Schreiben vor und merkt sich, wer schon Bescheid weiß. So geht es: [Umzug und neue Bankverbindung](/benutzung/schreiben#umzug-und-neue-bankverbindung).
+
 ## Formulare und Notfallmappe
 
 Offene Formulare stehen ebenfalls im Überblick, siehe [Formulare](/benutzung/formulare). Die [Notfallmappe](/benutzung/notfallmappe) hat eine eigene Seite.
-
-## Geplant
-
-- Umzug und neue Bankverbindung: eine Liste, wer es erfahren muss

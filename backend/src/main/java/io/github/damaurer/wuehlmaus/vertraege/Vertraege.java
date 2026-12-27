@@ -34,6 +34,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
@@ -185,8 +186,18 @@ public class Vertraege implements Fristenquelle {
 
     /** Dieselben wie {@link #laufende} mit Nummer und allen Dokumenten dazu, ohne bestimmte Reihenfolge. */
     public List<Vertragsstamm> laufendeMitQuellen(UUID ich, Vorfilter vorfilter) {
-        List<Berechnet> alle =
-                berechne(ich).filter(berechnet -> berechnet.vertrag().laeuft()).toList();
+        return mitQuellen(ich, vorfilter, Vertrag::laeuft);
+    }
+
+    /** Wie {@link #laufendeMitQuellen}, dazu alle, von denen die App nur vermutet, dass sie beendet sind. */
+    public List<Vertragsstamm> nichtBeendeteMitQuellen(UUID ich, Vorfilter vorfilter) {
+        return mitQuellen(ich, vorfilter, vertrag -> vertrag.zustand() != Zustand.BEENDET);
+    }
+
+    private List<Vertragsstamm> mitQuellen(UUID ich, Vorfilter vorfilter, Predicate<Vertrag> welche) {
+        List<Berechnet> alle = berechne(ich)
+                .filter(berechnet -> welche.test(berechnet.vertrag()))
+                .toList();
         Set<Vertrag> passende = Set.copyOf(
                 passende(ich, vorfilter, alle.stream().map(Berechnet::vertrag).toList()));
         return alle.stream()

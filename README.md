@@ -42,12 +42,13 @@ Du bekommst die Information selbst, das passende Dokument zum Öffnen und den Or
 - Formulare mit den aktuellsten Daten vorausfüllen, Kündigungen vorbereiten und E-Mails beantworten
 - Eine Steuermappe und eine Notfallmappe zusammenstellen
 - Zu Käufen Beleg, Garantieende und Anleitung zusammenlegen und eine Reklamation vorbereiten
+- Beim Umzug oder bei einer neuen Bankverbindung zeigen, wer es erfahren muss, und die Schreiben vorbereiten
 
 **Mit mehreren Personen nutzen**
 - Dokumente und Ordner bei Bedarf auf einzelne Personen oder Gruppen beschränken
 - Zuständige für Ordner und Dokumenttypen festlegen
 
-**Geplant** sind unter anderem HTTPS, Kamera und Teilen-Menü am Handy, Cloudspeicher, eine Websuche und Hilfe beim Umzug.
+**Geplant** sind unter anderem HTTPS, Kamera und Teilen-Menü am Handy, Cloudspeicher und eine Websuche.
 
 ## Passende Aktenschränke
 

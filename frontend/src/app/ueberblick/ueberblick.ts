@@ -24,6 +24,8 @@ interface Bereichslink {
   readonly jahr?: number;
 }
 
+const UMZUG = '/ueberblick/umzug';
+
 /** Was als Nächstes ansteht, und darunter die Bereiche, in denen etwas steht. Leere erscheinen nicht. */
 @Component({
   selector: 'app-ueberblick',
@@ -121,6 +123,13 @@ export class Ueberblick {
               adresse: '/ueberblick/kaeufe',
               wer,
             };
+          case 'UMZUG':
+            return {
+              name: angabe('umzug.titel'),
+              stand: angabe('ueberblick.umzug', { anzahl }),
+              symbol: 'dokumente',
+              adresse: UMZUG,
+            };
           case 'ABHEFTEN':
             return {
               name: angabe('abheften.titel'),
@@ -134,6 +143,11 @@ export class Ueberblick {
       },
     );
   });
+
+  /** Läuft gerade ein Umzug und ist noch jemand offen, steht er schon bei den Bereichen. */
+  protected readonly umzugFehlt = computed(
+    () => !this.bereiche().some(({ adresse }) => adresse === UMZUG),
+  );
 
   protected waehlePerson(wer: string | null) {
     void this.router.navigate([], { queryParams: { wer }, queryParamsHandling: 'merge' });

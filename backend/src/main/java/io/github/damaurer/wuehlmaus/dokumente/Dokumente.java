@@ -660,6 +660,15 @@ public class Dokumente {
     }
 
     /** Nur die davon, die zum Vorfilter gehören. */
+    public Set<UUID> sichtbare(UUID ich, Collection<UUID> ids, Vorfilter vorfilter) {
+        return vorfilter
+                .setze(jdbc.sql("select d.id from dokument d where d.id = any (:ids) and " + Vorfilter.BEDINGUNG), ich)
+                .param("ids", ids.toArray(UUID[]::new))
+                .query(UUID.class)
+                .set();
+    }
+
+    /** Nur die davon, die zum Vorfilter gehören. */
     public List<Dokument> finde(UUID ich, Collection<UUID> ids, Vorfilter vorfilter) {
         return mitOriginalen(vorfilter
                 .setze(jdbc.sql(SPALTEN + " from dokument d where d.id = any (:ids) and " + Vorfilter.BEDINGUNG), ich)

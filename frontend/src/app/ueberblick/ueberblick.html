@@ -65,6 +65,18 @@
           <app-symbol name="weiter" />
         </a>
       </li>
+      @if (umzugFehlt()) {
+        <li>
+          <a routerLink="/ueberblick/umzug">
+            <app-symbol name="dokumente" />
+            <span class="text">
+              <strong>{{ t('umzug.titel') }}</strong>
+              <span class="neben">{{ t('ueberblick.umzug.beginnen') }}</span>
+            </span>
+            <app-symbol name="weiter" />
+          </a>
+        </li>
+      }
       <!-- Am PC stehen die Ablageorte im Menü, am Handy ist dort kein Platz dafür. -->
       <li class="nur-schmal">
         <a routerLink="/ablageorte">

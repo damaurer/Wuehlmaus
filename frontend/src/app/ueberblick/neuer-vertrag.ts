@@ -1,5 +1,5 @@
 import { Component, computed, inject } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Anmeldung } from '../anmeldung/anmeldung';
 import { Aenderung, lies } from '../api/api';
 import { Formular } from '../bausteine/formular';
@@ -20,7 +20,7 @@ const GEMEINSAM = 'gemeinsam';
       <a aktionen app-knopf routerLink="/ueberblick/vertraege">{{ t('vertrag.zurueck') }}</a>
       <p>{{ t('vertrag.neu.erklaerung') }}</p>
       <form [app-formular]="speichere">
-        <app-vertragsfelder />
+        <app-vertragsfelder [name]="name" />
         <div class="feld">
           <label for="vertrag-besitzer">{{ t('vertrag.wem') }}</label>
           <select id="vertrag-besitzer" name="besitzer">
@@ -48,6 +48,8 @@ export class NeuerVertrag {
   private readonly router = inject(Router);
   private readonly ich = inject(Anmeldung).person;
 
+  /** Wer ihn von einer anderen Seite aus anlegt, kennt oft schon den Namen. */
+  protected readonly name = inject(ActivatedRoute).snapshot.queryParamMap.get('name') ?? '';
   protected readonly gemeinsam = GEMEINSAM;
   private readonly personen = lies('/api/personen/namen');
   protected readonly andere = computed(() =>

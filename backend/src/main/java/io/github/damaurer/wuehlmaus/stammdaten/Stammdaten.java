@@ -195,8 +195,9 @@ public class Stammdaten {
         return reihen(ich).getOrDefault(art, Reihe.LEER);
     }
 
+    /** Der bisherige Wert bleibt als früherer stehen, siehe {@link #pruefe}. */
     @Transactional
-    void trageEin(
+    public void trageEin(
             UUID ich,
             Stammdatenart art,
             String eingabe,

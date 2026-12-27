@@ -18,6 +18,8 @@ record Briefherkunft(Art art, Text text, @Nullable Briefstelle stelle) {
         KONTO,
         /** „Meine Angaben“ */
         ANGABEN,
+        /** Die Seite „Umzug oder neue Bankverbindung“ */
+        UMZUG,
         DOKUMENT,
         /** Aus den Angaben des Vertrags berechnet */
         VERTRAG,
@@ -68,6 +70,7 @@ record Briefherkunft(Art art, Text text, @Nullable Briefstelle stelle) {
                 switch (art) {
                     case KONTO -> Text.von("schreiben.herkunft.konto");
                     case ANGABEN -> Text.von("schreiben.herkunft.angaben");
+                    case UMZUG -> Text.von("schreiben.herkunft.umzug");
                     case VORLAGE -> Text.von("schreiben.herkunft.vorlage");
                     case SELBST -> Text.von("schreiben.herkunft.selbst");
                     case UNTERSCHRIFT -> Text.von("schreiben.herkunft.unterschrift");

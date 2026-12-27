@@ -95,6 +95,10 @@ class RechteTest {
             // Was die Person selbst schreibt.
             "PUT /api/notfallmappe",
             "DELETE /api/notfallmappe",
+            "PUT /api/mitteilungen",
+            "DELETE /api/mitteilungen",
+            "PUT /api/mitteilungen/stand",
+            "POST /api/mitteilungen/angaben",
             "PUT /api/unterschrift",
             "DELETE /api/unterschrift",
             // Gilt für alle und hängt an keinem Dokument.
@@ -479,6 +483,7 @@ class RechteTest {
                     Map.entry(
                             "GET /api/steuermappe/{jahr}/paket",
                             List.of(geheim -> get("/api/steuermappe/2025/paket?alle=true"))),
+                    Map.entry("GET /api/mitteilungen", List.of(geheim -> get("/api/mitteilungen"))),
                     Map.entry("GET /api/notfallmappe", List.of(geheim -> get("/api/notfallmappe"))),
                     // Im Haushalt steht, was die Besitzerin dafür eigens einschaltet, siehe NotfallmappenTest.
                     Map.entry("GET /api/notfallmappe/pdf", List.of(geheim -> get("/api/notfallmappe/pdf"))),
@@ -773,6 +778,7 @@ class RechteTest {
                 besitzerin, UUID.randomUUID(), 999_999_999, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
         offeneRechnung();
         richteNotfallmappenEin();
+        beginneUmzuege();
         Map<String, String> unbefugtVorher = antworten(unbefugt, ohne);
         Map<String, String> besitzerinVorher = antworten(besitzerin, ohne);
 
@@ -968,6 +974,16 @@ class RechteTest {
                 insert into zahlungsangabe (dokument_id, empfaenger, iban, betrag, zweck)
                 values (?, 'Beispiel', 'DE02120300000000202051', 1, '')
                 """, dokument);
+    }
+
+    /** Ohne einen bliebe die Liste leer. */
+    private void beginneUmzuege() {
+        for (UUID person : List.of(unbefugt, besitzerin)) {
+            Zugriff.alsPerson(person, () -> jdbc.sql("""
+                            insert into angabenwechsel (person_id, anschrift, gueltig_ab)
+                            values (?, 'Ahornweg 7, 12345 Musterstadt', date '2027-01-01') on conflict do nothing
+                            """).param(person).update());
+        }
     }
 
     /** Auch die Unbefugte hat eine, sonst unterschiede sich ihre Antwort nie. */
