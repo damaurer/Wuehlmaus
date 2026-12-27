@@ -48,6 +48,12 @@
     <p role="status">{{ t(meldung()) }}</p>
     @for (hinweis of hinweise(); track $index) {
       <p class="hinweis">{{ t(hinweis) }}</p>
+      @if (
+        hinweis.schluessel === 'zustand.auftraegeGescheitert' &&
+        anmeldung.person()?.rolle === 'VERWALTER'
+      ) {
+        <a app-knopf routerLink="/einstellungen/aufgaben">{{ t('auftrag.ansehen') }}</a>
+      }
     }
     @if (ersatzmodell(); as aktiv) {
       <p>{{ t(aktiv) }}</p>

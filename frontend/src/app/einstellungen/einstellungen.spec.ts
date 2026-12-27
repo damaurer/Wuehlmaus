@@ -52,6 +52,16 @@ describe('Einstellungen', () => {
     expect(seite.querySelector('section .hinweis')?.textContent).toBe('Der Hauptschlüssel fehlt.');
   });
 
+  it('führt nur den Verwalter zu den gescheiterten Aufgaben', async () => {
+    const { ansicht, seite, http } = starte();
+    const hinweis = { schluessel: 'zustand.auftraegeGescheitert', werte: { anzahl: 2 } };
+    http.expectOne('/api/zustand').flush({ bereit: true, hinweise: [hinweis] });
+    await ansicht.whenStable();
+
+    expect(seite.querySelector('section .hinweis')?.textContent).toContain('gescheitert sind: 2.');
+    expect(seite.querySelector('a[href="/einstellungen/aufgaben"]')).toBeNull();
+  });
+
   it('zeigt einen Ausfall und prüft auf Wunsch erneut', async () => {
     const { ansicht, seite, http, meldung } = starte();
     http.expectOne('/api/zustand').flush('', { status: 502, statusText: 'Bad Gateway' });

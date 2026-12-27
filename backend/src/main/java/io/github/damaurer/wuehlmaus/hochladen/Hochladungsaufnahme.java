@@ -2,6 +2,7 @@ package io.github.damaurer.wuehlmaus.hochladen;
 
 import io.github.damaurer.wuehlmaus.ablage.Pruefsumme;
 import io.github.damaurer.wuehlmaus.ablage.Zwischenlager;
+import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.auftraege.Auftrag;
 import io.github.damaurer.wuehlmaus.auftraege.Auftragsart;
 import io.github.damaurer.wuehlmaus.dokumente.Anlagenaufnahme;
@@ -83,6 +84,11 @@ class Hochladungsaufnahme implements Auftragsart {
     @Override
     public String name() {
         return NAME;
+    }
+
+    @Override
+    public Text bezeichnung() {
+        return Text.von("auftrag.art.hochladungAufnehmen");
     }
 
     /** Ein großes Archiv mit Tausenden Dateien dauert. */

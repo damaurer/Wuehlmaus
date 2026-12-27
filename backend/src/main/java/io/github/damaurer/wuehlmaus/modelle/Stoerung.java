@@ -30,6 +30,11 @@ final class Stoerung {
         return fehler instanceof OpenAIIoException;
     }
 
+    /** Der Server hat geantwortet, aber mit einem Fehler oder mit etwas Unverständlichem. */
+    static boolean vomServer(Throwable fehler) {
+        return fehler instanceof OpenAIServiceException || fehler instanceof OpenAIInvalidDataException;
+    }
+
     /**
      * So sieht es aus, wenn der Rechner schläft: Niemand meldet sich, oder sein Name ist unbekannt. Weist jemand die
      * Verbindung ab, ist er wach, und nur das LLM läuft nicht.

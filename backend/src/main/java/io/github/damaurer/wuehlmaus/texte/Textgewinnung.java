@@ -1,6 +1,7 @@
 package io.github.damaurer.wuehlmaus.texte;
 
 import io.github.damaurer.wuehlmaus.ablage.Pruefsumme;
+import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.auftraege.Auftraege;
 import io.github.damaurer.wuehlmaus.auftraege.Auftrag;
 import io.github.damaurer.wuehlmaus.auftraege.Auftragsart;
@@ -80,6 +81,11 @@ class Textgewinnung implements Auftragsart {
     @Override
     public String name() {
         return NAME;
+    }
+
+    @Override
+    public Text bezeichnung() {
+        return Text.von("auftrag.art.textGewinnen");
     }
 
     @Override

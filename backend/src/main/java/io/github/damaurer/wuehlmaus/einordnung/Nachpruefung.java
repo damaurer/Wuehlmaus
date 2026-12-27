@@ -1,5 +1,6 @@
 package io.github.damaurer.wuehlmaus.einordnung;
 
+import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.auftraege.Auftrag;
 import io.github.damaurer.wuehlmaus.auftraege.Auftragsart;
 import io.github.damaurer.wuehlmaus.auftraege.NeuerAuftrag;
@@ -42,6 +43,11 @@ class Nachpruefung implements Auftragsart {
     @Override
     public String name() {
         return NAME;
+    }
+
+    @Override
+    public Text bezeichnung() {
+        return Text.von("auftrag.art.einordnungNachpruefen");
     }
 
     @Override

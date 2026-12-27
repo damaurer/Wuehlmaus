@@ -2,6 +2,7 @@ package io.github.damaurer.wuehlmaus.hochladen;
 
 import io.github.damaurer.wuehlmaus.ablage.AblageNichtErreichbar;
 import io.github.damaurer.wuehlmaus.ablage.Zwischenlager;
+import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.auftraege.Auftrag;
 import io.github.damaurer.wuehlmaus.auftraege.Auftragsart;
 import java.io.IOException;
@@ -37,6 +38,11 @@ class Hochladungsende implements Auftragsart {
     @Override
     public String name() {
         return NAME;
+    }
+
+    @Override
+    public Text bezeichnung() {
+        return Text.von("auftrag.art.hochladungenAufraeumen");
     }
 
     @Override

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.damaurer.wuehlmaus.Datenbankcontainer;
 import io.github.damaurer.wuehlmaus.WuehlmausAnwendung;
+import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.datenbank.Zugriff;
 import java.io.IOException;
 import java.io.OutputStream;
@@ -42,6 +43,11 @@ class AbsturzTest {
                 @Override
                 public String name() {
                     return "absturz";
+                }
+
+                @Override
+                public Text bezeichnung() {
+                    return Text.von("auftrag.art.unbekannt");
                 }
 
                 @Override

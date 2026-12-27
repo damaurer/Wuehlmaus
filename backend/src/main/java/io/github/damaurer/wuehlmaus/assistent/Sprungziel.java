@@ -48,7 +48,8 @@ enum Sprungziel {
     LLM_PC(Text.von("sprung.llmPc"), "/einstellungen", "llm-pc"),
     WEBSUCHE(Text.von("sprung.websuche"), "/einstellungen", "websuche"),
     EINRICHTUNG(Text.von("sprung.einrichtung"), "/einstellungen", "einrichtung"),
-    SICHERUNG(Text.von("sprung.sicherung"), "/einstellungen", "sicherung");
+    SICHERUNG(Text.von("sprung.sicherung"), "/einstellungen", "sicherung"),
+    GESCHEITERTE_AUFGABEN(Text.von("sprung.gescheiterteAufgaben"), "/einstellungen/aufgaben", null);
 
     /**
      * Für die Oberfläche.

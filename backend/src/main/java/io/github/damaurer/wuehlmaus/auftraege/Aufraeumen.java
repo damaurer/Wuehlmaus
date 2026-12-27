@@ -1,5 +1,6 @@
 package io.github.damaurer.wuehlmaus.auftraege;
 
+import io.github.damaurer.wuehlmaus.api.Text;
 import java.time.Duration;
 import java.time.LocalTime;
 import java.util.Optional;
@@ -22,6 +23,11 @@ class Aufraeumen implements Auftragsart {
     @Override
     public String name() {
         return NAME;
+    }
+
+    @Override
+    public Text bezeichnung() {
+        return Text.von("auftrag.art.auftraegeAufraeumen");
     }
 
     @Override

@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import io.github.damaurer.wuehlmaus.Datenbankcontainer;
+import io.github.damaurer.wuehlmaus.api.Text;
 import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Gespraech;
 import io.github.damaurer.wuehlmaus.assistent.Gespraeche.Zustand;
 import io.github.damaurer.wuehlmaus.auftraege.Auftraege;
@@ -48,6 +49,11 @@ class ChatvorrangTest {
                 @Override
                 public String name() {
                     return "fragt_das_llm";
+                }
+
+                @Override
+                public Text bezeichnung() {
+                    return Text.von("auftrag.art.unbekannt");
                 }
 
                 @Override

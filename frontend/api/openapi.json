@@ -200,6 +200,100 @@
         "tags" : [ "anmeldung-controller" ]
       }
     },
+    "/api/auftraege/gescheitert" : {
+      "get" : {
+        "operationId" : "uebersicht_4",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "seite",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Auftragsliste"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gescheiterte-auftraege-controller" ]
+      }
+    },
+    "/api/auftraege/gescheitert/versuch" : {
+      "post" : {
+        "operationId" : "wiederholeAlle",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "art",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Wiederholt"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gescheiterte-auftraege-controller" ]
+      }
+    },
+    "/api/auftraege/gescheitert/{id}" : {
+      "delete" : {
+        "operationId" : "verwirf_2",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "gescheiterte-auftraege-controller" ]
+      }
+    },
+    "/api/auftraege/gescheitert/{id}/versuch" : {
+      "post" : {
+        "operationId" : "wiederhole",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "gescheiterte-auftraege-controller" ]
+      }
+    },
     "/api/bundesland" : {
       "get" : {
         "operationId" : "bundesland",
@@ -6893,6 +6987,44 @@
         },
         "required" : [ "art", "id", "ohneZugriff", "regel" ]
       },
+      "Auftragsgruppe" : {
+        "type" : "object",
+        "properties" : {
+          "anzahl" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "art" : {
+            "type" : "string"
+          },
+          "bezeichnung" : {
+            "$ref" : "#/components/schemas/Text"
+          }
+        },
+        "required" : [ "anzahl", "art", "bezeichnung" ]
+      },
+      "Auftragsliste" : {
+        "type" : "object",
+        "properties" : {
+          "arten" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Auftragsgruppe"
+            }
+          },
+          "eintraege" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/GescheiterterAuftrag"
+            }
+          },
+          "gesamt" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "arten", "eintraege", "gesamt" ]
+      },
       "Ausfall" : {
         "type" : "object",
         "properties" : {
@@ -8748,6 +8880,41 @@
           }
         },
         "required" : [ "eintraege", "gesamt" ]
+      },
+      "GescheiterterAuftrag" : {
+        "type" : "object",
+        "properties" : {
+          "bezeichnung" : {
+            "$ref" : "#/components/schemas/Text"
+          },
+          "fehlerklassen" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "lage" : {
+            "type" : "string",
+            "enum" : [ "GESCHEITERT", "WARTET", "WARTET_AUF_LLM", "PAUSE", "LAEUFT" ]
+          },
+          "naechster" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "seit" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "ursache" : {
+            "$ref" : "#/components/schemas/Text"
+          },
+          "versuche" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "bezeichnung", "id", "lage", "seit", "ursache", "versuche" ]
       },
       "Gesehen" : {
         "type" : "object",
@@ -12634,6 +12801,16 @@
           }
         },
         "required" : [ "anfang", "ende", "feld", "inDaten", "seite" ]
+      },
+      "Wiederholt" : {
+        "type" : "object",
+        "properties" : {
+          "anzahl" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "anzahl" ]
       },
       "Wohnort" : {
         "type" : "object",

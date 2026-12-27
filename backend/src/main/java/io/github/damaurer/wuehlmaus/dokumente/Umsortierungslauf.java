@@ -149,6 +149,11 @@ public class Umsortierungslauf implements Auftragsart {
         return NAME;
     }
 
+    @Override
+    public Text bezeichnung() {
+        return Text.von("auftrag.art.bestandUmsortieren");
+    }
+
     /** Eine sehr große Datei wird mehrmals ganz gelesen und einmal geschrieben. */
     @Override
     public Duration hoechstdauer() {
